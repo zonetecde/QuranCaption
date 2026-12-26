@@ -9,6 +9,8 @@ pub struct Clip {
     #[serde(default)]
     id: i64,
     pub path: String,
+    #[serde(default)]
+    reload: u64,
     pub start: f64,
     pub end: f64,
     pub offset: f64,

@@ -1319,6 +1319,23 @@ it('migrates a video loop once without extending either end of the clip', () => 
 	expect(nativeMedia(decodeProject(file)).videos[0].repeat).toBe(false);
 });
 
+it('skips unused camera paths but keeps local and hovered reading effects', () => {
+	const scope = target();
+	const project = scope.project;
+	const { environment, timeline } = project.content;
+	const id = timeline.getSubtitleTrack().clips[1].id;
+	expect(nativePilot(project)).toBeUndefined();
+	const hovered = nativePilot(project, (style, clip) =>
+		style.id === 'animation-13' && clip === id ? '{"variant":2}' : undefined
+	);
+	expect(hovered?.map((row) => row.sequence)).toEqual([1]);
+	applyAnimation({ ...scope, clips: [id] }, 13, { variant: 2 });
+	expect(nativePilot(project)).toEqual(hovered);
+	environment.follow = 0;
+	expect(nativePilot(project)).toBeUndefined();
+	expect(nativeCaptions(project, 30, [1000, 1100])[0].camera_path).toBeUndefined();
+});
+
 it('keeps pilot groups across pages and serializes ambient settings for the native renderer', () => {
 	const scope = target();
 	applyAnimation(scope, 13, { variant: 10 });
@@ -1330,12 +1347,17 @@ it('keeps pilot groups across pages and serializes ambient settings for the nati
 	expect(pilot.length).toBeGreaterThan(1);
 	expect(page.length).toBeLessThan(full.length);
 	expect(page[0].camera_path).toBe(pilot);
+	const next = nativeCaptions(project, 30, [4000, 5000], undefined, undefined, false, 42);
+	expect(next[0].camera_path_id).toBe(42);
+	expect(next[0].camera_path).toBeUndefined();
+	expect(nativeCaptions(project, 30, [4000, 5000])[0].camera_path).toEqual(pilot);
 	expect(page[0].environment).toMatchObject({
 		ambient: 2,
 		ambient_strength: 0.35,
 		ambient_speed: 0.35
 	});
 	expect(full[0].camera_path).toBeUndefined();
+	expect(full[0].camera_path_id).toBeUndefined();
 	for (const r of pilot) {
 		const row = full
 			.flatMap((c) => c.rows)

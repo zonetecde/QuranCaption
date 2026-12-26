@@ -4485,6 +4485,42 @@ type RootTranslation = {
 		};
 		nativePreview: {
 			/**
+			 * S​t​a​r​t​i​n​g​ ​t​h​e​ ​p​l​a​y​e​r
+			 */
+			renderer: string;
+			/**
+			 * P​r​e​p​a​r​i​n​g​ ​t​e​x​t
+			 */
+			guides: string;
+			/**
+			 * L​a​y​i​n​g​ ​o​u​t​ ​c​a​p​t​i​o​n​s
+			 */
+			captions: string;
+			/**
+			 * O​p​e​n​i​n​g​ ​m​e​d​i​a
+			 */
+			media: string;
+			/**
+			 * R​e​n​d​e​r​i​n​g​ ​t​h​e​ ​f​i​r​s​t​ ​f​r​a​m​e
+			 */
+			frame: string;
+			/**
+			 * U​p​d​a​t​i​n​g​ ​p​r​e​v​i​e​w
+			 */
+			updating: string;
+			/**
+			 * R​e​t​r​y
+			 */
+			retry: string;
+			/**
+			 * S​c​e​n​e​ ​q​u​a​l​i​t​y​ ​d​u​r​i​n​g​ ​p​l​a​y​b​a​c​k
+			 */
+			playbackQuality: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c
+			 */
+			automatic: string;
+			/**
 			 * C​h​r​o​m​a​ ​k​e​y
 			 */
 			key: string;
@@ -24863,6 +24899,42 @@ export type TranslationFunctions = {
 			};
 		};
 		nativePreview: {
+			/**
+			 * Starting the player
+			 */
+			renderer: () => LocalizedString;
+			/**
+			 * Preparing text
+			 */
+			guides: () => LocalizedString;
+			/**
+			 * Laying out captions
+			 */
+			captions: () => LocalizedString;
+			/**
+			 * Opening media
+			 */
+			media: () => LocalizedString;
+			/**
+			 * Rendering the first frame
+			 */
+			frame: () => LocalizedString;
+			/**
+			 * Updating preview
+			 */
+			updating: () => LocalizedString;
+			/**
+			 * Retry
+			 */
+			retry: () => LocalizedString;
+			/**
+			 * Scene quality during playback
+			 */
+			playbackQuality: () => LocalizedString;
+			/**
+			 * Automatic
+			 */
+			automatic: () => LocalizedString;
 			/**
 			 * Chroma key
 			 */

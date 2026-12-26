@@ -189,6 +189,52 @@ test('opens the actual media in the native renderer and releases it on unmount',
 		.toContainEqual(['native_preview', { request: { action: 'stop' } }]);
 });
 
+test('keeps progress until the matching frame and retries a rejected scene', async () => {
+	createProject();
+	let revision = 0,
+		viewRevision = 0;
+	let rejected = true,
+		presented = 0;
+	vi.mocked(invoke).mockImplementation(async (_, args) => {
+		const request = (
+			args as { request?: { action: string; revision?: number; viewRevision?: number } }
+		)?.request;
+		if (request?.viewRevision) viewRevision = request.viewRevision;
+		if (request?.action === 'load') {
+			revision = request.revision!;
+			if (rejected) throw Error('test media');
+		}
+		return {
+			error: '',
+			duration: 2,
+			time: 0,
+			playing: false,
+			viewRevision,
+			presented,
+			preparing: [revision, 'frame'],
+			presentation: presented ? 1 : 0,
+			sampleUs: 0,
+			geometryId: 0
+		} as never;
+	});
+	const { container } = render(VideoPreviewWorkspace, { showControls: false });
+	await expect
+		.poll(() => container.querySelector('output button')?.textContent?.trim())
+		.toBe('Retry');
+	const failed = revision;
+	rejected = false;
+	container.querySelector<HTMLButtonElement>('output button')!.click();
+	await expect.poll(() => revision).toBeGreaterThan(failed);
+	presented = failed;
+	await expect.poll(() => container.querySelector('progress')?.value).toBe(4);
+	expect(container.querySelector('progress')?.getAttribute('aria-label')).toBe(
+		'Rendering the first frame'
+	);
+	presented = revision;
+	await expect.poll(() => container.querySelector('progress')).toBeNull();
+	expect(container.querySelector('output button')).toBeNull();
+});
+
 test('mutes only the native preview and restores the original audio track', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {
@@ -216,6 +262,39 @@ test('mutes only the native preview and restores the original audio track', asyn
 		await page.viewport(...initial);
 	}
 });
+
+test.each([390, 1280])(
+	'changes playback quality without reloading media at %i px',
+	async (width) => {
+		const initial = [window.innerWidth, window.innerHeight] as const;
+		try {
+			await page.viewport(width, 800);
+			await expect.poll(() => display.compact).toBe(width === 390);
+			createProject().projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+			const { container } = render(VideoPreviewWorkspace, { showControls: true });
+			await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
+			const options = container.querySelector<HTMLButtonElement>(
+				display.compact ? '.playback .preview-settings' : '.format'
+			)!;
+			options.click();
+			await tick();
+			document
+				.querySelector<HTMLButtonElement>('button[aria-label="Scene quality during playback"]')!
+				.click();
+			await tick();
+			const half = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')).find(
+				(item) => item.textContent?.trim() === '50%'
+			);
+			half!.click();
+			await expect
+				.poll(() => previewRequests().findLast((r) => r.action === 'quality'))
+				.toMatchObject({ quality: 50 });
+			expect(previewRequests().filter((r) => r.action === 'load')).toHaveLength(1);
+		} finally {
+			await page.viewport(...initial);
+		}
+	}
+);
 
 test('keeps mobile sound and ratios off the canvas and reachable from playback', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
@@ -718,27 +797,14 @@ test('replays the same passage from its first millisecond without pausing anothe
 		]);
 	const player = globalState.getVideoPreviewState;
 	player.playFrom(0);
-	await expect
-		.poll(() => calls)
-		.toContainEqual(['native_preview', { request: { action: 'toggle' } }]);
+	await expect.poll(() => previewRequests().filter((r) => r.action === 'play')).toHaveLength(1);
 	player.isPlaying = true;
 	player.playFrom(0);
-	await expect
-		.poll(() =>
-			calls.filter(
-				([, args]) =>
-					(args as { request?: { action: string; time: number } })?.request?.action === 'seek'
-			)
-		)
-		.toHaveLength(2);
-	expect(
-		calls.filter(
-			([, args]) => (args as { request?: { action: string } })?.request?.action === 'toggle'
-		)
-	).toHaveLength(1);
+	await expect.poll(() => previewRequests().filter((r) => r.action === 'play')).toHaveLength(2);
+	expect(previewRequests().some((r) => r.action === 'seek' || r.action === 'toggle')).toBe(false);
 	expect(calls).toContainEqual([
 		'native_preview',
-		{ request: expect.objectContaining({ action: 'seek', time: 0 }) }
+		{ request: expect.objectContaining({ action: 'play', time: 0 }) }
 	]);
 });
 

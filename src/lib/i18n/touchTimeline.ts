@@ -1,7 +1,14 @@
 import { derived, get } from 'svelte/store';
+import type preview from './en/editor/nativePreview';
 import type media from './en/editor/media';
 import LL from './i18n-svelte';
 import type { TranslationFunctions } from './i18n-types';
+
+type PreviewLabels = Record<keyof typeof preview.nativePreview, () => string>;
+export const previewLabels = derived(
+	LL,
+	({ editor }) => editor.nativePreview as unknown as PreviewLabels
+);
 
 type WorkspaceLabels = Record<keyof typeof media.workspaceMedia, () => string>;
 export const workspaceMedia = derived(

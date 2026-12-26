@@ -170,6 +170,7 @@ impl Cache {
         s: &State<'_>,
         width: f32,
         density_limit: f32,
+        peak_density: &mut f32,
     ) -> Result<Arc<Layout>, String> {
         let isolated = s.animations(11).find(|a| a.variant == 13);
         let only = isolated.is_some();
@@ -223,6 +224,8 @@ impl Cache {
         if let Some(prev) = self.layouts.get(&id) {
             return Ok(prev.clone());
         }
+        let density = density.min(density_limit);
+        *peak_density = peak_density.max(density);
         let rtl = s.rtl();
         let levels = speech.then(|| speech_levels(&s.r.runs, rtl));
         let base_level = if rtl { Level::rtl() } else { Level::ltr() };
@@ -641,8 +644,7 @@ impl Cache {
                 } else {
                     stroke
                 };
-                word.tiles =
-                    self.raster(gpu, *k, shaped, size, stroke, density.min(density_limit))?;
+                word.tiles = self.raster(gpu, *k, shaped, size, stroke, density)?;
                 if let Some(source) = s.r.runs[*run].font.as_deref() {
                     if source.starts_with("QPC1_p") || source == "qaloon10" {
                         // La ligne de ces familles s'aligne sur la métrique inférieure de la fonte.
@@ -678,7 +680,7 @@ impl Cache {
                             &guide.shape,
                             guide.size * size,
                             0.,
-                            density.min(density_limit),
+                            density,
                         )?;
                         for tile in &mut tiles {
                             tile.guide = Some(guide.kind);

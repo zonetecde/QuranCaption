@@ -10,6 +10,7 @@ struct Playback {
     #[cfg(target_os = "android")]
     last_audio_check: Option<Instant>,
     frame: Option<u64>,
+    pending_sample: Option<u64>,
     base: f64,
     started: Option<Instant>,
 }
@@ -78,10 +79,11 @@ impl Playback {
         Ok(())
     }
 
-    /// Invalide les décodeurs à chaque saut, sans perturber le cache des glyphes.
+    /// Garde les textures et laisse chaque décodeur décider si le saut nécessite une réouverture.
     fn seek(&mut self, t: f64) {
         self.audio.clear();
-        self.layers = Layers::default();
+        self.layers.seek = true;
+        self.pending_sample = None;
         self.frame = None;
         self.base = t;
         self.started = None;
@@ -94,11 +96,16 @@ pub fn run(
     rx: mpsc::Receiver<Request>,
     status: &Shared,
 ) -> Result<(), String> {
+    let opened = Instant::now();
     #[cfg(desktop)]
     let mut gpu = gpu::Gpu::new(Some(window), &view)?;
     #[cfg(target_os = "android")]
     let mut gpu = platform::display(window, &view)?;
-    log::info!("preview ready: {}", gpu.name);
+    log::info!("preview ready: {} in {:?}", gpu.name, opened.elapsed());
+    let mut preparing = None;
+    let mut quality = 0;
+    let mut slow = 0u8;
+    let mut wake_ms = 5;
     let mut sources = None;
     let mut p = Playback::default();
     let mut dirty = false;
@@ -116,18 +123,17 @@ pub fn run(
             return Ok(());
         }
         let hovering = gpu.atlas.hover.is_some() || p.layers.screen.iter().any(|e| e.preview);
-        #[cfg(target_os = "linux")]
         let was_playing = playing;
         let mut restyle = false;
         let mut scrub_done = None;
-        match rx.recv_timeout(Duration::from_millis(if playing || dirty {
-            5
+        match rx.recv_timeout(Duration::from_millis(if dirty {
+            4
+        } else if playing {
+            wake_ms
+        } else if hovering {
+            33
         } else {
-            if hovering {
-                33
-            } else {
-                250
-            }
+            250
         })) {
             Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
             Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty && !hovering => continue,
@@ -141,6 +147,14 @@ pub fn run(
                         let _ = received.try_send(());
                     }
                 }
+                if let Some(percent) = r.quality {
+                    if quality != percent {
+                        quality = percent;
+                        slow = 0;
+                        gpu.preview_scale = 1.;
+                        dirty = true;
+                    }
+                }
                 if let Some(v) = r.view {
                     if v.size != view.size {
                         gpu.resize(v.size)
@@ -150,7 +164,15 @@ pub fn run(
                     view_revision = r.view_revision.unwrap_or_default();
                     dirty = true;
                 }
+                let load = r.media.is_some();
+                let id = r.revision.unwrap_or_default();
+                if load {
+                    let mut state = status.lock().unwrap();
+                    state.error.clear();
+                    state.preparing = Some((id, "captions"));
+                }
                 if let Some(captions) = r.captions {
+                    restyle = true;
                     match gpu.atlas.prepare(captions) {
                         Ok(atlas) => {
                             gpu.captions(Arc::new(atlas));
@@ -158,7 +180,10 @@ pub fn run(
                         }
                         Err(e) => {
                             log::error!("captions: {e}");
-                            status.lock().unwrap().error = e;
+                            let mut state = status.lock().unwrap();
+                            state.preparing = None;
+                            state.error = e;
+                            preparing = None;
                             continue;
                         }
                     }
@@ -170,6 +195,9 @@ pub fn run(
                         media.videos.len(),
                         media.audios.len()
                     );
+                    preparing = Some(id);
+                    status.lock().unwrap().preparing = Some((id, "media"));
+                    p.layers = Layers::default();
                     // Les fondus gardent la durée du contenu, même si le curseur peut la dépasser.
                     playback_duration = media.playback_duration.unwrap_or(media.duration);
                     p.seek(r.time.unwrap_or(0.).clamp(0., playback_duration));
@@ -179,6 +207,8 @@ pub fn run(
                         let mut st = status.lock().unwrap();
                         st.error = e;
                         st.playing = false;
+                        st.preparing = None;
+                        preparing = None;
                         continue;
                     }
                     status.lock().unwrap().duration = playback_duration;
@@ -202,7 +232,7 @@ pub fn run(
                         let t = p.time(media, speed);
                         p.audio.clear();
                         p.base = t;
-                        p.started = playing.then(Instant::now);
+                        p.started = p.started.map(|_| Instant::now());
                     }
                     speed = next.clamp(0.1, 5.);
                 }
@@ -215,12 +245,7 @@ pub fn run(
                                 audition_end = None;
                             }
                             let target = r.time.unwrap_or(0.).clamp(0., playback_duration);
-                            // The decoder reads forward. Restart for reverse or distant jumps.
-                            if r.scrub && !playing && (0.0..=0.25).contains(&(target - p.base)) {
-                                p.base = target;
-                            } else {
-                                p.seek(target);
-                            }
+                            p.seek(target);
                             dirty = true;
                         }
                         "pause-audition" if audition_end.take().is_some() => {
@@ -268,6 +293,7 @@ pub fn run(
         };
         let end = audition_end.unwrap_or(playback_duration);
         let now = p.time(media, speed).min(end);
+        let sampled = Instant::now();
         if now >= end {
             audition_end = None;
             playing = false;
@@ -281,26 +307,46 @@ pub fn run(
             dirty |= gpu.software || slow_frames >= 3;
             slow_frames = 0;
         }
+        if was_playing && !playing {
+            // La pause peut traverser une borne du décor à l'intérieur d'une même image.
+            p.pending_sample = None;
+            p.frame = None;
+            gpu.preview_scale = 1.;
+            slow = 0;
+        }
         let us =
             time::from_seconds(now).min(time::from_seconds(playback_duration).saturating_sub(1));
-        let frame = media.rate.frame(us);
-        let sample_us = if playing {
-            media.rate.time_us(frame)
-        } else {
-            us
-        };
+        // Une ouverture de flux lente ne doit pas repousser indéfiniment l'image demandée.
+        let sample_us = p.pending_sample.unwrap_or_else(|| {
+            if playing {
+                media.rate.time_us(media.rate.frame(us))
+            } else {
+                us
+            }
+        });
+        let frame = media.rate.frame(sample_us);
         let sample = time::seconds(sample_us);
         let mut presented = None;
         let result = (|| -> Result<(), String> {
-            if p.frame != Some(frame) {
-                p.layers.upload(&gpu, media, sample, frame, media.rate)?;
-                p.frame = Some(frame);
+            if p.frame != Some(frame) || restyle || p.pending_sample.is_some() {
                 dirty = true;
-            } else if restyle {
-                p.layers.restyle(media, sample);
+                if !p.layers.upload(&gpu, media, sample, frame, media.rate)? {
+                    p.pending_sample = Some(sample_us);
+                    if playing && p.started.is_some() {
+                        p.sync_audio(media, now, speed)?;
+                    }
+                    return Ok(());
+                }
+                p.pending_sample = None;
+                p.frame = Some(frame);
+                if let Some(id) = preparing.take() {
+                    status.lock().unwrap().preparing = Some((id, "frame"));
+                }
             }
             if dirty || hovering && !playing {
-                #[cfg(target_os = "linux")]
+                if playing && quality != 0 {
+                    gpu.preview_scale = quality.clamp(33, 100) as f32 / 100.;
+                }
                 let started = Instant::now();
                 #[cfg(target_os = "linux")]
                 let reduced = playing && (gpu.software || slow_frames >= 3);
@@ -323,10 +369,33 @@ pub fn run(
                     }
                 }
                 dirty = presented.is_none();
+                // Mesurer uniquement le dessin en régime établi, hors initialisation et décodage.
+                if playing
+                    && quality == 0
+                    && p.started.is_some()
+                    && !dirty
+                    && !cfg!(target_os = "linux")
+                {
+                    let budget = time::seconds(media.rate.time_us(1)) / speed;
+                    if started.elapsed().as_secs_f64() > budget {
+                        slow += 1;
+                        if slow == 5 {
+                            gpu.preview_scale = (gpu.preview_scale * 0.75).max(0.5);
+                            slow = 0;
+                        }
+                    } else {
+                        slow = slow.saturating_sub(1);
+                    }
+                }
             }
             if playing {
                 p.sync_audio(media, now, speed)?;
                 p.started.get_or_insert_with(Instant::now);
+                // Dormir jusqu'à l'approche de l'image suivante. Toute commande réveille le lecteur.
+                let remaining = media.rate.time_us(frame + 1).saturating_sub(us);
+                wake_ms = ((remaining as f64 / speed / 1000.) as u64)
+                    .saturating_sub(sampled.elapsed().as_millis() as u64 + 2)
+                    .clamp(1, 25);
             }
             Ok(())
         })();
@@ -337,7 +406,10 @@ pub fn run(
                 clock.get_or_init(Instant::now);
             }
             if s.presentation == 0 {
-                log::info!("first frame presented at {now:.3}s");
+                log::info!(
+                    "first frame presented at {now:.3}s after {:?}",
+                    opened.elapsed()
+                );
             }
             #[cfg(target_os = "linux")]
             {
@@ -348,14 +420,20 @@ pub fn run(
         if let Err(e) = result {
             log::error!("playback at {now:.3}s: {e}");
             s.error = e;
+            s.preparing = None;
+            preparing = None;
+            gpu.preview_scale = 1.;
+            slow = 0;
             playing = false;
             dirty = false;
+            p.layers = Layers::default();
             p.seek(now);
         } else {
             s.error.clear();
         }
         s.playing = playing;
         s.time = now;
+        // Même si FFmpeg attend la trame, laisser la prochaine commande interrompre le saut.
         if let Some(done) = scrub_done {
             let _ = done.try_send(());
         }

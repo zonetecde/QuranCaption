@@ -86,13 +86,30 @@ pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
 /// Extrait une forme d'onde simplifiée (pics normalisés) d'un fichier audio.
 #[tauri::command]
 pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
-    let path_buf = path::normalize_existing_path(&file_path);
+    // L'ouverture d'un projet peut déclencher une extraction par fichier audio.
+    static WORKERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let permit = WORKERS.acquire().await.map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
+        extract_peaks(&file_path)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Décode le signal mono et l'agrège à 100 pics par seconde hors du fil asynchrone.
+#[cfg(not(target_os = "ios"))]
+fn extract_peaks(file_path: &str) -> Result<Vec<f32>, String> {
+    let path_buf = path::normalize_existing_path(file_path);
     if !path_buf.exists() {
         return Err(format!("File not found: {}", path_buf.to_string_lossy()));
     }
 
     let source = path_buf.to_string_lossy();
     let args = [
+        "-v",
+        "error",
+        "-nostdin",
         "-i",
         &source,
         "-ac",

@@ -27,19 +27,29 @@ pub(super) type Params = [[f32; 4]; 12];
 
 #[derive(Default)]
 pub(super) struct Passes {
-    back: Option<Stage>,
-    front: Option<Stage>,
+    back: Stage,
+    front: Stage,
+    shader: Option<ShaderModule>,
+    dust: Option<(RenderPipeline, Buffer, BindGroup)>,
     hover: Option<(std::time::Instant, f64)>,
 }
 
+#[derive(Default)]
 struct Stage {
-    pipeline: RenderPipeline,
-    protect: RenderPipeline,
+    pipelines: std::collections::HashMap<&'static str, RenderPipeline>,
     size: [u32; 2],
     images: Vec<TextureView>,
-    mask: TextureView,
+    mask: Option<TextureView>,
     nature: Option<TextureView>,
-    slots: Vec<(Buffer, BindGroup, BindGroup)>,
+    loading: Option<std::thread::JoinHandle<image::RgbaImage>>,
+    slots: Vec<Slot>,
+}
+
+struct Slot {
+    entry: &'static str,
+    buffer: Buffer,
+    group: BindGroup,
+    mask: Option<BindGroup>,
 }
 
 /// Réserve une surface réutilisée jusqu'au prochain changement de dimensions.
@@ -63,11 +73,8 @@ fn surface(d: &Device, [width, height]: [u32; 2], format: TextureFormat) -> Text
 
 /// La planche prémultipliée contient quatre niveaux de détail consécutifs,
 /// du plus grand au plus petit. Seul un décor végétal déclenche son chargement.
-fn nature_texture(gpu: &Gpu) -> TextureView {
+fn nature_texture(gpu: &Gpu, atlas: image::RgbaImage) -> TextureView {
     use wgpu::util::{DeviceExt, TextureDataOrder};
-    let atlas = image::load_from_memory(include_bytes!("../../../../resources/render/nature.webp"))
-        .expect("embedded nature atlas")
-        .into_rgba8();
     gpu.device
         .create_texture_with_data(
             &gpu.queue,
@@ -91,61 +98,96 @@ fn nature_texture(gpu: &Gpu) -> TextureView {
         .create_view(&Default::default())
 }
 
+/// Le pilote compile seulement la famille effectivement demandée.
+fn fragment(p: &Params) -> &'static str {
+    if p[11][0] == 1. {
+        return match p[3][2] as u32 {
+            0 => "camera",
+            2 | 10 | 12..=21 => "architecture",
+            25 | 26 | 30 | 31 => "fields",
+            22..=31 => "plants",
+            5 | 38 | 39 => "cloudScenes",
+            32 | 40 => "polarScenes",
+            3 | 4 | 33 | 35 => "skyScenes",
+            34 | 36 | 37 => "orbits",
+            41..=52 => "shapes",
+            53..=59 => "waterScenes",
+            60..=64 => "books",
+            _ => "rooms",
+        };
+    }
+    if p[8][0] != 0. || p[8][1] != 0. {
+        "camera"
+    } else if p[3][0] < 0. {
+        "backdrop"
+    } else {
+        "fs"
+    }
+}
+
+/// Les entrées partagent les mêmes paramètres, avec un mélange spécifique au halo et aux poussières.
+fn pipeline(
+    d: &Device,
+    module: &ShaderModule,
+    format: TextureFormat,
+    entry: &str,
+) -> RenderPipeline {
+    let mask = entry == "halo";
+    let max = BlendComponent {
+        src_factor: BlendFactor::One,
+        dst_factor: BlendFactor::One,
+        operation: BlendOperation::Max,
+    };
+    let layouts = [VertexBufferLayout {
+        array_stride: std::mem::size_of::<text::Instance>() as u64,
+        step_mode: VertexStepMode::Instance,
+        attributes: &vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4],
+    }];
+    d.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(entry),
+        layout: None,
+        vertex: VertexState {
+            module,
+            entry_point: Some(if mask { "glyph" } else { "vs" }),
+            compilation_options: Default::default(),
+            buffers: if mask { &layouts } else { &[] },
+        },
+        fragment: Some(FragmentState {
+            module,
+            entry_point: Some(entry),
+            compilation_options: Default::default(),
+            targets: &[Some(ColorTargetState {
+                format: if mask { TextureFormat::R8Unorm } else { format },
+                blend: match entry {
+                    "halo" => Some(BlendState {
+                        color: max,
+                        alpha: max,
+                    }),
+                    "frontDust" => Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    _ => None,
+                },
+                write_mask: ColorWrites::ALL,
+            })],
+        }),
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleStrip,
+            ..Default::default()
+        },
+        depth_stencil: None,
+        multisample: Default::default(),
+        multiview: None,
+        cache: None,
+    })
+}
+
 impl Stage {
-    /// Le masque est une union douce des primitives de sous-titres déjà transformées.
-    fn new(d: &Device, format: TextureFormat, size: [u32; 2]) -> Self {
-        let module = d.create_shader_module(include_wgsl!("../shaders/screen.wgsl"));
-        let max = BlendComponent {
-            src_factor: BlendFactor::One,
-            dst_factor: BlendFactor::One,
-            operation: BlendOperation::Max,
-        };
-        let layouts = [VertexBufferLayout {
-            array_stride: std::mem::size_of::<text::Instance>() as u64,
-            step_mode: VertexStepMode::Instance,
-            attributes: &vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4],
-        }];
-        let pipeline = |mask: bool| {
-            d.create_render_pipeline(&RenderPipelineDescriptor {
-                label: Some("Screen effects"),
-                layout: None,
-                vertex: VertexState {
-                    module: &module,
-                    entry_point: Some(if mask { "glyph" } else { "vs" }),
-                    compilation_options: Default::default(),
-                    buffers: if mask { &layouts } else { &[] },
-                },
-                fragment: Some(FragmentState {
-                    module: &module,
-                    entry_point: Some(if mask { "halo" } else { "fs" }),
-                    compilation_options: Default::default(),
-                    targets: &[Some(ColorTargetState {
-                        format: if mask { TextureFormat::R8Unorm } else { format },
-                        blend: mask.then_some(BlendState {
-                            color: max,
-                            alpha: max,
-                        }),
-                        write_mask: ColorWrites::ALL,
-                    })],
-                }),
-                primitive: PrimitiveState {
-                    topology: PrimitiveTopology::TriangleStrip,
-                    ..Default::default()
-                },
-                depth_stencil: None,
-                multisample: Default::default(),
-                multiview: None,
-                cache: None,
-            })
-        };
-        Self {
-            pipeline: pipeline(false),
-            protect: pipeline(true),
-            size,
-            images: vec![],
-            nature: None,
-            slots: vec![],
-            mask: surface(d, size.map(|v| v.div_ceil(4)), TextureFormat::R8Unorm),
+    /// Seules les textures de travail et leurs liaisons dépendent de la taille.
+    fn resize(&mut self, size: [u32; 2]) {
+        if self.size != size {
+            self.size = size;
+            self.images.clear();
+            self.slots.clear();
+            self.mask = None;
         }
     }
 
@@ -153,24 +195,51 @@ impl Stage {
     fn reserve(
         &mut self,
         gpu: &Gpu,
-        size: [u32; 2],
-        format: TextureFormat,
-        count: usize,
+        shader: &ShaderModule,
+        effects: &[(i32, Params)],
+        rows: &[(i32, u32, bool)],
         back: bool,
     ) {
         let d = &gpu.device;
-        if self.size != size {
-            self.size = size;
-            self.images.clear();
+        let format = if back {
+            TextureFormat::Rgba8Unorm
+        } else {
+            gpu.format
+        };
+        if self.mask.is_none()
+            && effects
+                .iter()
+                .any(|(z, p)| p[7][1] > 0. && rows.iter().any(|r| r.0 < *z && r.2))
+        {
+            self.pipelines
+                .entry("halo")
+                .or_insert_with(|| pipeline(d, shader, format, "halo"));
+            self.mask = Some(surface(
+                d,
+                self.size.map(|v| v.div_ceil(4)),
+                TextureFormat::R8Unorm,
+            ));
             self.slots.clear();
-            self.mask = surface(d, size.map(|v| v.div_ceil(4)), TextureFormat::R8Unorm);
         }
-        while self.images.len() < count.min(2) {
-            self.images.push(surface(d, size, format));
+        while self.images.len() < effects.len().min(2) {
+            self.images.push(surface(d, self.size, format));
         }
-        while self.slots.len() < count {
+        for (i, (_, params)) in effects.iter().enumerate() {
+            let entry = fragment(params);
+            if self.slots.get(i).is_some_and(|s| s.entry == entry) {
+                continue;
+            }
+            // Les groupes implicites de wgpu sont propres à chaque pipeline.
+            self.slots.truncate(i);
+            let effect = self
+                .pipelines
+                .entry(entry)
+                .or_insert_with(|| pipeline(d, shader, format, entry));
+            if let Some(load) = self.loading.take() {
+                self.nature = Some(nature_texture(gpu, load.join().expect("nature atlas")));
+            }
             let buffer = Gpu::media_params(d, std::mem::size_of::<Params>() as u64);
-            let plate = gpu.picture.create_view(&Default::default());
+            let source = &self.images[i % 2];
             let entries = [
                 BindGroupEntry {
                     binding: 0,
@@ -178,25 +247,25 @@ impl Stage {
                 },
                 BindGroupEntry {
                     binding: 1,
-                    resource: BindingResource::TextureView(&self.images[self.slots.len() % 2]),
+                    resource: BindingResource::TextureView(source),
                 },
                 BindGroupEntry {
                     binding: 2,
                     resource: BindingResource::Sampler(&gpu.filter),
                 },
                 BindGroupEntry {
-                    binding: 3,
-                    resource: BindingResource::TextureView(&self.mask),
-                },
-                BindGroupEntry {
-                    binding: 4,
-                    resource: BindingResource::TextureView(if back { &self.mask } else { &plate }),
+                    binding: if entry == "fs" { 3 } else { 4 },
+                    resource: BindingResource::TextureView(if entry == "fs" {
+                        self.mask.as_ref().unwrap_or(source)
+                    } else if back {
+                        source
+                    } else {
+                        &gpu.picture
+                    }),
                 },
                 BindGroupEntry {
                     binding: 5,
-                    resource: BindingResource::TextureView(
-                        self.nature.as_ref().unwrap_or(&self.mask),
-                    ),
+                    resource: BindingResource::TextureView(self.nature.as_ref().unwrap_or(source)),
                 },
             ];
             let bind = |pipeline: &RenderPipeline, n| {
@@ -206,16 +275,32 @@ impl Stage {
                     entries: &entries[..n],
                 })
             };
-            let group = bind(&self.pipeline, entries.len());
-            let mask = bind(&self.protect, 1);
-            self.slots.push((buffer, group, mask));
+            let count = match entry {
+                "backdrop" => 3,
+                "plants" | "fields" | "waterScenes" => 5,
+                _ => 4,
+            };
+            let group = bind(effect, count);
+            let mask =
+                (entry == "fs" && self.mask.is_some()).then(|| bind(&self.pipelines["halo"], 1));
+            self.slots.push(Slot {
+                entry,
+                buffer,
+                group,
+                mask,
+            });
         }
     }
 }
 
 /// Ouvre une passe de composition sans relire le contenu précédent de la cible.
-fn pass<'a>(encoder: &'a mut CommandEncoder, target: &TextureView, clear: Color) -> RenderPass<'a> {
-    encoder.begin_render_pass(&RenderPassDescriptor {
+fn pass<'a>(
+    encoder: &'a mut CommandEncoder,
+    target: &TextureView,
+    clear: Color,
+    clip: Option<[u32; 4]>,
+) -> RenderPass<'a> {
+    let mut draw = encoder.begin_render_pass(&RenderPassDescriptor {
         color_attachments: &[Some(RenderPassColorAttachment {
             view: target,
             depth_slice: None,
@@ -226,10 +311,34 @@ fn pass<'a>(encoder: &'a mut CommandEncoder, target: &TextureView, clear: Color)
             },
         })],
         ..Default::default()
-    })
+    });
+    if let Some([x, y, w, h]) = clip {
+        draw.set_scissor_rect(x, y, w, h);
+    }
+    draw
 }
 
 impl Passes {
+    /// Décode l'atlas en parallèle de la préparation du texte et du premier pipeline végétal.
+    pub(super) fn prepare_nature(&mut self, kind: u32) {
+        if matches!(kind, 22..=31 | 54 | 56 | 59)
+            && self.back.nature.is_none()
+            && self.back.loading.is_none()
+        {
+            self.back.slots.clear();
+            self.back.loading = Some(std::thread::spawn(|| {
+                image::load_from_memory(include_bytes!("../../../../resources/render/nature.webp"))
+                    .expect("embedded nature atlas")
+                    .into_rgba8()
+            }));
+        }
+    }
+
+    /// La caméra de premier plan peut lire l'ancienne texture même si la fenêtre n'a pas changé.
+    pub(super) fn invalidate_picture(&mut self) {
+        self.front.slots.clear();
+    }
+
     /// Seule la vignette survolée possède une horloge temporaire hors du montage.
     pub(super) fn prepare(
         &mut self,
@@ -287,12 +396,16 @@ impl Passes {
         rows: &[(i32, u32, bool)],
         range: std::ops::Range<u32>,
         effects: &[(i32, Params)],
+        dust: Option<(usize, Params)>,
         view: &View,
         logical: [f32; 2],
     ) {
         let back = scene.is_none();
         let size = if back {
-            [gpu.picture.width(), gpu.picture.height()]
+            [
+                gpu.picture.texture().width(),
+                gpu.picture.texture().height(),
+            ]
         } else {
             view.size
         };
@@ -302,35 +415,66 @@ impl Passes {
         } else {
             &mut self.front
         };
-        if !effects.is_empty() {
-            let format = if back {
-                TextureFormat::Rgba8Unorm
-            } else {
-                gpu.format
-            };
-            let stage = stage.get_or_insert_with(|| Stage::new(&gpu.device, format, size));
-            if back
-                && stage.nature.is_none()
-                && effects.iter().any(|(_, p)| {
-                    p[11][0] == 1. && matches!(p[3][2], 22.0..=31.0 | 54.0 | 56.0 | 59.0)
-                })
-            {
-                stage.nature = Some(nature_texture(gpu));
-                stage.slots.clear();
+        stage.resize(size);
+        if !effects.is_empty() || dust.is_some() {
+            let d = &gpu.device;
+            let shader = self.shader.get_or_insert_with(|| {
+                d.create_shader_module(include_wgsl!("../shaders/screen.wgsl"))
+            });
+            if !effects.is_empty() {
+                stage.reserve(gpu, shader, effects, rows, back);
             }
-            stage.reserve(gpu, size, format, effects.len(), back);
+            if dust.is_some() && self.dust.is_none() {
+                let pipeline = pipeline(d, shader, gpu.format, "frontDust");
+                let buffer = Gpu::media_params(d, std::mem::size_of::<Params>() as u64);
+                let group = d.create_bind_group(&BindGroupDescriptor {
+                    label: None,
+                    layout: &pipeline.get_bind_group_layout(0),
+                    entries: &[BindGroupEntry {
+                        binding: 0,
+                        resource: buffer.as_entire_binding(),
+                    }],
+                });
+                self.dust = Some((pipeline, buffer, group));
+            }
         }
+        // Le fond du lecteur correspond à scene.wgsl. Laisser au shader la conversion sRGB.
+        let mut clear = clear;
+        let clip = (!back && gpu.preview && !gpu.alpha && !gpu.srgb).then(|| {
+            clear = Color {
+                r: 0.07,
+                g: 0.09,
+                b: 0.12,
+                a: 1.,
+            };
+            let [x, y, width, height] = view.rect;
+            let [left, top, right, bottom] = view.clip;
+            let x0 = left.max(x).clamp(0., w) as u32;
+            let y0 = top.max(y).clamp(0., h) as u32;
+            let x1 = right.min(x + width).ceil().clamp(x0 as f32, w) as u32;
+            let y1 = bottom.min(y + height).ceil().clamp(y0 as f32, h) as u32;
+            [x0, y0, x1 - x0, y1 - y0]
+        });
         let mut first = 0;
         let mut from = range.start;
         let mut last_mask = None;
         for i in 0..=effects.len() {
+            // En mode remplacement, le décor recouvre le fond sans lire son contenu.
+            if i == 0
+                && back
+                && effects
+                    .first()
+                    .is_some_and(|(_, p)| p[11][0] == 1. && p[3][0] == 0.)
+            {
+                continue;
+            }
             let target = if i == effects.len() {
                 out
             } else {
-                &stage.as_ref().unwrap().images[i % 2]
+                &stage.images[i % 2]
             };
             let mut draw = if i == 0 {
-                let mut draw = pass(encoder, target, clear);
+                let mut draw = pass(encoder, target, clear, clip);
                 if let Some((pipeline, group)) = scene {
                     draw.set_pipeline(pipeline);
                     draw.set_bind_group(0, group, &[]);
@@ -338,26 +482,34 @@ impl Passes {
                 }
                 draw
             } else {
-                let stage = stage.as_ref().unwrap();
-                let (buffer, group, protect) = &stage.slots[i - 1];
+                let slot = &stage.slots[i - 1];
                 let (z, mut u) = effects[i - 1];
                 u[0] = if back { [0., 0., w, h] } else { view.rect };
                 u[1] = if back { [0., 0., w, h] } else { view.clip };
                 u[2] = [logical[0], logical[1], w, h];
                 u[7][3] = (!back && gpu.srgb) as u8 as f32;
                 // Deux effets consécutifs de même marge peuvent partager le masque de cette image.
-                let lower = rows.partition_point(|r| r.0 < z);
-                let subtitle = rows[..lower].iter().rposition(|r| r.2);
+                let subtitle = if u[7][1] > 0. {
+                    rows.iter().rposition(|r| r.0 < z && r.2)
+                } else {
+                    None
+                };
                 if subtitle.is_none() {
                     u[7][1] = 0.;
                 }
-                gpu.queue.write_buffer(buffer, 0, bytemuck::cast_slice(&u));
+                gpu.queue
+                    .write_buffer(&slot.buffer, 0, bytemuck::cast_slice(&u));
                 let mask_key = (subtitle, u[7][2]);
                 if u[7][1] > 0. && last_mask != Some(mask_key) {
                     last_mask = Some(mask_key);
-                    let mut mask = pass(encoder, &stage.mask, Color::TRANSPARENT);
-                    mask.set_pipeline(&stage.protect);
-                    mask.set_bind_group(0, protect, &[]);
+                    let mut mask = pass(
+                        encoder,
+                        stage.mask.as_ref().unwrap(),
+                        Color::TRANSPARENT,
+                        None,
+                    );
+                    mask.set_pipeline(&stage.pipelines["halo"]);
+                    mask.set_bind_group(0, slot.mask.as_ref().unwrap(), &[]);
                     mask.set_vertex_buffer(0, gpu.text.vertices.slice(..));
                     for (n, &(depth, start, subtitle)) in rows.iter().enumerate() {
                         if depth >= z {
@@ -371,9 +523,9 @@ impl Passes {
                         }
                     }
                 }
-                let mut draw = pass(encoder, target, clear);
-                draw.set_pipeline(&stage.pipeline);
-                draw.set_bind_group(0, group, &[]);
+                let mut draw = pass(encoder, target, clear, clip);
+                draw.set_pipeline(&stage.pipelines[slot.entry]);
+                draw.set_bind_group(0, &slot.group, &[]);
                 draw.draw(0..4, 0..1);
                 draw
             };
@@ -395,10 +547,79 @@ impl Passes {
                 (media.len(), range.end)
             };
             gpu.paint_layers(&mut draw, &media[first..last], rows, from..to, back);
+            if let Some((_, mut u)) = dust.filter(|(index, _)| *index == i) {
+                let (pipeline, buffer, group) = self.dust.as_ref().unwrap();
+                u[0] = view.rect;
+                u[1] = view.clip;
+                gpu.queue.write_buffer(buffer, 0, bytemuck::cast_slice(&u));
+                draw.set_pipeline(pipeline);
+                draw.set_bind_group(0, group, &[]);
+                draw.draw(0..4, 0..1);
+            }
             first = last;
             from = to;
         }
     }
+}
+
+/// Exerce les liaisons de chaque famille, puis change uniquement la définition du fond.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un adaptateur wgpu"]
+fn screen_environment_resizes() {
+    use serde_json::json;
+    let view = View {
+        size: [96, 54],
+        rect: [0., 0., 96., 54.],
+        clip: [0., 0., 96., 54.],
+    };
+    let mut gpu = Gpu::new(None, &view).unwrap();
+    let target = Gpu::render_texture(&gpu.device, view.size);
+    let mut layers = media::Layers::default();
+    gpu.preview = true;
+    let draw = |gpu: &mut Gpu, layers: &media::Layers| {
+        let encoder = gpu.draw(&target, &view, layers, 100., 0.).unwrap();
+        gpu.queue.submit([encoder.finish()]);
+    };
+    for kind in [0, 62, 2, 6, 3, 5, 32, 34, 41, 53, 56, 25, 22] {
+        let start = std::time::Instant::now();
+        let captions = serde_json::from_value(json!([{
+            "start":0,"end":1000,"size":[960,540],"output":[96,54],"rows":[{"id":"global"}],
+            "environment":{
+                "kind":kind,"pilot":"arabic","mode":2,"blend":0,"opacity":1,"parallax":0.6,
+                "pan_x":0,"pan_y":0,"zoom":1,"edge":0,"edge_blur":0,"blur":0,"brightness":1,
+                "tint":[1,0.6,0.2],"follow":1,"depth":1,"light":1,"floor":0,"fog":0.4,
+                "dust":0.1,"reflection":0.5,"seed":123,"start":0,"end":1000
+            }
+        }]))
+        .unwrap();
+        gpu.captions(Arc::new(gpu.atlas.prepare(captions).unwrap()));
+        draw(&mut gpu, &layers);
+        if kind == 0 {
+            assert!(gpu.effects.shader.is_none());
+            layers.has_background = true;
+            draw(&mut gpu, &layers);
+        }
+        gpu.device.poll(PollType::Wait).unwrap();
+        eprintln!("environment={kind} first frame={:?}", start.elapsed());
+    }
+    assert!(gpu.effects.front.images.is_empty());
+    assert!(gpu.effects.back.mask.is_none());
+    assert!(gpu.media_pipeline.is_none() && gpu.overlay_pipeline.is_none());
+    let pipeline = gpu.effects.back.pipelines["plants"].clone();
+    let nature = gpu.effects.back.nature.clone().unwrap();
+    gpu.backdrop = 4.;
+    gpu.preview_scale = 0.5;
+    draw(&mut gpu, &layers);
+    assert_eq!(gpu.picture.texture().width(), 48);
+    let group = gpu.effects.front.slots[0].group.clone();
+    gpu.preview_scale = 1.;
+    draw(&mut gpu, &layers);
+    assert_ne!(gpu.effects.front.slots[0].group, group);
+    assert_eq!(gpu.picture.texture().width(), 96);
+    assert_eq!(gpu.effects.back.pipelines["plants"], pipeline);
+    assert_eq!(gpu.effects.back.nature.as_ref(), Some(&nature));
+    gpu.device.poll(PollType::Wait).unwrap();
 }
 
 /// À 00:00 en pause, seul le calque survolé avance avec ses fondus et ses clés.

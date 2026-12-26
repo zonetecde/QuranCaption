@@ -57,6 +57,7 @@ import {
 } from './nativeDecorations';
 
 type CaptionSource = SceneSource & {
+	pilotCategories?: { id: string; styles: Style[] }[];
 	merges: Map<string, { group: VisualMergeGroup<TimedSubtitle>; row: Layer }>;
 	animated: Set<string>;
 	localTranslations: Set<string>;
@@ -433,6 +434,27 @@ function content(
 	if (times.length) row.times = times;
 }
 
+const runStyles = [
+	'font-family',
+	'mushaf-style',
+	'riwayah',
+	'verse-number-new-line',
+	'show-decorative-brackets',
+	'decorative-brackets-font-family',
+	'salawat-as-symbol',
+	'basmala-style',
+	'istiadha-style'
+] as const;
+const pilotStyles = new Set<string>([
+	...runStyles,
+	'animation-13',
+	'show-subtitles',
+	'text-direction',
+	'text-orientation',
+	'word-phonetics',
+	'word-translation'
+]);
+
 /**
  * @param {Project} project Projet ouvert. @param {Subtitle | SpeechClip} clip Occurrence listée.
  * @param {string} id Calque. @param {ReturnType<typeof speechReferences>} [references] Citations de la piste.
@@ -458,18 +480,7 @@ export function listCaptionRuns(
 	const target = videoStyle.getStylesOfTarget(id);
 	const time = clip.startTime;
 	const row: Layer = { id, styles: {}, z: 0, runs: [] };
-	for (const key of [
-		'font-family',
-		'mushaf-style',
-		'riwayah',
-		'verse-number-new-line',
-		'show-decorative-brackets',
-		'decorative-brackets-font-family',
-		'salawat-as-symbol',
-		'basmala-style',
-		'istiadha-style'
-	] as const)
-		row.styles[key] = target.getEffectiveValue(key, clip.id, time);
+	for (const key of runStyles) row.styles[key] = target.getEffectiveValue(key, clip.id, time);
 	const source = { project, subtitles: timeline.getSubtitleTrack(), editWords: true };
 	if (clip instanceof SpeechClip)
 		speechContent(source, row, [clip], references ?? speechReferences([clip]), time);
@@ -478,15 +489,15 @@ export function listCaptionRuns(
 }
 
 /** Lit les déclarations simples avec le même service que les contrôles V3.
- * @param {SceneSource} source Révision de la scène.
+ * @param {CaptionSource} source Révision de la scène.
  * @param {Layer} row Calque cible. @param {number|undefined} clip Référence. @param {number} time Temps absolu.
  * @returns {Values} Déclarations résolues, sans données de l'éditeur.
  */
-function values(source: SceneSource, row: Layer, clip: number | undefined, time: number): Values {
+function values(source: CaptionSource, row: Layer, clip: number | undefined, time: number): Values {
 	const target = row.id;
 	const styles = source.project.content.videoStyle.getStylesOfTarget(target);
 	const result = row.styles;
-	for (const category of styles.categories)
+	for (const category of source.pilotCategories ?? styles.categories)
 		for (const item of category.styles) {
 			const k = item.id as StyleName;
 			if (item.valueType === 'composite') continue;
@@ -741,7 +752,29 @@ export function nativePilot(
 	preview?: SceneSource['preview']
 ): Layer[] | undefined {
 	const env = preview?.camera?.environment ?? project.content.environment;
-	if ((env.kind === 'staticScene' && env.mode !== 2) || (env.mode === 1 && env.opacity === 0))
+	const { videoStyle, layerFlags, timeline } = project.content;
+	if (
+		(env.kind === 'staticScene' && (env.mode !== 2 || !env.parallax)) ||
+		(env.mode === 1 && !env.opacity) ||
+		!env.follow ||
+		layerFlags[env.pilot]?.hidden ||
+		(env.pilot === 'arabic'
+			? timeline.getSubtitleTrack().hidden
+			: timeline.translations[env.pilot]?.hidden)
+	)
+		return;
+	const styles = videoStyle.getStylesOfTarget(env.pilot);
+	const camera = styles.findStyle('animation-13');
+	const animation = parseAnimation(camera?.value);
+	// Une carte survolée ou une surcharge locale peut activer une caméra absente du style commun.
+	if (
+		!camera ||
+		((!animation || animation.enabled === false || animation.camera?.transition === 1) &&
+			!camera.keyframes.length &&
+			!Object.values(styles.overrides).some((local) => local['animation-13']) &&
+			!Object.values(styles.overrideKeyframes).some((local) => local['animation-13']?.length) &&
+			(!preview || !timeline.getSubtitleTrack().clips.some((clip) => preview(camera, clip.id))))
+	)
 		return;
 	const path: Layer[] = [];
 	for (const { rows } of nativeCaptions(
@@ -784,7 +817,7 @@ export function nativePilot(
  * @param {SceneSource['preview']} [preview] Temporary values supplied only by the viewer.
  * @param {boolean} [editWords] Inclure les cibles de l’outil de mise en forme.
  * @param {Interval} [bounds] Plage du montage utilisée pour les références affichées.
- * @param {Layer[] | 'pilot'} [pilot] Cache de lecture ou préparation du cache seul.
+ * @param {Layer[] | number | 'pilot'} [pilot] Trajectoire autonome, révision du lecteur ou préparation du pilote seul.
  * @returns {object[]} Intervalles et images clés en temps absolu.
  */
 export function nativeCaptions(
@@ -794,13 +827,13 @@ export function nativeCaptions(
 	bounds?: Interval,
 	preview?: SceneSource['preview'],
 	editWords = false,
-	pilot?: Layer[] | 'pilot'
+	pilot?: Layer[] | number | 'pilot'
 ) {
 	const pilotOnly = pilot === 'pilot';
 	const env = preview?.camera?.environment ?? project.content.environment;
 	const rate = frameRate(fps);
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
-	const schedule = videoSchedule(project);
+	const schedule = pilotOnly ? [] : videoSchedule(project);
 	const subtitles = timeline.getSubtitleTrack();
 	const global = video.getStylesOfTarget('global');
 	const dim = global.findStyle('video-dimension')!.value as { width: number; height: number };
@@ -818,15 +851,24 @@ export function nativeCaptions(
 				c instanceof SpeechClip || c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
 		)
 		.sort((a, b) => a.startTime - b.startTime);
-	const custom = timeline.tracks
-		.filter((t) => t.type === TrackType.CustomClip && !t.hidden)
-		.flatMap((t) => t.clips.filter((c): c is CustomClip => c instanceof CustomClip));
+	const custom = pilotOnly
+		? []
+		: timeline.tracks
+				.filter((t) => t.type === TrackType.CustomClip && !t.hidden)
+				.flatMap((t) => t.clips.filter((c): c is CustomClip => c instanceof CustomClip));
 	const order = getOverlayLayerOrder(project.content);
 	const filter = order.indexOf('overlay');
 	const depth = new Map(order.map((id, i) => [id, i - filter]));
 	let startTime = 0,
 		endTime = 0;
 	const source: CaptionSource = {
+		// Sélectionner une seule fois les styles qui déterminent le texte et les groupes du pilote.
+		pilotCategories: pilotOnly
+			? video.getStylesOfTarget(env.pilot).categories.map(({ id, styles }) => ({
+					id,
+					styles: styles.filter((style) => pilotStyles.has(style.id))
+				}))
+			: undefined,
 		ayahs: ayahRanges(subs),
 		merges: new Map(),
 		animated: new Set(),
@@ -887,7 +929,7 @@ export function nativeCaptions(
 		project.kind === 'speech'
 			? targets.flatMap((id) => [id, id + '-quran', id + '-citation'])
 			: targets;
-	const steps = [...ids, 'global'].flatMap((id) => {
+	const steps = (pilotOnly ? ids : [...ids, 'global']).flatMap((id) => {
 		const styles = video.getStylesOfTarget(id);
 		if (
 			Object.keys(styles.overrideKeyframes).length ||
@@ -911,7 +953,9 @@ export function nativeCaptions(
 	const cuts = [
 		...new Set([
 			0,
-			...timeline.tracks.flatMap((t) => t.clips.flatMap((c) => [c.startTime, c.endTime])),
+			...(pilotOnly
+				? subs.map((c) => c.startTime)
+				: timeline.tracks.flatMap((t) => t.clips.flatMap((c) => [c.startTime, c.endTime]))),
 			...schedule.flatMap(({ start, end }) => [start, end]),
 			...steps,
 			...custom.flatMap((c) => c.category?.styles.flatMap((style) => discreteTimes(style)) ?? [])
@@ -994,6 +1038,7 @@ export function nativeCaptions(
 		}
 		return {
 			...(i === 0 && environment ? { environment } : {}),
+			...(i === 0 && typeof path === 'number' ? { camera_path_id: path } : {}),
 			...(i === 0 && Array.isArray(path) ? { camera_path: path } : {}),
 			...(i === 0 && camera.length ? { camera_motion: camera } : {}),
 			start,

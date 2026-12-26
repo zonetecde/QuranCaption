@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
-	import { workspaceMedia } from '$lib/i18n/touchTimeline';
+	import { previewLabels, workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { applyStyleMutation, asDimensionValue } from '$lib/services/styles/StyleMutationService';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
@@ -11,10 +11,10 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { movePlayhead } from '../timeline/timelineActions';
 	import { invoke } from '@tauri-apps/api/core';
-	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid, isIOS } from '$lib/platform/capabilities';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { onDestroy, onMount, setContext, untrack } from 'svelte';
+	import { onDestroy, onMount, setContext } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -27,6 +27,7 @@
 	import { previewSize } from '$lib/render/previewSize';
 
 	let muted = $state(false);
+	let quality = $state(0);
 	let formats: ReturnType<typeof ContextMenu>;
 	const editingVideo = $derived(
 		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor
@@ -339,10 +340,6 @@
 				previewContainer.style.transform = 'translate(-50%, -50%)';
 			}
 		}
-
-		untrack(() => {
-			globalState.updateVideoPreviewUI();
-		});
 	}
 	/**
 	 * Affiche les contrôles plein écran puis les masque après deux secondes d'inactivité.
@@ -452,6 +449,19 @@
 			{#if display.compact && ratio === w + ':' + h}<Icon name="Check" size={16} />{/if}
 		</Item>
 	{/each}
+	{#if !isIOS}
+		<Item submenuLabel={$previewLabels.playbackQuality()}>
+			{$previewLabels.playbackQuality()}
+			{#snippet submenu()}
+				{#each [0, 100, 75, 50, 33] as value (value)}
+					<Item onclick={() => (quality = value)}>
+						{value ? value + '%' : $previewLabels.automatic()}
+						{#if quality === value}<Icon name="Check" size={16} />{/if}
+					</Item>
+				{/each}
+			{/snippet}
+		</Item>
+	{/if}
 </ContextMenu>
 <section
 	dir="ltr"
@@ -526,7 +536,12 @@
 			{/if}
 		</div>
 		{#key globalState.currentProject}
-			<NativePreview {muted} bind:this={nativePlayer} speed={speedOverride ?? getSpeed()} />
+			<NativePreview
+				{muted}
+				{quality}
+				bind:this={nativePlayer}
+				speed={speedOverride ?? getSpeed()}
+			/>
 		{/key}
 	</div>
 </section>

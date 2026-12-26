@@ -15,8 +15,8 @@
 	import { IOSPlayer } from '$lib/platform/ios/player';
 	import { invoke } from '@tauri-apps/api/core';
 	import { fade } from 'svelte/transition';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
+	import { loadingPreviews } from '$lib/services/project/projectThumbnail';
+	import { formatTimelineError, previewLabels, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 	import { screenPreview } from '../tabs/animations/animationUi.svelte';
 	import { effectPreview } from '../tabs/styleEditor/effectPreview.svelte';
@@ -32,9 +32,19 @@
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	let { speed, muted = false }: { speed: number; muted?: boolean } = $props();
+	let {
+		speed,
+		muted = false,
+		quality = 0
+	}: { speed: number; muted?: boolean; quality?: number } = $props();
+	const stages = ['renderer', 'guides', 'captions', 'media', 'frame'] as const;
+	let phase = $state<(typeof stages)[number]>('renderer');
+	let generation = 0;
+	let sentPilot: number | undefined;
+	let retry = $state<() => void>();
 	type PreviewStatus = {
 		error: string;
+		preparing?: [number, 'captions' | 'media' | 'frame'];
 		time: number;
 		duration: number;
 		playing: boolean;
@@ -116,6 +126,13 @@
 	let ready = $state(false);
 	let loading = $state(false);
 	let starting = $state(false);
+	$effect(() => {
+		if (error || (!loading && !starting)) return;
+		loadingPreviews.add(marker);
+		return () => {
+			loadingPreviews.delete(marker);
+		};
+	});
 	let revision = 0;
 	let page = $state<number>();
 	let editingAt = $state<number>();
@@ -158,7 +175,10 @@
 	let fps = $derived(playbackFps(globalState.getExportState.fps));
 	const pilot = $derived.by(() => {
 		const project = globalState.presetLibrary.preview ?? globalState.currentProject;
-		return project && nativePilot(project, effectPreview.value);
+		const env = effectPreview.value?.camera?.environment ?? project?.content.environment;
+		if (env?.kind === 'staticScene' && !sceneMedia.media.videos.length) return;
+		const rows = project && nativePilot(project, effectPreview.value);
+		return rows ? { rows, id: ++nextRevision } : undefined;
 	});
 	let captionData = $derived.by(() => {
 		if (page === undefined) return '';
@@ -175,7 +195,7 @@
 			},
 			effectPreview.value,
 			wordEditor(globalState.currentProject!).active,
-			pilot ?? undefined
+			(ios ? pilot?.rows : pilot?.id) ?? []
 		);
 		if (presetMode === 'hover') {
 			const time = hover?.time ?? globalState.getTimelineState.cursorPosition;
@@ -306,7 +326,11 @@
 		}
 		if (playAt !== undefined) {
 			playAfterHover = undefined;
-			update = update.then(() => send('play', { time: timelineMsToSeconds(playAt) }));
+			const session = generation;
+			update = update.then(() => {
+				if (mounted && session === generation && !error)
+					return send('play', { time: timelineMsToSeconds(playAt) });
+			});
 		}
 		sceneBusy = true;
 		void update.finally(() => {
@@ -320,13 +344,13 @@
 	});
 	/**
 	 * Envoie dans la même commande le saut et les sous-titres du nouveau passage.
-	 * @param {'load' | 'seek' | 'pause-at'} action Commande du lecteur.
+	 * @param {'load' | 'seek' | 'pause-at' | 'play'} action Commande du lecteur.
 	 * @param {number} time Position en secondes.
 	 * @param {object} extra Paramètres du chargement.
 	 * @returns {Promise<void>} Transmission de la commande.
 	 */
 	function positionPlayer(
-		action: 'load' | 'seek' | 'pause-at',
+		action: 'load' | 'seek' | 'pause-at' | 'play',
 		time: number,
 		extra: object = {}
 	): Promise<void> {
@@ -404,22 +428,36 @@
 	function send(action: string, extra: object = {}): Promise<void> {
 		// La commande peut rester en file avant que le lecteur ne présente la première image.
 		if (action === 'load') loading = true;
+		const session = generation;
+		// Les guides du texte et la création du périphérique graphique peuvent avancer ensemble.
+		const captions =
+			'captions' in extra && Array.isArray(extra.captions) ? extra.captions : undefined;
+		const path = captions?.[0]?.camera_path_id === undefined ? undefined : pilot;
+		const guides = captions && resolveWordGuides(captions).catch((cause: unknown) => ({ cause }));
 		if (action === 'toggle') starting = !starting && !status?.playing;
 		if (action === 'play') starting = true;
 		if (action === 'pause-at' || action === 'stop') starting = false;
 		if (action === 'stop') loading = false;
 		pending = pending.then(async () => {
 			try {
-				if ('captions' in extra && Array.isArray(extra.captions))
-					await resolveWordGuides(extra.captions);
-				const response = ios
+				if (action !== 'stop' && (!mounted || session !== generation)) return;
+				if (action === 'load' && !ready) phase = 'guides';
+				const failed = await guides;
+				if (action !== 'stop' && (!mounted || session !== generation)) return;
+				if (failed) throw failed.cause;
+				if (captions && path && path.id !== sentPilot) captions[0].camera_path = path.rows;
+				if (action === 'load' && !ready) phase = 'captions';
+				const response: PreviewStatus = ios
 					? await ios.send(action, extra)
 					: await invoke<PreviewStatus>('native_preview', {
 							request: action === 'status' ? { action, knownGeometry } : { action, ...extra }
 						});
-				if (!mounted) return;
-				error = response.error;
-				if (error) {
+				if (!mounted || session !== generation || action === 'stop') return;
+				if (captions && !response.error) sentPilot = path?.id;
+				if (!ready && response.preparing?.[0] === revision) phase = response.preparing[1];
+				if (response.error) {
+					error = response.error;
+					sentPilot = undefined;
 					loading = starting = false;
 					invalidateGeometry();
 					if (action === 'status' && globalState.currentProject && !hover)
@@ -427,9 +465,15 @@
 				}
 				if (globalState.currentProject && action === 'status') {
 					// Le lecteur traite les commandes en différé. Ne jamais réutiliser son ancien curseur.
-					if (error || !revision || !viewRevision || response.viewRevision !== viewRevision) return;
+					if (
+						response.error ||
+						!revision ||
+						!viewRevision ||
+						response.viewRevision !== viewRevision
+					)
+						return;
 					if (canvas && response.presentation !== lastPresentation) await paintFrame();
-					if (!mounted) return;
+					if (!mounted || session !== generation || response.viewRevision !== viewRevision) return;
 					if (response.presented !== revision) {
 						// Pendant le glisser, le cadre suit aussi les positions intermédiaires déjà visibles.
 						const gestureTime = previewDrag?.timeMs ?? editingAt;
@@ -443,6 +487,7 @@
 						return;
 					}
 					restoreViewportAt = undefined;
+					error = '';
 					status = response;
 					acceptFrame(response);
 					ready = true;
@@ -457,6 +502,8 @@
 						globalState.getVideoPreviewState.isPlaying = status.playing;
 				}
 			} catch (e) {
+				if (!mounted || session !== generation) return;
+				sentPilot = undefined;
 				// Un démontage tardif peut arrêter le lecteur après le montage du nouvel aperçu.
 				if (mounted && String(e) === 'viewport' && restoreViewportAt !== Infinity) {
 					// Attendre la libération de la surface Android avant de recréer le lecteur.
@@ -500,8 +547,7 @@
 		if (!mounted || restoreBeforePlaying(positionMs)) return;
 		queuedSeek = undefined;
 		seeking = false;
-		void positionPlayer('seek', timelineMsToSeconds(positionMs));
-		if (!globalState.getVideoPreviewState.isPlaying) void send('toggle');
+		void positionPlayer('play', timelineMsToSeconds(positionMs));
 	}
 
 	/**
@@ -561,6 +607,8 @@
 		}
 		const dialogs = document.getElementsByClassName('modal-wrapper');
 		let emptySince: number | undefined;
+		let lastMeasure = -Infinity;
+		let lastQuality = quality;
 		let lastBackdrop = 0,
 			raf = 0,
 			lastPoll = -Infinity,
@@ -568,6 +616,7 @@
 			viewBusy = false;
 		/** Suit aussi les transformations CSS sans reboucler sur les notifications du ResizeObserver. @returns {void} */
 		function update(): void {
+			lastMeasure = performance.now();
 			const d = window.devicePixelRatio;
 			const r = preview.getBoundingClientRect();
 			const c = preview.parentElement!.getBoundingClientRect();
@@ -584,8 +633,16 @@
 				// Le changement de disposition peut annuler la largeur avant le prochain ResizeObserver.
 				invalidateGeometry();
 				emptySince ??= performance.now();
-				if (!document.hidden && mounted && performance.now() - emptySince < MEDIA_SETTLE_MS) return;
+				// Une bascule de panneau peut masquer le lecteur pendant plusieurs trames.
+				if (
+					!document.hidden &&
+					mounted &&
+					lastMeasure - emptySince < (status?.playing ? MEDIA_SETTLE_MS : 600)
+				)
+					return;
 				if (mounted) {
+					generation++;
+					sentPilot = undefined;
 					queuedSeek = undefined;
 					seeking = false;
 					page = undefined;
@@ -637,9 +694,15 @@
 			pixelRatio = d;
 			viewRevision = ++nextRevision;
 			lastBackdrop = backdrop;
+			if (!mounted) {
+				phase = 'renderer';
+				loading = true;
+				error = '';
+			}
 			mounted = true;
 			viewBusy = true;
-			void send('view', { view: viewport, viewRevision, backdrop }).finally(() => {
+			lastQuality = quality;
+			void send('view', { view: viewport, viewRevision, backdrop, quality }).finally(() => {
 				viewBusy = false;
 			});
 		}
@@ -648,11 +711,29 @@
 			if (restoreViewportAt !== undefined && now >= restoreViewportAt) {
 				restoreViewportAt = Infinity;
 				surfaceChanged();
-			} else update();
+			} else if (
+				!viewRevision ||
+				dialogs.length ||
+				lastBackdrop ||
+				previewDrag ||
+				now - lastMeasure >= 100
+			)
+				update();
+			if (mounted && quality !== lastQuality) {
+				lastQuality = quality;
+				void send('quality', { quality });
+			}
 			syncScene(now);
 			flushSeek();
+			const drawingHover =
+				canvas &&
+				(hover ||
+					effectPreview.value ||
+					screenPreview.held ||
+					screenPreview.preset ||
+					screenPreview.effect);
 			const interval =
-				!ready || status?.playing || (canvas && hover) || (!current && !error) ? 28 : 120;
+				starting || status?.playing || drawingHover || (!current && !error) ? 28 : 500;
 			const dragging = (previewDrag || editingAt !== undefined) && status?.presented !== revision;
 			if (mounted && viewRevision && !busy && (dragging || now - lastPoll >= interval)) {
 				busy = true;
@@ -665,6 +746,8 @@
 		}
 		/** Recharge l'aperçu après recréation de la surface ou installation des outils. @returns {void} */
 		function surfaceChanged(): void {
+			generation++;
+			sentPilot = undefined;
 			queuedSeek = undefined;
 			seeking = false;
 			mounted = false;
@@ -676,12 +759,19 @@
 			viewRevision = 0;
 			update();
 		}
+		retry = () => {
+			void send('stop');
+			restoreViewportAt = undefined;
+			surfaceChanged();
+		};
 		window.addEventListener('qc-surface', surfaceChanged);
 		window.addEventListener('qc-media-tools', surfaceChanged);
 		window.addEventListener('scroll', update, true);
 		window.addEventListener('resize', update);
 		const observer = new ResizeObserver(update);
 		observer.observe(preview);
+		observer.observe(preview.parentElement!);
+		observer.observe(preview.parentElement!.parentElement!);
 		document.addEventListener('visibilitychange', update);
 		raf = requestAnimationFrame(tick);
 		return () => {
@@ -689,6 +779,7 @@
 			canvas = undefined;
 			ios?.canvas.remove();
 			cancelAnimationFrame(raf);
+			generation++;
 			queuedSeek = undefined;
 			observer.disconnect();
 			window.removeEventListener('qc-surface', surfaceChanged);
@@ -712,18 +803,29 @@
 	hidden
 ></span>
 {#if error}
-	<output>{formatTimelineError(error, $touchTimeline)}</output>
+	<output>
+		{formatTimelineError(error, $touchTimeline)}
+		<button class="pointer-events-auto ms-2 underline" onclick={retry}
+			>{$previewLabels.retry()}</button
+		>
+	</output>
 {:else if loading || starting}
+	{@const label = ready ? $previewLabels.updating() : $previewLabels[phase]()}
 	<div
 		class="pointer-events-none absolute inset-0 z-50 grid place-items-center"
 		role="status"
-		aria-label={$LL.common.loading()}
+		dir="auto"
 		in:fade={{ delay: 200, duration: 100 }}
 	>
-		<div class="rounded-full bg-black/55 p-3">
-			<div
-				class="size-7 animate-spin rounded-full border-[3px] border-white/35 border-t-white"
-			></div>
+		<div
+			class="flex w-60 max-w-[85%] flex-col gap-2 rounded-lg bg-black/70 px-4 py-3 text-xs text-white"
+		>
+			<span>{label}</span>
+			<progress
+				aria-label={label}
+				max={stages.length}
+				value={ready ? undefined : stages.indexOf(phase)}
+			></progress>
 		</div>
 	</div>
 {/if}
@@ -742,6 +844,37 @@
 	:global(#preview-container:has(.native.ready) #preview),
 	:global(body:has(.native.ready) #fullscreen-background) {
 		background: transparent !important;
+	}
+	progress {
+		width: 100%;
+		height: 5px;
+		border: none;
+		border-radius: 4px;
+		overflow: hidden;
+		background: #ffffff36;
+		accent-color: #64b5ff;
+	}
+	progress::-webkit-progress-bar {
+		background: transparent;
+	}
+	progress::-webkit-progress-value {
+		background: #64b5ff;
+		transition: width 150ms;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		progress {
+			background: linear-gradient(90deg, transparent, #9bd5ff80, transparent) 100% 0 / 45% 100%
+				no-repeat #ffffff36;
+			animation: preparing 1.5s linear infinite;
+		}
+	}
+	@keyframes preparing {
+		from {
+			background-position: -85% 0;
+		}
+		to {
+			background-position: 185% 0;
+		}
 	}
 	output {
 		position: absolute;

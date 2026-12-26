@@ -352,7 +352,6 @@ fn render(uv:vec2f,base:vec3f,k:i32,t:f32,aspect:vec2f)->vec3f {
     }
 }
 
-/// Modes normal, écran, addition et produit. Les distorsions lisent toujours le résultat inférieur.
 /// Éclats de poussière sur des plans fixes dans la salle.
 fn motes(eye:vec3f,ray:vec3f)->f32 {
     var light=0.;
@@ -1106,11 +1105,8 @@ fn valley(eye:vec3f,ray:vec3f,falls:bool,bg:vec4f)->vec4f {
 }
 
 /// Projection du paysage avant la végétation de premier plan.
-fn natureScene(eye:vec3f,ray:vec3f,k:i32)->vec4f {
-    let bg=landscape(ray.xy/ray.z+.012*eye.xy,k);
-    if k==26 || k==31 {return meadow(eye,ray,k==31,bg);}
-    if k==25 || k==30 {return valley(eye,ray,k==30,bg);}
-    return grove(eye,ray,k,bg);
+fn plantBackground(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+    return landscape(ray.xy/ray.z+.012*eye.xy,k);
 }
 
 
@@ -1346,23 +1342,30 @@ fn meteors(p:vec2f,eye:vec3f)->vec3f {
     return c+tint*(.27+.29*mist)*exp(-14.*abs(belt))+.13*vec3f(.92,.33,.31)*exp(-21.*abs(belt));
 }
 
-/// Ciel lointain, étoiles et voiles proches sous la même caméra de lecture.
-fn cosmos(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+/// Déplacement des objets célestes avec la caméra de lecture.
+fn skyPoint(eye:vec3f,ray:vec3f)->vec2f {
+    return ray.xy/ray.z*(1.-.033*sin(.23*eye.z))+.012*eye.xy;
+}
+
+/// Ciel lointain et étoiles communs aux nébuleuses et aux orbites.
+fn starField(eye:vec3f,ray:vec3f,p:vec2f,k:i32)->vec3f {
     let tint=u.tint.rgb;
     let q=ray.xy/ray.z;
-    if k==5||k==38||k==39 {return cloudscape(eye,q,k);}
-    if k==32||k==40 {return polarSky(eye,ray,k==40);}
-    let p=q*(1.-.033*sin(.23*eye.z))+.012*eye.xy;
     let veil=cloud(q*4.5+.09*eye.xz);
     if k==3 {
         let halo=exp(-4.6*length(p-vec2f(.09,.26)));
         let dust=tint*halo*(.02+.26*veil*veil)*(.75+u.b.y);
-        return distant(vec3f(.003,.005,.014)+dust+.32*starlight(p,44.,.042),.88);
+        return vec3f(.003,.005,.014)+dust+.32*starlight(p,44.,.042);
     }
     let stars=starlight(p,109.,.092)+starlight(q+.036*eye.xy,34.,.058);
-    var c=vec3f(.007,.012,.042)+stars+tint*u.b.y*veil*.094;
+    return vec3f(.007,.012,.042)+stars+tint*u.b.y*veil*.094;
+}
+
+/// Passage des astres devant les étoiles du fond.
+fn cosmos(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+    let p=skyPoint(eye,ray);
+    var c=starField(eye,ray,p,k);
     switch k {
-        case 4,33,35: {c+=starCloud(p,eye,k);}
         case 34: {return eclipse(p,c);}
         case 36: {
             c+=meteors(p,eye);
@@ -1816,41 +1819,24 @@ fn paper(eye:vec3f,ray:vec3f,k:i32)->vec4f {
     return room;
 }
 
-/// Vue unique de l'environnement avant les effets d'écran et les glyphes.
-fn world(uv:vec2f)->vec4f {
-    if u.fx.z==0. {return vec4f(0.,0.,0.,1.);}
+struct Projection { uv:vec2f, q:vec2f, eye:vec3f, ray:vec3f }
+
+/// Inverse la pose de la caméra dans le repère logique du projet.
+fn cameraPoint(uv:vec2f)->vec2f {
+    let a=u.camera.x;
+    let b=u.camera.y;
+    return mat2x2f(a,-b,b,a)*(uv*u.size.xy-u.camera.zw)/dot(u.camera.xy,u.camera.xy)/u.size.xy;
+}
+
+/// Les décors sont toujours peints sur toute la texture du fond.
+fn project(pos:vec4f)->Projection {
+    let uv=cameraPoint(pos.xy/u.rect.zw);
     let a=u.a.x;
     let yaw=.145*sin(a);
     let eye=vec3f(1.36*sin(a),1.46+u.b.x+.08*sin(a*1.8),u.a.y+.86*(1.-cos(a)));
     let q=(uv-.5)*vec2f(1.,-u.rect.w/u.rect.z)/u.a.w;
     let ray=vec3f(q.x*cos(yaw)+sin(yaw),q.y-.035,cos(yaw)-q.x*sin(yaw));
-    var room=vec4f(0.);
-    switch i32(u.fx.z) {
-        case 6: {room=crystals(eye,ray);}
-        case 7: {room=underwater(eye,ray);}
-        case 8: {room=library(eye,ray);}
-        case 9: {room=desertNight(eye,ray);}
-        case 11: {
-            let wall=smoothstep(-.29,-.18,ray.y+u.b.x*.14);
-            room=vec4f(studio(eye,ray)*select(1.,1.-.8*wall,u.fx.x==2.),wall*.9);
-        }
-        case 2, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21: {room=arcade(eye,ray,i32(u.fx.z));}
-        case 22, 23, 24, 25, 26, 27, 28, 29, 30, 31: {room=natureScene(eye,ray,i32(u.fx.z));}
-        case 3, 4, 5, 32, 33, 34, 35, 36, 37, 38, 39, 40: {room=cosmos(eye,ray,i32(u.fx.z));}
-        case 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52: {room=abstractScene(eye,ray,i32(u.fx.z));}
-        case 53, 54, 55, 56, 57, 58, 59: {room=lagoon(eye,ray,i32(u.fx.z));}
-        case 60, 61, 62, 63, 64: {room=paper(eye,ray,i32(u.fx.z));}
-        default: {}
-    }
-    var c=room.rgb;
-    if u.b.z>0. {c+=motes(eye,ray)*u.tint.rgb;}
-    // Assombrissement progressif de la zone de lecture et compression des hautes lumières.
-    let center=q*vec2f(1.7,3.8);
-    let veil=1.-.5*exp(-2.2*dot(center,center));
-    let radiance=max(vec3f(0.),c*veil*u.tint.a*(1.-.6*dot(uv-.5,uv-.5)));
-    let peak=max(radiance.r,max(radiance.g,radiance.b));
-    let shoulder=max(0.,peak-.76);
-    return vec4f(radiance*(1.-shoulder*shoulder/((.24+shoulder)*max(.76,peak))),saturate(room.w));
+    return Projection(uv,q,eye,ray);
 }
 
 /// Les bords de la composition proviennent uniquement de la texture des médias.
@@ -1880,64 +1866,181 @@ fn cameraSample(p:vec2f,edge:f32,soft:f32,depthBlur:f32,front:bool)->vec4f {
     return result/f32(count);
 }
 
+/// Les déformations de la vidéo sur le plan dépendent des facettes traversées.
+fn videoPlane(p:vec2f,through:f32)->vec3f {
+    var v=(p-u.platePose.zw/u.size.xy)/u.platePose.x;
+    if u.fx.z==6. || u.fx.z==43. || u.fx.z==56. {
+        let slope=smoothstep(.30,.70,p.x)*2.-1.;
+        v+=vec2f(.031*slope,-.012)*(1.-through);
+    }
+    let outside=any(p<vec2f(0.))||any(p>vec2f(1.));
+    return cameraSample(v,select(u.media.x,u.mode.z,outside),select(u.media.y,u.mode.w,outside),u.media.z,false).rgb*u.media.w;
+}
 
+/// Applique la lumière et compose le décor avec les médias déjà peints.
+fn illuminate(v:Projection,sample:vec4f)->vec4f {
+    let p=v.uv;
+    var c=sample.rgb;
+    if u.b.z>0. {c+=motes(v.eye,v.ray)*u.tint.rgb;}
+    // Assombrissement progressif de la zone de lecture et compression des hautes lumières.
+    let center=v.q*vec2f(1.7,3.8);
+    let veil=1.-.5*exp(-2.2*dot(center,center));
+    let radiance=max(vec3f(0.),c*veil*u.tint.a*(1.-.6*dot(p-.5,p-.5)));
+    let peak=max(radiance.r,max(radiance.g,radiance.b));
+    let shoulder=max(0.,peak-.76);
+    let room=vec4f(radiance*(1.-shoulder*shoulder/((.24+shoulder)*max(.76,peak))),saturate(sample.w));
+    if u.fx.x==0. {return vec4f(room.rgb,1.);}
+    if u.fx.x==1. {
+        let video=cameraSample(p,u.mode.z,u.mode.w,0.,false).rgb;
+        let screen=1.-(1.-video)*(1.-room.rgb);
+        return vec4f(mix(video,select(room.rgb,screen,u.mode.y==1.),u.options.z),1.);
+    }
+    if room.w<=0. {return vec4f(room.rgb,1.);}
+    var transmission=vec3f(room.w);
+    if u.fx.z==6. {transmission*=1.-.36*u.b.y;}
+    if u.fx.z==7. {transmission*=vec3f(.45,.87,1.);}
+    return vec4f(room.rgb+videoPlane(p,room.w)*transmission,1.);
+}
+
+/// Regroupe les petits décors indépendants du catalogue.
+@fragment fn rooms(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    let eye=v.eye;
+    let ray=v.ray;
+    var room=vec4f(0.);
+    switch i32(u.fx.z) {
+        case 6: {room=crystals(eye,ray);}
+        case 7: {room=underwater(eye,ray);}
+        case 8: {room=library(eye,ray);}
+        case 9: {room=desertNight(eye,ray);}
+        case 11: {
+            let wall=smoothstep(-.29,-.18,ray.y+u.b.x*.14);
+            room=vec4f(studio(eye,ray)*select(1.,1.-.8*wall,u.fx.x==2.),wall*.9);
+        }
+        default: {}
+    }
+    return illuminate(v,room);
+}
+
+/// Cours et galeries.
+@fragment fn architecture(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    return illuminate(v,arcade(v.eye,v.ray,i32(u.fx.z)));
+}
+
+/// Forêts et oasis.
+@fragment fn plants(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    let k=i32(u.fx.z);
+    return illuminate(v,grove(v.eye,v.ray,k,plantBackground(v.eye,v.ray,k)));
+}
+
+/// Prés et vallées.
+@fragment fn fields(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    let k=i32(u.fx.z);
+    let bg=plantBackground(v.eye,v.ray,k);
+    if k==26 || k==31 {return illuminate(v,meadow(v.eye,v.ray,k==31,bg));}
+    return illuminate(v,valley(v.eye,v.ray,k==30,bg));
+}
+
+/// Nuages de jour, de crépuscule et d'orage.
+@fragment fn cloudScenes(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    return illuminate(v,cloudscape(v.eye,v.ray.xy/v.ray.z,i32(u.fx.z)));
+}
+
+/// Aurores et reflets sur l'océan.
+@fragment fn polarScenes(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    return illuminate(v,polarSky(v.eye,v.ray,u.fx.z==40.));
+}
+
+/// Ciels et nébuleuses.
+@fragment fn skyScenes(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    let k=i32(u.fx.z);
+    let p=skyPoint(v.eye,v.ray);
+    let c=starField(v.eye,v.ray,p,k);
+    if k==3 {return illuminate(v,distant(c,.88));}
+    return illuminate(v,distant(c+starCloud(p,v.eye,k),.93));
+}
+
+/// Éclipse, météores et planète.
+@fragment fn orbits(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    return illuminate(v,cosmos(v.eye,v.ray,i32(u.fx.z)));
+}
+
+/// Matières et volumes abstraits.
+@fragment fn shapes(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    return illuminate(v,abstractScene(v.eye,v.ray,i32(u.fx.z)));
+}
+
+/// Plans d’eau et paysages insulaires.
+@fragment fn waterScenes(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    return illuminate(v,lagoon(v.eye,v.ray,i32(u.fx.z)));
+}
+
+/// Feuillets et manuscrits.
+@fragment fn books(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let v=project(pos);
+    return illuminate(v,paper(v.eye,v.ray,i32(u.fx.z)));
+}
+
+/// Exclut le pourtour du lecteur des effets de premier plan.
+fn outsideFrame(pixel:vec2f,uv:vec2f)->bool {
+    return any(uv<vec2f(0.)) || any(uv>vec2f(1.)) || any(pixel<u.clip.xy) || any(pixel>=u.clip.zw);
+}
+
+/// Sans décor, la caméra ne lit que les médias ou la composition.
+@fragment fn camera(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let uv=(pos.xy-u.rect.xy)/u.rect.zw;
+    if outsideFrame(pos.xy,uv) {return textureLoad(source,vec2i(pos.xy),0);}
+    let p=cameraPoint(uv);
+    if u.mode.x==0. {return cameraSample(p,u.mode.z,u.mode.w,0.,u.mode.y==1.);}
+    return vec4f(videoPlane(p,1.),1.);
+}
+
+/// L'alpha nul ajoute seulement la lumière au contenu déjà présent.
+@fragment fn frontDust(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let uv=(pos.xy-u.rect.xy)/u.rect.zw;
+    if outsideFrame(pos.xy,uv) {discard;}
+    let q=(uv-.5)*vec2f(1.,-u.rect.w/u.rect.z);
+    let at=q*11.+vec2f(2.7*sin(u.a.x),u.a.y*.8+u.fx.y*.18);
+    let r=length(fract(at)-.5);
+    let glow=step(1.-u.b.z*.45,hash(at))*exp(-170.*r*r)*smoothstep(.06,.3,length(q));
+    return vec4f(glow*.21*u.tint.rgb*u.options.z,0.);
+}
+
+/// Flou de la fenêtre, indépendant des effets d'écran du projet.
+@fragment fn backdrop(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let original=textureLoad(source,vec2i(pos.xy),0);
+    if outsideFrame(pos.xy,(pos.xy-u.rect.xy)/u.rect.zw) {return original;}
+    let sigma=clamp(max(u.a.x,u.a.y),1.,16.);
+    let axis=sign(u.a.xy);
+    let lo=max(u.rect.xy,u.clip.xy)+.5;
+    let hi=min(u.rect.xy+u.rect.zw,u.clip.zw)-.5;
+    var sum=original;
+    var total=1.;
+    // Chaque lecture bilinéaire regroupe deux pixels adjacents.
+    for(var x=1.5;x<=3.*sigma;x+=2.) {
+        let weight=2.*exp(-.5*x*x/(sigma*sigma));
+        let offset=axis*x;
+        sum+=weight*(textureSampleLevel(source,linear_filter,clamp(pos.xy+offset,lo,hi)/u.size.zw,0.)
+                   +textureSampleLevel(source,linear_filter,clamp(pos.xy-offset,lo,hi)/u.size.zw,0.));
+        total+=2.*weight;
+    }
+    return sum/total;
+}
+
+/// Modes normal, écran, addition et produit. Les distorsions lisent toujours le résultat inférieur.
 @fragment fn fs(@builtin(position) pos:vec4f)->@location(0) vec4f {
     let original=textureLoad(source,vec2i(pos.xy),0);
     let uv=(pos.xy-u.rect.xy)/u.rect.zw;
-    if any(uv<vec2f(0.)) || any(uv>vec2f(1.)) || any(pos.xy<u.clip.xy) || any(pos.xy>=u.clip.zw) {return original;}
-    if u.mode.x==2. {
-        let q=(uv-.5)*vec2f(1.,-u.rect.w/u.rect.z);
-        let at=q*11.+vec2f(2.7*sin(u.a.x),u.a.y*.8+u.fx.y*.18);
-        let r=length(fract(at)-.5);
-        let glow=step(1.-u.b.z*.45,hash(at))*exp(-170.*r*r)*smoothstep(.06,.3,length(q));
-        return vec4f(original.rgb+glow*.21*u.tint.rgb*u.options.z,original.a);
-    }
-    if any(u.camera.xy!=vec2f(0.)) {
-        let a=u.camera.x;
-        let b=u.camera.y;
-        let p=mat2x2f(a,-b,b,a)*(uv*u.size.xy-u.camera.zw)/dot(u.camera.xy,u.camera.xy)/u.size.xy;
-        if u.mode.x==0. {return cameraSample(p,u.mode.z,u.mode.w,0.,u.mode.y==1.);}
-        let room=world(p);
-        if u.fx.x==0. {return vec4f(room.rgb,1.);}
-        if u.fx.x==1. {
-            let video=cameraSample(p,u.mode.z,u.mode.w,0.,false).rgb;
-            let screen=1.-(1.-video)*(1.-room.rgb);
-            return vec4f(mix(video,select(room.rgb,screen,u.mode.y==1.),u.options.z),1.);
-        }
-        if u.fx.z!=0. && room.w<=0. {return vec4f(room.rgb,1.);}
-        var v=(p-u.platePose.zw/u.size.xy)/u.platePose.x;
-        if u.fx.z==6. || u.fx.z==43. || u.fx.z==56. {
-            // Le déplacement de l'image dépend de l'épaisseur des facettes traversées.
-            let slope=smoothstep(.30,.70,p.x)*2.-1.;
-            v+=vec2f(.031*slope,-.012)*(1.-room.w);
-        }
-        let outside=any(p<vec2f(0.))||any(p>vec2f(1.));
-        let video=cameraSample(v,select(u.media.x,u.mode.z,outside),select(u.media.y,u.mode.w,outside),u.media.z,false).rgb*u.media.w;
-        if u.fx.z==0. {return vec4f(video,1.);}
-        var transmission=vec3f(room.w);
-        if u.fx.z==6. {transmission*=1.-.36*u.b.y;}
-        if u.fx.z==7. {transmission*=vec3f(.45,.87,1.);}
-        return vec4f(room.rgb+video*transmission,1.);
-    }
-
-    // Le code négatif est réservé au flou de la fenêtre, hors catalogue du projet.
-    if u.fx.x<0. {
-        let sigma=clamp(max(u.a.x,u.a.y),1.,16.);
-        let axis=sign(u.a.xy);
-        let lo=max(u.rect.xy,u.clip.xy)+.5;
-        let hi=min(u.rect.xy+u.rect.zw,u.clip.zw)-.5;
-        var sum=original;
-        var total=1.;
-        // Chaque lecture bilinéaire regroupe deux pixels adjacents.
-        for(var x=1.5;x<=3.*sigma;x+=2.) {
-            let weight=2.*exp(-.5*x*x/(sigma*sigma));
-            let offset=axis*x;
-            sum+=weight*(textureSampleLevel(source,linear_filter,clamp(pos.xy+offset,lo,hi)/u.size.zw,0.)
-                       +textureSampleLevel(source,linear_filter,clamp(pos.xy-offset,lo,hi)/u.size.zw,0.));
-            total+=2.*weight;
-        }
-        return sum/total;
-    }
+    if outsideFrame(pos.xy,uv) {return original;}
     var opacity=u.fx.z;
     if u.options.y>0. {opacity*=1.-u.options.y*textureSampleLevel(protection,linear_filter,pos.xy/u.size.zw,0.).r;}
     if opacity<=0. {return original;}

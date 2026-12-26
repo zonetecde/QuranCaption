@@ -49,6 +49,7 @@ pub struct Request {
     #[serde(default)]
     scrub: bool,
     media: Option<media::ProjectMedia>,
+    quality: Option<u8>,
     speed: Option<f64>,
     time: Option<f64>,
     #[serde(rename = "auditionEnd")]
@@ -69,6 +70,8 @@ pub struct Status {
     time: f64,
     duration: f64,
     playing: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preparing: Option<(u32, &'static str)>,
     presented: u32,
     view_revision: u32,
     presentation: u64,
@@ -87,6 +90,7 @@ impl Status {
         sample_us: u64,
         geometry: text::FrameGeometry,
     ) {
+        self.preparing = None;
         self.presented = revision;
         self.view_revision = view_revision;
         self.presentation += 1;
@@ -106,6 +110,7 @@ impl Status {
             time: self.time,
             duration: self.duration,
             playing: self.playing,
+            preparing: self.preparing,
             presented: self.presented,
             view_revision: self.view_revision,
             presentation: self.presentation,
@@ -248,7 +253,15 @@ pub async fn native_preview(
         result
     };
     if let Some(received) = &mut received {
-        received.recv().await.ok_or("preview")?;
+        if received.recv().await.is_none() {
+            let slot = ACTIVE.lock().unwrap();
+            let reason = slot
+                .get(&label)
+                .map(|w| w.status.lock().unwrap().error.clone());
+            return Err(reason
+                .filter(|e| !e.is_empty())
+                .unwrap_or_else(|| "preview".into()));
+        }
     }
     Ok(result)
 }

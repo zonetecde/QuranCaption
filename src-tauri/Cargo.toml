@@ -131,6 +131,13 @@ minisign-verify = "0.2.5"
 sevenz-rust2 = { version = "0.20.2", default-features = false }
 windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
 
+# Décodage de l'atlas végétal et préparation des shaders dans le lecteur de développement.
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.naga]
+opt-level = 3
+
 [profile.dev.package.tiny-skia]
 opt-level = 3
 

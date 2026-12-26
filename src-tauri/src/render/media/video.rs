@@ -1,7 +1,9 @@
 //! Décodage des sources et vie des textures partagés par le lecteur et l'export.
 use super::*;
 use platform::Pipe;
+use std::collections::VecDeque;
 use std::io::Read;
+use std::time::SystemTime;
 
 #[derive(Clone, Copy)]
 struct Source {
@@ -10,8 +12,40 @@ struct Source {
     end: Option<f64>,
 }
 impl Source {
-    /// Détermine le format réel après rotation automatique de la vidéo par FFmpeg.
+    /// Conserve les sondes récentes jusqu'à une modification ou un rechargement du fichier.
     fn open(clip: &Clip) -> Result<Self, String> {
+        type Entry = (String, (u64, SystemTime, u64), Source);
+        static CACHE: Mutex<VecDeque<Entry>> = Mutex::new(VecDeque::new());
+        let Ok(metadata) = std::fs::metadata(&clip.path) else {
+            return Self::probe(clip);
+        };
+        let Ok(modified) = metadata.modified() else {
+            return Self::probe(clip);
+        };
+        let version = (metadata.len(), modified, clip.reload);
+        let mut cache = CACHE.lock().map_err(err)?;
+        if let Some(i) = cache
+            .iter()
+            .position(|(path, v, _)| path == &clip.path && *v == version)
+        {
+            let entry = cache.remove(i).unwrap();
+            let source = entry.2;
+            cache.push_back(entry);
+            return Ok(source);
+        }
+        drop(cache);
+        let source = Self::probe(clip)?;
+        let mut cache = CACHE.lock().map_err(err)?;
+        cache.retain(|(path, ..)| path != &clip.path);
+        if cache.len() >= 64 {
+            cache.pop_front();
+        }
+        cache.push_back((clip.path.clone(), version, source));
+        Ok(source)
+    }
+
+    /// Détermine le format réel après rotation automatique de la vidéo par FFmpeg.
+    fn probe(clip: &Clip) -> Result<Self, String> {
         let data: serde_json::Value = serde_json::from_str(&platform::probe(
             [
                 "-v",
@@ -84,11 +118,13 @@ struct Decoder {
     recycle: mpsc::Sender<Vec<u8>>,
     worker: Option<thread::JoinHandle<()>>,
     next: u64,
+    phase_us: i64,
     texture: Option<wgpu::TextureView>,
     source: Source,
     cycle: Option<f64>,
     still: bool,
-    uploaded: bool,
+    uploaded: Option<u64>,
+    waiting: Option<Instant>,
     samples: Vec<[u8; 4]>,
     bytes: usize,
 }
@@ -110,11 +146,13 @@ impl Decoder {
             recycle,
             worker: None,
             next: frame,
+            phase_us: time::from_seconds(time) as i64 - fps.time_us(frame) as i64,
             texture: None,
             source,
             cycle,
             still: clip.image,
-            uploaded: false,
+            uploaded: None,
+            waiting: None,
             samples: Vec::new(),
             bytes: (source.size[0] * source.size[1] * 4) as usize,
         };
@@ -179,25 +217,37 @@ impl Decoder {
         Ok(decoder)
     }
 
-    /// Consomme les PTS obsolètes en lecture. En export la cible avance exactement d'une trame.
-    fn at(&mut self, frame: u64) -> Result<Vec<u8>, String> {
+    /// En pause, un saut peut changer l'instant source sans changer le numéro d'image.
+    fn needs_seek(&self, time: f64, frame: u64, fps: FrameRate, seek: bool) -> bool {
+        frame < self.next && self.uploaded != Some(frame)
+            // Un retard de décodage pendant la lecture ne doit pas relancer FFmpeg en boucle.
+            || seek && fps.time_us(frame.saturating_sub(self.next)) > 250_000
+            || self.phase_us != time::from_seconds(time) as i64 - fps.time_us(frame) as i64
+    }
+
+    /// Rend la main au lecteur si la trame manque. Seul l'export attend dans la file.
+    fn at(&mut self, frame: u64, preview: bool) -> Result<Option<Vec<u8>>, String> {
+        let timeout = Duration::from_secs(8);
+        let wait = if preview { Duration::ZERO } else { timeout };
         loop {
-            let bytes = match self
-                .frames
-                .as_ref()
-                .unwrap()
-                .recv_timeout(Duration::from_secs(8))
-            {
+            let bytes = match self.frames.as_ref().unwrap().recv_timeout(wait) {
                 Ok(v) => v,
+                Err(mpsc::RecvTimeoutError::Timeout)
+                    if preview
+                        && self.waiting.get_or_insert_with(Instant::now).elapsed() < timeout =>
+                {
+                    return Ok(None);
+                }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
                     self.pipe.as_mut().unwrap().finish()?;
                     return Err(format!("EOF @ {}", self.next));
                 }
                 Err(e) => return Err(e.to_string()),
             };
+            self.waiting = None;
             self.next += 1;
             if self.next > frame {
-                return Ok(bytes);
+                return Ok(Some(bytes));
             }
             let _ = self.recycle.send(bytes);
         }
@@ -218,20 +268,20 @@ impl Drop for Decoder {
 #[derive(Default)]
 pub struct Layers {
     pub(in crate::render) screen: Vec<gpu::screen::Effect>,
+    pub(in crate::render) seek: bool,
     current: HashMap<usize, Decoder>,
+    pub(in crate::render) has_background: bool,
     pub(in crate::render) picture: Vec<Layer>,
 }
 impl Layers {
-    /// Recompose l'image déjà décodée sans demander de trame aux lecteurs.
-    pub(in crate::render) fn restyle(&mut self, media: &ProjectMedia, time: f64) {
+    /// Retire les pistes remplacées avant le décodage et la collecte des cibles de l'éditeur.
+    fn restyle(&mut self, media: &ProjectMedia, time: f64, replace: bool) {
         self.screen.clone_from(&media.screen);
-        for layer in &mut self.picture {
-            let id = layer.main.id;
-            layer.main = LayerClip::at(id, &media.videos[id], time);
-            if let Some(incoming) = &mut layer.incoming {
-                let id = incoming.id;
-                *incoming = LayerClip::at(id, &media.videos[id], time);
-            }
+        self.picture = media.picture(time);
+        // Le filtre global reste une teinte même si le décor masque le média sous-jacent.
+        self.has_background = self.picture.iter().any(|layer| layer.main.z <= 0);
+        if replace {
+            self.picture.retain(|layer| layer.main.z > 0);
         }
     }
 
@@ -261,7 +311,7 @@ impl Layers {
         self.current[&id].texture.as_ref().unwrap()
     }
 
-    /// Échantillonne les mêmes clips, transitions et boucles en lecture et en export.
+    /// Échantillonne les mêmes clips en lecture et en export. Seul l'aperçu peut rester en attente.
     pub fn upload(
         &mut self,
         gpu: &gpu::Gpu,
@@ -269,9 +319,15 @@ impl Layers {
         time: f64,
         frame: u64,
         fps: FrameRate,
-    ) -> Result<(), String> {
-        self.screen.clone_from(&media.screen);
-        self.picture = media.picture(time);
+    ) -> Result<bool, String> {
+        let ms = time::from_seconds(time) as f64 / 1000.;
+        let replace = !gpu.alpha
+            && gpu
+                .atlas
+                .environment(ms)
+                .is_some_and(|e| e.kind > 0 && e.mode == 0);
+        self.restyle(media, time, replace);
+        let seek = std::mem::take(&mut self.seek);
         let choices = self.picture.iter().flat_map(|layer| {
             std::iter::once(layer.main.id)
                 .chain(layer.incoming.as_ref().map(|clip| clip.id))
@@ -293,8 +349,23 @@ impl Layers {
             .values()
             .map(|decoder| decoder.bytes * if decoder.still { 2 } else { 6 })
             .sum();
-        for (id, transitioning) in choices {
+        for (id, transitioning) in choices.clone() {
             let clip = &media.videos[id];
+            let mut reuse = None;
+            if let Some(decoder) = self.current.get_mut(&id) {
+                if decoder.still {
+                    continue;
+                }
+                // Une boucle avec flux décalé doit sauter le silence initial du conteneur.
+                if gpu.preview && decoder.needs_seek(time, frame, fps, seek)
+                    || decoder.cycle.is_some()
+                        && decoder.cycle != decoder.source.position(clip, time).1
+                {
+                    bytes -= decoder.bytes * 6;
+                    reuse = decoder.texture.take();
+                    self.current.remove(&id);
+                }
+            }
             if let std::collections::hash_map::Entry::Vacant(slot) = self.current.entry(id) {
                 let source = Source::open(clip)?;
                 let [width, height] = source.size;
@@ -303,9 +374,16 @@ impl Layers {
                     log::error!("Video compositor: {bytes} bytes required (limit {budget})");
                     return Err("MULTITRACK_RESOURCE_LIMIT".into());
                 }
-                let texture = gpu.source(source.size)?;
+                let texture = match reuse {
+                    Some(view)
+                        if [view.texture().width(), view.texture().height()] == source.size =>
+                    {
+                        view
+                    }
+                    _ => gpu.source(source.size)?.create_view(&Default::default()),
+                };
                 let mut decoder = Decoder::new(clip, source, time, frame, fps)?;
-                decoder.texture = Some(texture.create_view(&Default::default()));
+                decoder.texture = Some(texture);
                 slot.insert(decoder);
             }
             let decoder = self.current.get_mut(&id).unwrap();
@@ -322,17 +400,25 @@ impl Layers {
                 );
                 return Err("VIDEO_TRANSITION_HANDLE".into());
             }
-            if decoder.still && decoder.uploaded {
+        }
+        // Lancer tous les lecteurs avant d'attendre leur première image.
+        let mut ready = true;
+        let mut wrote = false;
+        for (id, _) in choices {
+            let decoder = self.current.get_mut(&id).unwrap();
+            if decoder
+                .uploaded
+                .is_some_and(|n| decoder.still || n == frame)
+            {
                 continue;
             }
-            // FFmpeg loops the container, including the gap before a delayed stream.
-            if decoder.cycle.is_some() && decoder.cycle != decoder.source.position(clip, time).1 {
-                let mut wrapped = Decoder::new(clip, decoder.source, time, frame, fps)?;
-                wrapped.texture = decoder.texture.take();
-                *decoder = wrapped;
-            }
-            let bytes = decoder.at(frame)?;
+            let Some(bytes) = decoder.at(frame, gpu.preview)? else {
+                ready = false;
+                continue;
+            };
             gpu.upload(decoder.texture.as_ref().unwrap().texture(), &bytes);
+            wrote = true;
+            decoder.uploaded = Some(frame);
             if gpu.preview {
                 // Échantillonner les pixels décodés sans relire la texture GPU.
                 let [w, h] = decoder.source.size.map(|v| v as usize);
@@ -344,13 +430,15 @@ impl Layers {
                     }
                 }
             }
-            if decoder.still {
-                decoder.uploaded = true;
-            } else {
+            if !decoder.still {
                 let _ = decoder.recycle.send(bytes);
             }
         }
-        Ok(())
+        if !ready && wrote {
+            // Le rendu est différé. Ne pas retenir les transferts des pistes déjà décodées.
+            gpu.queue.submit([]);
+        }
+        Ok(ready)
     }
 }
 
@@ -412,11 +500,19 @@ fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
         "clips": {"30": {"volume":100,"balance":0,"fadeIn":0,"fadeOut":0,"settings":visual(200,serde_json::json!(0))}}
     })).unwrap();
     media.set_composition(composition);
-    layers.restyle(&media, 0.65);
+    layers.restyle(&media, 0.65, false);
     let crossfade = &layers.picture[1];
     assert_eq!(crossfade.weight, weight);
     assert_eq!(crossfade.main.values[4][0], 2.5);
     assert_eq!(crossfade.incoming.as_ref().unwrap().values[4][0], 2.);
+    media.videos[0].appearance.settings.as_mut().unwrap().z = 1;
+    layers.restyle(&media, 0.65, true);
+    assert!(layers.has_background);
+    assert_eq!(layers.picture.len(), 1);
+    assert_eq!(layers.picture[0].main.id, 0);
+    layers.restyle(&media, 0.65, false);
+    assert_eq!(layers.picture[1].weight, weight);
+    assert!(layers.picture[1].incoming.is_some());
 }
 
 /// Une coupe au milieu de l'unique image blanche doit la garder avant l'image noire suivante.
@@ -446,6 +542,7 @@ fn seek_between_fractional_frames() {
     encoder.finish().unwrap();
     let clip = Clip {
         path: path.into(),
+        reload: 0,
         start: 5.1,
         end: 5.2,
         offset: 0.15,
@@ -466,8 +563,23 @@ fn seek_between_fractional_frames() {
     let rate = serde_json::from_str(r#"{"fps":30000,"fpsDenominator":1001}"#).unwrap();
     let mut decoder =
         Decoder::new(&clip, Source::open(&clip).unwrap(), 5.033417, 150, rate).unwrap();
-    assert!(decoder.at(150).unwrap()[0] > 230);
-    assert!(decoder.at(151).unwrap()[0] < 20);
+    assert!(decoder.at(150, false).unwrap().unwrap()[0] > 230);
+    decoder.uploaded = Some(150);
+    assert!(!decoder.needs_seek(5.033417, 150, rate, true));
+    assert!(decoder.needs_seek(5.033418, 150, rate, true));
+    assert!(decoder.at(151, false).unwrap().unwrap()[0] < 20);
+    decoder.uploaded = Some(151);
+    assert!(decoder.needs_seek(5.033417, 150, rate, true));
+
+    // Simuler un flux lent, puis bloqué, sans dépendre de la vitesse de FFmpeg.
+    let (writer, reader) = mpsc::sync_channel(1);
+    decoder.frames = Some(reader);
+    assert!(decoder.at(152, true).unwrap().is_none());
+    writer.send(vec![42]).unwrap();
+    assert_eq!(decoder.at(152, true).unwrap(), Some(vec![42]));
+    assert!(decoder.waiting.is_none());
+    decoder.waiting = Some(Instant::now() - Duration::from_secs(9));
+    assert!(decoder.at(153, true).is_err());
 }
 
 /// Decodes a transition and a loop wrap from a stream starting inside its container.
@@ -522,7 +634,7 @@ fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
     }))
     .unwrap();
     media.resolve(false).unwrap();
-    let gpu = gpu::Gpu::new(
+    let mut gpu = gpu::Gpu::new(
         None,
         &View {
             size: [64, 64],
@@ -532,7 +644,7 @@ fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
     )
     .unwrap();
     let mut layers = Layers::default();
-    layers.upload(&gpu, &media, 3.1, 31, media.rate).unwrap();
+    assert!(layers.upload(&gpu, &media, 3.1, 31, media.rate).unwrap());
 
     let repeating: Clip = serde_json::from_value(clip(1, 0., 8., 2., true)).unwrap();
     let mut seek = Decoder::new(
@@ -543,7 +655,7 @@ fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
         media.rate,
     )
     .unwrap();
-    let frame = seek.at(64).unwrap();
+    let frame = seek.at(64, false).unwrap().unwrap();
     assert!(
         frame[1] > 230 && frame[0] < 20,
         "Expected the green part of the wrapped video, got {:?}",
@@ -552,11 +664,27 @@ fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
 
     media.videos = vec![repeating];
     media.prepare_video();
+    gpu.preview = true;
     let mut layers = Layers::default();
-    layers.upload(&gpu, &media, 3.9, 39, media.rate).unwrap();
+    let load = |layers: &mut Layers, t, n| {
+        while !layers.upload(&gpu, &media, t, n, media.rate).unwrap() {
+            thread::sleep(Duration::from_millis(5));
+        }
+    };
+    load(&mut layers, 3.9, 39);
     assert_eq!(layers.current[&0].cycle, Some(0.));
-    layers.upload(&gpu, &media, 4., 40, media.rate).unwrap();
+    let texture = layers.texture_view(0).clone();
+    load(&mut layers, 4., 40);
     assert_eq!(layers.current[&0].cycle, Some(1.));
+    assert!(layers.upload(&gpu, &media, 4., 40, media.rate).unwrap());
+    assert_eq!(layers.current[&0].next, 41);
+    load(&mut layers, 3.9, 39);
+    assert!(layers.current[&0].samples[0][1] > 230);
+    load(&mut layers, 0.1, 1);
+    assert!(layers.current[&0].samples[0][0] > 230);
+    assert_eq!(layers.texture_view(0), &texture);
+    assert!(!layers.current[&0].needs_seek(1., 10, media.rate, false));
+    assert!(layers.current[&0].needs_seek(1., 10, media.rate, true));
 }
 
 /// Contrôle le décodage V4 des deux sources même sans périphérique Metal.
@@ -568,6 +696,7 @@ fn macos_media() {
     for (name, channel) in [("fond.mp4", 2), ("incrustation.mp4", 1)] {
         let clip = Clip {
             path: dir.join(name).to_str().unwrap().to_owned(),
+            reload: 0,
             start: 0.,
             end: 3.,
             offset: 0.,
@@ -593,7 +722,7 @@ fn macos_media() {
             serde_json::from_str(r#"{"fps":24}"#).unwrap(),
         )
         .unwrap();
-        let rgba = decoder.at(0).unwrap();
+        let rgba = decoder.at(0, false).unwrap().unwrap();
         assert_eq!(rgba.len(), 640 * 360 * 4);
         assert!(rgba[channel] > 170);
         if channel == 2 && std::env::var("QC_AUDIO").as_deref() == Ok("1") {

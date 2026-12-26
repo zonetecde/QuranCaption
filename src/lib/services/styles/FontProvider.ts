@@ -75,8 +75,8 @@ export class QPCFontProvider {
 					this.qpc2Glyphs = glyphs;
 					this.verseMappingV2 = mapping;
 				}
+				// Le changement du corpus actualise les glyphes sans redémarrer les décodeurs.
 				corpusRevision.update((value) => value + 1);
-				window.dispatchEvent(new Event('qc-surface'));
 			})
 			.catch((error) => {
 				this.layouts.delete(version);

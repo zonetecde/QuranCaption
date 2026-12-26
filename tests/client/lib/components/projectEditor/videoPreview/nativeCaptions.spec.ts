@@ -165,7 +165,8 @@ test.each([
 				]
 			});
 			expect(nativeCaptions(globalState.currentProject!, 60, [start, start + 1])).toEqual([
-				scenes[i]
+				// Le premier intervalle de chaque page transporte le décor commun de l'export.
+				{ ...scenes[i], environment: scenes[0].environment }
 			]);
 		}
 	}
@@ -567,7 +568,7 @@ test('keeps untimed translation words selectable and exports their formatting wi
 	expect(preview.runs[1].edit).toBe(JSON.stringify([clip.id, 'fr', '', 1]));
 	expect(exported.runs[1]).toMatchObject({ text: 'mot', bold: true, color: '#ff5252' });
 	expect(exported.runs.map((r) => r.text).join('')).toBe('Un—mot');
-	expect(exported.runs).toEqual(preview.runs.map(({ edit, ...run }) => run));
+	expect(exported.runs).toEqual(preview.runs.map(({ edit: _edit, ...run }) => run));
 });
 
 test('projects overlapping source and edition ranges identically for preview and export', () => {
@@ -588,8 +589,10 @@ test('projects overlapping source and edition ranges identically for preview and
 	}
 	track.applyVisualMerge(clips.slice(0, 2), 'arabic');
 	track.applyVisualMerge(clips.slice(1), 'fr');
-	const scene = nativeCaptions(project, 60)[1];
-	expect(nativeCaptions(project, 60, [170, 171])).toEqual([scene]);
+	const [first, scene] = nativeCaptions(project, 60);
+	expect(nativeCaptions(project, 60, [170, 171])).toEqual([
+		{ ...scene, environment: first.environment }
+	]);
 	for (const [id, start, end] of [
 		['arabic', 0, 300],
 		['fr', 150, 450],

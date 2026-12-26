@@ -12,6 +12,8 @@ import { globalState } from '$lib/runes/globalState.svelte';
 
 type Thumbnail = { key: string; jpeg?: string; peaks?: number[] };
 let rendering = Promise.resolve();
+// Les sessions qui préparent une première image ont priorité sur les vignettes hors écran.
+export const loadingPreviews = new Set<object>();
 const pending = new Map<number, AbortController>();
 const publishing = new Map<number, Promise<void>>();
 export const thumbnailChanges = new EventTarget();
@@ -212,6 +214,7 @@ export function scheduleThumbnail(project: Project, leaving = false): void {
 		rendering = rendering.then(async () => {
 			if (signal.aborted) return;
 			if (
+				loadingPreviews.size ||
 				globalState.currentProject?.projectEditorState.videoPreview.isPlaying ||
 				globalState.exportations.some((job) => job.isOnGoing())
 			) {

@@ -2,7 +2,6 @@
 	import { onDestroy } from 'svelte';
 	import MinimizeOverlay from './MinimizeOverlay.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { WaveformService } from '$lib/services/media/WaveformService.svelte.js';
 
 	type DividerOrientation = 'horizontal' | 'vertical';
 	type DividerUnit = 'percent' | 'pixels';
@@ -90,7 +89,6 @@
 		onResizeEnd?.(false);
 		if (!persist) return;
 		void Settings.save();
-		if (orientation === 'horizontal') WaveformService.clearAllCache();
 	}
 
 	/**
@@ -164,7 +162,6 @@
 		onResizeEnd?.(event?.type !== 'pointerup');
 		if (!persist) return;
 		void Settings.save();
-		if (orientation === 'horizontal') WaveformService.clearAllCache();
 	}
 
 	/**

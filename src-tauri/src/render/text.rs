@@ -47,6 +47,7 @@ pub struct Caption {
     environment: Option<Environment>,
     #[serde(default)]
     camera_path: Option<Vec<Row>>,
+    camera_path_id: Option<u64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -173,8 +174,7 @@ pub(super) type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
 #[derive(Default)]
 pub struct Atlas {
     captions: Vec<Caption>,
-    path: Vec<camera::Step>,
-    driven: Vec<[f64; 2]>,
+    path: Arc<camera::Path>,
     pub(super) hover: Option<HoverClock>,
 }
 
@@ -310,26 +310,34 @@ impl Atlas {
                 r.geometry = h.finish();
             }
         }
-        let (path, driven) =
-            if let Some(mut rows) = captions.first_mut().and_then(|c| c.camera_path.take()) {
-                for r in &mut rows {
-                    r.camera = camera::Camera::prepare(r);
-                }
-                Self::path(rows.iter())
-            } else if let Some(e) = captions.first().and_then(|c| c.environment.as_ref()) {
-                Self::path(captions.iter().filter_map(|c| {
-                    c.rows
-                        .iter()
-                        .find(|r| r.id == e.pilot && r.camera.is_some())
-                }))
-            } else {
-                Default::default()
-            };
+        let path = if let Some(mut rows) = captions.first_mut().and_then(|c| c.camera_path.take()) {
+            for r in &mut rows {
+                r.camera = camera::Camera::prepare(r);
+            }
+            Self::path(rows.iter())
+        } else if let Some(id) = captions.first().and_then(|c| c.camera_path_id) {
+            // Une page ne peut se référer qu'à la trajectoire déjà reçue par ce lecteur.
+            if self.captions.first().and_then(|c| c.camera_path_id) != Some(id) {
+                return Err("camera-path".into());
+            }
+            self.path.clone()
+        } else if let Some(e) = captions
+            .first()
+            .and_then(|c| c.environment.as_ref())
+            .filter(|e| e.follow > 0. && (e.kind != 0 || e.parallax > 0.))
+        {
+            Self::path(captions.iter().filter_map(|c| {
+                c.rows
+                    .iter()
+                    .find(|r| r.id == e.pilot && r.camera.is_some())
+            }))
+        } else {
+            Default::default()
+        };
         Ok(Self {
             captions,
             hover,
             path,
-            driven,
         })
     }
     /// Résolution vidéo réelle, distincte de la surface affichée et alignée pour le 4:2:0.

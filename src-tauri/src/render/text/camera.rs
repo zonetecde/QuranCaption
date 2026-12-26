@@ -2,6 +2,7 @@
 use super::{Color, FrameGeometry, Instance, Point, Row, State};
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -49,6 +50,34 @@ pub(super) struct Projection {
 }
 
 impl Projection {
+    /// Écarte les glyphes hors champ avant le tri stable des ombres, contours et encres visibles.
+    fn order(quads: &mut [Instance], depths: &[f32]) -> usize {
+        if depths.len() == 1 {
+            return quads.len();
+        }
+        let depth = |q: &Instance| depths[q[14][0] as usize];
+        let mut previous = f32::INFINITY;
+        let mut ordered = true;
+        let mut count = 0;
+        for i in 0..quads.len() {
+            let z = depth(&quads[i]);
+            // Conserver la géométrie des fonds de ligne, même à la première image d'une entrée.
+            if z == 0. && quads[i][4][0] != 0. {
+                continue;
+            }
+            ordered &= z <= previous;
+            previous = z;
+            if i != count {
+                quads[count] = quads[i];
+            }
+            count += 1;
+        }
+        if !ordered {
+            quads[..count].sort_by(|a, b| depth(b).total_cmp(&depth(a)));
+        }
+        count
+    }
+
     /// Mesure l’écart manquant entre deux mots, dans le sens du trajet.
     fn overlap(a: &Plane, b: &Plane, dir: f32, width: f32) -> f32 {
         let (_, left, _, _, _, _, wa) = a;
@@ -450,8 +479,10 @@ impl Camera {
         size: Point,
         band: Point,
         tr: Color,
-        quads: &mut [Instance],
+        out: &mut Vec<Instance>,
+        start: usize,
     ) -> Projection {
+        let quads = &mut out[start..];
         let [w, h] = size;
         let room = (band[1] - band[0]).max(1.);
         let [cx, cy, _, _] = tr;
@@ -494,12 +525,21 @@ impl Camera {
             }
         }
         let focal = 0.5 / (get("fov", 64.).to_radians() * 0.5).tan();
+        let previous = extra(true);
+        let following = extra(false);
+        let strength = get("strength", 80.) * 0.01;
+        let margin = get("margin", 7.) * 0.01;
+        let safe = get("fit", 1.) != 0.;
+        let scale_limit = s.scale().abs().max(0.01);
+        let (pitch_sin, pitch_cos) = get("tilt", 0.).to_radians().sin_cos();
+        let (sn, cs) = get("roll", 0.).to_radians().sin_cos();
+        let yaw_offset = get("yaw", 0.).to_radians();
         let mut planes = vec![None; boxes.len()];
         let mut depths = vec![0.; boxes.len()];
         for (index, [l, top, r, bottom]) in boxes.into_iter().enumerate() {
             let delta = index as f32 - cursor;
             let n = delta.abs();
-            let neighbors = extra(delta < 0.);
+            let neighbors = if delta < 0. { previous } else { following };
             let mut background = (neighbors + 1. - n).clamp(0., 1.) * (1. - outside);
             if neighbors == 0. {
                 background = 0.;
@@ -513,7 +553,6 @@ impl Camera {
             let amount = n.min(1.);
             let [a, b] = self.times[index];
             let comfort = ((b - a) as f32 / 380.).clamp(0., 1.);
-            let strength = get("strength", 80.) * 0.01;
             let travel = if mode == 1 { 0.12 } else { 0.4 + 0.6 * comfort };
             let target = dir * (base + index as f32);
             let eye = target - dir * (delta * travel + drift) * strength;
@@ -526,7 +565,6 @@ impl Camera {
             let py = (top + bottom) * 0.5;
             let zoom = if self.groups.is_empty() { 1.15 } else { 1.8 };
             let k = focal / z;
-            let margin = get("margin", 7.) * 0.01;
             let mut scale = k * zoom * get("size", 100.) * 0.01;
             let depth = amount * background;
             scale *= 1. + (get("small", 65.) * 0.01 - 1.) * depth;
@@ -535,21 +573,14 @@ impl Camera {
             if tunnel {
                 scale *= 1. - amount * amount * (1. - background);
             }
-            if get("fit", 1.) != 0. {
+            if safe {
                 scale = scale.min(
-                    (1. - 2. * margin) * (w / (r - l)).min(h * 0.68 / (bottom - top))
-                        / s.scale().abs().max(0.01),
+                    (1. - 2. * margin) * (w / (r - l)).min(h * 0.68 / (bottom - top)) / scale_limit,
                 );
             }
-            let pitch = get("tilt", 0.).to_radians();
-            let yaw = (yaw + get("yaw", 0.).to_radians()).clamp(-1.15, 1.15);
-            let (sn, cs) = get("roll", 0.).to_radians().sin_cos();
-            let mut u = [yaw.cos(), 0., -yaw.sin()];
-            let mut v = [
-                yaw.sin() * pitch.sin(),
-                pitch.cos(),
-                yaw.cos() * pitch.sin(),
-            ];
+            let (yaw_sin, yaw_cos) = (yaw + yaw_offset).clamp(-1.15, 1.15).sin_cos();
+            let mut u = [yaw_cos, 0., -yaw_sin];
+            let mut v = [yaw_sin * pitch_sin, pitch_cos, yaw_cos * pitch_sin];
             for vec in [&mut u, &mut v] {
                 let [x, y, z] = *vec;
                 *vec = [
@@ -564,7 +595,6 @@ impl Camera {
                 (u[j] * tr[2] + v[j] * tr[3]).abs() * (r - l)
                     + (v[j] * tr[2] - u[j] * tr[3]).abs() * (bottom - top)
             };
-            let safe = get("fit", 1.) != 0.;
             let fit = if safe {
                 ((1. - 2. * margin) / ((span(0) / w).max(span(1) / room) + 0.5 * span(2)).max(0.01))
                     .min(1.)
@@ -617,7 +647,7 @@ impl Camera {
         if mode != 1
             && !matches!(self.variant, 4 | 9)
             && !(self.variant == 2 && get("axis", 0.) > 0.)
-            && (extra(true) > 0. || extra(false) > 0.)
+            && (previous > 0. || following > 0.)
         {
             let center = (cursor.floor() as usize).min(planes.len() - 1);
             for i in (center..planes.len() - 1).chain((0..center).rev()) {
@@ -633,8 +663,8 @@ impl Camera {
                 b[0] += dir * overlap * (1. - share);
             }
         }
-        // L’ordre stable préserve ombre, contour et encre à l’intérieur de chaque plan.
-        quads.sort_by(|a, b| depths[b[14][0] as usize].total_cmp(&depths[a[14][0] as usize]));
+        let visible = Projection::order(quads, &depths);
+        out.truncate(start + visible);
         Projection {
             planes,
             active,
@@ -655,7 +685,10 @@ impl Camera {
             planes, active, tr, ..
         } = projection;
         let [cx, cy, _, _] = tr;
-        let get = |k, d| self.get(k, d);
+        let blur = self.get("blur", 1.3);
+        let light = self.get("light", 100.) * 0.01;
+        let warmth = self.get("warmth", 0.) * 0.01;
+        let lighting = [1. + warmth, 1., 1. - warmth].map(|bias| light * bias - 1.);
         let mut hit = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for q in quads {
             let index = q[14][0] as usize;
@@ -689,12 +722,10 @@ impl Camera {
             q[14] = [px, py, az * f, bz * f];
             q[3][3] *= alpha;
             if q[4][0] > 0. {
-                q[4][1] += get("blur", 1.3) * depth;
+                q[4][1] += blur * depth;
             }
-            for (j, channel) in q[3][..3].iter_mut().enumerate() {
-                let light =
-                    get("light", 100.) * 0.01 * (1. + (1. - j as f32) * get("warmth", 0.) * 0.01);
-                *channel *= 1. + (light - 1.) * (1. - depth);
+            for (channel, delta) in q[3][..3].iter_mut().zip(lighting) {
+                *channel *= 1. + delta * (1. - depth);
             }
             if index == active && !s.neighbor {
                 if frame.is_some() {
@@ -731,6 +762,27 @@ impl Camera {
             }
         }
     }
+}
+
+/// Le tri conserve les couches de même profondeur et la géométrie des fonds hors champ.
+#[test]
+fn camera_visible_order() {
+    let mut quads = [1., 2., 0., 3., 2., 1., 0.].map(|group| {
+        let mut q = [[0.; 4]; 15];
+        q[14][0] = group;
+        q[4][0] = 1.;
+        q
+    });
+    quads[6][4][0] = 0.;
+    for (i, q) in quads.iter_mut().enumerate() {
+        q[0][0] = i as f32;
+    }
+    let depths = [0., 1., 2., 1.];
+    let count = Projection::order(&mut quads, &depths);
+    assert_eq!(count, 6);
+    assert_eq!(Projection::order(&mut quads[..count], &depths), count);
+    let indices: Vec<_> = quads[..count].iter().map(|q| q[0][0]).collect();
+    assert_eq!(indices, [1., 4., 0., 3., 5., 6.]);
 }
 
 /// Deux mots de largeurs différentes peuvent se croiser sans se superposer à la coupe.
@@ -832,7 +884,7 @@ fn camera_links_and_continuity() {
 }
 
 /// Une étape de la piste pilote, calculée avant toute correction de glyphes.
-pub(in crate::render) struct Step {
+struct Step {
     start: f64,
     end: f64,
     from: Color,
@@ -840,9 +892,16 @@ pub(in crate::render) struct Step {
     ease: f32,
 }
 
+/// Seules les étapes et plages de lecture persistent entre deux pages du même lecteur.
+#[derive(Default)]
+pub(super) struct Path {
+    steps: Vec<Step>,
+    driven: Vec<[f64; 2]>,
+}
+
 impl super::Atlas {
     /// Fusionne les plans issus des coupes vidéo et conserve la position pendant les silences.
-    pub(super) fn path<'a>(rows: impl Iterator<Item = &'a Row>) -> (Vec<Step>, Vec<[f64; 2]>) {
+    pub(super) fn path<'a>(rows: impl Iterator<Item = &'a Row>) -> Arc<Path> {
         let mut path = Vec::new();
         let mut driven: Vec<[f64; 2]> = Vec::new();
         let mut previous = None;
@@ -881,9 +940,11 @@ impl super::Atlas {
                 1 => 0.,
                 _ => 0.26,
             };
+            let focal = 0.5 / (cam.get("fov", 64.).clamp(20., 140.).to_radians() * 0.5).tan();
+            let ease = cam.get("ease", 90.) * 0.01;
             for (i, &[a, b]) in cam.times.iter().enumerate() {
                 let mut next = position;
-                next[3] = 0.5 / (cam.get("fov", 64.).clamp(20., 140.).to_radians() * 0.5).tan();
+                next[3] = focal;
                 if !path.is_empty() {
                     next[0] += dir * step * strength;
                     next[1] += if cam.variant == 1 {
@@ -901,14 +962,17 @@ impl super::Atlas {
                     end,
                     from: position,
                     to: next,
-                    ease: cam.get("ease", 90.) * 0.01 * ((end - start) as f32 / 240.).min(1.),
+                    ease: ease * ((end - start) as f32 / 240.).min(1.),
                 });
                 position = next;
                 exit = cam.window(i, false);
                 last_end = b;
             }
         }
-        (path, driven)
+        Arc::new(Path {
+            steps: path,
+            driven,
+        })
     }
 
     /// Atténue les deux extrémités d'un silence, même lorsqu'il dure moins de deux rampes.
@@ -916,16 +980,17 @@ impl super::Atlas {
         if follow == 0. {
             return 1.;
         }
-        let n = self.driven.partition_point(|span| span[1] <= ms);
+        let driven = &self.path.driven;
+        let n = driven.partition_point(|span| span[1] <= ms);
         let ramp = |delta: f64| {
             let t = (delta / 850.).clamp(0., 1.) as f32;
             t * t * (3. - 2. * t)
         };
-        let enter = self.driven.get(n).map_or(1., |span| ramp(span[0] - ms));
+        let enter = driven.get(n).map_or(1., |span| ramp(span[0] - ms));
         if n == 0 {
             enter
         } else {
-            enter * ramp(ms - self.driven[n - 1][1])
+            enter * ramp(ms - driven[n - 1][1])
         }
     }
 
@@ -960,15 +1025,52 @@ impl super::Atlas {
 
     /// Une recherche et une lecture linéaire utilisent exactement les mêmes bornes.
     pub(in crate::render) fn eye(&self, ms: f64) -> Color {
-        let n = self.path.partition_point(|s| s.start <= ms);
+        let n = self.path.steps.partition_point(|s| s.start <= ms);
         if n == 0 {
             return [0., 0., 0., 0.8];
         }
-        let s = &self.path[n - 1];
+        let s = &self.path.steps[n - 1];
         let x = ((ms - s.start) / (s.end - s.start).max(1.)).clamp(0., 1.) as f32;
         let k = x + (x * x * (3. - 2. * x) - x) * s.ease;
         std::array::from_fn(|i| s.from[i] + (s.to[i] - s.from[i]) * k)
     }
+}
+
+/// La page suivante partage le tracé du lecteur, jamais celui d'une autre révision ou session.
+#[test]
+fn camera_path_revision() {
+    use serde_json::json;
+    let mut page = json!({
+        "start":0,"end":1000,"size":[960,540],"output":[960,540],"rows":[],
+        "camera_path_id":7,"camera_path":[{
+            "id":"arabic","ranges":[[0,1000]],"styles":{"animation-13":"{\"variant\":0}"},
+            "runs":[{"text":"a"}]
+        }]
+    });
+    let empty = super::Atlas::default();
+    let first = empty
+        .prepare(vec![serde_json::from_value(page.clone()).unwrap()])
+        .unwrap();
+    page.as_object_mut().unwrap().remove("camera_path");
+    page["start"] = json!(1000);
+    page["end"] = json!(2000);
+    let second = first
+        .prepare(vec![serde_json::from_value(page.clone()).unwrap()])
+        .unwrap();
+    assert!(Arc::ptr_eq(&first.path, &second.path));
+    assert_eq!(second.path.driven, [[0., 1000.]]);
+    assert!(empty
+        .prepare(vec![serde_json::from_value(page.clone()).unwrap()])
+        .is_err());
+    page["camera_path_id"] = json!(8);
+    assert!(second
+        .prepare(vec![serde_json::from_value(page.clone()).unwrap()])
+        .is_err());
+    page["camera_path"] = json!([]);
+    let changed = second
+        .prepare(vec![serde_json::from_value(page).unwrap()])
+        .unwrap();
+    assert!(changed.path.driven.is_empty());
 }
 
 /// Compare les raccords du décor à la trajectoire de lecture, sur une page et sur le montage entier.
@@ -994,7 +1096,7 @@ fn ambient_between_reading_spans() {
         .prepare(vec![serde_json::from_value(scene.clone()).unwrap()])
         .unwrap();
     let env = atlas.environment(0.).unwrap();
-    assert_eq!(atlas.driven, [[1000., 2000.], [2450., 3450.]]);
+    assert_eq!(atlas.path.driven, [[1000., 2000.], [2450., 3450.]]);
     for t in [1000., 1500., 2000., 2450., 3450.] {
         assert_eq!(atlas.environment_eye(t, env), atlas.eye(t));
         for dt in [-0.01, 0.01] {
@@ -1016,7 +1118,7 @@ fn ambient_between_reading_spans() {
     let fade = super::Atlas::default()
         .prepare(vec![serde_json::from_value(scene.clone()).unwrap()])
         .unwrap();
-    assert_eq!(fade.driven, [[2450., 3450.]]);
+    assert_eq!(fade.path.driven, [[2450., 3450.]]);
     assert_eq!(fade.environment_eye(1500., env), drift);
     scene.as_object_mut().unwrap().remove("camera_path");
     let full = super::Atlas::default()

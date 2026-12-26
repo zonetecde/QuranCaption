@@ -1109,9 +1109,10 @@ impl Cache {
             states.push(state);
             states.extend(next);
         }
-        // Si un atlas vide ne suffit pas, réduire le suréchantillonnage de la scène.
-        // Les dispositions ainsi obtenues restent en cache pour les images suivantes.
-        'attempt: for (attempt, limit) in [4., 4., 2., 1.].into_iter().enumerate() {
+        let mut empty = self.x == 0 && self.y == 0;
+        let mut limit = 4.;
+        'attempt: loop {
+            let mut peak = 1.;
             let mut images = HashMap::new();
             let mut items = Vec::new();
             for s in &states {
@@ -1141,12 +1142,17 @@ impl Cache {
                             None
                         })
                 } else {
-                    self.layout(&gpu, s, c.size[0], limit).map(Some)
+                    self.layout(&gpu, s, c.size[0], limit, &mut peak).map(Some)
                 };
                 let layout = match result {
                     Ok(Some(l)) => l,
                     Ok(None) => continue,
-                    Err(e) if e == "atlas" && attempt < 3 => {
+                    Err(e) if e == "atlas" && (!empty || peak > 1.) => {
+                        // Après un essai à vide, sauter les paliers qui recréeraient les mêmes masques.
+                        if empty {
+                            limit = peak * 0.5;
+                        }
+                        empty = true;
                         self.masks.clear();
                         self.layouts.clear();
                         self.x = 0;
@@ -1365,7 +1371,7 @@ impl Cache {
                     }
                     if let Some(camera) = &s.r.camera {
                         let mut projection =
-                            camera.project(s, c.size, item.band, item.transform, &mut out[start..]);
+                            camera.project(s, c.size, item.band, item.transform, &mut out, start);
                         // Les deux lignes contiguës ont des repères locaux distincts, mais partagent le même écran.
                         if let Some((previous, range, mut left)) = pending.take() {
                             left.separate(&mut projection, camera, c.size[0]);
@@ -1408,6 +1414,5 @@ impl Cache {
             }
             return Ok((global.overlay(), c.size, out, offsets, scene_ms));
         }
-        Err("atlas".into())
     }
 }

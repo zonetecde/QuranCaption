@@ -29,12 +29,12 @@ pub struct Gpu {
     blur: Option<RenderPipeline>,
     blur_group: Option<BindGroup>,
     params: Buffer,
-    picture: Texture,
+    picture: TextureView,
     format: TextureFormat,
     effects: screen::Passes,
     filter: Sampler,
-    media_pipeline: RenderPipeline,
-    overlay_pipeline: RenderPipeline,
+    media_pipeline: Option<(RenderPipeline, BindGroupLayout)>,
+    overlay_pipeline: Option<(RenderPipeline, BindGroupLayout)>,
     media_params: Buffer,
     group: BindGroup,
     text: Text,
@@ -43,6 +43,7 @@ pub struct Gpu {
     pub name: String,
     pub alpha: bool,
     pub preview: bool,
+    pub preview_scale: f32,
     pub backdrop: f32,
 }
 
@@ -182,8 +183,6 @@ impl Gpu {
                 mipmap_filter: FilterMode::Linear,
                 ..Default::default()
             });
-            let media_pipeline = Self::media_pipeline(&device, TextureFormat::Rgba8Unorm, "fs");
-            let overlay_pipeline = Self::media_pipeline(&device, format, "overlay");
             let media_params = Self::media_params(&device, 256);
             let (group, blur_group) = Self::bindings(
                 &device,
@@ -214,13 +213,14 @@ impl Gpu {
                 format,
                 effects: Default::default(),
                 filter,
-                media_pipeline,
-                overlay_pipeline,
+                media_pipeline: None,
+                overlay_pipeline: None,
                 media_params,
                 group,
                 srgb: format.is_srgb(),
                 alpha: false,
                 preview: window.is_some(),
+                preview_scale: 1.,
                 backdrop: 0.,
                 name,
             });
@@ -321,10 +321,9 @@ impl Gpu {
         p: &RenderPipeline,
         blur: Option<&RenderPipeline>,
         u: &Buffer,
-        picture: &Texture,
+        picture: &TextureView,
         filter: &Sampler,
     ) -> (BindGroup, Option<BindGroup>) {
-        let view = picture.create_view(&Default::default());
         let entries = [
             BindGroupEntry {
                 binding: 0,
@@ -332,7 +331,7 @@ impl Gpu {
             },
             BindGroupEntry {
                 binding: 1,
-                resource: BindingResource::TextureView(&view),
+                resource: BindingResource::TextureView(picture),
             },
             BindGroupEntry {
                 binding: 2,
@@ -354,10 +353,14 @@ impl Gpu {
         (group, blur_group)
     }
 
-    /// Compose une piste sur la pile existante en alpha prémultiplié.
-    fn media_pipeline(d: &Device, format: TextureFormat, entry: &str) -> RenderPipeline {
+    /// Prépare la composition et ses liaisons au premier média visible de cet étage.
+    fn media_pipeline(
+        d: &Device,
+        format: TextureFormat,
+        entry: &str,
+    ) -> (RenderPipeline, BindGroupLayout) {
         let shader = d.create_shader_module(include_wgsl!("shaders/media.wgsl"));
-        d.create_render_pipeline(&RenderPipelineDescriptor {
+        let pipeline = d.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("video tracks"),
             layout: None,
             vertex: VertexState {
@@ -381,7 +384,9 @@ impl Gpu {
             multisample: Default::default(),
             multiview: None,
             cache: None,
-        })
+        });
+        let layout = pipeline.get_bind_group_layout(0);
+        (pipeline, layout)
     }
 
     /// Réserve un tampon réutilisable aligné pour les paramètres des pistes.
@@ -395,7 +400,7 @@ impl Gpu {
     }
 
     /// Réserve la surface intermédiaire dans le repère du projet.
-    fn render_texture(d: &Device, [width, height]: [u32; 2]) -> Texture {
+    fn render_texture(d: &Device, [width, height]: [u32; 2]) -> TextureView {
         d.create_texture(&TextureDescriptor {
             label: Some("video composition"),
             size: Extent3d {
@@ -410,6 +415,7 @@ impl Gpu {
             usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         })
+        .create_view(&Default::default())
     }
 
     /// Crée une texture pour le décodeur actif. Une source trop grande produit une erreur lisible.
@@ -487,8 +493,8 @@ impl Gpu {
                 pass.draw(0..4, start..end);
                 start = end;
             }
-            if let Some(image) = image {
-                pass.set_pipeline(video);
+            if let (Some(image), Some((pipeline, _))) = (image, video) {
+                pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, image, &[]);
                 pass.draw(0..3, 0..1);
             }
@@ -502,18 +508,24 @@ impl Gpu {
         layers: &media::Layers,
         logical: [f32; 2],
         split: u32,
+        environment: bool,
         mut geometry: Option<&mut text::FrameGeometry>,
     ) -> Result<(Vec<(i32, BindGroup)>, Vec<(i32, BindGroup)>), String> {
         let [width, height] = [view.rect[2], view.rect[3]].map(|size| size.ceil().max(1.));
         let limits = self.device.limits();
         let limit = limits.max_texture_dimension_2d as f32;
-        let scale = (limit / width.max(height)).min(1.);
+        // Ne jamais sous-échantillonner le texte ou les décorations placés sous le filtre.
+        let mut scale = (limit / width.max(height)).min(1.);
+        if self.preview && environment && split == 0 {
+            scale = scale.min(self.preview_scale);
+        }
         let size = [
             (width * scale).ceil() as u32,
             (height * scale).ceil() as u32,
         ];
-        if [self.picture.width(), self.picture.height()] != size {
-            self.effects = Default::default();
+        let picture = self.picture.texture();
+        if [picture.width(), picture.height()] != size {
+            self.effects.invalidate_picture();
             self.picture = Self::render_texture(&self.device, size);
             (self.group, self.blur_group) = Self::bindings(
                 &self.device,
@@ -536,8 +548,6 @@ impl Gpu {
             self.media_params = Self::media_params(&self.device, total as u64);
         }
 
-        let layout = self.media_pipeline.get_bind_group_layout(0);
-        let overlay_layout = self.overlay_pipeline.get_bind_group_layout(0);
         let mut overlays = Vec::new();
         let mut groups = Vec::with_capacity(count);
         let mut params = vec![0; total];
@@ -568,15 +578,22 @@ impl Gpu {
                 }
             }
             let z = layer.main.z;
-            if z > 0 {
+            let (_, layout) = if z > 0 {
                 values[7][2..].copy_from_slice(&view.rect[..2]);
                 values[15] = view.clip;
-            }
+                self.overlay_pipeline.get_or_insert_with(|| {
+                    Self::media_pipeline(&self.device, self.format, "overlay")
+                })
+            } else {
+                self.media_pipeline.get_or_insert_with(|| {
+                    Self::media_pipeline(&self.device, TextureFormat::Rgba8Unorm, "fs")
+                })
+            };
             let offset = i * stride;
             params[offset..offset + BYTES].copy_from_slice(bytemuck::cast_slice(&values));
             let group = self.device.create_bind_group(&BindGroupDescriptor {
                 label: None,
-                layout: if z > 0 { &overlay_layout } else { &layout },
+                layout,
                 entries: &[
                     BindGroupEntry {
                         binding: 0,
@@ -662,6 +679,16 @@ impl Gpu {
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
+        let atlas = self.atlas.clone();
+        let env = atlas
+            .environment(time_ms)
+            .filter(|e| !self.alpha && card < 1. && (e.mode != 1 || e.opacity > 0.));
+        // Sans média, le plan vidéo seul renverrait du noir opaque, y compris aux bords.
+        let empty_plate = !layers.has_background && env.is_some_and(|e| e.kind == 0);
+        let env = env.filter(|_| !empty_plate);
+        if let Some(e) = env {
+            self.effects.prepare_nature(e.kind);
+        }
         let (mut overlay, size, quads, offsets, scene_ms) = {
             self.text.cache.borrow_mut().frame(
                 &self.atlas,
@@ -675,17 +702,14 @@ impl Gpu {
                 },
             )?
         };
-        let atlas = self.atlas.clone();
-        let env = atlas
-            .environment(time_ms)
-            .filter(|e| !self.alpha && card < 1. && (e.mode != 1 || e.opacity > 0.));
         // Sans média, un aplat uniforme est le fond de la scène. Les dégradés et le flou
         // restent des filtres, tout comme la teinte des projets comportant une vidéo.
-        let mut clear = Color::TRANSPARENT;
-        if env.is_some_and(|e| e.kind > 0)
-            && overlay[1][0] == 0.
-            && !layers.picture.iter().any(|l| l.main.z <= 0)
-        {
+        let mut clear = if empty_plate {
+            Color::BLACK
+        } else {
+            Color::TRANSPARENT
+        };
+        if env.is_some_and(|e| e.kind > 0) && overlay[1][0] == 0. && !layers.has_background {
             let [r, g, b, a] = overlay[0];
             clear = Color {
                 r: (r * a) as f64,
@@ -750,8 +774,14 @@ impl Gpu {
                 .find(|(z, _, _)| *z >= 0)
                 .map_or(quads.len() as u32, |(_, n, _)| *n)
         };
-        let (groups, overlays) =
-            self.compose(view, layers, size, split, geometry.as_deref_mut())?;
+        let (groups, overlays) = self.compose(
+            view,
+            layers,
+            size,
+            split,
+            env.is_some(),
+            geometry.as_deref_mut(),
+        )?;
         let blur = fast_blur
             .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
             .flatten();
@@ -764,6 +794,7 @@ impl Gpu {
         );
         let stack = self.atlas.motions();
         let mut replace = false;
+        let mut dust = None;
         if (!stack.is_empty() || env.is_some()) && card < 1. {
             let mut budget = 1.32;
             let all = motion::pose_with_crop(stack, "composition", "", time_ms, size, &mut budget);
@@ -803,11 +834,9 @@ impl Gpu {
                 p[7][0] = cfg!(target_os = "android") as u8 as f32;
                 p[7][2] = if e.mode == 1 { e.opacity } else { 1. };
                 p[11] = [1., e.blend as f32, 0., 0.];
-                // Les poussières proches traversent le premier plan à faible opacité.
+                // Dessiner les poussières après les effets du projet et avant la caméra globale.
                 if e.kind > 0 && e.dust > 0. {
-                    let mut dust = p;
-                    dust[11][0] = 2.;
-                    active.push((i32::MAX - 1, dust));
+                    dust = Some((active.len() - active.partition_point(|(z, _)| *z < 0), p));
                 }
             }
             if let Some(frame) = geometry {
@@ -819,7 +848,8 @@ impl Gpu {
                     .collect::<Vec<_>>();
                 frame.camera(stack, time_ms, plate.then(bg), all, &tracks);
             }
-            if (bg != motion::Pose::STILL || env.is_some()) && !self.alpha {
+            if (bg != motion::Pose::STILL && layers.has_background || env.is_some()) && !self.alpha
+            {
                 p[8] = bg.0;
                 p[11][2..].copy_from_slice(&motion::Motion::edge(stack, "background", time_ms));
                 active.insert(0, (i32::MIN, p));
@@ -851,18 +881,18 @@ impl Gpu {
             }
         }
         let boundary = active.partition_point(|(z, _)| *z < 0);
-        let picture = self.picture.create_view(&Default::default());
         let mut effects = std::mem::take(&mut self.effects);
         effects.render(
             self,
             &mut encoder,
-            &picture,
+            &self.picture,
             clear,
             None,
             if replace { &[] } else { &groups },
             &offsets,
             0..split,
             &active[..boundary],
+            None,
             view,
             size,
         );
@@ -876,6 +906,7 @@ impl Gpu {
             &offsets,
             split..quads.len() as u32,
             &active[boundary..],
+            dust,
             view,
             size,
         );

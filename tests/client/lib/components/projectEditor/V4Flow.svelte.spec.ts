@@ -315,6 +315,59 @@ it('edits mixed subtitle layers only after Ctrl-click and keeps local targets in
 	expect(arabic.getEffectiveValue('animation-13', a.id)).toBe('{"variant":0}');
 });
 
+it('keeps Camera independent of text 3D and reuses video parallax with or without a room', async () => {
+	await page.viewport(1100, 700);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const history = getProjectSession(project).history;
+	const editor = render(ProjectEditor);
+	editor.container.style.height = 'calc(100vh - 40px)';
+	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+
+	nav[4].click();
+	await tick();
+	const root = editor.container;
+	const impact = root.querySelector<HTMLButtonElement>('.library [title="Impact"]')!;
+	impact.click();
+	await tick();
+	expect(project.content.cameraMotion[0]).toMatchObject({
+		kind: 'impact',
+		start: 1410,
+		target: 'background',
+		edge: 0
+	});
+	expect(getAnimation(animationScope(project, 'arabic'), 13)).toBeUndefined();
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(project.content.cameraMotion).toHaveLength(0);
+	nav[3].click();
+	await tick();
+	root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
+	await tick();
+	const env = project.content.environment;
+	expect(env.kind).toBe('staticScene');
+	expect(root.querySelector('.library section select')).toBeNull();
+	root.querySelector<HTMLInputElement>('.library section input[type=checkbox]')!.click();
+	await tick();
+	expect(env.mode).toBe(2);
+	const hall = root.querySelector<HTMLButtonElement>('.library [title="Golden Hall"]')!;
+	hall.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => effectPreview.value?.camera?.environment?.kind).toBe('goldenHall');
+	hall.dispatchEvent(new PointerEvent('pointerleave'));
+	expect(env.kind).toBe('staticScene');
+	hall.click();
+	await tick();
+	expect(env).toMatchObject({ kind: 'goldenHall', mode: 2 });
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(env).toMatchObject({ kind: 'staticScene', mode: 2 });
+});
+
 it('previews Orbit without writing, applies it and undoes the scene', async () => {
 	await page.viewport(1100, 700);
 	await prepareEditor();
@@ -420,7 +473,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		'Presets',
 		'Animations',
 		'Effects',
-		'3D'
+		'3D',
+		'Camera'
 	]);
 	expect(nav[1].ariaPressed).toBe('true');
 	nav[0].click();

@@ -106,18 +106,18 @@
 			thumbnail: combo.thumbnail,
 			personal: true
 		})),
-		...Object.entries(cameraCombinations).map(([k, combo], variant) => ({
-			id: 'camera-' + k,
-			name: $labels[k as keyof typeof cameraCombinations](),
-			combo,
-			variant,
-			thumbnail: undefined,
-			personal: false
-		})),
 		...combinations.map((combo, variant) => ({
 			id: 'scene-' + variant,
 			name: combinationName(variant),
 			combo: orientCombination(combo, (scope.styles && scope.project.kind === 'recitation') || rtl),
+			variant,
+			thumbnail: undefined,
+			personal: false
+		})),
+		...Object.entries(cameraCombinations).map(([k, combo], variant) => ({
+			id: 'camera-' + k,
+			name: $labels[k as keyof typeof cameraCombinations](),
+			combo,
 			variant,
 			thumbnail: undefined,
 			personal: false
@@ -220,7 +220,15 @@
 		selected = undefined;
 		inspector.open = true;
 		ui.variant = -1;
-		ui.focused = Number(Object.keys(combo.animations).find((k) => supportsAnimation(scope, +k)));
+		const family = Object.keys(combo.animations).find((k) => supportsAnimation(scope, +k));
+		if (family !== undefined) ui.focused = Number(family);
+		else if (combo.camera?.cameraMotion?.length) {
+			browseAnimation(-2);
+			preferences.cameraIndex = scope.project.content.cameraMotion.length - 1;
+		} else if (combo.camera?.environment) {
+			browseAnimation(13);
+			preferences.environmentTab = true;
+		}
 	}
 	/** @param {string} id Personal composition. @param {string} name Display name. @returns {Promise<void>} */
 	async function remove(id: string, name: string): Promise<void> {

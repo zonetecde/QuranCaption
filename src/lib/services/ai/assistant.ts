@@ -21,7 +21,7 @@ import { planTransition } from '$lib/editor/timeline/transitionPlan';
 import { setTransition, removeTransition } from '$lib/editor/timeline/timelineTransitions';
 import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '$lib/classes/project/Project';
-import type { StyleName } from '$lib/classes/styles/types';
+import type { StyleName, StyleOverrideValue } from '$lib/classes/styles/types';
 import {
 	admissible,
 	exportSettings,
@@ -42,7 +42,6 @@ import {
 	type ClipParameter
 } from '$lib/core/clipParameters';
 import type { ExportState } from '$lib/classes/project/ProjectEditorState.svelte';
-import { projectOf } from '$lib/editor/session/projectSession';
 import { videoEncoding } from '$lib/services/export/videoEncoding';
 import { retainedRanges } from '$lib/services/export/exportRanges';
 import { isAndroid } from '$lib/platform/capabilities';
@@ -74,7 +73,6 @@ import {
 	type ScreenKind
 } from '$lib/core/screenEffects';
 import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
-import type { StyleOverrideValue } from '$lib/classes/styles/types';
 import {
 	parseAnimation,
 	animationList,
@@ -93,8 +91,9 @@ import {
 	getOverlayLayerOrder
 } from '$lib/services/styles/OverlayLayerService';
 import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
-import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+import { getProjectSession, projectChanged, projectOf } from '$lib/editor/session/projectSession';
 import type { ProjectFile } from '$lib/core/document';
+import { prepareDocument, type Difference } from './documentEdits';
 import { get } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 
@@ -397,14 +396,17 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 	const available = new Set(targets(project));
 	if (!admissible(proposal.changes, selected.length) || new Set(selected).size !== selected.length)
 		throw invalid;
+	if (proposal.changes.some((c) => c.key === 'patch' || c.key === 'regroup')) {
+		if (proposal.batch || selected.length) throw invalid;
+		return prepareDocument(project, proposal.changes);
+	}
 	const clips = new Map(
 		timeline.tracks.flatMap((track) =>
 			track.clips.map((clip) => [clip.id, { clip, track }] as const)
 		)
 	);
 	if (selected.some((id) => clips.get(id)?.clip.type !== 'Subtitle')) throw invalid;
-	const diffs: { target: string; key: string; before: unknown; after: unknown; clip?: number }[] =
-		[];
+	const diffs: Difference[] = [];
 	const edits: (() => void)[] = [];
 	let montage: TimelineEditPlan | null = null;
 	for (const { target, key, value, scope, time } of proposal.changes) {

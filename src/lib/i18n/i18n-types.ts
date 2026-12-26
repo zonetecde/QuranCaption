@@ -4906,6 +4906,18 @@ type RootTranslation = {
 			 */
 			capacity: string;
 			/**
+			 * C​o​m​m​u​n​i​t​y​ ​A​I​ ​i​s​ ​b​e​i​n​g​ ​u​p​d​a​t​e​d​.​ ​T​r​y​ ​a​g​a​i​n​ ​s​h​o​r​t​l​y​.
+			 */
+			deployment: string;
+			/**
+			 * A​n​o​t​h​e​r​ ​A​I​ ​r​e​q​u​e​s​t​ ​i​s​ ​s​t​i​l​l​ ​r​u​n​n​i​n​g​.​ ​W​a​i​t​ ​f​o​r​ ​i​t​ ​t​o​ ​f​i​n​i​s​h​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			concurrent: string;
+			/**
+			 * T​o​o​ ​m​a​n​y​ ​r​e​q​u​e​s​t​s​ ​i​n​ ​a​ ​s​h​o​r​t​ ​t​i​m​e​.​ ​P​l​e​a​s​e​ ​w​a​i​t​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​.
+			 */
+			rateLimit: string;
+			/**
 			 * T​h​e​ ​d​e​a​d​l​i​n​e​ ​h​a​s​ ​p​a​s​s​e​d​.​ ​T​r​y​ ​a​g​a​i​n​ ​t​o​ ​c​h​e​c​k​ ​a​c​c​e​s​s​.
 			 */
 			retryAccess: string;
@@ -25355,6 +25367,18 @@ export type TranslationFunctions = {
 			 * Community AI is busy. Try again shortly.
 			 */
 			capacity: () => LocalizedString;
+			/**
+			 * Community AI is being updated. Try again shortly.
+			 */
+			deployment: () => LocalizedString;
+			/**
+			 * Another AI request is still running. Wait for it to finish, then try again.
+			 */
+			concurrent: () => LocalizedString;
+			/**
+			 * Too many requests in a short time. Please wait before trying again.
+			 */
+			rateLimit: () => LocalizedString;
 			/**
 			 * The deadline has passed. Try again to check access.
 			 */

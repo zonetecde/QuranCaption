@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import toast from 'svelte-5-french-toast';
 
 import StyleComponent from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
+import NumberControl from '$lib/components/projectEditor/tabs/styleEditor/controls/NumberControl.svelte';
 import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
 import { Style, VideoStyle } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -63,6 +64,31 @@ describe('direct style controls', () => {
 		expect(triggers[0].ariaExpanded).toBe('false');
 		expect(getComputedStyle(triggers[0].children[1]).letterSpacing).toBe('normal');
 		expect(styles.findStyle('basmala-style')?.value).toBe('122');
+	});
+
+	test.each(['%', 'ms', ''])('keeps focus on the whole slider field with unit "%s"', (unit) => {
+		globalState.currentProject = {
+			projectEditorState: new ProjectEditorState(),
+			content: new ProjectContent()
+		} as never;
+		const { container } = render(NumberControl, {
+			style: { valueMin: 0, valueMax: 100, step: 1 },
+			value: 5,
+			unit,
+			inspectorLabel: 'Distance',
+			onChange: vi.fn()
+		});
+		container.classList.add('editor-shell');
+		const input = container.querySelector<HTMLInputElement>('input[type=number]')!;
+		input.style.transition = 'none';
+		const field = input.closest('label')!;
+		const border = getComputedStyle(field).borderColor;
+		input.focus();
+		expect(getComputedStyle(field).borderColor).not.toBe(border);
+		expect(getComputedStyle(input).outlineStyle).toBe('none');
+		expect(getComputedStyle(input).boxShadow).toBe('none');
+		input.blur();
+		expect(getComputedStyle(field).borderColor).toBe(border);
 	});
 
 	test('renders the shared rotation slider and records its changes in history', async () => {

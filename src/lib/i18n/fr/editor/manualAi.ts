@@ -57,6 +57,10 @@ export default {
 		updateRequired:
 			'Veuillez mettre à jour votre logiciel pour continuer à utiliser l’IA communautaire.',
 		capacity: 'Toutes les places sont occupées. Réessayez dans un instant.',
+		deployment: 'Mise à jour de l’IA communautaire en cours. Réessayez dans un instant.',
+		concurrent:
+			'Une autre demande IA est en cours. Attendez la fin du traitement avant de réessayer.',
+		rateLimit: 'Trop de demandes en peu de temps. Patientez avant de réessayer.',
 		retryAccess: 'L’échéance est passée. Réessayez pour vérifier l’accès.',
 		noReset: 'La date de renouvellement n’est pas encore connue.',
 		quota: 'Limite atteinte. Réessayez plus tard.',

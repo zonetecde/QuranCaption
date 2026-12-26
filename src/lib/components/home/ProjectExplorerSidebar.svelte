@@ -307,6 +307,7 @@
 	.compact button {
 		flex: auto;
 		justify-content: center;
+		border-inline-start: 0;
 		gap: 5px;
 		font-size: 12px;
 		min-height: 34px;

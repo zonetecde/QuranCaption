@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
-	import { restrictions, notices, storedNotices } from '$lib/services/ai/community';
+	import {
+		toolRestriction,
+		notices,
+		storedNotices,
+		type CommunityDenied
+	} from '$lib/services/ai/community';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
-	let { task }: { task: 'chat' | 'tool' } = $props();
+	let { task, denial }: { task: 'chat' | 'tool'; denial?: CommunityDenied } = $props();
 	const copy = $derived($LL.editor.manualAi);
-	const restriction = $derived($restrictions[task]);
+	const restriction = $derived(task === 'chat' ? denial?.restriction : $toolRestriction);
 	const update = $derived(VersionService.latestUpdate);
 	const date = $derived(
 		new Intl.DateTimeFormat($locale, { dateStyle: 'medium', timeStyle: 'long' })
@@ -27,8 +32,17 @@
 </script>
 
 {#if restriction && restriction.error !== 'limit' && (task === 'chat' || restriction.expires || restriction.error === 'provider' || restriction.error === 'update')}
-	<div class="my-2 rounded-lg border border-accent p-3 text-sm break-words">
-		{#if task === 'chat'}<p role="alert" dir="auto">{restriction.message}</p>{/if}
+	<div
+		class="my-2 rounded-lg border p-3 text-sm break-words"
+		class:border-accent={task === 'tool'}
+		class:chat-alert={task === 'chat'}
+	>
+		{#if task === 'chat'}
+			<p role="alert" dir="auto">
+				<span class="material-icons align-middle text-base" aria-hidden="true">error_outline</span>
+				{restriction.message}
+			</p>
+		{/if}
 		{#if restriction.expires}
 			{#if remaining}
 				<strong dir="ltr"
@@ -61,3 +75,10 @@
 		</div>
 	</details>
 {/if}
+
+<style>
+	.chat-alert {
+		border-color: color-mix(in srgb, var(--danger-color) 45%, transparent);
+		background: color-mix(in srgb, var(--danger-color) 9%, transparent);
+	}
+</style>

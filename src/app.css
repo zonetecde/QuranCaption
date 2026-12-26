@@ -190,15 +190,6 @@
 	--timeline-scrollbar: #3a4656;
 	--timeline-scrollbar-hover: color-mix(in srgb, var(--accent-primary) 80%, transparent);
 
-	/* Context menu */
-	--ctx-menu-background: color-mix(in srgb, var(--bg-secondary) 94%, var(--accent-primary-raw));
-	--ctx-menu-border: 1px solid var(--border-color);
-	--ctx-menu-hover-bg: var(--bg-accent);
-	--ctx-menu-divider-color: color-mix(in srgb, var(--border-color) 85%, transparent);
-	--ctx-menu-shadow:
-		0 10px 24px -8px color-mix(in srgb, var(--bg-primary) 75%, black),
-		0 4px 10px -6px color-mix(in srgb, var(--bg-primary) 40%, black);
-
 	/* NEW: Structural & Visual Variables */
 	--radius-m: 0.375rem;
 	--radius-l: 0.5rem;
@@ -236,6 +227,15 @@ body {
 		var(--text-accent-raw, var(--accent-primary-raw)),
 		#808080 calc(100% - var(--theme-intensity))
 	);
+
+	/* Context menu */
+	--ctx-menu-background: color-mix(in srgb, var(--bg-secondary) 94%, var(--accent-primary-raw));
+	--ctx-menu-border: 1px solid var(--border-color);
+	--ctx-menu-hover-bg: var(--bg-accent);
+	--ctx-menu-divider-color: color-mix(in srgb, var(--border-color) 85%, transparent);
+	--ctx-menu-shadow:
+		0 10px 24px -8px color-mix(in srgb, var(--bg-primary) 75%, black),
+		0 4px 10px -6px color-mix(in srgb, var(--bg-primary) 40%, black);
 }
 
 .theme-emerald-forest {

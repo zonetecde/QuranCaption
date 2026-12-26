@@ -12,7 +12,7 @@ type Restriction = {
 	versions?: string[];
 };
 const storageKey = 'qc.community.notices';
-export const restrictions = writable<Partial<Record<'chat' | 'tool', Restriction>>>({});
+export const toolRestriction = writable<Restriction | undefined>();
 export const incoming = writable<{ reason: string; expires?: number | null; limit?: boolean }[]>(
 	[]
 );
@@ -49,7 +49,15 @@ export async function communityContext() {
 }
 
 /** Erreur de service traduite et distincte d’une réponse du modèle. */
-export class CommunityDenied extends Error {}
+export class CommunityDenied extends Error {
+	/** @param {string} message Message traduit. @param {Restriction} [restriction] Motif et délai propres à cette demande. */
+	constructor(
+		message: string,
+		readonly restriction?: Restriction
+	) {
+		super(message);
+	}
+}
 /** Permet de proposer les lots précédents uniquement en cas de plafond atteint. */
 export class CommunityLimit extends CommunityDenied {}
 export const usageRevision = writable(0);
@@ -80,12 +88,7 @@ export async function communityResponse(
 		}
 	}
 	if (!response.ok) {
-		const code =
-			response.status === 429
-				? data?.reason === 'installation'
-					? 'quota'
-					: 'capacity'
-				: data?.error;
+		const limited = response.status === 429;
 		const messages: Record<string, string> = {
 			provider: copy.providerLimit(),
 			limit: copy.individualLimit(),
@@ -95,8 +98,19 @@ export async function communityResponse(
 			platform: copy.disabledPlatform(),
 			update: copy.updateRequired(),
 			capacity: copy.capacity(),
-			quota: copy.quota()
+			deployment: copy.deployment(),
+			concurrent: copy.concurrent(),
+			quota: limited ? copy.rateLimit() : copy.quota()
 		};
+		let code = data?.error;
+		if (
+			limited &&
+			(code === 'quota' || typeof code !== 'string' || !Object.hasOwn(messages, code))
+		) {
+			code = ['capacity', 'deployment', 'concurrent'].includes(data?.reason)
+				? data.reason
+				: 'quota';
+		}
 		if (typeof code === 'string' && Object.hasOwn(messages, code)) {
 			const reason = typeof data?.message === 'string' ? data.message.slice(0, 600) : '';
 			if (code === 'limit' && !background) {
@@ -111,20 +125,33 @@ export async function communityResponse(
 						: [...queue, { reason, expires }]
 				);
 			}
-			const message = [messages[code], reason].filter(Boolean).join(' ');
-			restrictions.update((s) => ({
-				...s,
-				[task]: {
-					error: code,
-					message,
-					expires: data?.expires,
-					minimum: data?.minimum,
-					versions: data?.versions
+			const message = [messages[code], reason, limited ? '(HTTP 429)' : '']
+				.filter(Boolean)
+				.join(' ');
+			let expires = Number.isFinite(data?.expires) ? data.expires : undefined;
+			if (limited && !expires) {
+				const retry = response.headers.get('Retry-After');
+				if (retry) {
+					const at = /^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry);
+					if (Number.isFinite(new Date(at).getTime())) expires = at;
 				}
-			}));
-			if (code === 'limit' || code === 'provider' || code === 'quota')
-				throw new CommunityLimit(message);
-			throw new CommunityDenied(message);
+			}
+			const restriction = {
+				error: code,
+				message,
+				expires,
+				minimum: data?.minimum,
+				versions: data?.versions
+			};
+			if (task === 'tool') toolRestriction.set(restriction);
+			// Un 429 sans motif ne suffit pas à conclure qu’un lot a atteint son plafond.
+			if (
+				code === 'limit' ||
+				code === 'provider' ||
+				(code === 'quota' && (!limited || data?.reason === 'installation'))
+			)
+				throw new CommunityLimit(message, restriction);
+			throw new CommunityDenied(message, restriction);
 		}
 		throw new Error(
 			data?.error === 'unavailable' || response.status >= 500
@@ -136,7 +163,7 @@ export async function communityResponse(
 						: copy.invalid()
 		);
 	}
-	restrictions.update((s) => ({ ...s, [task]: undefined }));
+	if (task === 'tool') toolRestriction.set(undefined);
 	if (!data) throw new Error(copy.invalid());
 	return data;
 }

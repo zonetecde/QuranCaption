@@ -92,6 +92,7 @@
 		messages: Entry[];
 		scroll?: number;
 		error?: string;
+		denial?: CommunityDenied;
 		busy?: number;
 		pendingQuestion?: string;
 		activity?: CommunityProgress;
@@ -270,6 +271,7 @@
 			if (scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
 		});
 		t.error = '';
+		t.denial = undefined;
 		tip = '';
 		try {
 			const snapshot = owner ? encodeProject(owner) : undefined;
@@ -299,6 +301,8 @@
 				structureEdits: true,
 				transitionEdits: true,
 				sceneEdits: true,
+				documentEdits: !!owner,
+				linkedRegroup: !!owner,
 				sceneNames: owner ? sceneNames : undefined,
 				animationNames: owner
 					? animationVariantCounts.map((count, i) =>
@@ -394,7 +398,10 @@
 			delete reply.candidate;
 			const state = reply.proposal ? 'available' : undefined;
 			const diffs =
-				reply.proposal && owner && check() && owner === project
+				reply.proposal &&
+				owner &&
+				owner === project &&
+				(check() || reply.proposal.changes.some((c) => c.key === 'patch' || c.key === 'regroup'))
 					? (await planFor(owner, reply.proposal)).diffs
 					: undefined;
 			const follow =
@@ -407,21 +414,21 @@
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
 		} catch (error) {
 			t.draft = draft;
-			if (!controller.signal.aborted)
+			if (controller.signal.aborted) return;
+			if (error instanceof CommunityDenied) t.denial = error;
+			else
 				t.error =
-					error instanceof CommunityDenied
-						? ''
-						: error instanceof Error &&
-							  [
-									copy.expired(),
-									copy.invalid(),
-									copy.network(),
-									copy.unavailable(),
-									copy.access(),
-									copy.quota()
-							  ].some((label) => label === error.message)
-							? error.message
-							: copy.invalid();
+					error instanceof Error &&
+					[
+						copy.expired(),
+						copy.invalid(),
+						copy.network(),
+						copy.unavailable(),
+						copy.access(),
+						copy.quota()
+					].some((label) => label === error.message)
+						? error.message
+						: copy.invalid();
 		} finally {
 			running.delete(t.id);
 			t.pendingQuestion = undefined;
@@ -444,6 +451,48 @@
 			dock.full = false;
 			if (target.startsWith('style:')) await dock.reveal();
 		}
+	}
+	/** @param {string} key Propriété. @param {string} target Calque. @returns {string|undefined} Libellé de l’éditeur ou comparaison JSON. */
+	function changeLabel(key: string, target: string): string | undefined {
+		switch (key) {
+			case 'wordLinks':
+				return $animationLabels.cameraGroup();
+			case 'regroup':
+				return target === 'arabic' ? $LL.editor.subtitles() : $LL.editor.toReview();
+			case 'excerpt':
+				return $LL.editor.translationDesk.selected();
+			case 'batch':
+				return $LL.batch.scopeLabel();
+			case 'split':
+				return $LL.editor.splitAtCursor();
+			case 'splitKeep':
+				return $touchTimeline.splitKeepText();
+			case 'mergeVisual':
+				return target === 'arabic' ? $LL.editor.mergeArabic() : $LL.editor.mergeTranslation();
+			case 'unmergeVisual':
+				return $LL.editor.splitVisualMergeHere();
+			case 'duplicate':
+				return $LL.style.screens.duplicate();
+			case 'add':
+				return $LL.translations.addTranslation();
+			case 'preset':
+			case 'preset3d':
+				return $LL.editor.presetsLabel();
+			case 'fade':
+				return $LL.style.screens.fadeIn();
+			case 'name':
+				return '';
+			case 'hidden':
+				return $touchTimeline.hide();
+			case 'environment':
+				return $animationLabels.environment();
+			case 'animation-13':
+				return $animationLabels.cameraTab();
+		}
+		if (key.startsWith('screen:')) return '';
+		if (key.startsWith('camera:')) return sceneNames[key.split(':')[1]];
+		const title = getStyleName(key, $LL);
+		return title === key ? undefined : title;
 	}
 	/** @param {unknown} value Valeur contrôlée. @returns {string} Différence lisible sans balisage actif. */
 	function describe(value: unknown, key = ''): string {
@@ -515,7 +564,10 @@
 			const plan = await planFor(owner, proposal);
 			if (owner !== project || !current?.messages.includes(entry) || entry.state !== 'available')
 				return;
-			if (entry.diffs && JSON.stringify(entry.diffs) !== JSON.stringify(plan.diffs)) {
+			if (
+				(!entry.diffs && proposal.changes.some((c) => c.key === 'patch' || c.key === 'regroup')) ||
+				(entry.diffs && JSON.stringify(entry.diffs) !== JSON.stringify(plan.diffs))
+			) {
 				entry.diffs = plan.diffs;
 				preview = undefined;
 				tip = copy.proposalUnavailable();
@@ -605,10 +657,9 @@
 
 {#snippet bubble(question: string, images?: string[])}
 	<div class="mine" dir="auto">
-		{#each images ?? [] as src}
+		{#each images ?? [] as src, i (i)}
 			<img {src} alt="" />
-		{/each}
-		{question}
+		{/each}{question}
 	</div>
 {/snippet}
 
@@ -749,24 +800,36 @@
 					{/if}
 					{#each current.messages as entry (entry.id)}
 						{@const reply = entry.reply}
+						{@const editSummary = reply.proposal?.changes.some(
+							(c) => c.key === 'patch' || c.key === 'regroup'
+						)
+							? reply.proposal.summary
+							: undefined}
 						{@render bubble(entry.question, entry.images)}
 						<p dir="auto">
-							{#each reply.message.split('**') as part, i (i)}{#if i % 2}<b>{part}</b
-									>{:else}{part}{/if}{/each}
-							{#each reply.links.filter((link) => link.target !== 'help') as link, i (i)}<button
+							{#each (editSummary ?? reply.message).split('**') as part, i (i)}{#if i % 2}<b
+										>{part}</b
+									>{:else}{part}{/if}{/each}{#each reply.links.filter((link) => link.target !== 'help') as link, i (i)}<button
 									class="link"
 									onclick={() => navigate(link.target)}>{link.label} ↗</button
 								>{/each}
 						</p>
 						{#if reply.proposal && (entry.scope ?? current.scope) !== scope}
 							<div class="proposal">
-								<p>{reply.proposal.summary}</p>
+								{#if !editSummary}<p>{reply.proposal.summary}</p>{/if}
 								<small>{origin(current, entry.scope)}</small>
 							</div>
 						{:else if reply.proposal}
 							{@const changes = entry.diffs?.length ? entry.diffs : reply.proposal.changes}
 							<div class="proposal">
-								{#if !reply.message
+								{#if editSummary}
+									{#if reply.message.trim() !== editSummary.trim()}
+										<details class="change">
+											<summary class="cursor-pointer">{$LL.common.details()}</summary>
+											<p dir="auto">{reply.message}</p>
+										</details>
+									{/if}
+								{:else if !reply.message
 									.trim()
 									.toLowerCase()
 									.includes(reply.proposal.summary.trim().toLowerCase())}<p>
@@ -780,70 +843,79 @@
 										· {reply.proposal.selection.length} {$LL.editor.subtitles()}{/if}</small
 								>
 
-								{#each changes.slice(0, expanded === entry.id ? changes.length : 40) as c}
+								{#each changes.slice(0, expanded === entry.id ? changes.length : 40) as c (c)}
 									{@const screen = c.key.startsWith('screen:')
 										? (project?.content.screenEffects[c.key]?.kind ??
 											(c.key.slice(7) as ScreenKind))
 										: undefined}
-									<div class="change">
-										<bdi
-											>{screen && screenKinds.includes(screen)
-												? $LL.style.screens[screen]()
-												: c.target === 'export'
-													? $LL.editor.export()
+									{@const label =
+										screen && screenKinds.includes(screen)
+											? $LL.style.screens[screen]()
+											: c.target === 'export'
+												? $LL.editor.export()
+												: c.target === 'arabic'
+													? project?.kind === 'speech'
+														? $LL.editor.normalText()
+														: $LL.editor.arabic()
 													: c.target === 'global'
 														? $touchTimeline.global()
 														: c.target === 'project'
 															? project?.detail.name
-															: c.target === 'arabic'
-																? project?.kind === 'speech'
-																	? $LL.editor.normalText()
-																	: $LL.editor.arabic()
-																: (project?.content.projectTranslation.addedTranslationEditions.find(
-																		(e) => e.name === c.target
-																	)?.author ?? c.target)}</bdi
-										>&ensp;{c.key === 'batch'
-											? $LL.batch.scopeLabel()
-											: c.key === 'split'
-												? $LL.editor.splitAtCursor()
-												: c.key === 'splitKeep'
-													? $touchTimeline.splitKeepText()
-													: c.key === 'mergeVisual'
-														? c.target === 'arabic'
-															? $LL.editor.mergeArabic()
-															: $LL.editor.mergeTranslation()
-														: c.key === 'unmergeVisual'
-															? $LL.editor.splitVisualMergeHere()
-															: c.key === 'duplicate'
-																? $LL.style.screens.duplicate()
-																: c.key === 'add'
-																	? $LL.translations.addTranslation()
-																	: c.key === 'preset'
-																		? $LL.editor.presetsLabel()
-																		: c.key === 'fade'
-																			? $LL.style.screens.fadeIn()
-																			: c.key === 'name'
-																				? ''
-																				: c.key === 'hidden'
-																					? $touchTimeline.hide()
-																					: screen
-																						? ''
-																						: c.key === 'environment'
-																							? $animationLabels.environment()
-																							: c.key === 'preset3d'
-																								? $LL.editor.presetsLabel()
-																								: c.key === 'animation-13'
-																									? $animationLabels.cameraTab()
-																									: c.key.startsWith('camera:')
-																										? sceneNames[c.key.split(':')[1]]
-																										: getStyleName(c.key, $LL) || c.key}
-										{#if 'clip' in c && c.clip != null}
-											· #{project?.content.timeline
-												.getSubtitleTrack()
-												.clips.findIndex((clip) => clip.id === c.clip)! + 1}{/if}
-										{#if 'before' in c}<bdi>{describe(c.before, c.key)}</bdi>{/if} →
-										<bdi>{'after' in c ? describe(c.after, c.key) : describe(c.value, c.key)}</bdi>
-									</div>
+															: (project?.content.projectTranslation.addedTranslationEditions.find(
+																	(e) => e.name === c.target
+																)?.author ?? c.target)}
+									{@const position =
+										'clip' in c && c.clip != null
+											? (project?.content.timeline
+													.getSubtitleTrack()
+													.clips.findIndex((clip) => clip.id === c.clip) ?? -1) + 1
+											: 0}
+									{@const title = changeLabel(c.key, c.target)}
+									{#if ('json' in c && c.json) || ('before' in c && title === undefined)}
+										<details class="json-diff change">
+											<summary
+												><small>JSON</small>{#if label && c.target !== 'project'}<bdi>{label}</bdi
+													>{#if position}&nbsp;#{position}{/if} ·
+												{/if}
+												<bdi
+													>{c.key === 'content/timeline/markers'
+														? $touchTimeline.marker()
+														: c.key.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('/', ' › ')}</bdi
+												>
+											</summary>
+											{#each ['before', 'after'] as side (side)}
+												<strong
+													>{$LL.editor.referenceDetection[side as 'before' | 'after']()}</strong
+												>
+												<pre dir="ltr">{JSON.stringify(
+														side === 'before' ? c.before : c.after,
+														null,
+														2
+													) ?? '—'}</pre>
+											{/each}
+										</details>
+									{:else if 'before' in c && ['wordLinks', 'regroup', 'excerpt'].includes(c.key)}
+										<div class="word-diff change">
+											<bdi>{label}</bdi> · {title}{#if position}&nbsp;#{position}{/if}
+											{#each ['before', 'after'] as side (side)}
+												{@const text = side === 'before' ? c.before : c.after}
+												<div>
+													<small
+														>{$LL.editor.referenceDetection[side as 'before' | 'after']()}</small
+													><bdi>{Array.isArray(text) ? text.join(' | ') : String(text)}</bdi>
+												</div>
+											{/each}
+										</div>
+									{:else}
+										<div class="change">
+											<bdi>{label}</bdi>&ensp;{title ?? c.key}
+											{#if position}
+												· #{position}{/if}
+											{#if 'before' in c}<bdi>{describe(c.before, c.key)}</bdi>{/if} →
+											<bdi>{'after' in c ? describe(c.after, c.key) : describe(c.value, c.key)}</bdi
+											>
+										</div>
+									{/if}
 								{/each}
 								{#if changes.length > 40}
 									<button
@@ -927,10 +999,7 @@
 					{#if current.busy}
 						<AiWaiting startedAt={current.busy} activity={current.activity} />
 					{/if}
-					<CommunityFeedback task="chat" />
-					{#if current.error || tip}<p role="alert" class="text-red-400">
-							{current.error || tip}
-						</p>{/if}
+					{#if tip}<p role="alert" class="text-red-400">{tip}</p>{/if}
 					{#if !consent}<div class="notice">
 							<p>{copy.privacy()}</p>
 							<button
@@ -953,6 +1022,10 @@
 						void attach(e.dataTransfer?.files ?? null);
 					}}
 				>
+					<div class="max-h-[25dvh] overflow-auto">
+						<CommunityFeedback task="chat" denial={current.denial} />
+						{#if current.error}<p role="alert" class="mb-2 text-red-400">{current.error}</p>{/if}
+					</div>
 					<div class="flex items-center justify-between gap-1">
 						<div class="context" title={copy.privacy()}>
 							{project ? copy.context() + ' — ' + project.detail.name : copy.noProject()}
@@ -1164,6 +1237,56 @@
 		text-align: start;
 		width: 100%;
 	}
+	.word-diff {
+		margin: 6px 0;
+	}
+	.word-diff > div {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		padding: 3px 0;
+	}
+	.word-diff small {
+		font-size: 11px;
+		flex: none;
+	}
+	.word-diff > div bdi {
+		flex: 1;
+		font-size: 14px;
+	}
+	.word-diff > div:last-child {
+		color: var(--accent-primary);
+	}
+	.json-diff {
+		margin-block: 6px;
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
+		padding: 6px 9px;
+		overflow-wrap: anywhere;
+	}
+	.json-diff summary {
+		cursor: pointer;
+		padding-block: 3px;
+	}
+	.json-diff small {
+		float: inline-end;
+		color: var(--accent-primary);
+		margin-inline-start: 4px;
+	}
+	.json-diff strong {
+		display: block;
+		margin-block: 6px 3px;
+	}
+	.json-diff pre {
+		max-height: 9rem;
+		overflow: auto;
+		white-space: pre-wrap;
+		text-align: left;
+		font-size: 11px;
+		background: var(--bg-accent);
+		border-radius: 6px;
+		padding: 6px;
+	}
 	.notice,
 	.change,
 	.context {
@@ -1173,6 +1296,11 @@
 	p {
 		white-space: pre-wrap;
 		margin: 6px 0;
+	}
+	.mine,
+	.feed p,
+	.feed p b {
+		user-select: text;
 	}
 	.mine {
 		white-space: pre-wrap;

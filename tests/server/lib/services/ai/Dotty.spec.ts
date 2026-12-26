@@ -11,6 +11,7 @@ import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { Edition } from '$lib/classes/translations/Edition';
 import { encodeProject, decodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -53,6 +54,193 @@ async function fixture() {
 	}
 	return new Project(new ProjectDetail('Dotty', ''), c);
 }
+/** @returns {Promise<Project>} Sous-titre chronométré avec texte de référence. */
+async function alignedProject() {
+	const p = await fixture();
+	const clip = new SubtitleClip(
+		0,
+		4000,
+		1,
+		1,
+		0,
+		3,
+		'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+		['a', 'b', 'c', 'd'],
+		true,
+		true
+	);
+	clip.alignmentMetadata = {
+		source: 'api',
+		segment: 1,
+		timeFrom: 0,
+		timeTo: 4,
+		refFrom: '1:1:1',
+		refTo: '1:1:4',
+		matchedText: clip.text,
+		words: Array.from({ length: 4 }, (_, i) => ({
+			location: '1:1:' + (i + 1),
+			start: i,
+			end: i + 1
+		}))
+	};
+	for (const name of ['French', 'English']) {
+		clip.translations[name] = new VerseTranslation('one two three four', 'completed by default');
+		p.content.projectTranslation.versesTranslations[name] = { '1:1': 'one two three four' };
+	}
+	p.content.timeline.getRecitationTrack().clips.push(clip);
+	getProjectSession(p);
+	return p;
+}
+it('previews grouped words and structured edits without mutating, applies to stable ids and undoes together', async () => {
+	const p = await alignedProject();
+	const timeline = p.content.timeline;
+	const clip = timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	const changes = [
+		{
+			target: 'clip:' + clip.id,
+			key: 'patch',
+			value: [
+				{ op: 'add', path: '/wordLinks', value: [1, 2] },
+				{ op: 'replace', path: '/bookmarked', value: true }
+			]
+		},
+		{
+			target: 'document',
+			key: 'patch',
+			value: [
+				{ op: 'add', path: '/content/timeline/markers/-', value: { time: 1000, name: 'Cue' } }
+			]
+		}
+	];
+	const plan = prepare(p, { summary: 'group', changes });
+	expect(plan.diffs[0]).toMatchObject({
+		key: 'wordLinks',
+		after: clip.text.split(' ').slice(0, 3).join(' ') + ' | ' + clip.text.split(' ')[3]
+	});
+	expect(plan.diffs[2]).toMatchObject({
+		json: true,
+		before: [],
+		after: [{ time: 1000, name: 'Cue' }]
+	});
+	expect(clip.wordLinks).toBeUndefined();
+	expect(timeline.markers).toHaveLength(0);
+	await plan.apply();
+	expect(clip.wordLinks).toEqual([1, 2]);
+	expect(clip.bookmarked).toBe(true);
+	expect(timeline.markers).toHaveLength(1);
+	expect(getProjectSession(p).history.undo()).toBe(true);
+	expect(clip.wordLinks).toBeUndefined();
+	expect(clip.bookmarked).toBe(false);
+	expect(timeline.markers).toHaveLength(0);
+});
+it('previews links and a recut together, keeps local links and undoes the entire proposal', async () => {
+	const p = await alignedProject();
+	const track = p.content.timeline.getRecitationTrack();
+	const id = track.clips[0].id;
+	const target = 'clip:' + id;
+	const cut = { target, key: 'regroup', value: { ids: [id], ends: [1, 3] } };
+	const links = { target, key: 'patch', value: [{ op: 'add', path: '/wordLinks', value: [1, 3] }] };
+	const plan = prepare(p, { summary: 'both', changes: [cut, links] });
+	expect(plan.diffs.map((d) => d.key)).toContain('wordLinks');
+	expect(plan.diffs.map((d) => d.key)).toContain('regroup');
+	expect(track.clips).toHaveLength(1);
+	expect((track.clips[0] as SubtitleClip).wordLinks).toBeUndefined();
+	await plan.apply();
+	expect(track.clips.map((c) => (c as SubtitleClip).wordLinks)).toEqual([[1], [1]]);
+	expect(getProjectSession(p).history.undo()).toBe(true);
+	expect(track.clips).toHaveLength(1);
+	expect((track.clips[0] as SubtitleClip).wordLinks).toBeUndefined();
+	links.value[0].value = [2];
+	expect(() => prepare(p, { summary: 'across cut', changes: [links, cut] })).toThrow('boundary');
+});
+it('splits, trims, and rejoins an aligned verse with exact edition ranges and one undo per proposal', async () => {
+	const p = await alignedProject();
+	const track = p.content.timeline.getRecitationTrack();
+	const target = 'clip:' + track.clips[0].id;
+	const history = getProjectSession(p).history;
+	const original = encodeProject(p);
+	const cut = prepare(p, {
+		summary: 'cut',
+		changes: [{ target, key: 'regroup', value: { ids: [track.clips[0].id], ends: [1, 3] } }]
+	});
+	expect(track.clips.length).toBe(1);
+	await cut.apply();
+	expect(track.clips.map((c) => [c.startTime, c.endTime])).toEqual([
+		[0, 2000],
+		[2000, 4000]
+	]);
+	const rows = track.clips as SubtitleClip[];
+	expect(rows[1].alignmentMetadata?.words[0].start).toBe(0);
+	const changes = rows.map((clip, i) => ({
+		target: 'clip:' + clip.id,
+		key: 'patch',
+		value: [
+			{ op: 'replace', path: '/translations/English/text', value: i ? 'three four' : 'one two' }
+		]
+	}));
+	expect(() => prepare(p, { summary: 'gap', changes: [changes[0]] })).toThrow();
+	expect(() =>
+		prepare(p, {
+			summary: 'bad',
+			changes: [
+				{
+					...changes[0],
+					value: [{ op: 'replace', path: '/translations/English/text', value: 'rewritten' }]
+				}
+			]
+		})
+	).toThrow();
+	await prepare(p, { summary: 'trim', changes }).apply();
+	expect(rows[1].translations.English).toMatchObject({
+		text: 'three four',
+		startWordIndex: 2,
+		endWordIndex: 3,
+		status: 'ai trimmed'
+	});
+	expect(rows[1].translations.French.text).toBe('one two three four');
+	await prepare(p, {
+		summary: 'join',
+		changes: [{ target, key: 'regroup', value: { ids: rows.map((c) => c.id), ends: [3] } }]
+	}).apply();
+	expect(track.clips).toHaveLength(1);
+	expect((track.clips[0] as SubtitleClip).translations.English.text).toBe('one two three four');
+	expect(history.undo()).toBe(true);
+	expect(track.clips).toHaveLength(2);
+	expect(history.undo()).toBe(true);
+	expect(history.undo()).toBe(true);
+	expect(encodeProject(p).content.timeline.tracks).toEqual(original.content.timeline.tracks);
+});
+it('rejects unsafe paths, locked or missing targets, invalid links and hidden canonical changes', async () => {
+	const p = await alignedProject();
+	const track = p.content.timeline.getRecitationTrack();
+	const target = 'clip:' + track.clips[0].id;
+	for (const path of [
+		'/text',
+		'/id',
+		'/parts',
+		'/alignmentMetadata/words/0/start',
+		'/wordLinks',
+		'/translations/French/__proto__',
+		'/translations/French/inlineStyleRuns/constructor',
+		'/translations/French/manuallyEdited'
+	]) {
+		expect(() =>
+			prepare(p, {
+				summary: 'unsafe',
+				changes: [{ target, key: 'patch', value: [{ op: 'add', path, value: [4] }] }]
+			})
+		).toThrow();
+	}
+	const changes = [
+		{ target, key: 'patch', value: [{ op: 'add', path: '/wordLinks', value: [1] }] }
+	];
+	track.locked = true;
+	expect(() => prepare(p, { summary: 'test', changes })).toThrow();
+	track.locked = false;
+	expect(() =>
+		prepare(p, { summary: 'test', changes: [{ ...changes[0], target: 'clip:99' }] })
+	).toThrow();
+});
 it('detects changes to the editor catalogue used by the API', () => {
 	const data = Object.fromEntries(
 		(['global', 'subtitle'] as const).map((f) => [

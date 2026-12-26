@@ -126,6 +126,10 @@
 	.measurement:focus-within {
 		border-color: var(--accent-primary);
 	}
+	.measurement input:focus {
+		outline: none;
+		box-shadow: none;
+	}
 
 	.measurement {
 		display: flex;

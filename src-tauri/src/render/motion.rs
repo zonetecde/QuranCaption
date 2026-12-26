@@ -20,20 +20,107 @@ pub(super) struct Motion {
     intensity: media::Curve,
     speed: f32,
     seed: f32,
-    x: f32,
-    y: f32,
-    rotation: f32,
+    x: media::Curve,
+    y: media::Curve,
+    rotation: media::Curve,
+    zoom: Option<media::Curve>,
+    z: Option<media::Curve>,
+    pitch: Option<media::Curve>,
+    yaw: Option<media::Curve>,
+    fov: Option<media::Curve>,
     edge: u32,
     edge_blur: f32,
     #[serde(skip)]
     spin: std::sync::OnceLock<Vec<[f64; 2]>>,
-    pivot_x: f32,
-    pivot_y: f32,
+    pivot_x: media::Curve,
+    pivot_y: media::Curve,
     damping: f32,
     hold: f32,
     direction: f32,
     #[serde(flatten)]
     fades: media::ClipFades,
+}
+
+/// Déplacement relatif à la caméra de lecture, angles en radians et écart de champ en degrés.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(super) struct View3d {
+    pub z: f32,
+    pitch: f32,
+    yaw: f32,
+    fov_delta: f32,
+}
+
+impl View3d {
+    /// Échantillonne les pistes au temps local, sans intégrer le mouvement entre deux images.
+    pub fn sample(stack: &[Motion], target: &str, layer: &str, ms: f64) -> Self {
+        let mut view = Self::default();
+        for m in stack {
+            if m.kind != "freeCamera"
+                || m.target != target
+                || (target == "text" && m.layer != layer)
+            {
+                continue;
+            }
+            let t = m.local(ms);
+            let duration = m.end - m.start;
+            if !(0.0..duration).contains(&t) {
+                continue;
+            }
+            let k = m.intensity.at(t) * 0.01 * m.fades.camera(t, duration);
+            let value = |curve: &Option<media::Curve>| curve.as_ref().map_or(0., |c| c.at(t));
+            view.z += value(&m.z) * 0.08 * k;
+            view.pitch += value(&m.pitch).to_radians() * k;
+            view.yaw += value(&m.yaw).to_radians() * k;
+            view.fov_delta += (m.fov.as_ref().map_or(64., |c| c.at(t)) - 64.) * k;
+        }
+        view
+    }
+
+    /// Superpose les axes du fond et de la composition avant la projection.
+    pub fn plus(self, other: Self) -> Self {
+        Self {
+            z: self.z + other.z,
+            pitch: self.pitch + other.pitch,
+            yaw: self.yaw + other.yaw,
+            fov_delta: self.fov_delta + other.fov_delta,
+        }
+    }
+
+    /// Le champ neutre de 64° préserve la focale animée par le texte.
+    pub fn focal(self) -> f32 {
+        let half = (64. + self.fov_delta).clamp(20., 120.) * 0.5;
+        32_f32.to_radians().tan() / half.to_radians().tan()
+    }
+
+    /// Calcule une seule fois les rotations de la salle pour tous les pixels.
+    pub fn angles(self) -> [f32; 4] {
+        let limit = 60_f32.to_radians();
+        let (sx, cx) = self.pitch.clamp(-limit, limit).sin_cos();
+        let (sy, cy) = self.yaw.clamp(-limit, limit).sin_cos();
+        [sx, cx, sy, cy]
+    }
+
+    /// Le plan du texte est à 16 unités (Z = 200 %). Ne jamais refléter les glyphes derrière l'œil.
+    pub fn visibility(self) -> f32 {
+        let t = ((16. - self.z) / 3.)
+            .min((128. + self.z) / 48.)
+            .clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    }
+
+    /// Projette les calques plats à distance fixe sans déformer les glyphes ni leurs poignées.
+    pub fn plane(self, [w, h]: [f32; 2]) -> Pose {
+        if self == Self::default() {
+            return Pose::STILL;
+        }
+        let [sx, cx, sy, cy] = self.angles();
+        let focal = self.focal();
+        // À 100 % la caméra avance de huit unités, soit la moitié de la distance au plan.
+        let scale = focal * 16. / (16. - self.z).max(1.6);
+        let x = w * ((1. - scale) * 0.5 - 0.8 * focal * sy / cy);
+        let y = h * (1. - scale) * 0.5 + w * 0.8 * focal * sx / cx;
+        Pose([scale, 0., x, y])
+    }
 }
 
 /// Similitude exprimée sous forme complexe autour du coin supérieur gauche.
@@ -185,6 +272,29 @@ impl Motion {
         if k <= 0. && self.kind != "spin" {
             return Pose::STILL;
         }
+        if self.kind == "freeCamera" {
+            let turn = self.rotation.at(local).to_radians() * k;
+            let scale = 1. + (self.zoom.as_ref().map_or(100., |z| z.at(local)) * 0.01 - 1.) * k;
+            let (sin, cos) = turn.sin_cos();
+            let (a, b) = (cos * scale, sin * scale);
+            let px = self.pivot_x.at(local) * 0.01 * w;
+            let py = self.pivot_y.at(local) * 0.01 * h;
+            let tx = self.x.at(local) * 0.01 * k * w + (1. - a) * px + b * py;
+            let ty = self.y.at(local) * 0.01 * k * h + (1. - a) * py - b * px;
+            let pose = Pose([a, b, tx, ty]);
+            if self.target == "text" || self.edge != 0 {
+                return pose;
+            }
+            // Mesurer le déplacement du centre après rotation autour du pivot. Le zoom
+            // choisi couvre déjà une partie des bords et reste libre sous 100 %.
+            let dx = ((1. - a) * w + b * h) * 0.5 - tx;
+            let dy = ((1. - a) * h - b * w) * 0.5 - ty;
+            let rx = cos.abs() + (sin.abs() * h + 2. * (cos * dx + sin * dy).abs()) / w;
+            let ry = cos.abs() + (sin.abs() * w + 2. * (cos * dy - sin * dx).abs()) / h;
+            let crop = (rx.max(ry) / scale.max(1.)).clamp(1., *budget);
+            *budget /= crop;
+            return Pose([crop, 0., (1. - crop) * w * 0.5, (1. - crop) * h * 0.5]).then(pose);
+        }
         let t = local as f32 * 0.001 * self.speed * 0.01;
         let s = self.seed * 0.017;
         let wave = |x: f32| (x + s).sin() * 0.72 + (x * 2.37 - s).sin() * 0.28;
@@ -293,8 +403,8 @@ impl Motion {
             "roll" => (0., 0., (u * 2. - 1.) * 0.55, 0., 0., 0.55),
             "wobble" => (0., 0., wave(t * 4.3) * 0.09, 0., 0., 0.09),
             "spin" => {
-                let turns =
-                    (self.rotation * 0.05).ceil() * if self.direction >= 50. { -1. } else { 1. };
+                let turns = (self.rotation.at(local) * 0.05).ceil()
+                    * if self.direction >= 50. { -1. } else { 1. };
                 (
                     0.,
                     0.,
@@ -306,12 +416,12 @@ impl Motion {
             }
             _ => return Pose::STILL,
         };
-        let ax = self.x * 0.02;
-        let ay = self.y * 0.02;
+        let ax = self.x.at(local) * 0.02;
+        let ay = self.y.at(local) * 0.02;
         let ar = if self.kind == "spin" {
             1.
         } else {
-            self.rotation * 0.02
+            self.rotation.at(local) * 0.02
         };
         let turn = if self.kind == "spin" {
             angle
@@ -319,8 +429,8 @@ impl Motion {
             angle * ar * k
         };
         let (sin, cos) = turn.sin_cos();
-        let px = self.pivot_x * 0.01 * w;
-        let py = self.pivot_y * 0.01 * h;
+        let px = self.pivot_x.at(local) * 0.01 * w;
+        let py = self.pivot_y.at(local) * 0.01 * h;
         let scale = 1. + zoom * k;
         let (a, b) = (cos * scale, sin * scale);
         let pose = Pose([
@@ -335,7 +445,7 @@ impl Motion {
         // Enveloppe indépendante de la phase. Les quatre coins sont bornés dans le repère inverse.
         let max_turn = if self.kind == "spin" {
             // Le cadrage reste stable entre deux tours et pendant les pauses de vitesse.
-            let extent = std::f32::consts::TAU * (self.rotation * 0.05).ceil();
+            let extent = std::f32::consts::TAU * (self.rotation.at(local) * 0.05).ceil();
             turn.abs().min(extent - turn.abs()).max(0.)
         } else {
             da * ar * k
@@ -360,7 +470,9 @@ impl Motion {
 
 /// Réunit les mouvements d'une même cible en une seule passe.
 pub(super) fn pose(stack: &[Motion], target: &str, layer: &str, ms: f64, size: [f32; 2]) -> Pose {
-    pose_with_crop(stack, target, layer, ms, size, &mut 1.32)
+    View3d::sample(stack, target, layer, ms)
+        .plane(size)
+        .then(pose_with_crop(stack, target, layer, ms, size, &mut 1.32))
 }
 
 /// Partage le plafond du recadrage automatique sans limiter les zooms artistiques.
@@ -390,6 +502,112 @@ mod tests {
             "edge_blur":0.6,"peak":45,"pivot_x":50,"pivot_y":50,"damping":55,"hold":32,"direction":0
         }))
         .unwrap()
+    }
+
+    /// Chaque propriété suit sa propre courbe, même après un retour en arrière.
+    #[test]
+    fn free_camera_tracks_and_targets() {
+        let mut m = example("freeCamera");
+        m.start = 1000.;
+        m.end = 4000.;
+        m.fades = Default::default();
+        m.intensity = media::Curve::Constant(100.);
+        m.edge = 1;
+        m.x = serde_json::from_str(
+            r#"[{"time":0,"value":-10,"easing":"easeIn"},{"time":2000,"value":30}]"#,
+        )
+        .unwrap();
+        m.y = media::Curve::Constant(10.);
+        m.zoom = Some(
+            serde_json::from_str(r#"[{"time":0,"value":100},{"time":2000,"value":300}]"#).unwrap(),
+        );
+        m.pivot_x = media::Curve::Constant(25.);
+        m.pivot_y = media::Curve::Constant(75.);
+        m.rotation = media::Curve::Constant(90.);
+        let size = [1000., 400.];
+        for target in ["background", "composition", "text"] {
+            m.target = target.into();
+            m.layer = "arabic".into();
+            let stack = std::slice::from_ref(&m);
+            let at = |t| pose(stack, target, "arabic", t, size);
+            assert_eq!(at(999.), Pose::STILL);
+            let sample = at(2000.);
+            let [a, b, x, y] = sample.0;
+            assert!(a.abs() < 0.0001 && (b - 2.).abs() < 0.0001);
+            assert!((x - 800.).abs() < 0.001 && (y + 160.).abs() < 0.001);
+            assert_ne!(at(3500.), sample);
+            assert_eq!(at(2000.), sample);
+            assert_eq!(at(4000.), Pose::STILL);
+            assert_eq!(pose(stack, "text", "other", 2000., size), Pose::STILL);
+        }
+    }
+
+    /// Les axes du décor se cumulent au temps local et reviennent au neutre hors plage.
+    #[test]
+    fn free_camera_spatial_keys() {
+        let mut m = example("freeCamera");
+        m.fades = Default::default();
+        m.intensity = media::Curve::Constant(100.);
+        m.z = Some(
+            serde_json::from_str(
+                r#"[{"time":0,"value":0,"easing":"easeIn"},{"time":600,"value":100}]"#,
+            )
+            .unwrap(),
+        );
+        m.fov = Some(media::Curve::Constant(90.));
+        m.pitch = Some(media::Curve::Constant(-15.));
+        m.yaw = Some(media::Curve::Constant(30.));
+        let stack = &[m];
+        let at = |t| View3d::sample(stack, "background", "", t);
+        let middle = at(5300.);
+        assert!(middle.z > 0. && middle.z < 4.);
+        assert_eq!(at(5600.).z, 8.);
+        assert_eq!(at(5740.), View3d::default());
+        assert_eq!(at(5300.), middle);
+        assert!(middle.focal() < 1.);
+        assert!(middle.angles()[0] < 0. && middle.angles()[2] > 0.);
+        assert_eq!(middle.plus(middle).z, 2. * middle.z);
+        assert_eq!(
+            View3d::sample(stack, "composition", "", 5300.),
+            View3d::default()
+        );
+    }
+
+    /// L'aller-retour traverse le texte sans inversion ni valeur infinie au plan de l'œil.
+    #[test]
+    fn free_camera_crossing() {
+        let mut m = example("freeCamera");
+        m.intensity = media::Curve::Constant(100.);
+        m.z = Some(
+            serde_json::from_str(
+                r#"[{"time":0,"value":0},{"time":300,"value":240},{"time":600,"value":0}]"#,
+            )
+            .unwrap(),
+        );
+        let stack = &[m];
+        let at = |t| View3d::sample(stack, "background", "", t);
+        assert_eq!(at(5100.).visibility(), 1.);
+        assert!((0.01..0.99).contains(&at(5230.).visibility()));
+        assert_eq!(at(5250.).visibility(), 0.);
+        assert_eq!(at(5300.).visibility(), 0.);
+        assert_eq!(at(5500.), at(5100.));
+        assert!(at(5250.).plane([320., 180.]).0[0].is_finite());
+    }
+
+    /// Le recadrage respecte le budget partagé et ne double pas le zoom demandé.
+    #[test]
+    fn free_camera_crop() {
+        let mut m = example("freeCamera");
+        m.intensity = media::Curve::Constant(100.);
+        m.rotation = media::Curve::Constant(0.);
+        m.x = media::Curve::Constant(-10.);
+        m.y = media::Curve::Constant(0.);
+        let mut budget = 1.32;
+        let size = [1000., 500.];
+        assert!((m.at(5300., size, &mut budget).0[0] - 1.2).abs() < 0.0001);
+        assert!((budget - 1.1).abs() < 0.0001);
+        m.zoom = Some(media::Curve::Constant(150.));
+        assert_eq!(m.at(5300., size, &mut budget).0[0], 1.5);
     }
 
     /// Le survol doit réveiller le lecteur en pause même sans texte, sans rejouer la pile.
@@ -501,7 +719,7 @@ mod tests {
     fn spin_never_reverses() {
         for duration in [10000., 120.] {
             let mut m = example("spin");
-            m.rotation = 20.;
+            m.rotation = media::Curve::Constant(20.);
             m.end = m.start + duration;
             m.fades =
                 serde_json::from_value(serde_json::json!({"fadeIn":500,"fadeOut":500})).unwrap();

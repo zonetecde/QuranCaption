@@ -6,10 +6,22 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { editDocument } from '$lib/editor/session/projectSession';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
-	import { cameraDefaults, movements, type CameraMotion } from '$lib/core/cameraMotion';
+	import {
+		cameraDefaults,
+		cameraKinds,
+		editFreeCamera,
+		freeCameraFields,
+		freeFields,
+		type FreeField,
+		type CameraMotion
+	} from '$lib/core/cameraMotion';
 	import { sampleCurve, writeKey } from '$lib/core/keyframes';
 	import { screenRanges, screenTiming } from '$lib/services/styles/TimedOverlayRanges';
-	import { animationLabels as labels } from './animationLabels';
+	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
+	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
+	import KeyframeMenu from '../styleEditor/KeyframeMenu.svelte';
+	import EasingIcon from './EasingIcon.svelte';
+	import { animationLabels as labels, freeCameraLabels } from './animationLabels';
 	import {
 		screenLabels as common,
 		browseAnimation,
@@ -63,16 +75,37 @@
 	function locked(item: CameraMotion): boolean {
 		return item.locked || (item.target === 'text' && !!layerFlags(content, item.layer).locked);
 	}
-	const local = $derived(
-		fx
-			? Math.max(
-					0,
-					time -
-						(screenRanges(fx, duration, true).findLast((r) => r.startTime <= time)?.startTime ??
-							fx.start)
-				)
-			: 0
+	const range = $derived(
+		fx && screenRanges(fx, duration, true).findLast((r) => r.startTime <= time)
 	);
+	const start = $derived(range?.startTime ?? fx?.start ?? 0);
+	const local = $derived(Math.max(0, time - start));
+	const inside = $derived(range && time < range.endTime);
+	const panel = $derived(panelContext(project, 'camera-inspector'));
+	let menu: ReturnType<typeof KeyframeMenu>;
+
+	$effect(() => {
+		if (!controls || !fx?.curves) return;
+		const owner = panel,
+			item = fx;
+		if (locked(item) || !item.enabled) owner.dragCamera = undefined;
+		return () => {
+			if (owner.dragCamera === item) owner.dragCamera = undefined;
+		};
+	});
+
+	/** @param {number} ms Temps de la clé dans la plage. @returns {void} */
+	function seek(ms: number): void {
+		const timeline = project.projectEditorState.timeline;
+		timeline.cursorPosition = timeline.movePreviewTo = start + ms;
+	}
+
+	/** @param {FreeField} field Axe à modifier. @param {number} [value] Valeur ou suppression.
+	 * @param {boolean} [insert] Activer les clés sur cet axe. @returns {void} */
+	function edit(field: FreeField, value?: number, insert = false): void {
+		if (locked(fx) || !inside) return;
+		editDocument(content, 'edit camera', () => editFreeCamera(fx, field, local, value, insert));
+	}
 
 	let list = $state<HTMLDivElement>();
 	$effect(() => {
@@ -171,6 +204,82 @@
 	/>
 {/snippet}
 
+{#snippet freeControls()}
+	<button
+		type="button"
+		class="btn w-full my-2 gap-2"
+		data-free-field="drag"
+		aria-pressed={panel.dragCamera === fx}
+		disabled={!fx.enabled}
+		onclick={() => (panel.dragCamera = panel.dragCamera === fx ? undefined : fx)}
+	>
+		<span class="material-icons-outlined" aria-hidden="true">open_with</span>
+		{$labels.camDrag()}
+	</button>
+	<KeyframeMenu bind:this={menu} />
+	{#each freeFields as field}
+		{@const [initial, min, max] = freeCameraFields[field]}
+		{@const name = $labels[freeCameraLabels[field]]()}
+		{@const keys = fx.curves?.[field] ?? []}
+		{@const value = sampleCurve(keys, local, fx[field])}
+		{@const previous = keys.findLast(
+			(k) => k.time < local && k.time + start < (range?.endTime ?? duration)
+		)}
+		{@const next = keys.find(
+			(k) => k.time > local && k.time + start < (range?.endTime ?? duration)
+		)}
+		{@const active = keys.some((k) => k.time === local)}
+		<div data-free-field={field} class="mb-2">
+			<div class="flex items-center flex-wrap gap-1">
+				<span class="grow">{name}</span>
+				{#if field === 'z'}<StyleInfo description={$labels.camDepthHelp()} />{/if}
+				{#if keys.length}
+					<button
+						class="p-1"
+						title={$labels.easing()}
+						aria-label={$labels.easing() + ' ' + name}
+						onclick={(e) => menu.show(e, [keys])}
+					>
+						<EasingIcon mode={keys[0].easing ?? 'linear'} />
+					</button>
+				{/if}
+				<KeyframeControls
+					{active}
+					curves={[keys]}
+					hasPrevious={!!previous}
+					hasNext={!!next}
+					toggleDisabled={!inside}
+					onPrevious={() => previous && seek(previous.time)}
+					onNext={() => next && seek(next.time)}
+					onToggle={() => edit(field, active ? undefined : value, true)}
+				/>
+				<button
+					class="material-icons-outlined"
+					title={$common.reset() + ' ' + name}
+					disabled={!inside}
+					onclick={() => edit(field, initial)}>restart_alt</button
+				>
+			</div>
+			<fieldset
+				disabled={!inside}
+				class="grid grid-cols-[minmax(0,1fr)_80px] items-center gap-3 min-w-0"
+			>
+				<NumberControl
+					historyLabel="edit camera"
+					inspectorLabel={name}
+					style={{ valueMin: min, valueMax: max, step: 0.1 }}
+					sliderMax={max}
+					unit={['rotation', 'pitch', 'yaw', 'fov'].includes(field) ? '°' : '%'}
+					value={Number(value.toFixed(2))}
+					onChange={(n) => {
+						if (n !== '' && Number.isFinite(Number(n))) edit(field, Number(n));
+					}}
+				/>
+			</fieldset>
+		</div>
+	{/each}
+{/snippet}
+
 {#snippet targetPicker()}
 	<div class="flex items-center gap-2">
 		<select
@@ -204,7 +313,7 @@
 		>
 			<div class="mb-2">{@render targetPicker()}</div>
 			<div class="grid grid-cols-2 gap-2">
-				{#each movements.filter((kind) => (!favorites || settings.animationFavorites.includes('motion:' + kind)) && $labels[kind]()
+				{#each cameraKinds.filter((kind) => (!favorites || settings.animationFavorites.includes('motion:' + kind)) && $labels[kind]()
 							.toLocaleLowerCase()
 							.includes(query)) as kind (kind)}
 					{@const id = 'motion:' + kind}
@@ -225,7 +334,25 @@
 							combo={{
 								animations: {},
 								look: {},
-								camera: { cameraMotion: [stack[existing] ?? motion], append: true }
+								camera: {
+									cameraMotion: [
+										stack[existing] ??
+											(kind === 'freeCamera'
+												? {
+														...motion,
+														end: 3200,
+														curves: {
+															zoom: [
+																{ time: 0, value: 100, easing: 'easeInOut' },
+																{ time: 1600, value: 150 },
+																{ time: 3200, value: 100 }
+															]
+														}
+													}
+												: motion)
+									],
+									append: true
+								}
 							}}
 							selected={existing >= 0}
 							muted={existing >= 0 && !stack[existing].enabled}
@@ -335,17 +462,21 @@
 				</div>
 				{@render targetPicker()}
 				<fieldset disabled={locked(fx)} class="min-w-0">
-					{@render slider('intensity', $common.intensity())}
-					{@render slider('speed', $common.speed(), 300)}
-					{#if ['impact', 'bounce', 'whipPan', 'pan'].includes(fx.kind)}{@render slider(
-							'direction',
-							$common.direction()
-						)}{/if}
-					{#if ['impact', 'bounce', 'whipPan'].includes(fx.kind)}{@render slider(
-							'damping',
-							$labels.camDamping()
-						)}{/if}
-					{#if fx.kind === 'punch'}{@render slider('hold', $labels.camHold())}{/if}
+					{#if fx.curves}
+						{@render freeControls()}
+					{:else}
+						{@render slider('intensity', $common.intensity())}
+						{@render slider('speed', $common.speed(), 300)}
+						{#if ['impact', 'bounce', 'whipPan', 'pan'].includes(fx.kind)}{@render slider(
+								'direction',
+								$common.direction()
+							)}{/if}
+						{#if ['impact', 'bounce', 'whipPan'].includes(fx.kind)}{@render slider(
+								'damping',
+								$labels.camDamping()
+							)}{/if}
+						{#if fx.kind === 'punch'}{@render slider('hold', $labels.camHold())}{/if}
+					{/if}
 					{#if target !== 'text'}
 						<div class="flex items-center gap-2 my-3">
 							{$labels.camEdge()}
@@ -396,41 +527,43 @@
 						{@render slider('fadeIn', $common.fadeIn(), 10000)}
 						{@render slider('fadeOut', $common.fadeOut(), 10000)}
 					</details>
-					<details>
-						<InspectorHeading title={$common.advanced()} />
-						{#if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pendulum', 'roll', 'spin', 'wobble'].includes(fx.kind)}
-							{@render slider('x', $labels.camX())}
-							{#if fx.kind !== 'swing'}{@render slider('y', $labels.camY())}{/if}
-						{/if}
-						{#if fx.kind === 'spin'}
-							<label class="flex items-center gap-2 my-2"
-								><input
-									type="checkbox"
-									checked={fx.direction >= 50}
-									onchange={(event) => set({ direction: event.currentTarget.checked ? 100 : 0 })}
-								/>{$labels.reverse()}</label
-							>
-							<label class="flex items-center justify-between my-2"
-								>{$labels.turnCount()}
-								<select
-									value={Math.ceil(fx.rotation / 20)}
-									onchange={(event) => set({ rotation: +event.currentTarget.value * 20 })}
+					{#if !fx.curves}
+						<details>
+							<InspectorHeading title={$common.advanced()} />
+							{#if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pendulum', 'roll', 'spin', 'wobble'].includes(fx.kind)}
+								{@render slider('x', $labels.camX())}
+								{#if fx.kind !== 'swing'}{@render slider('y', $labels.camY())}{/if}
+							{/if}
+							{#if fx.kind === 'spin'}
+								<label class="flex items-center gap-2 my-2"
+									><input
+										type="checkbox"
+										checked={fx.direction >= 50}
+										onchange={(event) => set({ direction: event.currentTarget.checked ? 100 : 0 })}
+									/>{$labels.reverse()}</label
 								>
-									{#each [0, 1, 2, 3, 4, 5] as turns}<option value={turns}>{turns}</option>{/each}
-								</select>
-							</label>
-						{:else if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pan'].includes(fx.kind)}{@render slider(
-								'rotation',
-								$labels.camAngle()
-							)}{/if}
-						{#if fx.kind !== 'pan'}
-							{@render slider('pivotX', $labels.camPivotX())}
-							{@render slider('pivotY', $labels.camPivotY())}
-						{/if}
-						{#if ['handheld', 'shake', 'earthquake', 'drift', 'wobble'].includes(fx.kind)}
-							{@render slider('seed', $common.seed(), 9999)}
-						{/if}
-					</details>
+								<label class="flex items-center justify-between my-2"
+									>{$labels.turnCount()}
+									<select
+										value={Math.ceil(fx.rotation / 20)}
+										onchange={(event) => set({ rotation: +event.currentTarget.value * 20 })}
+									>
+										{#each [0, 1, 2, 3, 4, 5] as turns}<option value={turns}>{turns}</option>{/each}
+									</select>
+								</label>
+							{:else if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pan'].includes(fx.kind)}{@render slider(
+									'rotation',
+									$labels.camAngle()
+								)}{/if}
+							{#if fx.kind !== 'pan'}
+								{@render slider('pivotX', $labels.camPivotX())}
+								{@render slider('pivotY', $labels.camPivotY())}
+							{/if}
+							{#if ['handheld', 'shake', 'earthquake', 'drift', 'wobble'].includes(fx.kind)}
+								{@render slider('seed', $common.seed(), 9999)}
+							{/if}
+						</details>
+					{/if}
 					<button
 						class="btn w-full py-2"
 						onclick={() =>
@@ -489,6 +622,11 @@
 	.lane.chosen {
 		background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
 		border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
+	}
+	[data-free-field='drag'][aria-pressed='true'] {
+		background: var(--bg-accent);
+		color: var(--accent-primary);
+		box-shadow: inset 0 0 0 1px currentColor;
 	}
 	.chosen strong,
 	button:enabled:hover {

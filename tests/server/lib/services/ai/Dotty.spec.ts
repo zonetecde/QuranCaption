@@ -288,7 +288,7 @@ it('detects changes to the editor catalogue used by the API', () => {
 		transitions: transitionCatalog
 	});
 	expect(createHash('sha256').update(catalogue).digest('hex')).toBe(
-		'cb03c9638dd5fe3168b00253ba1b410e710ac0dfb9cd776f1e808aaacfe9bbfe'
+		'5fcf7e84e45df374cfea30d10acfa400c74b8652d10f1a1020755c421f311757'
 	);
 });
 it('applies and restores a reading scene with independent camera, environment and screen changes', async () => {

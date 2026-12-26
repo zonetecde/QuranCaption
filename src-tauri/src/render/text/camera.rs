@@ -39,7 +39,8 @@ fn group_words(row: &Row, count: usize) -> (Vec<usize>, Vec<[f64; 2]>) {
     (ids, times)
 }
 
-type Plane = (Point, Point, [f32; 3], [f32; 3], f32, f32, f32);
+// Les deux poids séparent le flou des voisins de la distance au plan de lecture.
+type Plane = (Point, Point, [f32; 3], [f32; 3], f32, [f32; 2], f32);
 
 /// Plans projetés avant application des matrices aux glyphes.
 pub(super) struct Projection {
@@ -88,7 +89,7 @@ impl Projection {
 
     /// Répartit le chevauchement entre les deux sous-titres selon la progression du trajet.
     pub(super) fn separate(&mut self, next: &mut Self, camera: &Camera, width: f32) {
-        if camera.get("transition", 0.) == 1. {
+        if camera.variant >= 15 || camera.get("transition", 0.) == 1. {
             return;
         }
         let (Some(Some(a)), Some(Some(b))) = (self.planes.last(), next.planes.first()) else {
@@ -197,7 +198,7 @@ impl Camera {
     pub(super) fn prepare(row: &Row) -> Option<Self> {
         let mut scene: Self =
             serde_json::from_str(row.styles.get("animation-13")?.as_str()?).ok()?;
-        if scene.enabled == Some(false) || scene.variant >= 15 || row.runs.is_empty() {
+        if scene.enabled == Some(false) || scene.variant >= 27 || row.runs.is_empty() {
             return None;
         }
         let &[start, end] = row.ranges.first()?;
@@ -474,6 +475,149 @@ impl Camera {
         }
     }
 
+    /// Déplacement signé par rapport au plan de lecture. À -1 le mot franchit l'objectif.
+    fn flight(&self, index: usize, delta: f32, time: f32, range: [f64; 2], dir: f32) -> Color {
+        let p = |key, value| self.get(key, value) * 0.01;
+        let reverse = self.get("backwards", 0.) > 0.;
+        let mut d = if reverse { -delta } else { delta };
+        let i = index as f32;
+        let seed = i * 2.39996 + self.get("seed", 17.);
+        let gap = p("gap", 42.);
+        let rise = p("rise", 8.);
+        let angle = self.get("angle", 26.).to_radians();
+        // La ligne complète se forme ou se disperse en cascade, même sans minutage par mot.
+        if matches!(self.variant, 22 | 23) {
+            let duration = (range[1] - range[0]).max(1.) as f32;
+            let enter = (self.variant == 22) != reverse;
+            let elapsed = if enter {
+                time * 1000. - range[0] as f32
+            } else {
+                range[1] as f32 - time * 1000.
+            };
+            let travel = if self.get("relative", 0.) > 0. {
+                duration * p("ratio", 25.)
+            } else {
+                self.get("travel", 640.)
+            };
+            let window = travel.min(duration * (1. - p("hold", 10.))).max(1.);
+            let offset = 0.42 * i / self.times.len() as f32;
+            let t = (1. - (elapsed / window - offset) / (1. - offset)).clamp(0., 1.);
+            d = t * (1. + p("ease", 90.) * (t * (3. - 2. * t) - 1.));
+        }
+        let incoming = d >= 0.;
+        let side = d.signum() * dir;
+        let n = d.abs().min(1.);
+        let t = n * n;
+        let mut path = match self.variant {
+            15 => [0., rise * n, if incoming { 8. * t } else { 0.6 * t }, 0.],
+            16 => [
+                0.,
+                0.,
+                if incoming { -1.35 * n } else { 1.4 * t },
+                angle * n * dir,
+            ],
+            17 => [
+                gap * d * 0.18,
+                0.,
+                if incoming {
+                    3.8 * t * d.max(1.)
+                } else {
+                    -1.4 * n
+                },
+                0.,
+            ],
+            18 => [0., -rise * n, if incoming { 0.45 * t } else { 9. * t }, 0.],
+            19 => [
+                gap * side * n,
+                0.,
+                if incoming { 2.6 * t } else { -1.3 * n },
+                angle * side * n,
+            ],
+            20 => {
+                let arc = seed + angle * 5. * n;
+                let radius = p("radius", 100.) * t;
+                [
+                    radius * arc.cos(),
+                    if incoming {
+                        radius * arc.sin()
+                    } else {
+                        -radius * 0.8
+                    },
+                    if incoming {
+                        11. * t * d.max(1.)
+                    } else {
+                        -1.6 * n
+                    },
+                    0.,
+                ]
+            }
+            21 => {
+                let wave = (d * 1.65).sin();
+                [
+                    0.,
+                    rise * wave,
+                    p("bend", 35.) * (1. - (d * 1.65).cos()),
+                    0.12 * wave,
+                ]
+            }
+            22 | 23 => {
+                let spread = p("spread", 25.) * n;
+                let z = if self.variant == 23 && seed.cos() < 0. {
+                    -1.45
+                } else {
+                    3. + 2. * seed.sin()
+                };
+                [
+                    spread * seed.cos() * dir,
+                    spread * seed.sin(),
+                    z * n,
+                    seed.sin() * n,
+                ]
+            }
+            24 => [
+                gap * d * 0.65,
+                0.,
+                if incoming { 3. * t } else { -1.15 * t },
+                angle * side * n * 1.6,
+            ],
+            25 => [
+                gap * d * 0.5,
+                -rise * d * 2.,
+                if incoming { 2. * d } else { -1.2 * n },
+                0.,
+            ],
+            26 => [0., 0., 0.48 * t, 0.],
+            _ => {
+                let z = match self.variant {
+                    1 if !incoming => -1.55 * n,
+                    2 => d * 0.7,
+                    3 | 6 => n * (0.75 + 0.45 * seed.sin() + 0.08 * (time + seed).sin()),
+                    7 => n * (0.65 + 0.4 * (i + time).sin()),
+                    11 => 0.52 * (d * 1.55).sin(),
+                    _ => n * 0.95,
+                };
+                [0., 0., z * p("zTravel", 0.), 0.]
+            }
+        };
+        let weight = p("strength", 80.) / 0.8;
+        let entry = match self.variant {
+            22 | 23 => (self.variant == 22) != reverse,
+            _ => delta >= 0.,
+        };
+        let extent = p(if entry { "entryDepth" } else { "exitDepth" }, 100.);
+        path[2] *= extent;
+        if self.variant == 26 {
+            let breath = p("float", 4.) * (1.65 * time).sin();
+            path[2] += if reverse { -breath } else { breath };
+        }
+        path[2] *= p("spacingZ", 100.);
+        path = path.map(|x| x * weight);
+        if self.get("crossing", 1.) == 0. {
+            path[2] = path[2].max(-0.65);
+        }
+        path
+    }
+
     /// Évalue le trajet au temps absolu et compose la perspective avec chaque matrice locale.
     pub(super) fn project(
         &self,
@@ -547,6 +691,9 @@ impl Camera {
         let yaw_offset = get("yaw", 0.).to_radians();
         let mut planes = vec![None; boxes.len()];
         let mut depths = vec![0.; boxes.len()];
+        let spatial = self.variant >= 15 && mode != 1;
+        let ensemble = spatial && matches!(self.variant, 21..=23);
+        let flight = spatial || (mode != 1 && get("zTravel", 0.) > 0.);
         for (index, [l, top, r, bottom]) in boxes.into_iter().enumerate() {
             let delta = index as f32 - cursor;
             let n = delta.abs();
@@ -558,7 +705,7 @@ impl Camera {
             if self.variant == 0 {
                 background *= (get("positions", 14.) * 0.5 - n).clamp(0., 1.);
             }
-            if l >= r || (n >= 1. && background <= 0.) {
+            if l >= r || (!ensemble && n >= 1. && background <= 0.) {
                 continue;
             }
             let amount = n.min(1.);
@@ -567,17 +714,36 @@ impl Camera {
             let travel = if mode == 1 { 0.12 } else { 0.4 + 0.6 * comfort };
             let target = dir * (base + index as f32);
             let eye = target - dir * (delta * travel + drift) * strength;
-            let [x, y, z, yaw] = self.pose(target, eye, time);
+            let [dx_world, dy_world, dz, turn] = if flight {
+                self.flight(index, delta, time, s.r.ranges[0], dir)
+            } else {
+                [0.; 4]
+            };
+            let distance = 1. + dz;
+            if distance <= 0. {
+                continue;
+            }
+            let [x, y, z, yaw] = if spatial {
+                [drift * strength * 0.18, 0., 1., turn]
+            } else {
+                self.pose(target, eye, time)
+            };
             let z = z + get("distance", 0.) * 0.01;
             background *= ((z - 0.24) * 3.).clamp(0., 1.) * (yaw.cos() * 4.).clamp(0., 1.);
             let z = z.max(0.52);
             let yaw = yaw.clamp(-1.1, 1.1);
             let px = (l + r) * 0.5;
             let py = (top + bottom) * 0.5;
-            let zoom = if self.groups.is_empty() { 1.15 } else { 1.8 };
+            let zoom = if ensemble {
+                1.25
+            } else if self.groups.is_empty() {
+                1.15
+            } else {
+                1.8
+            };
             let k = focal / z;
             let mut scale = k * zoom * get("size", 100.) * 0.01;
-            let depth = amount * background;
+            let depth = if ensemble { 0. } else { amount * background };
             scale *= 1. + (get("small", 65.) * 0.01 - 1.) * depth;
             // Dans le tunnel, le plan suivant émerge du point de fuite.
             let tunnel = self.variant == 1 && delta > 0. && mode != 1;
@@ -626,7 +792,7 @@ impl Camera {
                 sy = sy.clamp(band[0] + dy, (band[1] - dy).max(band[0] + dy));
             }
             // Les voisins restent dans leur scène. Seuls les plans isolés sortent par le bord.
-            if mode != 1 && neighbors == 0. {
+            if !spatial && mode != 1 && neighbors == 0. {
                 let side = (dir * delta).signum();
                 let clearance = (half + w * 0.025) * (2. * amount).min(1.);
                 let offset = ((sx - cx) * side).max(clearance);
@@ -650,12 +816,43 @@ impl Camera {
             } else {
                 1. - fade
             };
-            depths[index] = z + n;
-            planes[index] = Some(([px, py], [sx, sy], u, v, alpha, depth, half));
+            let mut alpha = alpha;
+            let mut defocus = 0.;
+            if flight {
+                // Ajuster la taille de lecture avant le trajet pour laisser un mot franchir le cadre.
+                let magnify = 1. / distance.max(0.13);
+                let near = (distance / 0.48).min(1.);
+                let far = dz.max(0.) / (1. + dz.max(0.));
+                let opacity =
+                    near * near * (3. - 2. * near) * (1. - far * get("depthFade", 65.) * 0.01);
+                defocus = far.max(1. - near);
+                if ensemble {
+                    // Conserver les emplacements du texte façonné, notamment l'ordre des mots arabes.
+                    sx += (px * tr[2] - py * tr[3]) * scale;
+                    sy += (py * tr[2] + px * tr[3]) * scale;
+                    alpha = (1. - outside).clamp(0., 1.);
+                } else if spatial {
+                    let fade = (amount * amount * (3. - 2. * amount)).max(fade);
+                    alpha = 1. - fade;
+                    if matches!(self.variant, 17 | 20 | 25) {
+                        alpha += fade * background * distant;
+                    }
+                }
+                alpha *= opacity;
+                sx = cx + (sx - cx + w * k * dx_world) * magnify;
+                sy = cy + (sy - cy + w * k * dy_world) * magnify;
+                for axis in [&mut u, &mut v] {
+                    axis[0] *= magnify;
+                    axis[1] *= magnify;
+                }
+            }
+            depths[index] = if flight { z * distance } else { z + n };
+            planes[index] = Some(([px, py], [sx, sy], u, v, alpha, [depth, defocus], half));
         }
         // Écarter uniquement les plans qui se chevauchent, depuis le point de lecture vers les bords.
         // Le mur, le livre et la spirale verticale ne suivent pas un ordre horizontal.
-        if mode != 1
+        if !spatial
+            && mode != 1
             && !matches!(self.variant, 4 | 9)
             && !(self.variant == 2 && get("axis", 0.) > 0.)
             && (previous > 0. || following > 0.)
@@ -702,6 +899,7 @@ impl Camera {
         } = projection;
         let [cx, cy, _, _] = tr;
         let blur = self.get("blur", 1.3);
+        let focus = self.get("focusBlur", 1.5);
         let light = self.get("light", 100.) * 0.01;
         let warmth = self.get("warmth", 0.) * 0.01;
         let lighting = [1. + warmth, 1., 1. - warmth].map(|bias| light * bias - 1.);
@@ -709,7 +907,7 @@ impl Camera {
         for q in quads {
             let index = q[14][0] as usize;
             q[14] = [0.; 4];
-            let Some(([px, py], [sx, sy], u, v, alpha, depth, _)) = planes[index] else {
+            let Some(([px, py], [sx, sy], u, v, alpha, [depth, defocus], _)) = planes[index] else {
                 q[3][3] = 0.;
                 continue;
             };
@@ -738,10 +936,10 @@ impl Camera {
             q[14] = [px, py, az * f, bz * f];
             q[3][3] *= alpha;
             if q[4][0] > 0. {
-                q[4][1] += blur * depth;
+                q[4][1] += (blur * depth).max(focus * defocus);
             }
             for (channel, delta) in q[3][..3].iter_mut().zip(lighting) {
-                *channel *= 1. + delta * (1. - depth);
+                *channel *= 1. + delta * (1. - depth.max(defocus));
             }
             if index == active && !s.neighbor && (layout.is_none() || q[3][3] > 0.) {
                 if frame.is_some() {
@@ -815,13 +1013,29 @@ fn camera_caption_spacing() {
             .insert("reverse".into(), if dir < 0. { 1. } else { 0. });
         let mut left = Projection {
             frame: None,
-            planes: vec![Some(([0.; 2], [500., 0.], [0.; 3], [0.; 3], 1., 0., 160.))],
+            planes: vec![Some((
+                [0.; 2],
+                [500., 0.],
+                [0.; 3],
+                [0.; 3],
+                1.,
+                [0.; 2],
+                160.,
+            ))],
             active: 0,
             cursor: 0.25,
             tr: [0.; 4],
         };
         let mut right = Projection {
-            planes: vec![Some(([0.; 2], [500., 0.], [0.; 3], [0.; 3], 1., 0., 80.))],
+            planes: vec![Some((
+                [0.; 2],
+                [500., 0.],
+                [0.; 3],
+                [0.; 3],
+                1.,
+                [0.; 2],
+                80.,
+            ))],
             ..left
         };
         left.separate(&mut right, &camera, 1000.);
@@ -845,7 +1059,7 @@ fn camera_direction() {
             "styles": {"speech": speech, "text-direction": rtl}
         }))
         .unwrap();
-        for variant in 0..15 {
+        for variant in 0..27 {
             for reverse in [None, Some(0.), Some(1.)] {
                 let mut scene = json!({"variant": variant});
                 if let Some(value) = reverse {
@@ -902,6 +1116,39 @@ fn camera_links_and_continuity() {
     assert_eq!(row.times, [[0., 205.], [205., 780.], [780., 800.]]);
     assert_eq!(row.runs[1].words, [0]);
     assert_eq!(row.runs[2].words, [1]);
+}
+
+/// Chaque trajet respecte les mots liés, les recherches directes et la butée de l'objectif.
+#[test]
+fn camera_depth_motion() {
+    use serde_json::json;
+    let row: Row = serde_json::from_value(json!({
+        "subtitle":true,"ranges":[[0,1200]],"links":[1],
+        "times":[[0,300],[300,600],[600,1200]],
+        "runs":(0..3).map(|i|json!({"text":"رب","words":[i]})).collect::<Vec<_>>(),
+        "styles":{"animation-13":r#"{"variant":17,"camera":{"rhythm":2}}"#}
+    }))
+    .unwrap();
+    let mut scene = Camera::prepare(&row).unwrap();
+    assert_eq!(scene.groups, [0, 0, 1]);
+    let sample = |scene: &Camera, t: f64| {
+        let (_, cursor) = scene.position(t, [0.; 2]);
+        scene.flight(0, -cursor, t as f32 * 0.001, [0., 1200.], 1.)
+    };
+    for variant in 15..27 {
+        scene.variant = variant;
+        let first = sample(&scene, 45.);
+        let last = sample(&scene, 1120.);
+        assert_ne!(first, last, "{variant}");
+        assert_eq!(sample(&scene, 45.), first);
+        assert!(first.into_iter().chain(last).all(f32::is_finite));
+    }
+    scene.variant = 17;
+    assert!(sample(&scene, 1100.)[2] < -1.);
+    scene.camera.insert("crossing".into(), 0.);
+    assert!(sample(&scene, 1100.)[2] > -1.);
+    scene.camera.insert("backwards".into(), 1.);
+    assert!(sample(&scene, 1100.)[2] > 0.);
 }
 
 /// Une étape de la piste pilote, calculée avant toute correction de glyphes.
@@ -968,11 +1215,20 @@ impl super::Atlas {
                 next[3] = focal;
                 if !path.is_empty() {
                     next[0] += dir * step * strength;
-                    next[1] += if cam.variant == 1 {
-                        cam.get("depth", 38.) * 0.046
+                    let distance = match cam.variant {
+                        1 => cam.get("depth", 38.) * 0.046,
+                        17 => 2.85,
+                        20 => 4.2,
+                        25 => 1.65,
+                        15..=26 => 0.25,
+                        _ => 0.45,
+                    };
+                    let sign = if cam.get("backwards", 0.) > 0. {
+                        -1.
                     } else {
-                        0.45
-                    } * strength;
+                        1.
+                    };
+                    next[1] += distance * strength * sign * (cam.get("spacingZ", 100.) * 0.01);
                     next[2] += if cam.variant == 5 { 0.3 * dir } else { 0. };
                 }
                 let before = if (last_end - a).abs() < 1. { exit } else { 0. };

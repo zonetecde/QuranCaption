@@ -91,11 +91,24 @@ impl FrameGeometry {
         stack: &[super::super::motion::Motion],
         ms: f64,
         background: super::super::motion::Pose,
+        foreground: super::super::motion::Pose,
         all: super::super::motion::Pose,
         tracks: &[i64],
     ) {
         let size = [self.width, self.height];
-        let text = |id: &str| super::super::motion::pose(stack, "text", id, ms, size).then(all);
+        use super::super::motion::View3d;
+        let visibility = View3d::sample(stack, "composition", "", ms).visibility();
+        let visible = |id: &str| {
+            id.starts_with("track:")
+                || (visibility > 0. && View3d::sample(stack, "text", id, ms).visibility() > 0.)
+        };
+        self.layers.retain(|layer| visible(&layer.id));
+        self.words.retain(|(id, _, _)| visible(id));
+        let text = |id: &str| {
+            super::super::motion::pose(stack, "text", id, ms, size)
+                .then(foreground)
+                .then(all)
+        };
         for layer in &mut self.layers {
             let pose = if layer
                 .id

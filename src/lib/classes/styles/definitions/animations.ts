@@ -147,7 +147,19 @@ export const cameraLayouts = [
 	['gap', 'rise', 'depth', 'bend'],
 	['gap', 'rise', 'depth'],
 	['radius', 'angle', 'rise', 'bend'],
-	['gap', 'depth']
+	['gap', 'depth'],
+	['rise'],
+	['angle'],
+	['gap'],
+	['rise'],
+	['gap', 'angle'],
+	['radius', 'angle'],
+	['rise', 'bend'],
+	['spread', 'seed'],
+	['spread', 'seed'],
+	['angle', 'gap'],
+	['rise', 'gap'],
+	['float']
 ] as const;
 
 /** Default, minimum, maximum and optional step for each camera setting. */
@@ -158,6 +170,14 @@ export const cameraControls = {
 	size: [100, 30, 240],
 	fov: [64, 35, 105],
 	distance: [0, -30, 180],
+	zTravel: [0, 0, 200],
+	entryDepth: [100, 0, 250],
+	exitDepth: [100, 0, 250],
+	spacingZ: [100, 0, 250],
+	crossing: [1, 0, 1],
+	depthFade: [65, 0, 100],
+	focusBlur: [1.5, 0, 6, 0.1],
+	backwards: [0, 0, 1],
 	cameraX: [0, -50, 50],
 	cameraY: [0, -40, 40],
 	yaw: [0, -50, 50],

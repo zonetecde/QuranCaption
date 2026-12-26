@@ -10,7 +10,8 @@ import {
 import { restoreShortcuts } from '$lib/services/shortcuts/shortcutKeys';
 import { capabilities, desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 import { ProjectEditorTabs as Tabs } from '$lib/classes/enums';
-import { movements, environments, sceneCatalog } from '$lib/core/cameraMotion';
+import { freeCameraLabels } from '$lib/components/projectEditor/tabs/animations/animationLabels';
+import { cameraKinds, environments, sceneCatalog } from '$lib/core/cameraMotion';
 import { screenKinds, screenCatalogue } from '$lib/core/screenEffects';
 import { transitionCatalog } from '$lib/core/transitions';
 import { wordLimits } from '$lib/core/wordAppearance';
@@ -539,8 +540,20 @@ export function catalogue(
 			[e.touchTimeline.inspector(), ...(madd ? [a.maddTitle()] : [])]
 		);
 	}
-	for (const item of movements)
-		add({ area: anim, group: 'motion', item }, 'motion:' + item, a[item](), [a.cameraMotion()]);
+	for (const item of cameraKinds)
+		add(
+			{ area: anim, group: 'motion', item },
+			'motion:' + item,
+			label('style.animationControls.' + item),
+			[a.cameraMotion()]
+		);
+	for (const [field, key] of Object.entries(freeCameraLabels))
+		add(
+			{ area: anim, group: 'motionControls', item: 'freeCamera', field },
+			'freeCamera:' + field,
+			label('style.animationControls.' + key),
+			[a.cameraMotion(), label('style.animationControls.freeCamera')]
+		);
 	for (const item of environments)
 		add({ area: anim, group: 'environment', item }, 'environment:' + item, a[item](), [
 			a.cameraTab(),

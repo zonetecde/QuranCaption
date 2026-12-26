@@ -1,5 +1,21 @@
 import type { ScreenEffect } from './screenEffects';
-import { keyframeModes } from './keyframes';
+import { keyframeModes, writeKey, type Keyframe } from './keyframes';
+import { clipParameters } from './clipParameters';
+
+export const freeCameraFields = {
+	x: clipParameters.x,
+	y: clipParameters.y,
+	z: [0, -1600, 320],
+	zoom: clipParameters.zoomX,
+	pitch: [0, -60, 60],
+	yaw: [0, -60, 60],
+	rotation: clipParameters.rotation,
+	fov: [64, 20, 120],
+	pivotX: clipParameters.anchorX,
+	pivotY: clipParameters.anchorY
+};
+export type FreeField = keyof typeof freeCameraFields;
+export const freeFields = Object.keys(freeCameraFields) as FreeField[];
 
 export const movements = [
 	'handheld',
@@ -20,7 +36,9 @@ export const movements = [
 	'wobble',
 	'spin'
 ] as const;
-export type CameraKind = (typeof movements)[number];
+// L'API ne propose que les mouvements prédéfinis, l'éditeur ajoute le cadrage manuel.
+export const cameraKinds = ['freeCamera', ...movements] as const;
+export type CameraKind = (typeof cameraKinds)[number];
 export type CameraMotion = Pick<
 	ScreenEffect,
 	| 'start'
@@ -48,16 +66,23 @@ export type CameraMotion = Pick<
 	keepZoom: boolean;
 	x: number;
 	y: number;
+	z: number;
+	pitch: number;
+	yaw: number;
+	fov: number;
 	rotation: number;
+	zoom: number;
+	curves?: Partial<Record<FreeField, Keyframe<number>[]>>;
 };
 
 /** @param {CameraKind} kind Mouvement. @param {number} [time] Curseur en ms.
  * @returns {CameraMotion} Une instance indépendante par ajout. */
 export function cameraDefaults(kind: CameraKind, time = 0): CameraMotion {
+	const free = kind === 'freeCamera';
 	const burst = ['impact', 'punch', 'whipPan', 'bounce'].includes(kind);
 	return {
 		kind,
-		target: 'background',
+		target: 'composition',
 		layer: 'arabic',
 		enabled: true,
 		locked: false,
@@ -71,16 +96,69 @@ export function cameraDefaults(kind: CameraKind, time = 0): CameraMotion {
 		keepZoom: kind === 'zoomIn' || kind === 'zoomOut',
 		start: burst ? time : 0,
 		end: burst ? time + (kind === 'impact' ? 740 : 1200) : null,
-		fadeIn: kind === 'impact' ? 12 : burst ? 60 : 500,
-		fadeOut: burst ? 240 : 500,
+		fadeIn: free ? 0 : kind === 'impact' ? 12 : burst ? 60 : 500,
+		fadeOut: free ? 0 : burst ? 240 : 500,
 		keys: [],
-		intensity: kind === 'spin' ? 100 : kind === 'handheld' ? 45 : 70,
+		intensity: free || kind === 'spin' ? 100 : kind === 'handheld' ? 45 : 70,
 		speed: 100,
 		seed: 123,
-		x: 50,
-		y: 50,
-		rotation: kind === 'spin' ? 20 : 30
+		x: free ? 0 : 50,
+		y: free ? 0 : 50,
+		z: 0,
+		pitch: 0,
+		yaw: 0,
+		fov: freeCameraFields.fov[0],
+		zoom: 100,
+		...(free ? { curves: {} } : {}),
+		rotation: free ? 0 : kind === 'spin' ? 20 : 30
 	};
+}
+
+/** @param {unknown} data Courbe enregistrée. @param {number} min Minimum. @param {number} max Maximum.
+ * @returns {Keyframe<number>[]} Copie bornée en ordre strict. */
+function readKeys(data: unknown, min: number, max: number): Keyframe<number>[] {
+	const keys: Keyframe<number>[] = [];
+	if (Array.isArray(data))
+		for (const key of data) {
+			if (
+				key &&
+				Number.isFinite(key.time) &&
+				key.time >= 0 &&
+				key.time > (keys.at(-1)?.time ?? -1) &&
+				Number.isFinite(key.value)
+			)
+				keys.push({
+					time: key.time,
+					value: Math.max(min, Math.min(max, key.value)),
+					...(keyframeModes.includes(key.easing) ? { easing: key.easing } : {})
+				});
+		}
+	return keys;
+}
+
+/** @param {CameraMotion} motion Caméra libre. @param {FreeField} field Axe indépendant.
+ * @param {number} time Temps local en ms. @param {number} [value] Valeur ou suppression.
+ * @param {boolean} [insert] Activer la première clé. @returns {void} */
+export function editFreeCamera(
+	motion: CameraMotion,
+	field: FreeField,
+	time: number,
+	value?: number,
+	insert = false
+): void {
+	if (!motion.curves || motion.locked || (value !== undefined && !Number.isFinite(value))) return;
+	const [, min, max] = freeCameraFields[field];
+	const keys = motion.curves[field] ?? [];
+	if (value !== undefined) value = Math.max(min, Math.min(max, value));
+	if (!keys.length && !insert) {
+		if (value !== undefined) motion[field] = value;
+		return;
+	}
+	if (keys.length === 1 && keys[0].time === time && value === undefined)
+		motion[field] = keys[0].value;
+	writeKey(keys, time, value);
+	if (keys.length) motion.curves[field] = keys;
+	else delete motion.curves[field];
 }
 
 /** @param {unknown} data Liste du projet ou du preset.
@@ -88,10 +166,11 @@ export function cameraDefaults(kind: CameraKind, time = 0): CameraMotion {
 export function readCamera(data: unknown): CameraMotion[] {
 	if (!Array.isArray(data)) return [];
 	return data.flatMap((fx) => {
-		if (!fx || !movements.includes(fx.kind)) return [];
+		if (!fx || !cameraKinds.includes(fx.kind)) return [];
 		const motion = cameraDefaults(fx.kind);
 		for (const [k, v] of Object.entries(motion)) {
 			const n = fx[k];
+			if (motion.curves && Object.hasOwn(freeCameraFields, k)) continue;
 			if (typeof v === 'number' && Number.isFinite(n))
 				Object.assign(motion, {
 					[k]: Math.min(
@@ -124,21 +203,17 @@ export function readCamera(data: unknown): CameraMotion[] {
 					? [{ startTime: r.startTime, endTime: r.endTime }]
 					: []
 			);
-		if (Array.isArray(fx.keys))
-			for (const key of fx.keys) {
-				if (
-					key &&
-					Number.isFinite(key.time) &&
-					key.time >= 0 &&
-					key.time > (motion.keys.at(-1)?.time ?? -1) &&
-					Number.isFinite(key.value)
-				)
-					motion.keys.push({
-						time: key.time,
-						value: Math.max(0, Math.min(100, key.value)),
-						...(keyframeModes.includes(key.easing) ? { easing: key.easing } : {})
-					});
+		motion.keys = readKeys(fx.keys, 0, 100);
+		if (motion.curves) {
+			for (const field of freeFields) {
+				const [initial, min, max] = freeCameraFields[field];
+				motion[field] = Number.isFinite(fx[field])
+					? Math.min(max, Math.max(min, fx[field]))
+					: initial;
+				const keys = readKeys(fx.curves?.[field], min, max);
+				if (keys.length) motion.curves[field] = keys;
 			}
+		}
 		return [motion];
 	});
 }

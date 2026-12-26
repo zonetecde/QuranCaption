@@ -3,6 +3,8 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { tick } from 'svelte';
 import { fromStore, writable } from 'svelte/store';
 import type { StyleName } from '$lib/classes/styles';
+import { panelContext } from '$lib/components/projectEditor/panelContext.svelte';
+import { cameraDefaults } from '$lib/core/cameraMotion';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import {
@@ -142,6 +144,28 @@ async function setup(id = 'arabic', fit = true) {
 		history: getProjectSession(project).history
 	};
 }
+
+test.each(['mouse', 'touch'])('moves only the free camera over text with %s', async (device) => {
+	const { project, root, pointer, history, setPreviewDrag } = await setup();
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	project.projectEditorState.stylesEditor.animationTab = 'cameraMotion';
+	project.content.cameraMotion.push({
+		...cameraDefaults('freeCamera'),
+		curves: { x: [{ time: 0, value: 0 }], y: [{ time: 0, value: 5 }] }
+	});
+	const motion = project.content.cameraMotion[0];
+	panelContext(project, 'camera-inspector').dragCamera = motion;
+	await tick();
+	expect(root.querySelector('.subtitle-resize-handle')).toBeNull();
+	pointer('pointerdown', 0, 0, root, device);
+	pointer('pointermove', 50, 0, root, device);
+	pointer('pointerup', 50, 0, root, device);
+	expect(motion.curves?.x?.[1]).toEqual({ time: 1700, value: 10 });
+	expect(motion.curves?.y).toHaveLength(1);
+	expect(setPreviewDrag).not.toHaveBeenCalled();
+	expect(history.undo()).toBe(true);
+	expect(project.content.cameraMotion[0].curves?.x).toHaveLength(1);
+});
 
 test('resizes a rotated SRT frame at the presented keyframe for only the initial selection', async () => {
 	const { project, clips, styles, handle, pointer, pauseAt, history, frame, root } = await setup(

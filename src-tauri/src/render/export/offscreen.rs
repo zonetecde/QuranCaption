@@ -455,6 +455,154 @@ fn preset_matches_png() {
     );
 }
 
+/// La caméra globale doit déplacer le sous-titre avec l'image, même au premier dixième de pourcent.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn composition_keeps_text() {
+    use serde_json::{from_value, json};
+    let scene = json!({
+        "start":0,"end":2000,"size":[320,180],"output":[320,180],
+        "rows":[{"id":"global"},{"id":"arabic","z":2,"subtitle":true,"ranges":[[0,2000]],
+            "runs":[{"font":"Hafs","text":"الله"}],
+            "styles":{"font-size":36,"text-color":"#ffffff"}}],
+        "camera_motion":[{"kind":"freeCamera","target":"composition","layer":"arabic",
+            "start":0,"end":2000,"intensity":100,"speed":100,"seed":123,
+            "x":[{"time":0,"value":0},{"time":500,"value":-0.1},{"time":1000,"value":10}],
+            "y":0,"zoom":100,"rotation":0,"pivot_x":50,"pivot_y":50,
+            "edge":0,"edge_blur":0.6,"damping":55,"hold":32,"direction":0}]
+    });
+    let jpeg = preset(
+        from_value(json!({"duration":2,"videos":[],"audios":[]})).unwrap(),
+        from_value(scene).unwrap(),
+        &[0., 500., 1000.],
+    )
+    .unwrap();
+    let strip = image::load_from_memory(&jpeg).unwrap().to_luma8();
+    let mut centers = [0.; 3];
+    for (frame, center) in centers.iter_mut().enumerate() {
+        let mut count = 0;
+        for (x, y, pixel) in strip.enumerate_pixels() {
+            if y / 180 == frame as u32 && pixel[0] > 170 {
+                *center += x as f32;
+                count += 1;
+            }
+        }
+        assert!(count > 30, "frame {frame}: {count}");
+        *center /= count as f32;
+    }
+    assert!((centers[1] - centers[0]).abs() < 2., "{centers:?}");
+    assert!((centers[2] - centers[0] - 32.).abs() < 3., "{centers:?}");
+}
+
+/// Vérifie les trois cibles dans Golden Hall, y compris au retour à la première clé.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn free_camera_golden_hall() {
+    use serde_json::{from_value, json};
+    let mut surface = create(Arc::default(), [640, 360], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let media = from_value(json!({"duration":3,"videos":[],"audios":[]})).unwrap();
+    let mut scene = json!([{
+        "start":0,"end":3000,"size":[640,360],"output":[640,360],
+        "rows":[{"id":"global"},{"id":"arabic","z":2,"subtitle":true,"ranges":[[0,3000]],
+            "runs":[{"font":"Hafs","text":"الْحَمْدُ لِلَّهِ"}],
+            "styles":{"font-size":56,"text-color":"#00ff00"}}],
+        "environment":{"kind":2,"pilot":"arabic","mode":0,"blend":0,"opacity":1,"parallax":0,
+            "pan_x":0,"pan_y":0,"zoom":1,"edge":0,"edge_blur":0,"blur":0,"brightness":1,
+            "tint":[1,0.6,0.2],"follow":1,"depth":1,"light":1,"floor":0,"fog":0.4,
+            "dust":0,"reflection":0.5,"seed":123,"start":0,"end":3000},
+        "camera_motion":[{"kind":"freeCamera","target":"background","layer":"arabic",
+            "start":0,"end":3000,"intensity":100,"speed":100,"seed":123,
+            "x":0,"y":0,"zoom":100,"rotation":0,"pivot_x":50,"pivot_y":50,
+            "edge":0,"edge_blur":0.6,"damping":55,"hold":32,"direction":0}]
+    }]);
+    let mut render = |scene: &serde_json::Value, t, preview| {
+        let atlas = text::Atlas::default()
+            .prepare(from_value(scene.clone()).unwrap())
+            .unwrap();
+        surface.gpu.captions(Arc::new(atlas));
+        surface.gpu.preview = preview;
+        let mut bytes = Vec::new();
+        surface
+            .still(&media, &buffer, t, |pixels, _, _| {
+                bytes.extend_from_slice(pixels);
+                Ok(())
+            })
+            .unwrap();
+        bytes
+    };
+    let ink = |frame: &[u8]| {
+        frame
+            .chunks_exact(4)
+            .filter(|p| p[1] > 220 && p[0] < 30)
+            .count()
+    };
+    let original = render(&scene, 0., false);
+    let still = render(&scene, 1000., true);
+    assert!(ink(&original) > 40);
+    for (field, initial, end) in [
+        ("z", 0, 40),
+        ("pitch", 0, 15),
+        ("yaw", 0, -20),
+        ("fov", 64, 88),
+    ] {
+        scene[0]["camera_motion"][0][field] =
+            json!([{"time":0,"value":initial},{"time":1000,"value":end}]);
+        let moved = render(&scene, 1000., true);
+        assert!(moved != still, "{field}");
+        assert!(ink(&moved).abs_diff(ink(&original)) < 30, "{field}");
+        assert!(render(&scene, 0., true) == original);
+        assert!(render(&scene, 1000., false) == moved);
+        scene[0]["camera_motion"][0][field] = json!(initial);
+    }
+    scene[0]["camera_motion"][0]["z"] = json!(50);
+    scene[0]["camera_motion"][0]["target"] = json!("composition");
+    let full = render(&scene, 500., true);
+    assert!(ink(&full) > ink(&original));
+    scene[0]["camera_motion"][0]["target"] = json!("text");
+    let text = render(&scene, 500., false);
+    assert!(ink(&text) > ink(&original));
+    assert!(text[..640 * 80 * 4] == original[..640 * 80 * 4]);
+    assert!(text[..640 * 80 * 4] != full[..640 * 80 * 4]);
+
+    scene[0]["camera_motion"][0]["z"] =
+        json!([{"time":0,"value":0},{"time":500,"value":240},{"time":1000,"value":0}]);
+    for target in ["composition", "text", "background"] {
+        scene[0]["camera_motion"][0]["target"] = json!(target);
+        let crossed = render(&scene, 500., true);
+        assert_eq!(ink(&crossed) > 40, target == "background", "{target}");
+        assert!(render(&scene, 1000., true) == still);
+        assert!(render(&scene, 500., false) == crossed);
+    }
+    scene[0]["camera_motion"][0]["z"] = json!(50);
+
+    // Carousel et le mouvement ambiant restent actifs pendant le déplacement manuel.
+    scene[0]["environment"]["ambient"] = json!(2);
+    scene[0]["environment"]["ambient_strength"] = json!(0.35);
+    scene[0]["environment"]["ambient_speed"] = json!(0.35);
+    scene[0]["rows"][1]["styles"]["animation-13"] = json!(r#"{"variant":10}"#);
+    scene[0]["camera_path"] = json!([scene[0]["rows"][1]]);
+    scene[0]["camera_motion"][0]["target"] = json!("background");
+    let combined = render(&scene, 950., true);
+    assert!(combined == render(&scene, 950., false));
+    scene[0]["camera_motion"][0]["z"] = json!(0);
+    assert!(combined != render(&scene, 950., true));
+
+    // Contrôler les douze trajets sur le même verset après un saut dans le temps.
+    for variant in 15..27 {
+        scene[0]["rows"][1]["styles"]["animation-13"] =
+            json!(json!({"variant":variant}).to_string());
+        scene[0]["camera_path"] = json!([scene[0]["rows"][1]]);
+        let reading = render(&scene, 1500., true);
+        assert!(ink(&reading) > 40, "{variant}");
+        let edge = if variant == 23 { 2850. } else { 150. };
+        assert!(render(&scene, edge, true) != reading, "{variant}");
+        assert!(render(&scene, 1500., false) == reading, "{variant}");
+    }
+}
+
 /// Le fond lié suit le fondu et la sortie du bloc, le fond permanent reste en place.
 #[cfg(all(test, desktop))]
 #[test]

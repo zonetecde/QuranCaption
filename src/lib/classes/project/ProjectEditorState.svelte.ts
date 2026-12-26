@@ -69,7 +69,9 @@ export class StylesEditorState extends SerializableBase {
 	animationTab = $state<'presets' | 'timing' | 'animation' | 'camera' | 'cameraMotion'>('timing');
 	environmentTab = $state(false);
 	cameraIndex = $state(-1);
-	cameraTarget = $state<'background' | 'composition' | 'text'>('background');
+	// Le choix d'ajout reste local à la session. Chaque mouvement conserve sa propre cible.
+	static __ignoredProperties = ['cameraTarget'];
+	cameraTarget = $state<'background' | 'composition' | 'text'>('composition');
 	screenMode = $state(false);
 	screenId = $state('');
 	animationTiming = $state(0);

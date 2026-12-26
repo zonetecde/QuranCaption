@@ -55,6 +55,19 @@
 	const sections = $derived<[string, readonly FieldKey[]][]>([
 		[$labels.cameraTab(), layout],
 		[
+			$labels.cameraDepthMotion(),
+			[
+				...(scene && scene.variant < 15 ? (['zTravel'] as const) : []),
+				'entryDepth',
+				'exitDepth',
+				'spacingZ',
+				'crossing',
+				'backwards',
+				'depthFade',
+				'focusBlur'
+			]
+		],
+		[
 			$labels.cameraView(),
 			['fov', 'distance', 'cameraX', 'cameraY', 'tilt', 'yaw', 'roll', 'x', 'y']
 		],
@@ -243,10 +256,13 @@
 	{@render field('size')}
 	{#each sections as [title, keys], index}
 		{#if keys.length}
-			<details open={index === 0} class="border-t border-color">
+			<details
+				open={index === 0 || (index === 1 && scene.variant >= 15)}
+				class="border-t border-color"
+			>
 				<InspectorHeading {title} />
 				{#each keys as key (key)}{@render field(key)}{/each}
-				{#if index === 1}
+				{#if index === 2}
 					<p class="mb-2 text-secondary">{$labels.cameraGuide()}</p>
 					{#each ['horizontal-position', 'vertical-position', 'rotation', 'scale'] as id}
 						{@const style = property(scope, id as import('$lib/classes/styles').StyleName)}

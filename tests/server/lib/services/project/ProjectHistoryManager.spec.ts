@@ -1,4 +1,8 @@
-import { prepareGesture } from '$lib/components/projectEditor/videoPreview/helpers/previewGesture';
+import { cameraDefaults } from '$lib/core/cameraMotion';
+import {
+	prepareCameraGesture,
+	prepareGesture
+} from '$lib/components/projectEditor/videoPreview/helpers/previewGesture';
 import type { PreviewFrame } from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
 import { importStyles } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/importActions';
 import { selectSubtitle, selectVideo } from '$lib/editor/selection/selection';
@@ -1091,6 +1095,43 @@ describe('asset insertion at the cursor', () => {
 			expect((globalState.getVideoTrack.clips[0] as AssetClip).adjustments).toEqual({});
 		}
 	);
+
+	it('drags the free camera in local frame coordinates with undo, cancellation and locks', () => {
+		const project = globalState.currentProject!;
+		globalState.getVideoTrack.clips = [new AssetClip(0, 2000, asset.id)];
+		globalState.getTimelineState.cursorPosition = 600;
+		project.content.cameraMotion.push({
+			...cameraDefaults('freeCamera'),
+			start: 100,
+			end: 1000,
+			curves: {
+				x: [
+					{ time: 0, value: -5 },
+					{ time: 1000, value: 5 }
+				]
+			}
+		});
+		const frame = { width: 1000, height: 500, sx: 0.5, sy: 0.5 } as PreviewFrame;
+		for (const cancel of [true, false]) {
+			const motion = project.content.cameraMotion[0];
+			const gesture = prepareCameraGesture(project, frame, motion)!;
+			gesture.update(-25, 10);
+			gesture.update(-50, 25);
+			expect(motion.curves?.x?.[1]).toEqual({ time: 500, value: -10 });
+			expect(motion.y).toBe(10);
+			expect(motion.curves?.y).toBeUndefined();
+			gesture.finish(cancel);
+			if (!cancel) expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(project.content.cameraMotion[0].curves?.x).toHaveLength(2);
+			expect(project.content.cameraMotion[0].y).toBe(0);
+		}
+		const motion = project.content.cameraMotion[0];
+		motion.locked = true;
+		expect(prepareCameraGesture(project, frame, motion)).toBeUndefined();
+		motion.locked = false;
+		globalState.getTimelineState.cursorPosition = 1200;
+		expect(prepareCameraGesture(project, frame, motion)).toBeUndefined();
+	});
 
 	it('starts and seeks to exactly zero when placing media at the playhead', () => {
 		const timeline = globalState.getTimelineState;

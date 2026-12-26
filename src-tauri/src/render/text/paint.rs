@@ -1598,15 +1598,19 @@ impl Cache {
                 }
             }
             let stack = atlas.motions();
-            if stack.iter().any(|m| m.is_text()) {
+            use super::super::motion::{pose, View3d};
+            let visibility = View3d::sample(stack, "composition", "", t).visibility();
+            if visibility < 1. || stack.iter().any(|m| m.is_text()) {
                 for (i, s) in states.iter().enumerate() {
-                    let pose = super::super::motion::pose(stack, "text", &s.r.id, t, c.size);
-                    if pose == super::super::motion::Pose::STILL {
+                    let transform = pose(stack, "text", &s.r.id, t, c.size);
+                    let alpha = visibility * View3d::sample(stack, "text", &s.r.id, t).visibility();
+                    if transform == super::super::motion::Pose::STILL && alpha == 1. {
                         continue;
                     }
                     let end = offsets.get(i + 1).map_or(out.len(), |o| o.1 as usize);
                     for q in &mut out[offsets[i].1 as usize..end] {
-                        pose.glyph(q);
+                        transform.glyph(q);
+                        q[3][3] *= alpha;
                     }
                 }
             }

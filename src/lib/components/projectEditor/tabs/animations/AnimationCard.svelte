@@ -1,3 +1,19 @@
+<script module lang="ts">
+	let motionObserver: IntersectionObserver | undefined;
+
+	/** @param {HTMLElement} node Cadre visible de la planche d'animation.
+	 * @param {boolean} movement Vignette de la bibliothèque Camera.
+	 * @returns {{destroy: () => void}|undefined} Arrêt de l'observation au démontage. */
+	function autoplay(node: HTMLElement, movement: boolean) {
+		if (!movement) return;
+		motionObserver ??= new IntersectionObserver((entries) => {
+			for (const entry of entries) entry.target.classList.toggle('playing', entry.isIntersecting);
+		});
+		motionObserver.observe(node);
+		return { destroy: () => motionObserver?.unobserve(node) };
+	}
+</script>
+
 <script lang="ts">
 	import { createCardPreview } from '../cardPreview';
 	const cardPreview = createCardPreview();
@@ -208,8 +224,12 @@
 	>
 		{#if variant === 'cut'}
 			<span class="strip material-icons-outlined" aria-hidden="true">block</span>
+		{:else if id === 'motion:freeCamera' || (combo?.camera?.cameraMotion?.[0]?.kind === 'freeCamera' && !combo.camera.environment && !thumbnail && !combo.translation)}
+			<span class="strip camera-icon" aria-hidden="true">
+				<span class="material-icons-outlined text-3xl!">control_camera</span>
+			</span>
 		{:else}
-			<span class="strip"
+			<span class="strip" use:autoplay={id.startsWith('motion:')}
 				><img
 					alt=""
 					loading="lazy"
@@ -321,9 +341,12 @@
 		background: #304459;
 		aspect-ratio: 5/3;
 	}
+	.camera-icon,
 	.none .strip {
 		display: grid;
 		place-items: center;
+	}
+	.none .strip {
 		background: transparent;
 		font-size: 26px;
 	}
@@ -350,6 +373,7 @@
 		position: absolute;
 		inset: 0;
 	}
+	.strip:global(.playing) img,
 	.sample:active img,
 	.sample:focus-visible img {
 		animation: roll 1.65s steps(20, end) infinite;
@@ -372,6 +396,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.strip:global(.playing) img,
 		.sample:is(:hover, :active, :focus-visible) img {
 			animation: none;
 		}

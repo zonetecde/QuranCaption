@@ -3,6 +3,7 @@ import { untrack } from 'svelte';
 /** État temporaire propre au projet, hors historique et sérialisation. */
 const panels = new WeakMap<object, Map<string, PanelContext>>();
 type PanelContext = {
+	dragCamera?: import('$lib/core/cameraMotion').CameraMotion;
 	query: string;
 	hover: boolean;
 	favorites: boolean;

@@ -1,7 +1,7 @@
 // Écran en coordonnées du projet. Les huit réglages sont ordonnés par le catalogue TypeScript.
 struct Params {
     rect: vec4f, clip: vec4f, size: vec4f, fx: vec4f,
-    tint: vec4f, a: vec4f, b: vec4f, options: vec4f, camera: vec4f, media:vec4f, platePose:vec4f, mode:vec4f
+    tint: vec4f, a: vec4f, b: vec4f, options: vec4f, camera: vec4f, media:vec4f, platePose:vec4f, mode:vec4f, angles:vec4f
 }
 @group(0) @binding(0) var<uniform> u: Params;
 @group(0) @binding(1) var source: texture_2d<f32>;
@@ -1850,13 +1850,20 @@ fn project(pos:vec4f)->Projection {
     let yaw=.145*sin(a);
     let eye=vec3f(1.36*sin(a),1.46+u.b.x+.08*sin(a*1.8),u.a.y+.86*(1.-cos(a)));
     let q=(uv-.5)*vec2f(1.,-u.rect.w/u.rect.z)/u.a.w;
-    let ray=vec3f(q.x*cos(yaw)+sin(yaw),q.y-.035,cos(yaw)-q.x*sin(yaw));
+    var ray=vec3f(q.x*cos(yaw)+sin(yaw),q.y-.035,cos(yaw)-q.x*sin(yaw));
+    if u.angles.x!=0. || u.angles.z!=0. {
+        // Tangage puis lacet dans le repère de lecture. Les travées sont ordonnées vers +Z.
+        let tilt=mat2x2f(u.angles.y,-u.angles.x,u.angles.x,u.angles.y)*vec2f(q.y-.035,1.);
+        let turn=mat2x2f(u.angles.w,-u.angles.z,u.angles.z,u.angles.w)*vec2f(q.x,tilt.y);
+        ray=vec3f(dot(turn,vec2f(cos(yaw),sin(yaw))),tilt.x,max(.05,dot(turn,vec2f(-sin(yaw),cos(yaw)))));
+    }
     return Projection(uv,q,eye,ray);
 }
 
 /// Les bords de la composition proviennent uniquement de la texture des médias.
 fn cameraSample(p:vec2f,edge:f32,soft:f32,depthBlur:f32,front:bool)->vec4f {
-    let outside=any(p<vec2f(0.))||any(p>vec2f(1.));
+    // Sur DX12, les deux tests avec || pouvaient classer toute la composition hors cadre.
+    let outside=any(p!=saturate(p));
     var uv=p;
     var blur=depthBlur;
     if outside {
@@ -1906,7 +1913,8 @@ fn illuminate(v:Projection,sample:vec4f)->vec4f {
     let room=vec4f(radiance*(1.-shoulder*shoulder/((.24+shoulder)*max(.76,peak))),saturate(sample.w));
     if u.fx.x==0. {return vec4f(room.rgb,1.);}
     if u.fx.x==1. {
-        let video=cameraSample(p,u.mode.z,u.mode.w,0.,false).rgb;
+        let plane=(p-u.platePose.zw/u.size.xy)/u.platePose.x;
+        let video=cameraSample(plane,u.mode.z,u.mode.w,0.,false).rgb;
         let screen=1.-(1.-video)*(1.-room.rgb);
         return vec4f(mix(video,select(room.rgb,screen,u.mode.y==1.),u.options.z),1.);
     }

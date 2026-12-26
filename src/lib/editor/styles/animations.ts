@@ -246,7 +246,7 @@ export const cameraCombinations = {
 	amberArcade: readingScene(
 		{ ...environmentDefaults('andalusianPalace'), light: 84, reflection: 36, dust: 5 },
 		10,
-		{ angle: 23, radius: 104, travel: 760, strength: 72, opacity: 42, warmth: 7 },
+		{ zTravel: 36, angle: 23, radius: 104, travel: 760, strength: 72, opacity: 42, warmth: 7 },
 		scene(
 			'dust',
 			26,
@@ -261,7 +261,7 @@ export const cameraCombinations = {
 	starAtlas: readingScene(
 		{ ...environmentDefaults('nebula'), tint: '#a692ff', light: 76, follow: 86, dust: 10, fog: 48 },
 		6,
-		{ gap: 44, spread: 31, depth: 44, seed: 8, travel: 720, opacity: 48, blur: 0.8 },
+		{ zTravel: 41, gap: 44, spread: 31, depth: 44, seed: 8, travel: 720, opacity: 48, blur: 0.8 },
 		scene(
 			'stars',
 			32,
@@ -279,7 +279,17 @@ export const cameraCombinations = {
 	petalDrift: readingScene(
 		{ ...environmentDefaults('cherryBlossom'), light: 82, follow: 62, fog: 58, dust: 4 },
 		3,
-		{ gap: 49, spread: 14, float: 2, rise: 6, strength: 68, drift: 2, opacity: 44, travel: 820 },
+		{
+			zTravel: 22,
+			gap: 49,
+			spread: 14,
+			float: 2,
+			rise: 6,
+			strength: 68,
+			drift: 2,
+			opacity: 44,
+			travel: 820
+		},
 		scene(
 			'bokeh',
 			14,
@@ -330,7 +340,7 @@ export const cameraCombinations = {
 			ambientStrength: 22
 		},
 		11,
-		{ rhythm: 1, gap: 44, rise: 5, bend: 14, depth: 28, travel: 800, strength: 68 },
+		{ zTravel: 28, rhythm: 1, gap: 44, rise: 5, bend: 14, depth: 28, travel: 800, strength: 68 },
 		scene(
 			'rays',
 			17,
@@ -345,7 +355,17 @@ export const cameraCombinations = {
 	lanternWalk: readingScene(
 		{ ...environmentDefaults('lanternAlley'), reflection: 52, fog: 26, dust: 4, follow: 88 },
 		7,
-		{ points: 7, gap: 42, rise: 5, bend: 22, travel: 690, previous: 1, opacity: 39, warmth: 9 },
+		{
+			zTravel: 34,
+			points: 7,
+			gap: 42,
+			rise: 5,
+			bend: 22,
+			travel: 690,
+			previous: 1,
+			opacity: 39,
+			warmth: 9
+		},
 		scene(
 			'embers',
 			14,
@@ -395,6 +415,7 @@ export const cameraCombinations = {
 		},
 		1,
 		{
+			zTravel: 65,
 			depth: 30,
 			offset: 23,
 			vanish: 18,
@@ -457,7 +478,17 @@ export const cameraCombinations = {
 	blueInfinity: readingScene(
 		{ ...environmentDefaults('spaceScene'), ambient: 2, ambientStrength: 24, dust: 18, follow: 78 },
 		1,
-		{ rhythm: 1, depth: 32, vanish: 6, offset: 10, rise: 2, travel: 940, strength: 54, drift: 1 },
+		{
+			zTravel: 62,
+			rhythm: 1,
+			depth: 32,
+			vanish: 6,
+			offset: 10,
+			rise: 2,
+			travel: 940,
+			strength: 54,
+			drift: 1
+		},
 		scene(
 			'meteors',
 			24,
@@ -479,7 +510,7 @@ export const cameraCombinations = {
 			dust: 4
 		},
 		14,
-		{ rhythm: 1, gap: 28, depth: 24, strength: 48, travel: 840, drift: 1, warmth: 7 },
+		{ zTravel: 30, rhythm: 1, gap: 28, depth: 24, strength: 48, travel: 840, drift: 1, warmth: 7 },
 		scene(
 			'embers',
 			12,
@@ -549,7 +580,17 @@ export const cameraCombinations = {
 			light: 80
 		},
 		7,
-		{ rhythm: 1, gap: 34, points: 8, bend: 12, rise: 4, travel: 980, strength: 52, drift: 1 },
+		{
+			zTravel: 38,
+			rhythm: 1,
+			gap: 34,
+			points: 8,
+			bend: 12,
+			rise: 4,
+			travel: 980,
+			strength: 52,
+			drift: 1
+		},
 		scene(
 			'rain',
 			29,
@@ -559,6 +600,78 @@ export const cameraCombinations = {
 				{ 'text-shadow-color': '#050c20', 'text-shadow': 8 }
 			),
 			mix({ 0: enter(0, 450), 1: fade, 8: 1 }, { 'text-shadow-color': '#060d21', 'text-shadow': 6 })
+		)
+	),
+	vaultPassage: readingScene(
+		{ ...environmentDefaults('goldenHall'), light: 76, follow: 80, fog: 36, dust: 7 },
+		17,
+		{ rhythm: 2, gap: 29, travel: 840, hold: 24, previous: 0, following: 2, warmth: 7 },
+		scene(
+			'dust',
+			19,
+			35,
+			mix({ 4: 3 }, { 'text-glow-color': '#ffc980', 'text-glow-blur': 10 }),
+			mix({ 0: enter(0, 420), 1: fade, 8: 2 }, { 'text-shadow-color': '#211409', 'text-shadow': 6 })
+		)
+	),
+	cosmicArrival: readingScene(
+		{ ...environmentDefaults('spaceScene'), light: 76, follow: 80, fog: 36, dust: 7 },
+		15,
+		{ rhythm: 1, travel: 1360, hold: 38, anticipate: 22, entryDepth: 140, exitDepth: 58, rise: 3 },
+		scene(
+			'stars',
+			25,
+			37,
+			mix({ 4: 3 }, { 'text-glow-color': '#a6ceff', 'text-glow-blur': 10 }),
+			mix({ 0: enter(0, 420), 1: fade, 8: 2 }, { 'text-shadow-color': '#0d173a', 'text-shadow': 6 })
+		)
+	),
+	stellarRush: readingScene(
+		{ ...environmentDefaults('milkyWay'), light: 76, follow: 80, fog: 36, dust: 7 },
+		20,
+		{ rhythm: 3, count: 2, travel: 840, hold: 34, size: 85, radius: 85, angle: 34 },
+		scene(
+			'stars',
+			21,
+			68,
+			mix({ 4: 3 }, { 'text-glow-color': '#b4a1ff', 'text-glow-blur': 10 }),
+			mix({ 0: enter(0, 420), 1: fade, 8: 2 }, { 'text-shadow-color': '#190e35', 'text-shadow': 6 })
+		)
+	),
+	eclipseFragments: readingScene(
+		{ ...environmentDefaults('solarEclipse'), light: 76, follow: 80, fog: 36, dust: 7 },
+		22,
+		{ rhythm: 2, travel: 980, hold: 50, spread: 42, seed: 35, focusBlur: 2, warmth: 6 },
+		scene(
+			'dust',
+			16,
+			29,
+			mix({ 4: 3 }, { 'text-glow-color': '#ffc882', 'text-glow-blur': 10 }),
+			mix({ 0: enter(0, 420), 1: fade, 8: 2 }, { 'text-shadow-color': '#230d18', 'text-shadow': 6 })
+		)
+	),
+	cloudBreath: readingScene(
+		{ ...environmentDefaults('cloudScene'), light: 76, follow: 80, fog: 36, dust: 7 },
+		26,
+		{ rhythm: 1, travel: 920, hold: 46, float: 6, strength: 65, drift: 0 },
+		scene(
+			'dust',
+			12,
+			26,
+			mix({ 4: 3 }, { 'text-glow-color': '#d3edff', 'text-glow-blur': 10 }),
+			mix({ 0: enter(0, 420), 1: fade, 8: 2 }, { 'text-shadow-color': '#101c39', 'text-shadow': 6 })
+		)
+	),
+	libraryPortal: readingScene(
+		{ ...environmentDefaults('libraryScene'), light: 76, follow: 80, fog: 36, dust: 7 },
+		24,
+		{ rhythm: 3, count: 2, angle: 54, gap: 32, travel: 880, warmth: 10 },
+		scene(
+			'dust',
+			21,
+			32,
+			mix({ 4: 3 }, { 'text-glow-color': '#ffdeaa', 'text-glow-blur': 10 }),
+			mix({ 0: enter(0, 420), 1: fade, 8: 2 }, { 'text-shadow-color': '#23130d', 'text-shadow': 6 })
 		)
 	)
 };

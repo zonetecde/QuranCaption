@@ -1,3 +1,6 @@
+import { editFreeCamera, type CameraMotion } from '$lib/core/cameraMotion';
+import { sampleCurve } from '$lib/core/keyframes';
+import { screenRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType } from '$lib/classes/enums';
 import {
@@ -15,6 +18,62 @@ import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 import { localDelta, type PreviewFrame, type ResizeDirection } from './previewGeometry';
 
 export type Guides = { x?: number; y?: number };
+
+/** @param {Project} project Document actif. @param {PreviewFrame} frame Cadre affiché à l'appui.
+ * @param {CameraMotion} motion Caméra sélectionnée. @returns {object|undefined} Geste limité à la plage active. */
+export function prepareCameraGesture(project: Project, frame: PreviewFrame, motion: CameraMotion) {
+	const { history } = getProjectSession(project);
+	if (
+		history.command ||
+		!frame.sx ||
+		!frame.sy ||
+		!motion.curves ||
+		!motion.enabled ||
+		motion.locked ||
+		!project.content.cameraMotion.includes(motion) ||
+		(motion.target === 'text' && layerFlags(project.content, motion.layer).locked)
+	)
+		return;
+	const state = project.projectEditorState;
+	const time = state.videoPreview.isPlaying ? frame.sampleUs / 1000 : state.timeline.cursorPosition;
+	const range = screenRanges(
+		motion,
+		project.content.timeline.getLongestTrackDuration().ms,
+		true
+	).find((r) => time >= r.startTime && time < r.endTime);
+	if (!range) return;
+	const local = time - range.startTime;
+	const x = sampleCurve(motion.curves.x ?? [], local, motion.x);
+	const y = sampleCurve(motion.curves.y ?? [], local, motion.y);
+	let moving = false;
+	let lastX = 0,
+		lastY = 0;
+	return {
+		/** @param {number} dx Écart horizontal. @param {number} dy Écart vertical. @returns {Guides} Aucun magnétisme. */
+		update(dx: number, dy: number): Guides {
+			if (!moving) {
+				if (state.videoPreview.isPlaying) frame.pauseAt(frame.sampleUs);
+				history.begin('edit camera');
+				moving = true;
+			}
+			// Un geste sur un seul axe ne doit pas découper l'interpolation de l'autre.
+			if (dx !== lastX)
+				editFreeCamera(motion, 'x', local, x + (100 * dx) / (frame.width * frame.sx));
+			if (dy !== lastY)
+				editFreeCamera(motion, 'y', local, y + (100 * dy) / (frame.height * frame.sy));
+			lastX = dx;
+			lastY = dy;
+			return {};
+		},
+		/** @param {boolean} cancel Annuler les deux axes ensemble. @returns {void} */
+		finish(cancel: boolean): void {
+			if (!moving) return;
+			if (cancel) history.cancel();
+			else history.commit();
+			projectChanged(project, 'style');
+		}
+	};
+}
 
 /** Prépare les styles et les bornes du geste au temps de la trame saisie.
  * @param {Project} project Document de la vue.

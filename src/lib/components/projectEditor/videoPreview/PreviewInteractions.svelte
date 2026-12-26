@@ -27,7 +27,8 @@
 		type PreviewFrame,
 		type ResizeDirection
 	} from './helpers/previewGeometry';
-	import { prepareGesture, type Guides } from './helpers/previewGesture';
+	import { panelContext } from '../panelContext.svelte';
+	import { prepareGesture, prepareCameraGesture, type Guides } from './helpers/previewGesture';
 	import TikTokOverlay from './TikTokOverlay.svelte';
 
 	const geometry = getContext<PreviewGeometry | undefined>(previewGeometryKey);
@@ -97,6 +98,16 @@
 	const focused = $derived(active ?? selection ?? (preview?.isPlaying ? undefined : hovered));
 	const media = $derived(selection?.startsWith('track:') ? inspectedMedia() : undefined);
 	const collisions = $derived(active ? (shown?.collisions ?? []) : []);
+	const camera = $derived(
+		project?.projectEditorState.currentTab === ProjectEditorTabs.Animations &&
+			project.projectEditorState.stylesEditor.animationTab === 'cameraMotion' &&
+			!editor?.active
+			? panelContext(project, 'camera-inspector').dragCamera
+			: undefined
+	);
+	$effect(() => {
+		if (!camera && press?.id === 'freeCamera') cancel();
+	});
 	const styleTab = $derived(isStyleWorkspace(project?.projectEditorState.currentTab));
 	const grid = $derived(
 		preview?.showAlignmentGridWhileDragging || (styleTab && preview?.showAlignmentGrid)
@@ -171,7 +182,8 @@
 		cancel();
 		hovered = touchLayer = undefined;
 		lastTap = undefined;
-		if (project) dismissClipSelection(project);
+		if (project && camera) panelContext(project, 'camera-inspector').dragCamera = undefined;
+		else if (project) dismissClipSelection(project);
 	}
 
 	$effect(() => {
@@ -191,14 +203,14 @@
 			{
 				key: keys.CLEAR_PREVIEW_SELECTION,
 				priority: 35,
-				enabled: () => !!selection && document.activeElement === surface,
+				enabled: () => (!!selection || !!camera) && document.activeElement === surface,
 				onKeyDown: deselect
 			},
 			...moves.map(([key, x, y]) => ({
 				key,
 				repeat: true,
 				priority: 35,
-				enabled: () => !!selection && !press && document.activeElement === surface,
+				enabled: () => !camera && !!selection && !press && document.activeElement === surface,
 				onKeyDown: () => nudge(x, y)
 			}))
 		]);
@@ -262,8 +274,8 @@
 		)
 			return;
 		// Alt ne passe au calque suivant que si le geste reste un clic.
-		const altClick = event.altKey ? hit(event, true) : undefined;
-		const id = hit(event, true, true);
+		const altClick = !camera && event.altKey ? hit(event, true) : undefined;
+		const id = camera ? 'freeCamera' : hit(event, true, true);
 		const signal = editorSignal(project);
 		if (!frame || !signal) return;
 		if (!id || (!event.altKey && (id === 'overlay' || id === 'overlay-svg'))) {
@@ -272,7 +284,7 @@
 		}
 		surface.focus({ preventScroll: true });
 		touchLayer = event.pointerType === 'touch' ? id : undefined;
-		chooseLayer(project, id, frame.sampleUs / 1000);
+		if (!camera) chooseLayer(project, id, frame.sampleUs / 1000);
 		const grip = (event.target as Element).closest<HTMLElement>('[data-resize-x]');
 		const resize: ResizeDirection | undefined = grip
 			? { x: Number(grip.dataset.resizeX), y: Number(grip.dataset.resizeY), crop: event.shiftKey }
@@ -283,7 +295,9 @@
 				y: (event.clientY - frame.top) / frame.sy
 			};
 		}
-		const edit = prepareGesture(project, frame, id, subtitles.has(id), resize);
+		const edit = camera
+			? prepareCameraGesture(project, frame, camera)
+			: prepareGesture(project, frame, id, subtitles.has(id), resize);
 		if (!edit) {
 			if (altClick && altClick !== id) chooseLayer(project, altClick, frame.sampleUs / 1000);
 			return;
@@ -297,7 +311,7 @@
 		if (event.isTrusted) surface.setPointerCapture(event.pointerId);
 		suppressTouchClick = false;
 		if (event.pointerType !== 'touch') event.preventDefault();
-		else if (!resize)
+		else if (!resize && !camera)
 			hold = setTimeout(() => {
 				suppressTouchClick = true;
 				lastTap = undefined;
@@ -334,7 +348,7 @@
 		const { id, altClick, frame: source, resize } = press;
 		const tap = !active && !resize && event.type === 'pointerup';
 		finish(event.type !== 'pointerup');
-		if (tap) {
+		if (tap && id !== 'freeCamera') {
 			if (project && altClick && altClick !== id)
 				chooseLayer(project, altClick, source.sampleUs / 1000);
 			if (event.pointerType !== 'touch') return;
@@ -390,7 +404,8 @@
 	tabindex="-1"
 	class="absolute inset-0"
 	bind:this={surface}
-	class:cursor-move={!!active ||
+	class:cursor-move={!!camera ||
+		!!active ||
 		(!!hovered &&
 			!hovered.startsWith('track:') &&
 			!['overlay', 'overlay-svg', 'video-frame'].includes(hovered))}
@@ -398,7 +413,7 @@
 		if (!editor?.active) down(e);
 	}}
 	onpointermove={(e) => {
-		if (!editor?.active && !press && e.pointerType !== 'touch') {
+		if (!camera && !editor?.active && !press && e.pointerType !== 'touch') {
 			hovered = hit(e, true);
 		}
 	}}
@@ -410,12 +425,12 @@
 		if (suppressTouchClick && e.cancelable) e.preventDefault();
 	}}
 	ondblclick={(e) => {
-		if (editor?.active) return;
+		if (camera || editor?.active) return;
 		const id = hit(e);
 		if (id && frame) open(id);
 	}}
 	oncontextmenu={(e) => {
-		if (editor?.active) {
+		if (camera || editor?.active) {
 			e.preventDefault();
 			return;
 		}
@@ -467,7 +482,7 @@
 				}}
 			></button>
 		{/each}
-	{:else if shown && focused}
+	{:else if !camera && shown && focused}
 		{#each shown.layers as layer (layer.id)}
 			{@const text =
 				subtitles.has(layer.id) ||

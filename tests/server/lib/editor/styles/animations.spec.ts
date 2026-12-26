@@ -5,11 +5,13 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { getTimelineAnimationClips } from '$lib/components/projectEditor/timeline/track/timelineCustomClip';
 import {
 	cameraDefaults,
+	editFreeCamera,
+	freeFields,
 	cameraPreset,
 	environmentDefaults,
 	environments,
 	nativeEnvironment,
-	movements,
+	cameraKinds,
 	readCamera,
 	readEnvironment
 } from '$lib/core/cameraMotion';
@@ -92,7 +94,7 @@ function target(): EffectScope {
 }
 
 it.each(locales)(
-	'resolves all 205 labels, both directions and all combinations in %s',
+	'resolves all 217 labels, both directions and all combinations in %s',
 	(locale) => {
 		loadLocale(locale);
 		setLocale(locale);
@@ -108,7 +110,7 @@ it.each(locales)(
 				if (family !== 1) count++;
 			}
 		}
-		expect(count).toBe(205);
+		expect(count).toBe(217);
 		for (const index of combinations.keys()) expect(combinationName(index).trim()).toBeTruthy();
 	}
 );
@@ -1375,6 +1377,51 @@ it('defaults to video parallax and keeps the background mode independent of 3D t
 	});
 });
 
+it('keeps independent free camera keys in presets, saved projects, preview and export', () => {
+	const { project } = target();
+	const motion = cameraDefaults('freeCamera', 3500);
+	expect(motion).toMatchObject({ start: 0, end: null, x: 0, y: 0, zoom: 100, rotation: 0 });
+	for (const [i, field] of freeFields.entries()) {
+		editFreeCamera(motion, field, 0, motion[field], true);
+		editFreeCamera(motion, field, 1000 + i, [-15, 20, 245, 230, -12, 24, -720, 78, 25, 75][i]);
+	}
+	editFreeCamera(motion, 'z', 0, -1600);
+	expect(motion.curves!.z!.map((key) => key.value)).toEqual([-1600, 245]);
+	motion.curves!.x![0].easing = 'easeIn';
+	motion.curves!.zoom![0].easing = 'instant';
+	project.content.cameraMotion.push(motion);
+	const preset = cameraPreset({ cameraMotion: [motion] });
+	const saved = decodeProject(encodeProject(project));
+	expect(saved.content.cameraMotion).toEqual([motion]);
+	expect(preset.cameraMotion).toEqual([motion]);
+	editFreeCamera(preset.cameraMotion![0], 'zoom', 1003, 100);
+	expect(motion.curves!.zoom![1].value).toBe(230);
+	for (const range of [undefined, [0, 4000] as [number, number]]) {
+		expect(nativeCaptions(saved, 30, range)[0]).toMatchObject({
+			camera_motion: [
+				{
+					kind: 'freeCamera',
+					x: motion.curves!.x,
+					y: motion.curves!.y,
+					z: motion.curves!.z,
+					pitch: motion.curves!.pitch,
+					yaw: motion.curves!.yaw,
+					fov: motion.curves!.fov,
+					zoom: motion.curves!.zoom,
+					rotation: motion.curves!.rotation,
+					pivot_x: motion.curves!.pivotX,
+					pivot_y: motion.curves!.pivotY
+				}
+			]
+		});
+	}
+	editFreeCamera(motion, 'x', 0);
+	expect(motion.curves!.x).toEqual([{ time: 1000, value: -15, easing: 'easeIn' }]);
+	editFreeCamera(motion, 'x', 1000);
+	expect(motion.x).toBe(-15);
+	expect(motion.curves!.x).toBeUndefined();
+});
+
 it('replays only the hovered movement at a paused playhead', () => {
 	const { project } = target();
 	const c = project.content;
@@ -1487,16 +1534,28 @@ it('applies a portable camera combination in one history entry and retains locke
 	expect(c.cameraMotion[0].locked).toBe(true);
 });
 
+it('opens the camera library on the composition without retargeting existing movements', () => {
+	const { project } = target();
+	project.projectEditorState.stylesEditor.cameraTarget = 'background';
+	project.content.cameraMotion.push({ ...cameraDefaults('pan'), target: 'background' });
+	const copy = decodeProject(encodeProject(project));
+	expect(copy.projectEditorState.stylesEditor.cameraTarget).toBe('composition');
+	expect(copy.content.cameraMotion[0].target).toBe('background');
+});
+
 it('isolates malformed camera options and keeps all catalogue entries portable', () => {
 	const codes = environments.map((kind) => nativeEnvironment(environmentDefaults(kind)).kind);
 	expect(codes.slice(0, 11)).toEqual([0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 	expect(new Set(codes).size).toBe(environments.length);
 	for (const kind of environments)
 		expect(readEnvironment(environmentDefaults(kind))).toEqual(environmentDefaults(kind));
-	for (const kind of movements) {
+	for (const kind of cameraKinds) {
 		const defaults = cameraDefaults(kind);
+		expect(defaults.target).toBe('composition');
 		expect(defaults.keepZoom).toBe(['zoomIn', 'zoomOut'].includes(kind));
-		if (defaults.end === null) expect(defaults).toMatchObject({ fadeIn: 500, fadeOut: 500 });
+		if (kind === 'freeCamera')
+			expect(defaults).toMatchObject({ fadeIn: 0, fadeOut: 0, intensity: 100 });
+		else if (defaults.end === null) expect(defaults).toMatchObject({ fadeIn: 500, fadeOut: 500 });
 		else expect(defaults.fadeIn + defaults.fadeOut).toBeLessThan(defaults.end);
 		expect(readCamera([null, { kind: 'invalid' }, defaults])).toEqual([defaults]);
 	}

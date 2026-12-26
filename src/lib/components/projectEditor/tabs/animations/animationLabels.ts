@@ -5,6 +5,20 @@ import LL from '$lib/i18n/i18n-svelte';
 import type controls from '$lib/i18n/en/style/animationControls';
 import { studioLabels } from '../styleEditor/studioLabels';
 
+export const freeCameraLabels = {
+	x: 'camPositionX',
+	y: 'camPositionY',
+	z: 'camPositionZ',
+	zoom: 'camZoom',
+	pitch: 'camPitch',
+	yaw: 'camYaw',
+	rotation: 'camRoll',
+	fov: 'camFov',
+	pivotX: 'camPivotX',
+	pivotY: 'camPivotY',
+	drag: 'camDrag'
+} as const;
+
 type Labels = Record<keyof typeof controls.animationControls, () => string>;
 export const animationLabels = derived(
 	LL,

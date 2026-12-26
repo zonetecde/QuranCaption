@@ -55,8 +55,7 @@ import {
 	environments,
 	readEnvironment,
 	environmentDefaults,
-	type EnvironmentKind,
-	type CameraKind
+	type EnvironmentKind
 } from '$lib/core/cameraMotion';
 import {
 	cameraScene,
@@ -808,7 +807,7 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 				continue;
 			}
 			const match = /^camera:([a-zA-Z]+)(?::(\d+))?$/.exec(key);
-			const kind = match?.[1] as CameraKind;
+			const kind = match?.[1] as (typeof movements)[number];
 			if (!movements.includes(kind)) throw invalid;
 			const index = match?.[2] === undefined ? -1 : Number(match[2]);
 			const old = content.cameraMotion[index];

@@ -509,6 +509,7 @@ impl Gpu {
         logical: [f32; 2],
         split: u32,
         environment: bool,
+        foreground: motion::Pose,
         mut geometry: Option<&mut text::FrameGeometry>,
     ) -> Result<(Vec<(i32, BindGroup)>, Vec<(i32, BindGroup)>), String> {
         let [width, height] = [view.rect[2], view.rect[3]].map(|size| size.ceil().max(1.));
@@ -579,7 +580,11 @@ impl Gpu {
             }
             let z = layer.main.z;
             let (_, layout) = if z > 0 {
-                values[7][2..].copy_from_slice(&view.rect[..2]);
+                let [scale, _, x, y] = foreground.0;
+                values[7][2] = view.rect[0] + x * view.rect[2] / logical[0];
+                values[7][3] = view.rect[1] + y * view.rect[3] / logical[1];
+                values[0][0] *= scale;
+                values[0][1] *= scale;
                 values[15] = view.clip;
                 self.overlay_pipeline.get_or_insert_with(|| {
                     Self::media_pipeline(&self.device, self.format, "overlay")
@@ -689,7 +694,7 @@ impl Gpu {
         if let Some(e) = env {
             self.effects.prepare_nature(e.kind);
         }
-        let (mut overlay, size, quads, offsets, scene_ms) = {
+        let (mut overlay, size, mut quads, offsets, scene_ms) = {
             self.text.cache.borrow_mut().frame(
                 &self.atlas,
                 time_ms,
@@ -749,6 +754,29 @@ impl Gpu {
                 bytemuck::cast_slice(&taps),
             );
         }
+        // La profondeur zéro est celle du filtre global dans la projection commune.
+        let split = if self.alpha {
+            0
+        } else {
+            offsets
+                .iter()
+                .find(|(z, _, _)| *z >= 0)
+                .map_or(quads.len() as u32, |(_, n, _)| *n)
+        };
+        let stack = atlas.motions();
+        let composition = motion::View3d::sample(stack, "composition", "", time_ms);
+        let room = env.is_some_and(|e| e.kind > 0);
+        // Dans une salle, projeter les calques plats séparément pour ne pas zoomer le décor deux fois.
+        let foreground = if room {
+            composition.plane(size)
+        } else {
+            motion::Pose::STILL
+        };
+        if foreground != motion::Pose::STILL {
+            for q in &mut quads[split as usize..] {
+                foreground.glyph(q);
+            }
+        }
         if !quads.is_empty() {
             let params = [
                 view.rect,
@@ -765,21 +793,13 @@ impl Gpu {
         }
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        // La profondeur zéro est celle du filtre global dans la projection commune.
-        let split = if self.alpha {
-            0
-        } else {
-            offsets
-                .iter()
-                .find(|(z, _, _)| *z >= 0)
-                .map_or(quads.len() as u32, |(_, n, _)| *n)
-        };
         let (groups, overlays) = self.compose(
             view,
             layers,
             size,
             split,
             env.is_some(),
+            foreground,
             geometry.as_deref_mut(),
         )?;
         let blur = fast_blur
@@ -792,17 +812,23 @@ impl Gpu {
             self.alpha || card >= 1.,
             self.preview,
         );
-        let stack = self.atlas.motions();
         let mut replace = false;
         let mut dust = None;
         if (!stack.is_empty() || env.is_some()) && card < 1. {
             let mut budget = 1.32;
-            let all = motion::pose_with_crop(stack, "composition", "", time_ms, size, &mut budget);
-            let bg = motion::pose_with_crop(stack, "background", "", time_ms, size, &mut budget);
+            let background = motion::View3d::sample(stack, "background", "", time_ms);
+            let mut all =
+                motion::pose_with_crop(stack, "composition", "", time_ms, size, &mut budget);
+            let mut bg =
+                motion::pose_with_crop(stack, "background", "", time_ms, size, &mut budget);
+            if !room {
+                all = composition.plane(size).then(all);
+                bg = background.plane(size).then(bg);
+            }
             let mut plate = motion::Pose::STILL;
             let mut p = screen::Params::default();
             if let Some(e) = env {
-                let eye = atlas.environment_eye(scene_ms, e);
+                let mut eye = atlas.environment_eye(scene_ms, e);
                 replace = e.kind > 0 && e.mode == 0;
                 if e.mode == 2 {
                     let k = e.parallax * 0.075 / e.depth;
@@ -820,8 +846,15 @@ impl Gpu {
                         size[1] * (shift[1] + (1. - zoom) * 0.5),
                     ]);
                     p[9] = [e.edge as f32, e.edge_blur, e.blur, e.brightness];
-                    p[10] = plate.0;
                 }
+                if room {
+                    let camera = composition.plus(background);
+                    eye[1] += camera.z;
+                    eye[3] *= camera.focal();
+                    p[12] = camera.angles();
+                    plate = plate.then(camera.plane(size));
+                }
+                p[10] = plate.0;
                 p[3] = [
                     e.mode as f32,
                     atlas.environment_time(scene_ms, e) as f32 * 0.001,
@@ -846,7 +879,7 @@ impl Gpu {
                     .filter(|l| l.main.z <= 0)
                     .map(|l| l.main.track_id)
                     .collect::<Vec<_>>();
-                frame.camera(stack, time_ms, plate.then(bg), all, &tracks);
+                frame.camera(stack, time_ms, plate.then(bg), foreground, all, &tracks);
             }
             if (bg != motion::Pose::STILL && layers.has_background || env.is_some()) && !self.alpha
             {

@@ -23,7 +23,7 @@ pub(in crate::render) struct Effect {
     pub(in crate::render) preview: bool,
 }
 
-pub(super) type Params = [[f32; 4]; 12];
+pub(super) type Params = [[f32; 4]; 13];
 
 #[derive(Default)]
 pub(super) struct Passes {

@@ -15679,6 +15679,54 @@ type RootTranslation = {
 			 */
 			f13v14: string;
 			/**
+			 * F​r​o​m​ ​I​n​f​i​n​i​t​y
+			 */
+			f13v15: string;
+			/**
+			 * T​h​r​o​u​g​h​ ​C​a​m​e​r​a
+			 */
+			f13v16: string;
+			/**
+			 * F​l​y​ ​T​h​r​o​u​g​h
+			 */
+			f13v17: string;
+			/**
+			 * I​n​t​o​ ​I​n​f​i​n​i​t​y
+			 */
+			f13v18: string;
+			/**
+			 * D​e​p​t​h​ ​E​x​c​h​a​n​g​e
+			 */
+			f13v19: string;
+			/**
+			 * H​y​p​e​r​s​p​a​c​e
+			 */
+			f13v20: string;
+			/**
+			 * D​e​p​t​h​ ​W​a​v​e
+			 */
+			f13v21: string;
+			/**
+			 * M​a​g​n​e​t​i​c​ ​A​s​s​e​m​b​l​y
+			 */
+			f13v22: string;
+			/**
+			 * D​e​p​t​h​ ​E​x​p​l​o​s​i​o​n
+			 */
+			f13v23: string;
+			/**
+			 * R​o​t​a​t​i​n​g​ ​G​a​t​e​w​a​y
+			 */
+			f13v24: string;
+			/**
+			 * I​n​f​i​n​i​t​e​ ​S​t​a​i​r​w​a​y
+			 */
+			f13v25: string;
+			/**
+			 * B​r​e​a​t​h​i​n​g​ ​D​e​p​t​h
+			 */
+			f13v26: string;
+			/**
 			 * N​o​ ​a​n​i​m​a​t​i​o​n
 			 */
 			cut: string;
@@ -16497,6 +16545,98 @@ type RootTranslation = {
 			 */
 			distantThunder: string;
 			/**
+			 * V​a​u​l​t​ ​P​a​s​s​a​g​e
+			 */
+			vaultPassage: string;
+			/**
+			 * C​o​s​m​i​c​ ​A​r​r​i​v​a​l
+			 */
+			cosmicArrival: string;
+			/**
+			 * S​t​e​l​l​a​r​ ​R​u​s​h
+			 */
+			stellarRush: string;
+			/**
+			 * E​c​l​i​p​s​e​ ​F​r​a​g​m​e​n​t​s
+			 */
+			eclipseFragments: string;
+			/**
+			 * C​l​o​u​d​ ​B​r​e​a​t​h
+			 */
+			cloudBreath: string;
+			/**
+			 * L​i​b​r​a​r​y​ ​P​o​r​t​a​l
+			 */
+			libraryPortal: string;
+			/**
+			 * D​e​p​t​h​ ​m​o​t​i​o​n
+			 */
+			cameraDepthMotion: string;
+			/**
+			 * D​e​p​t​h​ ​m​o​t​i​o​n
+			 */
+			camerazTravel: string;
+			/**
+			 * A​m​o​u​n​t​ ​o​f​ ​t​r​a​v​e​l​ ​t​o​w​a​r​d​s​ ​o​r​ ​a​w​a​y​ ​f​r​o​m​ ​t​h​e​ ​v​i​e​w​e​r​.​ ​Z​e​r​o​ ​r​e​t​a​i​n​s​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​p​a​t​h​.
+			 */
+			camerazTravelHelp: string;
+			/**
+			 * E​n​t​r​y​ ​d​e​p​t​h
+			 */
+			cameraentryDepth: string;
+			/**
+			 * S​c​a​l​e​s​ ​t​h​e​ ​t​r​a​v​e​l​ ​f​r​o​m​ ​t​h​e​ ​s​t​a​r​t​i​n​g​ ​d​e​p​t​h​ ​t​o​ ​t​h​e​ ​r​e​a​d​i​n​g​ ​p​l​a​n​e​.
+			 */
+			cameraentryDepthHelp: string;
+			/**
+			 * E​x​i​t​ ​d​e​p​t​h
+			 */
+			cameraexitDepth: string;
+			/**
+			 * S​c​a​l​e​s​ ​t​h​e​ ​t​r​a​v​e​l​ ​a​f​t​e​r​ ​r​e​a​d​i​n​g​.
+			 */
+			cameraexitDepthHelp: string;
+			/**
+			 * D​e​p​t​h​ ​s​p​a​c​i​n​g
+			 */
+			cameraspacingZ: string;
+			/**
+			 * S​e​p​a​r​a​t​e​s​ ​s​u​c​c​e​s​s​i​v​e​ ​w​o​r​d​s​ ​a​l​o​n​g​ ​t​h​e​ ​v​i​e​w​i​n​g​ ​a​x​i​s​.
+			 */
+			cameraspacingZHelp: string;
+			/**
+			 * C​a​m​e​r​a​ ​c​r​o​s​s​i​n​g
+			 */
+			cameracrossing: string;
+			/**
+			 * F​a​d​e​ ​w​o​r​d​s​ ​a​s​ ​t​h​e​y​ ​c​r​o​s​s​ ​t​h​e​ ​l​e​n​s​.​ ​T​u​r​n​ ​o​f​f​ ​t​o​ ​s​t​o​p​ ​t​h​e​m​ ​i​n​ ​f​r​o​n​t​ ​o​f​ ​i​t​.
+			 */
+			cameracrossingHelp: string;
+			/**
+			 * D​e​p​t​h​ ​f​a​d​i​n​g
+			 */
+			cameradepthFade: string;
+			/**
+			 * D​i​m​ ​d​i​s​t​a​n​t​ ​w​o​r​d​s​.
+			 */
+			cameradepthFadeHelp: string;
+			/**
+			 * D​e​p​t​h​ ​o​f​ ​f​i​e​l​d
+			 */
+			camerafocusBlur: string;
+			/**
+			 * S​o​f​t​e​n​ ​w​o​r​d​s​ ​a​w​a​y​ ​f​r​o​m​ ​t​h​e​ ​r​e​a​d​i​n​g​ ​p​l​a​n​e​.
+			 */
+			camerafocusBlurHelp: string;
+			/**
+			 * R​e​v​e​r​s​e​ ​d​e​p​t​h
+			 */
+			camerabackwards: string;
+			/**
+			 * S​w​a​p​ ​t​h​e​ ​i​n​c​o​m​i​n​g​ ​a​n​d​ ​o​u​t​g​o​i​n​g​ ​p​a​t​h​s​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​h​e​ ​r​e​a​d​i​n​g​ ​o​r​d​e​r​.
+			 */
+			camerabackwardsHelp: string;
+			/**
 			 * R​e​p​l​a​c​e​ ​u​n​l​o​c​k​e​d​ ​c​a​m​e​r​a​ ​m​o​v​e​m​e​n​t​s
 			 */
 			cameraReplace: string;
@@ -17012,6 +17152,46 @@ type RootTranslation = {
 			 * C​a​m​e​r​a
 			 */
 			cameraMotion: string;
+			/**
+			 * F​r​e​e​ ​C​a​m​e​r​a
+			 */
+			freeCamera: string;
+			/**
+			 * P​o​s​i​t​i​o​n​ ​X
+			 */
+			camPositionX: string;
+			/**
+			 * P​o​s​i​t​i​o​n​ ​Y
+			 */
+			camPositionY: string;
+			/**
+			 * P​o​s​i​t​i​o​n​ ​Z
+			 */
+			camPositionZ: string;
+			/**
+			 * R​o​t​a​t​i​o​n​ ​X​ ​(​P​i​t​c​h​)
+			 */
+			camPitch: string;
+			/**
+			 * R​o​t​a​t​i​o​n​ ​Y​ ​(​Y​a​w​)
+			 */
+			camYaw: string;
+			/**
+			 * R​o​t​a​t​i​o​n​ ​Z​ ​(​R​o​l​l​)
+			 */
+			camRoll: string;
+			/**
+			 * F​i​e​l​d​ ​o​f​ ​v​i​e​w​ ​(​F​O​V​)
+			 */
+			camFov: string;
+			/**
+			 * T​h​e​ ​c​a​m​e​r​a​ ​c​r​o​s​s​e​s​ ​t​h​e​ ​t​e​x​t​ ​a​t​ ​2​0​0​%​.​ ​N​e​g​a​t​i​v​e​ ​v​a​l​u​e​s​ ​m​o​v​e​ ​a​w​a​y​.​ ​C​h​o​o​s​e​ ​B​a​c​k​g​r​o​u​n​d​ ​o​n​l​y​ ​t​o​ ​k​e​e​p​ ​t​h​e​ ​s​u​b​t​i​t​l​e​s​ ​s​t​i​l​l​.
+			 */
+			camDepthHelp: string;
+			/**
+			 * M​o​v​e​ ​i​n​ ​p​r​e​v​i​e​w
+			 */
+			camDrag: string;
 			/**
 			 * H​a​n​d​h​e​l​d
 			 */
@@ -36428,6 +36608,54 @@ export type TranslationFunctions = {
 			 */
 			f13v14: () => LocalizedString;
 			/**
+			 * From Infinity
+			 */
+			f13v15: () => LocalizedString;
+			/**
+			 * Through Camera
+			 */
+			f13v16: () => LocalizedString;
+			/**
+			 * Fly Through
+			 */
+			f13v17: () => LocalizedString;
+			/**
+			 * Into Infinity
+			 */
+			f13v18: () => LocalizedString;
+			/**
+			 * Depth Exchange
+			 */
+			f13v19: () => LocalizedString;
+			/**
+			 * Hyperspace
+			 */
+			f13v20: () => LocalizedString;
+			/**
+			 * Depth Wave
+			 */
+			f13v21: () => LocalizedString;
+			/**
+			 * Magnetic Assembly
+			 */
+			f13v22: () => LocalizedString;
+			/**
+			 * Depth Explosion
+			 */
+			f13v23: () => LocalizedString;
+			/**
+			 * Rotating Gateway
+			 */
+			f13v24: () => LocalizedString;
+			/**
+			 * Infinite Stairway
+			 */
+			f13v25: () => LocalizedString;
+			/**
+			 * Breathing Depth
+			 */
+			f13v26: () => LocalizedString;
+			/**
 			 * No animation
 			 */
 			cut: () => LocalizedString;
@@ -37246,6 +37474,98 @@ export type TranslationFunctions = {
 			 */
 			distantThunder: () => LocalizedString;
 			/**
+			 * Vault Passage
+			 */
+			vaultPassage: () => LocalizedString;
+			/**
+			 * Cosmic Arrival
+			 */
+			cosmicArrival: () => LocalizedString;
+			/**
+			 * Stellar Rush
+			 */
+			stellarRush: () => LocalizedString;
+			/**
+			 * Eclipse Fragments
+			 */
+			eclipseFragments: () => LocalizedString;
+			/**
+			 * Cloud Breath
+			 */
+			cloudBreath: () => LocalizedString;
+			/**
+			 * Library Portal
+			 */
+			libraryPortal: () => LocalizedString;
+			/**
+			 * Depth motion
+			 */
+			cameraDepthMotion: () => LocalizedString;
+			/**
+			 * Depth motion
+			 */
+			camerazTravel: () => LocalizedString;
+			/**
+			 * Amount of travel towards or away from the viewer. Zero retains the original path.
+			 */
+			camerazTravelHelp: () => LocalizedString;
+			/**
+			 * Entry depth
+			 */
+			cameraentryDepth: () => LocalizedString;
+			/**
+			 * Scales the travel from the starting depth to the reading plane.
+			 */
+			cameraentryDepthHelp: () => LocalizedString;
+			/**
+			 * Exit depth
+			 */
+			cameraexitDepth: () => LocalizedString;
+			/**
+			 * Scales the travel after reading.
+			 */
+			cameraexitDepthHelp: () => LocalizedString;
+			/**
+			 * Depth spacing
+			 */
+			cameraspacingZ: () => LocalizedString;
+			/**
+			 * Separates successive words along the viewing axis.
+			 */
+			cameraspacingZHelp: () => LocalizedString;
+			/**
+			 * Camera crossing
+			 */
+			cameracrossing: () => LocalizedString;
+			/**
+			 * Fade words as they cross the lens. Turn off to stop them in front of it.
+			 */
+			cameracrossingHelp: () => LocalizedString;
+			/**
+			 * Depth fading
+			 */
+			cameradepthFade: () => LocalizedString;
+			/**
+			 * Dim distant words.
+			 */
+			cameradepthFadeHelp: () => LocalizedString;
+			/**
+			 * Depth of field
+			 */
+			camerafocusBlur: () => LocalizedString;
+			/**
+			 * Soften words away from the reading plane.
+			 */
+			camerafocusBlurHelp: () => LocalizedString;
+			/**
+			 * Reverse depth
+			 */
+			camerabackwards: () => LocalizedString;
+			/**
+			 * Swap the incoming and outgoing paths without changing the reading order.
+			 */
+			camerabackwardsHelp: () => LocalizedString;
+			/**
 			 * Replace unlocked camera movements
 			 */
 			cameraReplace: () => LocalizedString;
@@ -37761,6 +38081,46 @@ export type TranslationFunctions = {
 			 * Camera
 			 */
 			cameraMotion: () => LocalizedString;
+			/**
+			 * Free Camera
+			 */
+			freeCamera: () => LocalizedString;
+			/**
+			 * Position X
+			 */
+			camPositionX: () => LocalizedString;
+			/**
+			 * Position Y
+			 */
+			camPositionY: () => LocalizedString;
+			/**
+			 * Position Z
+			 */
+			camPositionZ: () => LocalizedString;
+			/**
+			 * Rotation X (Pitch)
+			 */
+			camPitch: () => LocalizedString;
+			/**
+			 * Rotation Y (Yaw)
+			 */
+			camYaw: () => LocalizedString;
+			/**
+			 * Rotation Z (Roll)
+			 */
+			camRoll: () => LocalizedString;
+			/**
+			 * Field of view (FOV)
+			 */
+			camFov: () => LocalizedString;
+			/**
+			 * The camera crosses the text at 200%. Negative values move away. Choose Background only to keep the subtitles still.
+			 */
+			camDepthHelp: () => LocalizedString;
+			/**
+			 * Move in preview
+			 */
+			camDrag: () => LocalizedString;
 			/**
 			 * Handheld
 			 */

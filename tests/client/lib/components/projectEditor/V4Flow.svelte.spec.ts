@@ -486,7 +486,7 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	expect(project.content.cameraMotion[0]).toMatchObject({
 		kind: 'impact',
 		start: 1410,
-		target: 'background',
+		target: 'composition',
 		edge: 0
 	});
 	expect(getAnimation(animationScope(project, 'arabic'), 13)).toBeUndefined();
@@ -696,6 +696,20 @@ it('previews Orbit without writing, applies it and undoes the scene', async () =
 	expect(history.undo()).toBe(true);
 	await tick();
 	expect(camera.value).toBe('');
+
+	editor.container.querySelector<HTMLButtonElement>('.library [title="Fly Through"]')!.click();
+	await tick();
+	expect(JSON.parse(String(camera.value)).variant).toBe(17);
+	const crossing = editor.container.querySelector<HTMLInputElement>(
+		'[data-slot="13"] [data-field="crossing"] input'
+	)!;
+	expect(crossing.checked).toBe(true);
+	crossing.click();
+	await tick();
+	expect(JSON.parse(String(camera.value)).camera.crossing).toBe(0);
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(crossing.checked).toBe(true);
 });
 
 it('previews without edits, adjusts timing and keeps the selected layer across Style and Animations', async () => {
@@ -5426,6 +5440,96 @@ it.each([false, true])(
 	}
 );
 
+it.each([390, 1440])(
+	'centers Free Camera and loops visible camera thumbnails at %i',
+	async (width) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Animations);
+		await page.viewport(width, 844);
+		await pressPanel(root, '.library nav button', 4);
+		const strip = root.querySelector<HTMLElement>('[data-animation="motion:freeCamera"] .strip')!;
+		const icon = strip
+			.querySelector<HTMLElement>('.material-icons-outlined')!
+			.getBoundingClientRect();
+		const box = strip.getBoundingClientRect();
+		expect(icon.height).toBeGreaterThan(0);
+		expect(Math.abs(icon.left + icon.right - box.left - box.right)).toBeLessThan(2);
+		expect(Math.abs(icon.top + icon.bottom - box.top - box.bottom)).toBeLessThan(2);
+		const images = root.querySelectorAll<HTMLImageElement>(
+			'.library [data-animation^="motion:"] img'
+		);
+		expect(images).toHaveLength(17);
+		const first = images[0],
+			last = images[images.length - 1];
+		await expect.poll(() => first.getAnimations()[0]?.playState).toBe('running');
+		expect(last.getAnimations()).toHaveLength(0);
+		last.parentElement!.scrollIntoView({ block: 'nearest' });
+		await expect.poll(() => last.getAnimations()[0]?.playState).toBe('running');
+		expect(first.getAnimations()).toHaveLength(0);
+		expect(globalState.currentProject!.content.cameraMotion).toHaveLength(0);
+	}
+);
+
+it.each([390, 1440])(
+	'edits independent Free Camera tracks and finds their controls at %i',
+	async (width) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Animations);
+		await page.viewport(width, 844);
+		const project = globalState.currentProject!;
+		const { prepare, reveal, requirement } = await import('$lib/components/shell/search/navigate');
+		const { entries } = prepare('en', width === 390, false);
+		const card = entries.find((d) => d.id === 'motion:freeCamera')!;
+		const zoom = entries.find((d) => d.id === 'freeCamera:zoom')!;
+		expect(requirement(zoom)).toBeTruthy();
+		expect(await reveal(card)).toBe(true);
+		await pressPanel(root, '[data-animation="motion:freeCamera"]');
+		expect(requirement(zoom)).toBe('');
+		expect(await reveal(zoom)).toBe(true);
+		expect(root.querySelectorAll('[data-free-field] .keyframe-toggle')).toHaveLength(10);
+		for (const field of ['z', 'pitch', 'yaw', 'rotation', 'fov']) {
+			const matches = entries.filter((d) => d.id === 'freeCamera:' + field);
+			expect(matches).toHaveLength(1);
+			expect(await reveal(matches[0])).toBe(true);
+		}
+		const timeline = project.projectEditorState.timeline;
+		timeline.cursorPosition = 500;
+		await tick();
+		await pressPanel(root, '[data-free-field=zoom] .keyframe-toggle');
+		timeline.cursorPosition = 1500;
+		await tick();
+		const input = root.querySelector<HTMLInputElement>(
+			'[data-free-field=zoom] input[type=number]'
+		)!;
+		input.value = '145';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		const motion = project.content.cameraMotion[0];
+		expect(motion.curves).toEqual({
+			zoom: [
+				{ time: 500, value: 100 },
+				{ time: 1500, value: 145 }
+			]
+		});
+		await pressPanel(root, '[data-free-field=zoom] button[aria-label]');
+		const easing = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')).find(
+			(button) => button.textContent?.trim() === 'Ease in'
+		);
+		expect(easing).toBeTruthy();
+		easing!.click();
+		await tick();
+		expect(motion.curves?.zoom?.[0].easing).toBe('easeIn');
+		await pressPanel(root, '[data-free-field=zoom] .keyframe-nav');
+		expect(timeline.cursorPosition).toBe(500);
+		await pressPanel(root, '[data-free-field=z] .keyframe-toggle');
+		expect(motion.curves?.z).toEqual([{ time: 500, value: 0 }]);
+		await pressPanel(root, '[data-free-field=drag]');
+		expect(panelContext(project, 'camera-inspector').dragCamera).toBe(motion);
+		await pressPanel(root, '.camera .toolbar [title="Duplicate"]');
+		expect(panelContext(project, 'camera-inspector').dragCamera).toBeUndefined();
+		expect(project.content.cameraMotion[1].curves).toEqual(motion.curves);
+		expect(project.content.cameraMotion[1].curves).not.toBe(motion.curves);
+	}
+);
+
 it('matches a camera card by target before selecting an existing motion', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.Animations);
 	const project = globalState.currentProject!;
@@ -5433,14 +5537,15 @@ it('matches a camera card by target before selecting an existing motion', async 
 	const card = '.library .sample';
 	await pressPanel(root, card);
 	const target = root.querySelector<HTMLSelectElement>('.library select')!;
-	target.value = 'composition';
+	expect(target.value).toBe('composition');
+	target.value = 'background';
 	target.dispatchEvent(new Event('change', { bubbles: true }));
 	await tick();
 	expect(root.querySelector(card)?.ariaPressed).toBe('false');
 	await pressPanel(root, card);
-	expect(project.content.cameraMotion.map((m) => m.target)).toEqual(['background', 'composition']);
+	expect(project.content.cameraMotion.map((m) => m.target)).toEqual(['composition', 'background']);
 	await inspectHeldCard(root.querySelector<HTMLElement>(card)!);
-	expect(root.querySelector<HTMLSelectElement>('.dock select')?.value).toBe('composition');
+	expect(root.querySelector<HTMLSelectElement>('.dock select')?.value).toBe('background');
 	expect(project.content.cameraMotion).toHaveLength(2);
 });
 

@@ -145,7 +145,10 @@ export function requirement(d: Destination): string {
 		if (d.group === 'audio' && inspectedMedia()?.track.type !== TrackType.Audio) return t.audio();
 		if (d.group === 'cut' && !inspectedTransition()) return t.transition();
 	}
-	if (d.group === 'motionControls' && !project.content.cameraMotion.length)
+	if (
+		d.group === 'motionControls' &&
+		!project.content.cameraMotion.some((m) => !d.item || m.kind === d.item)
+	)
 		return t.motionRequired();
 	if (d.group === 'screenControls' && !Object.keys(project.content.screenEffects).length)
 		return t.screenRequired();
@@ -243,6 +246,12 @@ function animation(d: Destination): string {
 	}
 	if (control) {
 		styles.compactAnimationInspector = true;
+		if (motion && item === 'freeCamera' && field) {
+			const stack = project.content.cameraMotion;
+			if (stack[styles.cameraIndex]?.kind !== item)
+				styles.cameraIndex = stack.findIndex((m) => m.kind === item);
+			return '[data-free-field="' + field + '"]';
+		}
 		return '';
 	}
 	if (!item) return '';

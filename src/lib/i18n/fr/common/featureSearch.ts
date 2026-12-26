@@ -1,0 +1,55 @@
+export default {
+	featureSearch: {
+		title: 'Rechercher une fonctionnalité',
+		placeholder: 'Rechercher un outil, un effet, un réglage…',
+		recent: 'Recherches récentes',
+		suggestions: 'Suggestions',
+		empty: 'Aucun résultat. Essayez un autre mot.',
+		navigate: 'Naviguer',
+		go: 'Accéder',
+		project: 'Ouvrez d’abord un projet.',
+		recitation: 'Ouvrez un projet Quran.',
+		speech: 'Ouvrez un projet Speech.',
+		home: 'Revenez à l’accueil.',
+		batch: 'Ouvrez d’abord un lot.',
+		video: 'Sélectionnez une vidéo ou une image sur la timeline.',
+		audio: 'Sélectionnez un clip audio sur la timeline.',
+		busy: 'Fermez la fenêtre en cours ou terminez la modification.',
+		hidden: 'Ce réglage est indisponible avec la sélection ou la configuration actuelle.',
+		screenEffect: 'Effet d’écran',
+		motion: 'Mouvement de caméra',
+		mediaSpeedScale: 'Vitesse du média (de −3 à +3)',
+		markedSubtitles: 'Sous-titres marqués',
+		importLink: 'Importer un média depuis un lien',
+		animationUnit: 'Animer le texte par bloc, par ligne ou par mot',
+		encodingSpeed: 'Vitesse d’encodage vidéo',
+		denoiseStrength: 'Intensité de la réduction du bruit',
+		motionRequired:
+			'Ajoutez un mouvement dans Animations › Caméra, puis sélectionnez-le pour le régler.',
+		cameraRequired:
+			'Ajoutez une animation de texte dans Animations › 3D › Texte pour régler sa caméra.',
+		environmentRequired:
+			'Sélectionnez une scène dans Animations › 3D › Environnement pour la régler.',
+		animationRequired:
+			'Sélectionnez une animation de texte qui propose ce réglage dans son inspecteur.',
+		wordRequired: 'Sélectionnez un mot dans l’aperçu avec l’outil de sélection de Style.',
+		image: 'Sélectionnez une image sur la timeline pour régler son zoom.',
+		prerequisite: 'Vérifiez d’abord ce réglage.',
+		screenSpeed: 'Vitesse de l’effet d’écran',
+		screenRequired:
+			'Ajoutez un effet dans Animations › Effets › Écran, puis réglez-le dans l’inspecteur.',
+		effect: 'Ajoutez cet effet d’écran pour accéder à ses réglages dans l’inspecteur.',
+		help: 'Ouvrir la recherche de fonctionnalités depuis n’importe quel espace.',
+		transition: 'Sélectionnez une transition sur la timeline.',
+		subtitle: 'Choisissez un sous-titre dans la liste.',
+		portrait: 'Utilisez une vidéo verticale pour afficher les marges TikTok.',
+		split: 'Ouvrez le menu contextuel d’un sous-titre, puis choisissez Diviser.',
+		waveforms: 'Ouvrez le menu ⋯ d’une piste audio.',
+		link: 'Sélectionnez les clips audio et vidéo à lier.',
+		media: 'Sélectionnez un clip vidéo ou audio.',
+		batchMenu: 'Ouvrez le menu ⋯ d’un lot à l’accueil.',
+		quranBatch: 'Ouvrez un lot Quran.',
+		speechBatch: 'Ouvrez un lot Speech.',
+		edition: 'Ajoutez d’abord une traduction.'
+	}
+};

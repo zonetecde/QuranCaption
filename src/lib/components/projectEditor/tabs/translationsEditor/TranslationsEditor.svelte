@@ -119,6 +119,14 @@
 		else editor.hideSettings = false;
 		tools = false;
 	}
+
+	$effect(() => {
+		const panelRequest = globalState.uiState.searchPanel;
+		if (panelRequest === 'settings' || panelRequest === 'tools' || panelRequest === 'list') {
+			tools = panelRequest === 'tools';
+			if (compact) panel = panelRequest === 'list' ? 'list' : 'settings';
+		}
+	});
 </script>
 
 {#snippet list()}<List {nav} {go} {close} />{/snippet}

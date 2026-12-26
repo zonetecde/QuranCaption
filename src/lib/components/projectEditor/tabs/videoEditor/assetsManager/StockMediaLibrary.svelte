@@ -41,6 +41,9 @@
 	const preferences = $derived(globalState.currentProject?.projectEditorState);
 	const provider = $derived(preferences?.stockSource ?? lib.source);
 	let filters = $state(false);
+	$effect(() => {
+		if (globalState.uiState.searchPanel === 'stockFilters') filters = true;
+	});
 	let info = $state(false);
 	let saved = $state(false);
 	const favorites = $derived(globalState.settings!.persistentUiState.stockFavorites ?? []);

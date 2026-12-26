@@ -84,7 +84,7 @@ class ShortcutService {
 		for (const binding of this.bindings) {
 			if (!binding.key.keys.some((value) => value.toLowerCase() === key)) continue;
 			if (
-				modal !== !!binding.modal ||
+				(binding.key.id !== 'FIND_FEATURE' && modal !== !!binding.modal) ||
 				(overlay && !binding.overlay && !modal) ||
 				(input && !binding.allowInInput) ||
 				(button && !binding.allowOnButton) ||

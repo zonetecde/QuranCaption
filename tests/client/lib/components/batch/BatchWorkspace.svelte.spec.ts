@@ -235,6 +235,50 @@ describe('BatchWorkspace media import', () => {
 		globalActionMocks.exportRun.mockReset();
 	});
 
+	test.each(['recitation', 'speech'] as const)(
+		'finds batch commands without running them in %s',
+		async (kind) => {
+			loadLocale('en');
+			setLocale('en');
+			const batch = new Batch(
+				'Batch',
+				[createProject(1, 'pending', { kind: 'file', value: 'sample.mp3' })],
+				89
+			);
+			batch.kind = kind;
+			globalState.currentBatchId = batch.id;
+			globalState.currentPage = 'batch-workspace';
+			globalState.userBatchDetails = [batch.toDetail()];
+			globalState.settings = new Settings();
+			serviceMocks.load.mockResolvedValue(batch);
+			try {
+				const { container } = render(BatchWorkspace);
+				await vi.waitFor(() => expect(container.querySelector('[data-row]')).toBeTruthy());
+				const { prepare, reveal, requirement } = await import(
+					'$lib/components/shell/search/navigate'
+				);
+				const { entries } = prepare('en', false, false);
+				const commands = entries.filter((d) => d.area === 'batch' && d.item && !requirement(d));
+				expect(commands.length).toBeGreaterThan(20);
+				const view = batchView(batch.id);
+				const initial = view.action;
+				for (const command of commands) {
+					await reveal(command);
+					expect(
+						container.querySelector('[data-command="' + command.item + '"]')?.getAnimations()
+							.length,
+						command.id
+					).toBeGreaterThan(0);
+					expect(view.action).toBe(initial);
+				}
+				expect(segmentationMocks.run).not.toHaveBeenCalled();
+				expect(globalActionMocks.exportRun).not.toHaveBeenCalled();
+			} finally {
+				globalState.userBatchDetails = [];
+			}
+		}
+	);
+
 	test.each([
 		['recitation', 'subtitlesGroup', 'aiSplitLongSubtitles'],
 		['recitation', 'translations', 'aiTrimTranslations'],

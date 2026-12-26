@@ -69,6 +69,25 @@ Rules:
 - Never create a Git commit unless the user explicitly asks for it.
 - When several solutions are possible, choose the most minimal one that is correct and maintainable.
 
+## Universal feature search (F1)
+
+- Keep search coverage in the same change as every user-facing addition, rename, move or removal.
+  This includes panels, tabs, dialogs, menu commands, settings, styles, nested inspector properties,
+  effects, animations, tools and export options.
+- Check `src/lib/components/shell/search/catalogue.ts` first. If an existing definition already
+  generates the destination, verify it and avoid a duplicate. Otherwise extend the shared definition
+  or register the destination with a stable ID, translated title, icon and full navigation path.
+  Preserve IDs across renames and remove obsolete entries, aliases and navigation targets.
+- In `navigate.ts`, reuse the existing route or extend `requirement` and `reveal`. Open the correct
+  tab, panel, drawer and section, then scroll to and highlight the exact control. Explain missing
+  prerequisites. Never execute the action, edit project content or start a job from a search result.
+- Reuse the four locale dictionaries. Add useful synonyms, natural phrases and abbreviations to
+  `rank.ts` where needed. Keep lookup local and support English alongside the active UI language.
+- Before finishing, verify that each affected destination is unique, searchable and reachable. Add
+  or update targeted ranking and navigation tests for new routes or matching rules. Check the
+  applicable Quran and Speech contexts and desktop and touch layouts, including unavailable states.
+  Use the TitleBar and V4Flow browser tests and the relevant workspace tests as examples.
+
 Before coding:
 
 - Briefly identify the smallest viable approach.

@@ -55,6 +55,11 @@
 	let review: ReturnType<typeof GuidedReview>;
 	let words = $state<ReturnType<typeof WordsSelector>>();
 	let menu = $state<'words' | 'display' | 'presets'>();
+	$effect(() => {
+		const panel = globalState.uiState.searchPanel;
+		if (panel === 'words' || panel === 'display') menu = panel;
+		else if (panel) menu = undefined;
+	});
 	const project = $derived(globalState.currentProject!);
 	const editor = $derived(globalState.getSubtitlesEditorState);
 	const reading = $derived(projectReading(project) ?? 'Hafs');

@@ -52,6 +52,10 @@
 	);
 	const runs = $derived([...batchRuns.values()]);
 	const count = $derived(active.length + plannedCount());
+	$effect(() => {
+		const request = globalState.uiState.searchPanel;
+		if (shown && (request === 'history' || request === 'queue')) history = request === 'history';
+	});
 	let history = $state(false),
 		big = $state(false),
 		allPending = $state(false);

@@ -267,6 +267,7 @@
 					(globalState.getVideoPreviewState.showAlignmentGrid =
 						!globalState.getVideoPreviewState.showAlignmentGrid)}
 				class="preview-control-btn preview-control-btn-grid flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+				data-preview-grid
 				class:active={isAlignmentGridVisible()}
 				title={shortcutTitle(
 					isAlignmentGridVisible()
@@ -286,6 +287,7 @@
 						(globalState.getVideoPreviewState.showTikTokOverlay =
 							!globalState.getVideoPreviewState.showTikTokOverlay)}
 					class="preview-control-btn preview-control-btn-grid flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+					data-preview-safe
 					class:active={isTikTokOverlayVisible()}
 					aria-pressed={isTikTokOverlayVisible()}
 					aria-label={isTikTokOverlayVisible()

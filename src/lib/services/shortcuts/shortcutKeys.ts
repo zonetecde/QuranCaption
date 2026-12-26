@@ -9,6 +9,7 @@ const catalog = {
 		UNDO: ['project', 'ctrl+z'],
 		REDO: ['project', 'ctrl+shift+z', 'ctrl+y'],
 		SEARCH: ['project', 'ctrl+f'],
+		FIND_FEATURE: ['project', 'f1'],
 		CLOSE_SEARCH: ['searchPanel', 'escape'],
 		NEXT_SUBTITLE: ['navigation', 'arrowup'],
 		PREVIOUS_SUBTITLE: ['navigation', 'arrowdown'],

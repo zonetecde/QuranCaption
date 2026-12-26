@@ -616,7 +616,7 @@
 							{@render section($copy.crop(), crop)}
 							{#each crop as id (id)}{@render property(target, id, $copy[id]())}{/each}
 						</details>
-						<details open={!!p.chroma}>
+						<details data-property="chroma" open={!!p.chroma}>
 							{@render section(chroma.key(), key)}
 							<div class="options">
 								<label

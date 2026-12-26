@@ -34,6 +34,9 @@
 		sizes: number[];
 	} = $props();
 	let fetchOnly = $state(false);
+	$effect(() => {
+		if (globalState.uiState.searchPanel === 'tools') fetchOnly = false;
+	});
 	const editions = $derived(nav.catalog.addedTranslationEditions);
 	const editor = $derived(nav.editor);
 	const reading = $derived(panelContext(nav.project, 'translation-reading'));

@@ -5,6 +5,14 @@ import { macShortcuts, normalizeKey, shortcutContext } from '$lib/services/short
 import { touchTimeline, transitionLabels } from './touchTimeline';
 import type { TranslationFunctions } from './i18n-types';
 
+import type search from './en/common/featureSearch';
+
+/** @param {TranslationFunctions} t Langue active. @returns {FeatureLabels} Libellés de recherche. */
+export function featureSearchLabels(t: TranslationFunctions): FeatureLabels {
+	return (t.common as unknown as { featureSearch: FeatureLabels }).featureSearch;
+}
+type FeatureLabels = Record<keyof typeof search.featureSearch, () => string>;
+
 type Text = Exclude<keyof TranslationFunctions['settings']['shortcutUI'], 'help'>;
 
 /** @param {string} id Libellé de l'éditeur de raccourcis. @returns {string} Texte localisé. */
@@ -41,7 +49,7 @@ export function contextLabel(id: string): string {
 	const timeline = [video, subtitles, style, t.editor.export()].join(' / ');
 	const recitation = subtitles + ' · ' + t.home.recitation();
 	const speech = subtitles + ' · ' + t.home.speech();
-	if (id === 'SETTINGS') return shortcutText('mainWindow');
+	if (id === 'SETTINGS' || id === 'FIND_FEATURE') return shortcutText('mainWindow');
 	if (id === 'REMOVE_LAST_SUBTITLE') return recitation + ' · ' + style;
 	if (id === 'FRAME_BACKWARD' || id === 'FRAME_FORWARD' || id === 'FRAME_BY_FRAME_SCROLL')
 		return timeline + ' · ' + shortcutText('paused');
@@ -165,6 +173,8 @@ export function actionLabel(id: string): string {
 			return t.settings.resources.wbw();
 		case 'PIN_MERGE_CONTROLS':
 			return t.editor.visualMerge();
+		case 'FIND_FEATURE':
+			return featureSearchLabels(t).title();
 		case 'SEARCH':
 			return t.home.searchProject();
 		case 'SETTINGS':
@@ -220,6 +230,7 @@ export function actionLabel(id: string): string {
 
 /** @param {string} id Commande. @returns {string} Aide disponible pour cette commande. */
 export function actionDescription(id: string): string {
+	if (id === 'FIND_FEATURE') return featureSearchLabels(get(LL)).help();
 	const settings = get(LL).settings;
 	const descriptions = settings.shortcutActionDesc as Record<string, () => string>;
 	const help = settings.shortcutUI.help as Record<string, () => string>;

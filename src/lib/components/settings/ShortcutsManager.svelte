@@ -29,6 +29,9 @@
 	let recorded = $state('');
 	let category = $state('');
 	let filter = $state('');
+	$effect(() => {
+		if (globalState.uiState.searchPanel === 'preferences') query = category = filter = '';
+	});
 	let recording = $state<'search' | { row: Row; index: number } | null>(null);
 
 	const rows = $derived(
@@ -313,7 +316,7 @@
 								</th>
 							</tr>
 						{/if}
-						<tr class="border-t border-color hover:bg-accent">
+						<tr data-shortcut={row.id} class="border-t border-color hover:bg-accent">
 							<th scope="row" class="text-start font-normal ps-2 py-1 w-1/2">
 								<div class="flex items-center gap-1 font-medium">
 									<span>{row.label}</span>

@@ -24,6 +24,9 @@
 	import toast from 'svelte-5-french-toast';
 
 	let showToolsPopover = $state(false);
+	$effect(() => {
+		if (globalState.uiState.searchPanel === 'menu') showToolsPopover = true;
+	});
 	let mergeAcrossVerses = $state(false);
 	let audioEffectsLabel = $derived(get(LL).tools.audioEffects());
 	let mediaSpeedLabel = $derived(get(LL).tools.mediaSpeed());
@@ -34,6 +37,35 @@
 		),
 		['*', $LL.editor.mergeBoth()]
 	]);
+
+	/** @param {HTMLElement} node Menu ancré au bouton des outils.
+	 * @returns {{destroy: () => void}} Retire le suivi de la fenêtre à la fermeture. */
+	function fitToolsMenu(node: HTMLElement) {
+		const viewport = window.visualViewport;
+		/** @returns {void} Réserve une marge autour du menu, même dans le sous-menu du projet. */
+		function position(): void {
+			node.style.translate = '';
+			const scale = Number(getComputedStyle(node).getPropertyValue('--ui-scale')) || 1;
+			const width = (viewport?.width ?? window.innerWidth) / scale;
+			const height = (viewport?.height ?? window.innerHeight) / scale;
+			node.style.maxWidth = Math.max(0, width - 16) + 'px';
+			const rect = node.getBoundingClientRect();
+			const x = Math.max(8 - rect.left / scale, Math.min(0, width - 8 - rect.right / scale));
+			const top = Math.max(8, Math.min(rect.top / scale, height - 180));
+			node.style.translate = x + 'px ' + (top - rect.top / scale) + 'px';
+			node.style.maxHeight = 'calc(' + (height - top - 8) + 'px - var(--modal-bottom, 0px))';
+		}
+		position();
+		window.addEventListener('resize', position);
+		viewport?.addEventListener('resize', position);
+		return {
+			/** @returns {void} Arrête le suivi du menu. */
+			destroy() {
+				window.removeEventListener('resize', position);
+				viewport?.removeEventListener('resize', position);
+			}
+		};
+	}
 
 	function handleClickOutside(event: Event) {
 		if (!showToolsPopover) return;
@@ -182,7 +214,8 @@
 	{#if showToolsPopover}
 		<div
 			id="tools-popover"
-			class="absolute end-0 top-full z-50 mt-2 max-h-[calc(100dvh-3rem)] w-56 overflow-y-auto rounded-lg border border-color bg-primary py-2 shadow-xl"
+			use:fitToolsMenu
+			class="absolute end-0 top-full z-50 mt-2 w-56 overflow-y-auto rounded-lg border border-color bg-primary py-2 shadow-xl"
 			transition:slide
 		>
 			<div class="px-4 py-2">

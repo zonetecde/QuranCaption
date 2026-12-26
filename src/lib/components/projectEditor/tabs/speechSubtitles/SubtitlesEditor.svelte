@@ -42,6 +42,11 @@
 	function closePanel(): void {
 		panel = null;
 	}
+
+	$effect(() => {
+		const panelRequest = globalState.uiState.searchPanel;
+		if (compact && (panelRequest === 'settings' || panelRequest === 'list')) panel = panelRequest;
+	});
 </script>
 
 {#snippet list()}

@@ -181,6 +181,7 @@
 	<button
 		type="button"
 		class="sample library-choice"
+		data-animation={id}
 		class:muted={muted ||
 			(current &&
 				!combo &&

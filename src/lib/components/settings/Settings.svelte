@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import { settingTargets, type Result } from './settingTargets';
 	import { tick, onDestroy, untrack } from 'svelte';
 	import { setupMobileModalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
@@ -70,6 +71,12 @@
 	});
 	const tab = $derived<Tab>(ui.settingsTab === 'contact' ? 'about' : ui.settingsTab);
 	const list = $derived(mobile && index);
+	$effect(() => {
+		if (ui.searchPanel === 'preferences') {
+			index = false;
+			query = '';
+		}
+	});
 	const names = $derived({ ...$t, shortcuts: $LL.settings.shortcuts });
 	const sections = $derived([
 		{ title: '', items: [['support', 'Heart', 'support']] },
@@ -111,44 +118,7 @@
 	const heading = $derived(
 		sections.flatMap((s) => s.items).find((i) => i[2] === root)?.[0] ?? 'review'
 	);
-	type Result = [Tab, string, string, string?];
-	const targets = $derived([
-		['theme', $LL.settings.theme(), 'themes', 'dark light blue green sepia neon'],
-		['theme', $LL.common.language(), 'language', 'language langue'],
-		['theme', $LL.settings.editorPanelScale(), 'ui-size', 'zoom scale taille'],
-		['theme', $LL.settings.intensity(), 'intensity'],
-		['theme', $LL.settings.dimmedModalBackdrop(), 'backdrop', 'blur flou'],
-		...(!isAndroid ? [['notifications', $LL.settings.notifications(), 'notifications']] : []),
-		...(display.compact
-			? [['user-interface', $LL.settings.userInterface(), 'density', 'density densité']]
-			: []),
-		['default-values', $LL.settings.showTimelineVideoThumbnails(), 'thumbnail', 'timeline'],
-		['default-values', $t.duration(), 'transition', 'transition fade fondu'],
-		['default-values', $LL.settings.defaultExportFileName(), 'filename', 'variables'],
-		['default-values', $LL.settings.defaultYouTubeMetadata(), 'youtube'],
-		[
-			'ai-key',
-			$t.text() + ' · ' + $LL.editor.speechToText.provider(),
-			'provider',
-			'OpenAI Chat Gemini OpenRouter DeepSeek Groq translation traduction'
-		],
-		['ai-key', $LL.settings.aiApiKeyLabel(), 'api-key', 'API'],
-		['ai-key', $LL.settings.textAiEndpoint(), 'endpoint', 'endpoint URL'],
-		['ai-key', $LL.settings.modelLabelSpan(), 'model', 'model'],
-		['ai-key', $LL.export.advancedSettings() + ' · ' + $LL.settings.reasoningEffort(), 'advanced'],
-		['transcript-key', $t.audio() + ' · Groq', 'groq', 'Speech audio API'],
-		['transcript-key', $t.audio() + ' · ElevenLabs', 'elevenlabs', 'Speech audio API'],
-		['ai-batches', $t.queries(), '', 'batch lots'],
-		['hugging-face', 'Hugging Face', '', 'GPU segmentation'],
-		['quran-foundation', 'Quran.com', '', 'Reflect'],
-		['resources', $t.quran(), '', 'QPC polices fonts riwayat traductions'],
-		...(isWindows ? [['media-dependencies', $t.media(), '', 'FFmpeg FFprobe yt-dlp Deno']] : []),
-		['support', $t.crypto(), 'wallets', 'Bitcoin BTC Ethereum ETH SOL USDT'],
-		['support', 'PayPal · Ko-fi', ''],
-		['support', 'Discord', 'community'],
-		['backup', $LL.settings.importBackup(), '', 'JSON'],
-		['review', $t.review(), '']
-	] as Result[]);
+	const targets = $derived(settingTargets($LL, display.compact));
 	/** @param {string} value Texte recherché. @returns {string} Clé sans accents. */
 	function normalize(value: string) {
 		return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();

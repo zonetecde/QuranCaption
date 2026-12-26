@@ -53,6 +53,12 @@
 		)
 			opts.selectedChoice = 'video';
 	});
+
+	$effect(() => {
+		const panelRequest = globalState.uiState.searchPanel;
+		if (display.compact && (panelRequest === 'range' || panelRequest === 'output'))
+			panel = panelRequest;
+	});
 </script>
 
 <div

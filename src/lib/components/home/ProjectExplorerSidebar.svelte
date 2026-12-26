@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { modalSheet } from '../shared/modalSheet.svelte';
@@ -34,6 +35,9 @@
 	let photosAvailable = $state(true);
 	let menu = $state<ReturnType<typeof ContextMenu>>();
 	let open = $state(false);
+	$effect(() => {
+		if (compact && globalState.uiState.searchPanel === 'people') open = true;
+	});
 	let query = $state('');
 	let searching = $state(false);
 	const groups = $derived([

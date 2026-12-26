@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FeatureSearch from './search/FeatureSearch.svelte';
 	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
@@ -46,6 +47,13 @@
 	const project = $derived(globalState.currentProject);
 	const tab = $derived(project?.projectEditorState.currentTab);
 	let menu = $state(false);
+	$effect(() => {
+		if (
+			globalState.uiState.searchPanel === 'menu' ||
+			globalState.uiState.searchPanel === 'projectMenu'
+		)
+			menu = true;
+	});
 	let search = $state<HTMLInputElement>();
 	let searching = $state(false);
 	const showSearch = $derived(
@@ -395,6 +403,7 @@
 	{#if !project && (!showSearch || !display.compact)}
 		<div class="grow h-full" data-tauri-drag-region></div>
 	{/if}
+	<FeatureSearch />
 	<button
 		class="icon-button utility relative"
 		id="qc-assistant"

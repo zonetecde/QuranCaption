@@ -146,6 +146,32 @@ class GlobalState {
 
 	uiState = $state({
 		showVideoPreview: true,
+		searchPanel: '' as
+			| ''
+			| 'settings'
+			| 'list'
+			| 'tools'
+			| 'inspect'
+			| 'media'
+			| 'library'
+			| 'range'
+			| 'output'
+			| 'menu'
+			| 'projectMenu'
+			| 'migration'
+			| 'preferences'
+			| 'stockFilters'
+			| 'queue'
+			| 'history'
+			| 'newProject'
+			| 'newBatch'
+			| 'newSpeech'
+			| 'explorer'
+			| 'people'
+			| 'catalog'
+			| 'variants'
+			| 'words'
+			| 'display',
 		// Indique si on affiche le moniteur d'exportation
 		showExportMonitor: false,
 		activeExportId: null as string | null,

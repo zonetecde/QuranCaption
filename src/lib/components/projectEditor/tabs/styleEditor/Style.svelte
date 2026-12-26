@@ -639,7 +639,12 @@
 {/snippet}
 
 {#if headerControl}
-	<div class="flex items-center gap-1" class:opacity-50={disabled} inert={disabled}>
+	<div
+		data-style={style.id}
+		class="flex items-center gap-1"
+		class:opacity-50={disabled}
+		inert={disabled}
+	>
 		{@render resetButton()}
 		<StyleToggle
 			label={getStyleName(

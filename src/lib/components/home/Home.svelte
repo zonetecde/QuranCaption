@@ -79,6 +79,14 @@
 
 	let loading = $state(true);
 	let migration = $state<'auto' | 'manual' | null>(null);
+	$effect(() => {
+		const request = globalState.uiState.searchPanel;
+		if (request === 'migration') migration = 'manual';
+		if (request === 'newSpeech') create('speech');
+		if (request === 'explorer' || request === 'people') isExplorerVisible = true;
+		if (request === 'newProject') create('recitation');
+		if (request === 'newBatch') newBatchButtonClick();
+	});
 	let filterKind = $state<ProjectKind | 'all'>('all');
 	let creationMenu = $state<ReturnType<typeof ContextMenu>>();
 	const sortLabel = $derived(

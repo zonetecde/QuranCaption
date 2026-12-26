@@ -176,6 +176,16 @@
 			else if (Math.abs(dy) < 5 && grip.classList.contains('grip')) expanded = !expanded;
 		};
 	}
+
+	$effect(() => {
+		const panelRequest = globalState.uiState.searchPanel;
+		if (compact && panelRequest === 'stockFilters') drawer('media');
+		if (
+			compact &&
+			(panelRequest === 'media' || panelRequest === 'inspect' || panelRequest === 'library')
+		)
+			drawer(panelRequest);
+	});
 </script>
 
 <div

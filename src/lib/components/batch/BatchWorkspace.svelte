@@ -220,7 +220,7 @@
 	import BatchPreset from './BatchPreset.svelte';
 
 	import { presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
-	import { batchView } from './batchView.svelte';
+	import { batchActionGroups, batchView } from './batchView.svelte';
 
 	const m = batchMessage;
 	let variantDraft = $state<BatchVariant[]>();
@@ -265,41 +265,18 @@
 	);
 	let firstSeg = $derived(selectedProjects.find((p) => p.segmentation.status === 'needs_review'));
 	let queryRows = $derived(selectedProjects.filter(flagged));
-	let groups = $derived([
-		[
-			'projectsTab',
-			'newRows',
-			'renameRows',
-			speech ? 'personSpeech' : 'reciter',
-			'resolutionRows',
-			'statusRows',
-			'duplicateRow',
-			'detachRows',
-			'deleteSelectedProjects'
-		],
-		['media', 'importMedia', 'setBackground'],
-		[
-			'subtitlesGroup',
-			...(speech
-				? ['transcribe', 'detectRefs']
-				: ['aiSegmentation', 'timingRows', 'importSeg', 'manualSplit', 'aiSplitLongSubtitles']),
-			'reviewEditor'
-		],
-		[
-			'translations',
-			...(!speech ? ['addEdition', 'fetchTranslationsFromProjects', 'aiTrimTranslations'] : []),
-			'emptyEdition',
-			'importEdition',
-			'moveEdition',
-			'removeEdition',
-			'reviewTranslationProjects',
-			'syncEditor',
-			'syncFilters',
-			'visibility'
-		],
-		['appearance', 'presetAction', 'copyAction'],
-		['exportGroup', 'exportBatch', 'variantsTab', 'dataRows', 'imageRows']
-	]);
+	const groups = $derived(batchActionGroups(speech));
+	$effect(() => {
+		const panel = globalState.uiState.searchPanel;
+		if (adding || incompatibleQueueActive) return;
+		if (panel === 'variants') variants = true;
+		if (panel === 'catalog') {
+			variants = false;
+			hideCatalog = false;
+			catalog = '';
+			drawer = 'catalog';
+		}
+	});
 	import { parseEdition } from '$lib/services/translations/editionImport';
 
 	import { readTextFile } from '@tauri-apps/plugin-fs';

@@ -28,6 +28,22 @@ afterEach(() => {
 	globalState.settings = undefined;
 });
 
+test('finds the migration dialog without importing a project', async () => {
+	await page.viewport(1440, 900);
+	globalState.settings = new Settings();
+	globalState.userProjectsDetails = [new ProjectDetail('Visible', 'Person')];
+	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+	vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+	const { container } = render(Home);
+	const { prepare, reveal, rank } = await import('$lib/components/shell/search/navigate');
+	const { entries, index } = prepare('en', false, false);
+	const [migration] = rank('recover old projects', entries, index);
+	await reveal(migration);
+	expect(container.querySelector('#dialog-heading')?.getAnimations().length).toBeGreaterThan(0);
+	expect(globalState.userProjectsDetails).toHaveLength(1);
+});
+
 test('keeps project and people skeletons when batches arrive first', async () => {
 	await page.viewport(1440, 900);
 	globalState.settings = new Settings();

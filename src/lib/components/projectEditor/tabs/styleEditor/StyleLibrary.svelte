@@ -310,6 +310,7 @@
 										<button
 											type="button"
 											class="card library-choice"
+											data-effect={item.id}
 											title={item.name}
 											aria-pressed={selected}
 											use:cardPreview={{

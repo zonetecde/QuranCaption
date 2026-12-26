@@ -1,3 +1,42 @@
+/** @param {boolean} speech Lot de transcriptions. @returns {string[][]} Rubriques et commandes disponibles dans le catalogue. */
+export function batchActionGroups(speech: boolean): string[][] {
+	return [
+		[
+			'projectsTab',
+			'newRows',
+			'renameRows',
+			speech ? 'personSpeech' : 'reciter',
+			'resolutionRows',
+			'statusRows',
+			'duplicateRow',
+			'detachRows',
+			'deleteSelectedProjects'
+		],
+		['media', 'importMedia', 'setBackground'],
+		[
+			'subtitlesGroup',
+			...(speech
+				? ['transcribe', 'detectRefs']
+				: ['aiSegmentation', 'timingRows', 'importSeg', 'manualSplit', 'aiSplitLongSubtitles']),
+			'reviewEditor'
+		],
+		[
+			'translations',
+			...(!speech ? ['addEdition', 'fetchTranslationsFromProjects', 'aiTrimTranslations'] : []),
+			'emptyEdition',
+			'importEdition',
+			'moveEdition',
+			'removeEdition',
+			'reviewTranslationProjects',
+			'syncEditor',
+			'syncFilters',
+			'visibility'
+		],
+		['appearance', 'presetAction', 'copyAction'],
+		['exportGroup', 'exportBatch', 'variantsTab', 'dataRows', 'imageRows']
+	];
+}
+
 let state = $state({
 	id: null as number | null,
 	query: '',

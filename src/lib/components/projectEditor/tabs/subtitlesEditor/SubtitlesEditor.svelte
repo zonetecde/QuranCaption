@@ -181,6 +181,15 @@
 			return () => container.remove();
 		}
 	});
+
+	$effect(() => {
+		const panelRequest = globalState.uiState.searchPanel;
+		if (panelRequest === 'display' || panelRequest === 'words') {
+			closePanel();
+			preview = false;
+		}
+		if (compact && (panelRequest === 'settings' || panelRequest === 'list')) panel = panelRequest;
+	});
 </script>
 
 {#snippet list()}

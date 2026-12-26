@@ -93,6 +93,11 @@
 }
 
 @font-face {
+	font-family: 'Haramayn';
+	src: url('/fonts/quran/Elgharib-Quraa-Alharamayn.ttf') format('truetype');
+}
+
+@font-face {
 	font-family: 'Surahs';
 	src: url('/fonts/quran/Surahs.ttf') format('truetype');
 	font-weight: normal;

@@ -1,3 +1,4 @@
+import { markerStyles } from '$lib/classes/quran/calligraphy';
 import { animationProperties } from './animations';
 import { verseNumberNumerals } from './compositeStyles';
 import type { CategoryDefinition } from './types';
@@ -46,6 +47,7 @@ export default [
 					id: 'verseNumber',
 					styleIds: [
 						'show-verse-number',
+						'verse-number-style',
 						'verse-number-use-text-color',
 						'verse-number-color',
 						'verse-number-new-line',
@@ -76,6 +78,15 @@ export default [
 				value: true,
 				valueType: 'boolean',
 				icon: '123'
+			},
+			{
+				id: 'verse-number-style',
+				name: 'Verse Number Style',
+				description: 'Choose a frame or use the Quran font.',
+				value: 'default',
+				valueType: 'select',
+				options: ['default', ...markerStyles],
+				icon: 'draw'
 			},
 			{
 				id: 'verse-number-use-text-color',

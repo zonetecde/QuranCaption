@@ -17,6 +17,7 @@
 		...mushafNames,
 		qpc4: 'QPC V4 Tajweed',
 		riwayat: copy.readings(),
+		calligraphy: $LL.style.groupArabicCalligraphy(),
 		wbw: copy.wbw()
 	});
 	const ids = $derived([

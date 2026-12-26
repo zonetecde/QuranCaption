@@ -11,11 +11,15 @@ if len(sys.argv) < 4 or (sys.argv[2] == "qpc2" and len(sys.argv) != 5):
 output, key, version = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
 manifest = output / "catalog.json"
 catalog = json.loads(manifest.read_text(encoding="utf-8"))
-if key not in ("qpc1", "qpc2", "qpc4", "riwayat", "wbw") or version <= catalog[key]["version"]:
+if key not in ("qpc1", "qpc2", "qpc4", "riwayat", "wbw", "calligraphy") or version <= catalog.get(key, {}).get("version", 0):
     raise ValueError("Pack inconnu ou version déjà publiée")
 
 source = Path(__file__).resolve().parents[2] / "resources" / key
-files = [p for p in sorted(source.rglob("*")) if p.suffix in (".json", ".ttf")]
+if key == "calligraphy":
+    # Les originaux et leurs licences restent dans le dossier de préparation.
+    source = output / key
+extensions = (".json", ".ttf", ".txt") if key == "calligraphy" else (".json", ".ttf")
+files = [p for p in sorted(source.rglob("*")) if p.suffix in extensions]
 if not files and key != "qpc4":
     raise ValueError(f"Sources manquantes pour {key}")
 
@@ -47,6 +51,9 @@ with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bun
 raw = archive.read_bytes()
 catalog[key] = dict(version=version, sha256=hashlib.sha256(raw).hexdigest(), size=len(raw),
                     fonts=sum(row[0] for row in pages))
+if key == "calligraphy":
+    entries = json.loads((source / "fonts.json").read_bytes())
+    catalog[key]["fonts"] = sum(row["size"] for row in entries.values())
 if key == "qpc2":
     # Utiliser les fichiers QPC V2 du dépôt d'origine, indépendants du CDN.
     original = Path(sys.argv[4])

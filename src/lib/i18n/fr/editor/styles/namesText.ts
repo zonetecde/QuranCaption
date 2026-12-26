@@ -3,6 +3,7 @@ export default {
 		general: 'Général',
 		'show-subtitles': 'Afficher les sous-titres',
 		'verse-number': 'Numéro de verset',
+		'verse-number-style': 'Style du numéro de verset',
 		'show-verse-number': 'Afficher le numéro de verset',
 		'verse-number-use-text-color': 'Utiliser la couleur du texte coranique',
 		'verse-number-new-line': 'Numéro de verset sur une nouvelle ligne',

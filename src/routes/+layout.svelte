@@ -98,15 +98,17 @@
 
 <div class="pointer-events-none fixed bottom-4 end-4 z-[9999] max-w-[85vw] space-y-2">
 	{#each Object.entries(library.progress) as [id, percent] (id)}
-		{#if ready && ['qpc1', 'qpc2', 'qpc4', 'riwayat', 'wbw'].includes(id)}
+		{#if ready && ['qpc1', 'qpc2', 'qpc4', 'riwayat', 'wbw', 'calligraphy'].includes(id)}
 			{@const name =
-				id === 'riwayat'
-					? $LL.settings.resources.readings()
-					: id === 'wbw'
-						? $LL.settings.resources.wbw()
-						: id === 'qpc1' || id === 'qpc2'
-							? mushafNames[id]
-							: 'QPC V4'}
+				id === 'calligraphy'
+					? $LL.style.groupArabicCalligraphy()
+					: id === 'riwayat'
+						? $LL.settings.resources.readings()
+						: id === 'wbw'
+							? $LL.settings.resources.wbw()
+							: id === 'qpc1' || id === 'qpc2'
+								? mushafNames[id]
+								: 'QPC V4'}
 			<div
 				role="status"
 				class="rounded-xl border border-color bg-secondary px-4 py-3 text-sm text-primary shadow-xl"

@@ -1,3 +1,4 @@
+import { surahCalligraphy } from '$lib/classes/quran/calligraphy';
 import { continuesVerse } from '$lib/core/quran';
 import { getClipIndexById } from '$lib/classes/timeline/tracks/Track.svelte';
 import { animationKeys } from '$lib/classes/styles/definitions/animations';
@@ -24,7 +25,7 @@ import {
 import type { Layer, Run } from './nativeCaptions';
 import type { StyleKeyframe, StyleName } from '$lib/classes/styles/types';
 import { Quran } from '$lib/classes/quran/Quran';
-import RecitersManager from '$lib/classes/quran/Reciter';
+import RecitersManager, { reciterCalligraphies } from '$lib/classes/quran/Reciter';
 import type { SubtitleTrack } from '$lib/classes/timeline/tracks';
 
 import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
@@ -303,6 +304,7 @@ export function nativeDecorations(
 				translations: getSurahTranslationTagValues(surah)
 			}
 		: {};
+	const { selected } = reciterCalligraphies(reciter, project.detail.reciterCalligraphy);
 	for (const kind of ['surah', 'reciter'] as const) {
 		const id = `${kind}-name` as const;
 		const show = visible(`show-${id}`);
@@ -336,21 +338,9 @@ export function nativeDecorations(
 		// Les deux libellés occupent leur place dans la colonne, même à opacité nulle.
 		const gap = -16 * Number(value(`${kind}-latin-spacing`));
 		const size = 16 * Number(value(`${kind}-size`));
-		const fallback = kind === 'reciter' && reciter.number === -1;
-		const font =
-			kind === 'surah'
-				? value('surah-calligraphy-style') === 'Calligraphy 2'
-					? 'Surahs2'
-					: 'Surahs'
-				: fallback
-					? 'Hafs'
-					: 'Reciters';
-		const glyph =
-			kind === 'surah'
-				? String(surah).padStart(3, '0')
-				: fallback
-					? reciter.arabic
-					: String(reciter.number);
+		const fallback = kind === 'reciter' && selected.font === 'Hafs';
+		const { font, text: glyph } =
+			kind === 'surah' ? surahCalligraphy(value('surah-calligraphy-style'), surah) : selected;
 		const microphone = kind === 'reciter' && value('show-microphone');
 		const onLabel = !!text.trim() && !!visible(`${kind}-show-latin`);
 		if (glyph) {

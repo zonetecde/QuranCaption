@@ -13,6 +13,7 @@ import { getDecorativeBracketGlyphs } from './decorativeBrackets';
 import type { Layer, Run, Values } from './nativeCaptions';
 import { verseNumberRun, type SceneSource } from './nativeDecorations';
 import { collapseSalawatDisplaySegments } from './salawat';
+import { verseMarker, verseMarkerFont } from '$lib/classes/quran/calligraphy';
 import { translatedParts, getTranscriptReferenceRenderParts } from './transcriptReferences';
 
 type SpeechSource = Pick<SceneSource, 'project' | 'editWords' | 'preview'> &
@@ -75,6 +76,8 @@ const inlineKeys = [
 	'brightness',
 	'verse-number-color',
 	'show-verse-number',
+	'verse-number-style',
+	'verse-number-use-text-color',
 	'verse-number-numeral-system',
 	'verse-number-format',
 	'verse-number-position',
@@ -288,14 +291,25 @@ export function speechContent(
 			if (number && before) runs.push({ ...base, ...verse, text: number, words: finalWord });
 			runs.push(...fragment);
 			if (number && !before) runs.push({ ...base, ...verse, text: number, words: finalWord });
-			if (part.suffix)
+			if (part.suffix) {
+				const marker =
+					original &&
+					part.quranReference &&
+					verseMarker(
+						q['verse-number-style'],
+						part.quranReference.verse,
+						q['verse-number-use-text-color'] === false
+					);
 				runs.push({
 					...base,
-					text: part.suffix,
-					font: part.suffixFontFamily ?? 'Hafs',
+					text: marker ? ' ' + marker : part.suffix,
+					font: marker
+						? verseMarkerFont(q['verse-number-style'])
+						: (part.suffixFontFamily ?? 'Hafs'),
 					...verse,
 					words: finalWord
 				});
+			}
 			if (brackets && !refs.continuations.has(part.id + ':end'))
 				runs.push({ ...base, text: ' ' + brackets.opening, font: 'QPC2BSML', words: last });
 		}

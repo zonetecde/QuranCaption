@@ -96,7 +96,7 @@ function toProjectFile(project: Project): ProjectFile {
 			project.detail,
 			new Set(
 				project.kind === 'speech'
-					? ['kind', 'reciter', 'transcriptionProgress']
+					? ['kind', 'reciter', 'reciterCalligraphy', 'transcriptionProgress']
 					: ['kind', 'speaker', 'transcriptionProgress', 'audioLanguage']
 			)
 		) as ProjectFile['detail'],
@@ -161,6 +161,9 @@ function hydrateProject(value: ProjectFile): Project {
 			}
 		}
 	}
+	// Les anciens projets gardent aussi le texte simple si le nom a depuis reçu une calligraphie.
+	if (file.kind === 'recitation' && !('reciterCalligraphy' in file.detail))
+		file.detail.reciterCalligraphy = 0;
 	const project = Project.fromJSON<Project>({
 		detail: { ...file.detail, kind: file.kind },
 		content: file.content,

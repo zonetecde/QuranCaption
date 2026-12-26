@@ -223,6 +223,15 @@ export function installResource(id: string, force = false): Promise<void> {
 	const task = (async () => {
 		await localLibrary();
 		if (!resourceInfo(id) && !library.installed[id]?.item) await packCatalog;
+		if (id === 'calligraphy') {
+			// La version 3 ajoute les variantes de noms et les cinq séries de fins de verset.
+			const installed = library.installed[id]?.item;
+			if (installed && Number(installed.version) < 3) force = true;
+			if ((force || !installed) && Number(resourceInfo(id)?.version ?? 0) < 3) {
+				await (packCatalog = catalog('packs', true));
+				if (Number(resourceInfo(id)?.version ?? 0) < 3) throw new Error(id);
+			}
+		}
 		const item = resourceInfo(id);
 		if (!item && !force && library.installed[id]?.item) return;
 		if (!item) throw new Error(id);
@@ -243,7 +252,7 @@ export function installResource(id: string, force = false): Promise<void> {
 			await invoke('resource_install', { id, force: true, progress });
 		}
 		if (force) changed(id);
-		else if (id === 'qpc4' && typeof window !== 'undefined')
+		else if ((id === 'qpc4' || id === 'calligraphy') && typeof window !== 'undefined')
 			window.dispatchEvent(new Event('qc-surface'));
 		checked.add(id);
 		if (
@@ -305,7 +314,8 @@ export async function removeResource(id: string): Promise<void> {
 function changed(id: string): void {
 	if (typeof window === 'undefined') return;
 	window.dispatchEvent(new CustomEvent('qc-resource', { detail: id }));
-	if (id.startsWith('qpc') || id === 'riwayat') window.dispatchEvent(new Event('qc-surface'));
+	if (id.startsWith('qpc') || id === 'riwayat' || id === 'calligraphy')
+		window.dispatchEvent(new Event('qc-surface'));
 }
 
 /** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<ArrayBuffer>} Octets du profil courant. */

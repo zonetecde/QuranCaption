@@ -42,6 +42,7 @@ type ArabicRenderParts = {
 	text: string;
 	words?: string[];
 	sourceWordIndexes?: number[][];
+	verseEnds?: (number | undefined)[];
 	suffix: string;
 	suffixFontFamily: string | null;
 };
@@ -584,6 +585,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 					text: riwayahSlice.text,
 					words: riwayahSlice.words,
 					sourceWordIndexes: riwayahSlice.sourceWordIndexes,
+					verseEnds: riwayahSlice.verseEnds,
 					suffix: riwayahSlice.suffix,
 					suffixFontFamily: riwayahSlice.suffix ? getRiwayahFontFamily(riwayah) : null
 				};

@@ -1,3 +1,5 @@
+import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
+import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 import { applyCameraPreset, cameraTargets } from '$lib/services/styles/OverlayLayerService';
 import { legacyEditionCandidates } from '$lib/classes/translations/Edition';
 import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
@@ -431,8 +433,12 @@ export async function importStylePreset(
 	const signal = editorSignal(project);
 	if (editor && (!signal || editor.signal?.aborted)) return false;
 	if (data.product !== presetProduct(project.kind)) throw new TypeError('Invalid preset product');
-	if (data.resources?.length) {
+	const calligraphy = needsCalligraphy(
+		data.videoStyle.styles as { values: Record<string, unknown> }[]
+	);
+	if (data.resources?.length || calligraphy) {
 		const current = getProjectSession(project).history.checkpoint();
+		if (calligraphy) await installResource('calligraphy');
 		const { projectResources } = await import('./presetFiles');
 		data = await projectResources(data, editor?.signal);
 		if (!current() || (editor && (!signal || signal.aborted || editor.signal?.aborted)))

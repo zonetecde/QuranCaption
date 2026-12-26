@@ -1,3 +1,4 @@
+import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
 import { videoEncoding } from './videoEncoding';
 import {
 	frameRate,
@@ -41,6 +42,8 @@ export async function prepareRenderResources(
 	project: Project,
 	signal?: AbortSignal
 ): Promise<void> {
+	if (needsCalligraphy(project.content.videoStyle.styles, project.detail.reciterCalligraphy))
+		await installResource('calligraphy');
 	const speech = project.kind === 'speech';
 	const subtitles = project.content.timeline.getSubtitleTrack();
 	if (speech) {

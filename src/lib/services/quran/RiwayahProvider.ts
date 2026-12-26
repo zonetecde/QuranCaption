@@ -55,6 +55,7 @@ export type RiwayahRenderSlice = {
 	text: string;
 	words: string[];
 	sourceWordIndexes: number[][];
+	verseEnds?: (number | undefined)[];
 	suffix: string;
 	targetAyahs: number[];
 	relation: string;
@@ -316,6 +317,9 @@ export class RiwayahProvider {
 		return {
 			text: words.join(' '),
 			words,
+			verseEnds: showVerseNumbers
+				? selectedWords.map((word) => word.verseEnd ?? undefined)
+				: undefined,
 			sourceWordIndexes: selectedWords.map((word) => timingIndexes(verseData.words, word)),
 			suffix,
 			targetAyahs: mapping.targets,

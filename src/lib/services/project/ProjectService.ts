@@ -323,14 +323,20 @@ export class ProjectService {
 		if (active?.detail.id === id) {
 			// Une saisie terminée après l'ouverture doit partager la révision de l'autosauvegarde.
 			if (change === 'toggleStar') active.detail.starred = !active.detail.starred;
-			else Object.assign(active.detail, change);
+			else {
+				if ('reciter' in change && active.detail.reciter !== change.reciter)
+					active.detail.reciterCalligraphy = null;
+				Object.assign(active.detail, change);
+			}
 			return this.saveAndIndex(active, false);
 		}
 		const data = await this.store.updateDetail(id, (detail, kind) => {
 			if (change === 'toggleStar') detail.starred = !detail.starred;
-			else if ('reciter' in change)
+			else if ('reciter' in change) {
+				if (kind === 'recitation' && detail.reciter !== change.reciter)
+					detail.reciterCalligraphy = null;
 				detail[kind === 'speech' ? 'speaker' : 'reciter'] = change.reciter;
-			else if ('name' in change) detail.name = change.name;
+			} else if ('name' in change) detail.name = change.name;
 			else detail.status = { status: change.status.status, color: change.status.color };
 		});
 		this.index(ProjectDetail.fromJSON<ProjectDetail>(data));

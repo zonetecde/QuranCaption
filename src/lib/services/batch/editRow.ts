@@ -235,7 +235,10 @@ export async function editRow(
 				)
 					throw new Error('INVALID_NAME');
 				if (action === 'renameRows') detail.name = value.trim();
-				else detail.reciter = value.trim();
+				else if (detail.reciter !== value.trim()) {
+					detail.reciter = value.trim();
+					if (project.kind === 'recitation') detail.reciterCalligraphy = null;
+				}
 				break;
 			case 'detachRows':
 				detail.batchId = null;

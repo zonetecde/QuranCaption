@@ -106,6 +106,7 @@ vi.mock('@tauri-apps/api/core', async (load) => ({
 			return new TextEncoder().encode(data.default).buffer;
 		}
 		if (command === 'get_audio_waveform') return [0, 0.5, 0];
+		if (command === 'render_preset_preview') return new ArrayBuffer(0);
 	}),
 	convertFileSrc: () => 'about:blank'
 }));
@@ -1534,6 +1535,112 @@ it.each([ProjectEditorTabs.VideoEditor, ProjectEditorTabs.Style, ProjectEditorTa
 		}
 	}
 );
+it.each(['surah-name', 'arabic'])(
+	'selects and restores the %s calligraphy in the inspector',
+	async (layer) => {
+		await page.viewport(1240, 700);
+		await prepareEditor();
+		vi.spyOn(QPCFontProvider, 'loadCalligraphy').mockResolvedValue();
+		vi.spyOn(QPCFontProvider, 'loadEditorPages').mockImplementation(() => {});
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+		const arabic = layer === 'arabic';
+		selectPreviewLayer(project, arabic ? 'arabic' : 'surah-name', 1410);
+		const { container } = render(ProjectEditor);
+		container.style.height = '100dvh';
+		await tick();
+		if (arabic)
+			container
+				.querySelector<HTMLButtonElement>('.dock .style-panel-tabs button[title="Quran"]')!
+				.click();
+		const id = arabic ? 'verse-number-style' : 'surah-calligraphy-style';
+		const target = arabic ? 'arabic' : 'global';
+		const choice = arabic ? 'Nûn' : 'qc-surah-s11';
+		const selector = `.dock [data-style="${id}"] .style-control-direct-body button[aria-pressed]`;
+		await expect.poll(() => container.querySelectorAll(selector).length).toBe(8);
+		if (!arabic) {
+			container.classList.add('editor-shell');
+			for (const index of [0, 1]) {
+				const preview = container.querySelectorAll(selector)[index].querySelector('text')!;
+				expect(getComputedStyle(preview).letterSpacing).toBe('normal');
+			}
+		}
+		const more = container
+			.querySelector(selector)!
+			.parentElement!.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+		await userEvent.click(more);
+		const choices = container.querySelectorAll<HTMLButtonElement>(selector);
+		expect(choices).toHaveLength(arabic ? 16 : 21);
+		const button = choices[choices.length - 1];
+		await userEvent.click(button);
+		await userEvent.click(more);
+		expect(container.querySelectorAll(selector)).toHaveLength(8);
+		expect(button.isConnected).toBe(true);
+		expect(button.getAttribute('aria-pressed')).toBe('true');
+		const saved = decodeProject(encodeProject(project));
+		expect(saved.content.videoStyle.getStylesOfTarget(target).findStyle(id)?.value).toBe(choice);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		await tick();
+		expect(button.isConnected).toBe(false);
+		if (arabic) {
+			project.content.videoStyle.getStylesOfTarget(target).setStyle('show-verse-number', false);
+			await expect.poll(() => container.querySelector(selector)).toBeNull();
+		}
+	}
+);
+
+it('selects, undoes and restores calligraphy only for its reciter', async () => {
+	await page.viewport(1240, 700);
+	await prepareEditor();
+	const people = RecitersManager.reciters;
+	try {
+		await RecitersManager.loadReciters();
+		vi.spyOn(QPCFontProvider, 'loadCalligraphy').mockResolvedValue();
+		vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+		selectPreviewLayer(project, 'reciter-name', 1410);
+		const { container } = render(ProjectEditor);
+		await tick();
+		const panel = container.querySelector<HTMLElement>('.dock [data-category="reciter-name"]')!;
+		await expect.poll(() => panel.querySelectorAll('fieldset button').length).toBe(5);
+		const buttons = panel.querySelectorAll<HTMLButtonElement>('fieldset button');
+		expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+		await userEvent.click(buttons[1]);
+		expect(project.detail.reciterCalligraphy).toBe(3);
+		expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		await tick();
+		expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+		expect(history.redo()).toBe(true);
+		await tick();
+		expect(decodeProject(encodeProject(project)).detail.reciterCalligraphy).toBe(3);
+		await userEvent.click(buttons[2]);
+		expect(decodeProject(encodeProject(project)).detail.reciterCalligraphy).toBe(1042);
+		const input = panel.querySelector<HTMLInputElement>('[data-style="reciter-name"] input')!;
+		await userEvent.fill(input, 'Ahmad Bin Ali Taleb');
+		await userEvent.keyboard('{Enter}');
+		await tick();
+		expect(project.detail.reciterCalligraphy).toBeNull();
+		const choices = panel.querySelectorAll<HTMLButtonElement>('fieldset button');
+		expect(choices).toHaveLength(5);
+		await userEvent.click(choices[2]);
+		expect(project.detail.reciterCalligraphy).toBe(22);
+		await userEvent.fill(input, 'Abdullah Al-Buaijan');
+		await userEvent.keyboard('{Enter}');
+		await tick();
+		const variants = panel.querySelectorAll<HTMLButtonElement>('fieldset button');
+		expect(variants[0].getAttribute('aria-pressed')).toBe('true');
+		await userEvent.click(variants[2]);
+		expect(project.detail.reciterCalligraphy).toBe(0);
+	} finally {
+		RecitersManager.reciters = people;
+	}
+});
+
 it('keeps Style open for both names and exposes separate Arabic and Latin controls', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();

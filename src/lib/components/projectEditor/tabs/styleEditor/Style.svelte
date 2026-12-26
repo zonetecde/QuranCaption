@@ -47,6 +47,7 @@
 	import ColorControl from './controls/ColorControl.svelte';
 	import DimensionControl from './controls/DimensionControl.svelte';
 	import FileControl from './controls/FileControl.svelte';
+	import CalligraphyControl from './controls/CalligraphyControl.svelte';
 	import FontFamilyControl from './controls/FontFamilyControl.svelte';
 	import NumberControl from './controls/NumberControl.svelte';
 	import ReciterControl from './controls/ReciterControl.svelte';
@@ -667,7 +668,13 @@
 						: ' border border-transparent') +
 			(showControl &&
 			['select', 'color'].includes(style.valueType) &&
-			!['basmala-style', 'istiadha-style', 'font-family'].includes(style.id)
+			![
+				'basmala-style',
+				'istiadha-style',
+				'font-family',
+				'surah-calligraphy-style',
+				'verse-number-style'
+			].includes(style.id)
 				? ' inline-field '
 				: '') +
 			(showControl && style.valueType === 'number' ? ' style-control-number' : '') +
@@ -790,6 +797,12 @@
 					<ColorControl value={inputValue} onChange={applyValue} />
 				{:else if style.id === 'font-family'}
 					<FontFamilyControl value={inputValue} onChange={applySelectValue} />
+				{:else if style.id === 'surah-calligraphy-style' || style.id === 'verse-number-style'}
+					<CalligraphyControl
+						surah={style.id === 'surah-calligraphy-style'}
+						value={inputValue}
+						onChange={applySelectValue}
+					/>
 				{:else if style.id === 'basmala-style' || style.id === 'istiadha-style'}
 					<BasmalaStyleControl
 						{style}

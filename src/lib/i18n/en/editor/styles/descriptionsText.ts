@@ -2,6 +2,7 @@ export default {
 	styleDescription: {
 		general: 'General styling options for subtitles',
 		'show-subtitles': 'Toggle the visibility of subtitles',
+		'verse-number-style': 'Choose a frame or keep the number from the Quran font.',
 		'show-verse-number': 'Toggle the visibility of verse numbers',
 		'verse-number-use-text-color':
 			'Match the verse number to the Quran text color. Turn off to choose a separate color.',

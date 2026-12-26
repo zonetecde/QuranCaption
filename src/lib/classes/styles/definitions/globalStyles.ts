@@ -1,3 +1,4 @@
+import { surahStyles } from '$lib/classes/quran/calligraphy';
 import { textColor, verseNumberNumerals } from './compositeStyles';
 import { animationProperties } from './animations';
 import type { CategoryDefinition } from './types';
@@ -471,7 +472,7 @@ export default [
 				description: 'Choose the Surah name calligraphy font',
 				value: 'Calligraphy 1',
 				valueType: 'select',
-				options: ['Calligraphy 1', 'Calligraphy 2'],
+				options: Object.keys(surahStyles),
 				icon: 'draw'
 			},
 			{

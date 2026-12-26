@@ -90,6 +90,7 @@ export function isStyleInactive(
 	if (
 		target !== 'global' &&
 		[
+			'verse-number-style',
 			'verse-number-use-text-color',
 			'verse-number-color',
 			'verse-number-new-line',

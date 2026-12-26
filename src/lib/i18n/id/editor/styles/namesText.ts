@@ -3,6 +3,7 @@ export default {
 		general: 'Umum',
 		'show-subtitles': 'Tampilkan takarir',
 		'verse-number': 'Nomor Ayat',
+		'verse-number-style': 'Gaya nomor ayat',
 		'show-verse-number': 'Tampilkan nomor ayat',
 		'verse-number-use-text-color': 'Gunakan warna teks Al-Qur’an',
 		'verse-number-new-line': 'Nomor ayat di baris baru',

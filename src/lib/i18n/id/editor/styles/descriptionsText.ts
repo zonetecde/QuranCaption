@@ -2,6 +2,7 @@ export default {
 	styleDescription: {
 		general: 'Opsi gaya umum untuk takarir',
 		'show-subtitles': 'Tampilkan atau sembunyikan takarir',
+		'verse-number-style': 'Pilih bingkai atau gunakan nomor dari fon Al-Qur’an.',
 		'show-verse-number': 'Tampilkan atau sembunyikan nomor ayat',
 		'verse-number-use-text-color':
 			'Nomor ayat mengikuti warna teks Al-Qur’an. Nonaktifkan untuk memilih warna lain.',

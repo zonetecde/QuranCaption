@@ -5768,6 +5768,10 @@ type RootTranslation = {
 			 */
 			'verse-number': string;
 			/**
+			 * V​e​r​s​e​ ​N​u​m​b​e​r​ ​S​t​y​l​e
+			 */
+			'verse-number-style': string;
+			/**
 			 * S​h​o​w​ ​V​e​r​s​e​ ​N​u​m​b​e​r
 			 */
 			'show-verse-number': string;
@@ -6725,6 +6729,10 @@ type RootTranslation = {
 			 * T​o​g​g​l​e​ ​t​h​e​ ​v​i​s​i​b​i​l​i​t​y​ ​o​f​ ​s​u​b​t​i​t​l​e​s
 			 */
 			'show-subtitles': string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​f​r​a​m​e​ ​o​r​ ​k​e​e​p​ ​t​h​e​ ​n​u​m​b​e​r​ ​f​r​o​m​ ​t​h​e​ ​Q​u​r​a​n​ ​f​o​n​t​.
+			 */
+			'verse-number-style': string;
 			/**
 			 * T​o​g​g​l​e​ ​t​h​e​ ​v​i​s​i​b​i​l​i​t​y​ ​o​f​ ​v​e​r​s​e​ ​n​u​m​b​e​r​s
 			 */
@@ -26210,6 +26218,10 @@ export type TranslationFunctions = {
 			 */
 			'verse-number': () => LocalizedString;
 			/**
+			 * Verse Number Style
+			 */
+			'verse-number-style': () => LocalizedString;
+			/**
 			 * Show Verse Number
 			 */
 			'show-verse-number': () => LocalizedString;
@@ -27167,6 +27179,10 @@ export type TranslationFunctions = {
 			 * Toggle the visibility of subtitles
 			 */
 			'show-subtitles': () => LocalizedString;
+			/**
+			 * Choose a frame or keep the number from the Quran font.
+			 */
+			'verse-number-style': () => LocalizedString;
 			/**
 			 * Toggle the visibility of verse numbers
 			 */

@@ -622,7 +622,7 @@
 		)
 			return true;
 		if (
-			style.id === 'verse-number-use-text-color' &&
+			['verse-number-use-text-color', 'verse-number-style'].includes(style.id) &&
 			target !== 'arabic' &&
 			target !== 'arabic-quran'
 		)

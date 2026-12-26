@@ -4,6 +4,7 @@ import {
 	packJson,
 	library
 } from '../translations/translationCatalog.svelte';
+import { calligraphyFonts } from '$lib/classes/quran/calligraphy';
 import { corpusRevision } from '$lib/classes/quran/Quran';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { v4Path } from '$lib/platform/appData';
@@ -37,7 +38,7 @@ export class QPCFontProvider {
 	private static layouts = new Map<string, Promise<void>>();
 	/** @param {string} id Pack modifié. @returns {void} Libère les polices et tables de cette version. */
 	static invalidate(id: string): void {
-		if (!id.startsWith('qpc')) return;
+		if (!id.startsWith('qpc') && id !== 'calligraphy') return;
 		if (id === 'qpc1') {
 			this.qpc1Glyphs = this.verseMappingV1 = undefined;
 		}
@@ -46,7 +47,11 @@ export class QPCFontProvider {
 		}
 		this.layouts.delete(id.slice(-1));
 		const matches = (name: string) =>
-			id === 'qpc4' ? name.endsWith('-v4') : name.startsWith(id.toUpperCase() + '_');
+			id === 'calligraphy'
+				? name.startsWith('qc-surah-') || name === 'qc-markers' || name === 'qc-elgharib'
+				: id === 'qpc4'
+					? name.endsWith('-v4')
+					: name.startsWith(id.toUpperCase() + '_');
 		for (const family of this.fontLoadPromises.keys())
 			if (matches(family)) {
 				this.fontLoadPromises.delete(family);
@@ -107,10 +112,25 @@ export class QPCFontProvider {
 			})
 			.catch((error) => {
 				this.fontLoadPromises.delete(family);
+				if (id === 'calligraphy') throw error;
 				console.warn(error);
 			});
 		this.fontLoadPromises.set(family, task);
 		return task;
+	}
+
+	/** @returns {Promise<void>} Les aperçus partagent le même téléchargement et les mêmes polices. */
+	static async loadCalligraphy(): Promise<void> {
+		await installResource('calligraphy');
+		await Promise.all(
+			calligraphyFonts.map((name) =>
+				this.loadPage(
+					name,
+					'calligraphy',
+					name + (name === 'qc-surah-elgharib' ? '.woff2' : '.ttf')
+				)
+			)
+		);
 	}
 
 	/**

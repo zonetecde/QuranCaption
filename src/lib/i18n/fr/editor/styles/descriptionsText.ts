@@ -2,6 +2,7 @@ export default {
 	styleDescription: {
 		general: 'Options générales de style pour les sous-titres',
 		'show-subtitles': 'Activer ou désactiver la visibilité des sous-titres',
+		'verse-number-style': 'Choisir un cadre ou conserver le numéro de la police du Coran.',
 		'show-verse-number': 'Activer ou désactiver la visibilité des numéros de versets',
 		'verse-number-use-text-color':
 			'Le numéro de verset reprend la couleur du texte coranique. Désactivez cette option pour choisir une autre couleur.',

@@ -3,6 +3,7 @@ export default {
 		general: 'عام',
 		'show-subtitles': 'إظهار الترجمات',
 		'verse-number': 'رقم الآية',
+		'verse-number-style': 'نمط رقم الآية',
 		'show-verse-number': 'إظهار رقم الآية',
 		'verse-number-use-text-color': 'استخدام لون النص القرآني',
 		'verse-number-new-line': 'رقم الآية على السطر الجديد',

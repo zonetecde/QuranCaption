@@ -31,7 +31,7 @@ where
     }
 }
 
-const PACKS: [&str; 5] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw"];
+const PACKS: [&str; 6] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw", "calligraphy"];
 const COUNTS: [usize; 114] = [
     7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135,
     112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73, 54, 45, 83, 182, 88, 75, 85, 54, 53, 89,
@@ -262,6 +262,10 @@ fn packs(data: Value) -> Result<Vec<Item>> {
     let mut items = Vec::new();
     for id in PACKS {
         let row = &data[id];
+        // Un miroir encore en cours de synchronisation reste utilisable pour les autres packs.
+        if id == "calligraphy" && row.is_null() {
+            continue;
+        }
         let version = row["version"]
             .as_u64()
             .filter(|n| *n > 0)
@@ -772,7 +776,85 @@ fn entry(dir: &Path, name: &str) -> Result<Vec<u8>> {
 /// Lit une entrée de pack activé pour la prévisualisation et l'export.
 pub fn asset(app: &tauri::AppHandle, id: &str, name: &str) -> Result<Vec<u8>> {
     let (_, dir) = active(&root(app)?, id)?;
+    if id == "calligraphy" && CALLIGRAPHY_FONTS.contains(&name) {
+        return fs::read(dir.join(name)).map_err(err);
+    }
     entry(&dir, name)
+}
+
+const CALLIGRAPHY_FONTS: [&str; 6] = [
+    "qc-surah-v1.ttf",
+    "qc-surah-v2.ttf",
+    "qc-surah-v4.ttf",
+    "qc-surah-color.ttf",
+    "qc-surah-header.ttf",
+    "qc-surah-elgharib.woff2",
+];
+
+#[derive(Deserialize)]
+struct CalligraphyFile {
+    path: String,
+    size: usize,
+    sha256: String,
+}
+
+/// Conserve les fontes de titres à leur source, avec une empreinte par fichier.
+async fn calligraphy_fonts(
+    dir: &Path,
+    previous: Option<&Path>,
+    item: &Item,
+    progress: &Channel<usize>,
+) -> Result<()> {
+    let files: HashMap<String, CalligraphyFile> =
+        serde_json::from_slice(&entry(dir, "fonts.json")?).map_err(err)?;
+    if files.len() != CALLIGRAPHY_FONTS.len() {
+        return Err("calligraphy".into());
+    }
+    let mut total = item.size;
+    for (name, file) in files {
+        if !CALLIGRAPHY_FONTS.contains(&name.as_str())
+            || file.size > 16 * 1024 * 1024
+            || file.path.contains("..")
+            || file.path.starts_with('/')
+        {
+            return Err("calligraphy".into());
+        }
+        let path = dir.join(&name);
+        if !fs::read(&path).is_ok_and(|bytes| hash(&bytes) == file.sha256) {
+            // Les six titres externes peuvent déjà être présents dans le pack précédent.
+            if let Some(bytes) = previous
+                .filter(|old| *old != dir)
+                .and_then(|old| fs::read(old.join(&name)).ok())
+                .filter(|bytes| bytes.len() == file.size && hash(bytes) == file.sha256)
+            {
+                save(&path, &bytes)?;
+                total += file.size;
+                continue;
+            }
+            let base = if name.ends_with(".woff2") {
+                "https://am9li9.com/fonts/"
+            } else {
+                "https://quranfonts.com/fonts/"
+            };
+            let url = format!("{base}{}", file.path);
+            let bytes = get(&url, file.size, |n| {
+                let _ = progress.send(total + n);
+            })
+            .await?;
+            if bytes.len() != file.size || hash(&bytes) != file.sha256 {
+                return Err("integrity".into());
+            }
+            save(&path, &bytes)?;
+        }
+        total += file.size;
+    }
+    if total != item.size + item.fonts
+        || entry(dir, "qc-markers.ttf")?.is_empty()
+        || (item.version == "3" && entry(dir, "qc-elgharib.ttf")?.is_empty())
+    {
+        return Err("calligraphy".into());
+    }
+    Ok(())
 }
 
 /// Renvoie des octets directement à la WebView pour éviter un tableau JSON par police.
@@ -1164,6 +1246,15 @@ pub async fn resource_install(
         save(&dir.join("data"), &bytes)?;
     }
     let dir = folder.join(&item.sha256);
+    if id == "calligraphy" {
+        calligraphy_fonts(
+            &dir,
+            previous.as_ref().map(|(_, path)| path.as_path()),
+            &item,
+            &progress,
+        )
+        .await?;
+    }
     if id.starts_with("qpc") {
         pages(
             &dir,

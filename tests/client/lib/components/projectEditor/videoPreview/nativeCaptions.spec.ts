@@ -411,6 +411,18 @@ test.each(['Uthmani', 'Tajweed'])(
 						.join('')
 				).toBe(['Au nom', 'Louange'][i]);
 			}
+			styles.categories[0].styles.push(
+				new Style({ id: 'verse-number-style', value: 'Alkalami' }),
+				new Style({ id: 'verse-number-use-text-color', value: true })
+			);
+			const [frame] = nativeCaptions(project, 60);
+			const markers = frame.rows
+				.find((row) => row.id === 'arabic')!
+				.runs.filter((run) => run.verse);
+			expect(markers.map(({ font, text }) => [font, text])).toEqual([
+				['qc-markers', '\n\ue000'],
+				['qc-markers', '\n\ue001']
+			]);
 			expect([...QPC.fontLoadPromises.keys()]).toEqual(pending);
 		} finally {
 			QPC.qpc2Glyphs = qpc2Glyphs;

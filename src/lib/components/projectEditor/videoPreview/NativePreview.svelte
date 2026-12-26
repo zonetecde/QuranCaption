@@ -7,6 +7,10 @@
 </script>
 
 <script lang="ts">
+	import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
+	import QPCFontProvider from '$lib/services/styles/FontProvider';
+	import { installResource } from '$lib/services/translations/translationCatalog.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
 	import { presetHoverTime } from '$lib/services/styles/presetScene';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -121,6 +125,35 @@
 		lastPresentation = state.presentation;
 	}
 	let error = $state('');
+	let calligraphy = $state<'ready' | 'loading' | 'failed'>('ready');
+	let attempt = $state(0);
+	const previewProject = $derived(globalState.presetLibrary.preview ?? globalState.currentProject);
+	const usesPack = $derived(
+		needsCalligraphy(
+			previewProject?.content.videoStyle.styles ?? [],
+			previewProject?.detail.reciterCalligraphy
+		)
+	);
+	$effect(() => {
+		void attempt;
+		if (!usesPack) {
+			calligraphy = 'ready';
+			return;
+		}
+		let active = true;
+		calligraphy = 'loading';
+		untrack(() => (ios ? QPCFontProvider.loadCalligraphy() : installResource('calligraphy'))).then(
+			() => {
+				if (active) calligraphy = 'ready';
+			},
+			() => {
+				if (active) calligraphy = 'failed';
+			}
+		);
+		return () => {
+			active = false;
+		};
+	});
 	let mounted = false;
 	let restoreViewportAt: number | undefined;
 	let ready = $state(false);
@@ -257,7 +290,7 @@
 	 * @returns {void}
 	 */
 	function syncScene(now: number): void {
-		if (!mounted || sceneBusy) return;
+		if (!mounted || sceneBusy || calligraphy !== 'ready') return;
 		const { media, sources, composition } = sceneMedia;
 		const first = submittedSources === '';
 		if (sources !== unstableSources) {
@@ -746,6 +779,7 @@
 		}
 		/** Recharge l'aperçu après recréation de la surface ou installation des outils. @returns {void} */
 		function surfaceChanged(): void {
+			if (usesPack) attempt++;
 			generation++;
 			sentPilot = undefined;
 			queuedSeek = undefined;
@@ -802,7 +836,14 @@
 	class:ready={ready && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
 	hidden
 ></span>
-{#if error}
+{#if calligraphy === 'failed'}
+	<output>
+		{$LL.settings.resources.failure()}
+		<button class="pointer-events-auto ms-2 underline" onclick={() => attempt++}
+			>{$previewLabels.retry()}</button
+		>
+	</output>
+{:else if error}
 	<output>
 		{formatTimelineError(error, $touchTimeline)}
 		<button class="pointer-events-auto ms-2 underline" onclick={retry}

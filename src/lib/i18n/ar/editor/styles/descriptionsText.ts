@@ -2,6 +2,7 @@ export default {
 	styleDescription: {
 		general: 'خيارات التصميم العامة للترجمات',
 		'show-subtitles': 'تبديل رؤية الترجمة',
+		'verse-number-style': 'اختر إطارًا أو احتفظ برقم الآية من خط المصحف.',
 		'show-verse-number': 'تبديل رؤية أرقام الآية',
 		'verse-number-use-text-color':
 			'يأخذ رقم الآية لون النص القرآني. عطّل هذا الخيار لاختيار لون آخر.',

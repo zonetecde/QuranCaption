@@ -1,3 +1,5 @@
+import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
+import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 import { cameraPreset } from '$lib/core/cameraMotion';
 import { get } from 'svelte/store';
 import { studioPresets } from '$lib/i18n/studioPresets';
@@ -525,6 +527,8 @@ export async function materialize(
 ): Promise<VideoStyleFileData> {
 	const result: VideoStyleFileData = JSON.parse(JSON.stringify(data));
 	validatePreset(result);
+	if (needsCalligraphy(result.videoStyle.styles as { values: Record<string, unknown> }[]))
+		await installResource('calligraphy');
 	const refs = references(result);
 	let total = 0;
 	for (const name of result.resources) {

@@ -271,6 +271,9 @@ export class IOSScene {
 				String(s['font-family'] || 'Helvetica');
 			QPC.loadEditorPages(family);
 			const families = family.split(', ');
+			for (const name of ['qc-markers', 'qc-elgharib']) {
+				if (family !== name && row.runs.some((run) => run.font === name)) families.push(name);
+			}
 			for (const name of families) {
 				const pending = QPC.fontLoadPromises.get(name);
 				if (pending) await pending;

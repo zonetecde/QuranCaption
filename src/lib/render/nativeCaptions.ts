@@ -1,3 +1,4 @@
+import { verseMarker, verseMarkerFont } from '$lib/classes/quran/calligraphy';
 import type {
 	VisualMergeGroup,
 	TimedSubtitle
@@ -328,8 +329,12 @@ function content(
 				)
 					s['camera-block'] = true;
 				if (i || index) runs.push({ text: ' ', font });
+				const inner = i + 1 < visible.length && parts.verseEnds?.[i];
+				const marker =
+					inner &&
+					verseMarker(s['verse-number-style'], inner, s['verse-number-use-text-color'] === false);
 				const run: Run = {
-					text,
+					text: marker ? text.split('\u00A0')[0] : text,
 					font,
 					...flags,
 					edit: sourceRevision.editWords
@@ -355,14 +360,30 @@ function content(
 					]);
 				}
 				runs.push(run);
+				if (marker)
+					runs.push({
+						...verseNumberRun(c, id, '', sourceRevision.editWords),
+						text: '\u00A0' + marker,
+						font: verseMarkerFont(s['verse-number-style']),
+						words: run.words
+					});
 			}
-			if (parts.suffix)
+			if (parts.suffix) {
+				const marker = verseMarker(
+					s['verse-number-style'],
+					parts.verseEnds?.[visible.length - 1] ?? c.verse,
+					s['verse-number-use-text-color'] === false
+				);
+				const suffix = marker ? ' ' + marker : parts.suffix;
 				runs.push({
-					text: s['verse-number-new-line'] ? '\n' + parts.suffix.trimStart() : parts.suffix,
+					text: s['verse-number-new-line'] ? '\n' + suffix.trimStart() : suffix,
 					...verseNumberRun(c, id, '', sourceRevision.editWords),
-					font: parts.suffixFontFamily ?? font,
+					font: marker
+						? verseMarkerFont(s['verse-number-style'])
+						: (parts.suffixFontFamily ?? font),
 					words: visible.length ? runs.at(-1)?.words : undefined
 				});
+			}
 		} else {
 			const tr = c.translations[id];
 			if (!tr) continue;
@@ -438,6 +459,9 @@ const runStyles = [
 	'font-family',
 	'mushaf-style',
 	'riwayah',
+	'show-verse-number',
+	'verse-number-style',
+	'verse-number-use-text-color',
 	'verse-number-new-line',
 	'show-decorative-brackets',
 	'decorative-brackets-font-family',

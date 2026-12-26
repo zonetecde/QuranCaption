@@ -35,6 +35,18 @@ impl OutlineBuilder for Outline {
     }
 }
 
+/// Chaque numéro doit produire une seule calligraphie, même à deux chiffres.
+#[test]
+fn haramayn_glyphs() {
+    let mut cache = Cache::default();
+    for id in 1..=26 {
+        let (_, word) = cache
+            .shape(&id.to_string(), "Haramayn", 400, false, false, 0.)
+            .unwrap();
+        assert_eq!(word.paths.len(), 1, "{id}");
+    }
+}
+
 /// Georgia ne couvre pas l'ourdou. Vérifie les lettres liées, la ponctuation et la salutation.
 #[cfg(all(test, windows))]
 #[test]
@@ -122,7 +134,12 @@ impl Cache {
             return Ok((id, word.clone()));
         }
         let font = fonts::load(name, weight, italic).or_else(|e| {
-            if name.starts_with("QPC") || name.starts_with("p") && name.contains("-v4") {
+            if name.starts_with("qc-surah-")
+                || name == "qc-markers"
+                || name == "qc-elgharib"
+                || name.starts_with("QPC")
+                || name.starts_with("p") && name.contains("-v4")
+            {
                 return Err(e);
             }
             log::warn!("font {name}: {e}");
@@ -133,8 +150,8 @@ impl Cache {
         let mut input = UnicodeBuffer::new();
         input.push_str(text);
         input.guess_segment_properties();
-        // La ligature des trois chiffres de la sourate est dans la table latn.
-        if matches!(name, "Surahs" | "Surahs2" | "Basmalah") {
+        // Ces polices définissent les ligatures de chiffres dans la table latn.
+        if matches!(name, "Surahs" | "Surahs2" | "Basmalah" | "Haramayn") {
             input.set_script(rustybuzz::script::LATIN);
         }
         if rtl && text.chars().any(|c| ('\u{e000}'..='\u{f8ff}').contains(&c)) {

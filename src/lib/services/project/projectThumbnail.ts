@@ -1,3 +1,5 @@
+import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
+import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 import { invoke } from '@tauri-apps/api/core';
 import { readTextFile, exists, remove } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
@@ -153,6 +155,8 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 			}
 		}
 	}
+	if (needsCalligraphy(project.content.videoStyle.styles, project.detail.reciterCalligraphy))
+		await installResource('calligraphy');
 	const [caption] = nativeCaptions(project, fps, [timeMs, timeMs + 0.001]);
 	if (!caption || (!shots.length && !caption.rows.length)) return;
 	await resolveWordGuides([caption]);

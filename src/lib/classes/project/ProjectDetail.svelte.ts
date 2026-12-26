@@ -43,6 +43,7 @@ export class ProjectDetail extends SerializableBase {
 
 	name: string;
 	reciter: string;
+	reciterCalligraphy = $state<number | null>(null);
 	starred = $state(false);
 	createdAt: Date;
 	updatedAt: Date;

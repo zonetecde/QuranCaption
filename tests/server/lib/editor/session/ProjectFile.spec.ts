@@ -8,7 +8,8 @@ import { BatchService } from '$lib/services/batch/BatchService';
 import { Status } from '$lib/classes/project/Status';
 import { openProject } from '$lib/editor/session/openProject';
 import { filterStandaloneProjects } from '$lib/components/home/homeExplorer';
-import RecitersManager from '$lib/classes/quran/Reciter';
+import RecitersManager, { reciterCalligraphies } from '$lib/classes/quran/Reciter';
+import { readFileSync } from 'node:fs';
 import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { applyManualWordTimings } from '$lib/services/segmentation/review';
@@ -1211,6 +1212,56 @@ it('keeps manual silent margins when resizing and splitting a recitation with wo
 		[3000, 3500],
 		[4000, 6000]
 	]);
+});
+
+it('keeps old reciter lettering and exports only the chosen reciter’s calligraphy', async () => {
+	const people = RecitersManager.reciters;
+	try {
+		vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+			new Response(readFileSync('static/people/reciters.json', 'utf8'))
+		);
+		await RecitersManager.loadReciters();
+		const ids = RecitersManager.reciters.flatMap((person) => person.haramayn ?? []);
+		expect(new Set(ids)).toEqual(new Set(Array.from({ length: 26 }, (_, i) => i + 1)));
+		const project = decodeProject(tutorial);
+		project.content.videoStyle.getStylesOfTarget('arabic').setStyle('font-family', 'Hafs');
+		const global = project.content.videoStyle.getStylesOfTarget('global');
+		global.setStyle('show-reciter-name', true);
+		global.setStyle('reciter-show-arabic', true);
+		const original = nativeCaptions(project, 30, [1000, 1500])[0];
+		expect(original.rows.find((row) => row.id === 'reciter-name:arabic')?.runs).toEqual([
+			{ font: 'Reciters', text: '109' }
+		]);
+		project.detail.reciterCalligraphy = 3;
+		const preview = nativeCaptions(project, 30, [1000, 1500])[0];
+		const exported = nativeCaptions(decodeProject(encodeProject(project)), 30);
+		const name = preview.rows.find((row) => row.id === 'reciter-name:arabic')!;
+		expect(name.runs).toEqual([{ font: 'Haramayn', text: '3' }]);
+		expect(exported[0].rows.find((row) => row.id === name.id)?.runs).toEqual(name.runs);
+		project.detail.reciterCalligraphy = 1042;
+		const packed = nativeCaptions(decodeProject(encodeProject(project)), 30);
+		expect(packed[0].rows.find((row) => row.id === name.id)?.runs).toEqual([
+			{ font: 'qc-elgharib', text: String.fromCharCode(0xe000 + 4041) }
+		]);
+		const old = decodeProject({
+			...tutorial,
+			detail: { ...tutorial.detail, reciter: 'Khalid Almohana' }
+		});
+		const reciter = RecitersManager.getReciterObject(old.detail.reciter);
+		expect(reciterCalligraphies(reciter, old.detail.reciterCalligraphy).selected.font).toBe('Hafs');
+		expect(reciterCalligraphies(reciter, null).selected.text).toBe('18');
+		expect(reciterCalligraphies(reciter, 3).selected.text).toBe('18');
+		const alias = RecitersManager.getReciterObject('Ali Al-Huthaifi');
+		const lettering = reciterCalligraphies(alias, 0);
+		expect(lettering.selected.font).toBe('Hafs');
+		expect(lettering.options.slice(0, 3).map((option) => option.text)).toEqual([
+			'80',
+			'12',
+			alias.arabic
+		]);
+	} finally {
+		RecitersManager.reciters = people;
+	}
 });
 
 it('keeps name colors and opacity curves independent while sharing effects after reopening', () => {

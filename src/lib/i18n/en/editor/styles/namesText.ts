@@ -3,6 +3,7 @@ export default {
 		general: 'General',
 		'show-subtitles': 'Show Subtitles',
 		'verse-number': 'Verse Number',
+		'verse-number-style': 'Verse Number Style',
 		'show-verse-number': 'Show Verse Number',
 		'verse-number-use-text-color': 'Use Quran Text Color',
 		'verse-number-new-line': 'Verse Number on New Line',

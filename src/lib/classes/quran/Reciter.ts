@@ -4,21 +4,63 @@ export class Reciter {
 	arabic: string;
 	latin: string;
 	number: number;
+	alternateNumber?: number;
+	haramayn?: number[];
+	calligraphies?: number[];
 
-	constructor(data: { arabic: string; latin: string; number: number }) {
+	constructor(data: Reciter) {
 		this.arabic = data.arabic;
 		this.latin = data.latin;
 		this.number = data.number;
+		this.alternateNumber = data.alternateNumber;
+		this.haramayn = data.haramayn;
+		this.calligraphies = data.calligraphies;
 	}
 }
 
-function isReciterData(value: unknown): value is { arabic: string; latin: string; number: number } {
+type Calligraphy = { id: number; font: string; text: string };
+
+/**
+ * 0 conserve le rendu d'origine. Les numéros dès 1000 désignent le pack, les autres positifs Haramayn
+ * et les négatifs un dessin Reciters partagé avec une autre orthographe du nom.
+ * @param {Reciter} person Nom à afficher.
+ * @param {number | null} choice Variante enregistrée ou choix automatique.
+ * @returns {{options: Calligraphy[], selected: Calligraphy}} Aperçus et rendu actif.
+ */
+export function reciterCalligraphies(person: Reciter, choice: number | null) {
+	const plain = person.number === -1;
+	const original: Calligraphy = {
+		id: 0,
+		font: plain ? 'Hafs' : 'Reciters',
+		text: plain ? person.arabic : String(person.number)
+	};
+	const options = (person.haramayn ?? []).map((id) => ({ id, font: 'Haramayn', text: String(id) }));
+	if (person.alternateNumber)
+		options.unshift({
+			id: -person.alternateNumber,
+			font: 'Reciters',
+			text: String(person.alternateNumber)
+		});
+	if (plain) options.push(original);
+	else options.unshift(original);
+	for (const id of person.calligraphies ?? []) {
+		options.push({ id, font: 'qc-elgharib', text: String.fromCharCode(0xe000 + 3000 + id - 1) });
+	}
+	return { options, selected: options.find((option) => option.id === choice) ?? options[0] };
+}
+
+function isReciterData(value: unknown): value is Reciter {
 	return (
 		typeof value === 'object' &&
 		value !== null &&
 		'arabic' in value &&
 		'latin' in value &&
-		'number' in value
+		'number' in value &&
+		(!('alternateNumber' in value) || Number.isInteger(value.alternateNumber)) &&
+		(!('haramayn' in value) ||
+			(Array.isArray(value.haramayn) && value.haramayn.every(Number.isInteger))) &&
+		(!('calligraphies' in value) ||
+			(Array.isArray(value.calligraphies) && value.calligraphies.every(Number.isInteger)))
 	);
 }
 

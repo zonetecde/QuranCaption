@@ -21,6 +21,7 @@ export const animationUi = $state<typeof defaults>(import.meta.hot?.data.animati
 export function browseAnimation(family: number): void {
 	const state = globalState.getStylesState;
 	state.screenMode = false;
+	state.environmentTab = false;
 	const tab = family === 12 ? 2 : family;
 	state.animationTab =
 		family === -2

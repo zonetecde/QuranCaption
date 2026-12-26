@@ -43,6 +43,7 @@
 	} from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
 	import { animationUi as ui, browseAnimation, screenLabels } from './animationUi.svelte';
+	import EnvironmentPanel from './EnvironmentPanel.svelte';
 	import CameraPanel from './CameraPanel.svelte';
 	import ScreenLibrary from './ScreenLibrary.svelte';
 	import AnimationQuick from './AnimationQuick.svelte';
@@ -265,11 +266,26 @@
 			browseAnimation(
 				i === 4 ? -2 : i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3)
 			)}
-		showSearch={tab === 4 || screen || available}
+		showSearch={(tab === 3 && preferences.environmentTab) || tab === 4 || screen || available}
 		bind:search={filters.search}
 		bind:favorites={filters.favorites}
 	/>
-	{#if tab === 2}
+	{#if tab === 3}
+		<div class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
+			{#each [false, true] as value}
+				<button
+					type="button"
+					class="flex-1 rounded py-2 font-semibold"
+					aria-pressed={preferences.environmentTab === value}
+					onclick={() => {
+						preferences.environmentTab = value;
+						ui.search = '';
+						ui.favorites = false;
+					}}>{value ? $labels.environment() : $screenLabels.text()}</button
+				>
+			{/each}
+		</div>
+	{:else if tab === 2}
 		<div class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
 			{#each [false, true] as value}
 				<button
@@ -283,7 +299,9 @@
 			{/each}
 		</div>
 	{/if}
-	{#if tab === 4}
+	{#if tab === 3 && preferences.environmentTab}
+		<EnvironmentPanel {query} favorites={filters.favorites} />
+	{:else if tab === 4}
 		<CameraPanel {layer} {query} favorites={filters.favorites} />
 	{:else if screen}
 		<ScreenLibrary {hover} {query} favorites={filters.favorites} />

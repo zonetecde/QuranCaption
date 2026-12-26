@@ -1387,11 +1387,15 @@ impl Cache {
             }
             let stack = atlas.motions();
             if stack.iter().any(|m| m.is_text()) {
-                for (i,s) in states.iter().enumerate() {
+                for (i, s) in states.iter().enumerate() {
                     let pose = super::super::motion::pose(stack, "text", &s.r.id, t, c.size);
-                    if pose == super::super::motion::Pose::STILL { continue; }
-                    let end=offsets.get(i+1).map_or(out.len(), |o|o.1 as usize);
-                    for q in &mut out[offsets[i].1 as usize..end] { pose.glyph(q); }
+                    if pose == super::super::motion::Pose::STILL {
+                        continue;
+                    }
+                    let end = offsets.get(i + 1).map_or(out.len(), |o| o.1 as usize);
+                    for q in &mut out[offsets[i].1 as usize..end] {
+                        pose.glyph(q);
+                    }
                 }
             }
             return Ok((global.overlay(), c.size, out, offsets));

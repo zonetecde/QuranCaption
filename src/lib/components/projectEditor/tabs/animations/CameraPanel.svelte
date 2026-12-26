@@ -104,7 +104,21 @@
 </script>
 
 {#snippet slider(
-	field: 'intensity' | 'speed' | 'x' | 'y' | 'rotation' | 'seed' | 'fadeIn' | 'fadeOut',
+	field:
+		| 'edgeBlur'
+		| 'pivotX'
+		| 'pivotY'
+		| 'damping'
+		| 'hold'
+		| 'direction'
+		| 'intensity'
+		| 'speed'
+		| 'x'
+		| 'y'
+		| 'rotation'
+		| 'seed'
+		| 'fadeIn'
+		| 'fadeOut',
 	name: string,
 	max = 100
 )}
@@ -235,10 +249,25 @@
 			</div>
 			{@render slider('intensity', $common.intensity())}
 			{@render slider('speed', $common.speed(), 300)}
+			{#if ['impact', 'bounce', 'whipPan', 'pan', 'spin'].includes(fx.kind)}{@render slider(
+					'direction',
+					$common.direction()
+				)}{/if}
+			{#if ['impact', 'bounce', 'whipPan'].includes(fx.kind)}{@render slider(
+					'damping',
+					$labels.camDamping()
+				)}{/if}
+			{#if fx.kind === 'punch'}{@render slider('hold', $labels.camHold())}{/if}
 			{#if target !== 'text'}<label
-					><input type="checkbox" checked={fx.crop} onchange={() => set({ crop: !fx.crop })} />
-					{$labels.camCrop()}</label
-				>{/if}
+					>{$labels.camEdge()}
+					<select value={fx.edge} onchange={(e) => set({ edge: +e.currentTarget.value })}>
+						{#each [$labels.camCrop(), $labels.camMirror(), $labels.camRepeat(), $common.blur(), $labels.camStretch(), $LL.common.none()] as label, i}<option
+								value={i}>{label}</option
+							>{/each}
+					</select></label
+				>
+				{#if fx.edge === 0}<small>{$labels.edgeHelp()}</small>{/if}
+				{#if fx.edge === 3}{@render slider('edgeBlur', $common.blur())}{/if}{/if}
 			<details open>
 				<summary>{$common.timing()}</summary>
 				<label
@@ -265,9 +294,16 @@
 			</details>
 			<details>
 				<summary>{$common.advanced()}</summary>
-				{@render slider('x', $labels.camX())}
-				{@render slider('y', $labels.camY())}
-				{@render slider('rotation', $labels.camAngle())}
+				{#if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pendulum', 'roll', 'spin', 'wobble'].includes(fx.kind)}
+					{@render slider('x', $labels.camX())}
+					{@render slider('y', $labels.camY())}
+				{/if}
+				{#if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pan'].includes(fx.kind)}{@render slider(
+						'rotation',
+						$labels.camAngle()
+					)}{/if}
+				{@render slider('pivotX', $labels.camPivotX())}
+				{@render slider('pivotY', $labels.camPivotY())}
 				{@render slider('seed', $common.seed(), 9999)}
 			</details>
 			<button

@@ -1,4 +1,4 @@
-import type { CameraMotion } from '$lib/core/cameraMotion';
+import { environmentDefaults, type CameraMotion } from '$lib/core/cameraMotion';
 import type { ScreenEffect } from '$lib/core/screenEffects';
 import type { ProjectKind } from './Project';
 import { SpeechTrack } from '../timeline/tracks/SpeechTrack.svelte';
@@ -32,6 +32,7 @@ export class ProjectContent extends SerializableBase {
 
 	// Style
 	videoStyle: VideoStyle;
+	environment = $state(environmentDefaults('staticScene'));
 	cameraMotion = $state<CameraMotion[]>([]);
 	screenEffects = $state<Record<string, ScreenEffect>>({});
 	overlayLayerOrder: string[] = $state([]);

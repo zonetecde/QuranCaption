@@ -15812,6 +15812,178 @@ type RootTranslation = {
 		};
 		animationControls: {
 			/**
+			 * E​n​v​i​r​o​n​m​e​n​t
+			 */
+			environment: string;
+			/**
+			 * N​o​n​e
+			 */
+			staticScene: string;
+			/**
+			 * G​o​l​d​e​n​ ​H​a​l​l
+			 */
+			goldenHall: string;
+			/**
+			 * I​n​f​i​n​i​t​e​ ​D​a​r​k​n​e​s​s
+			 */
+			darkness: string;
+			/**
+			 * C​a​m​e​r​a​ ​t​r​a​c​k​i​n​g
+			 */
+			followScene: string;
+			/**
+			 * F​l​o​o​r​ ​h​e​i​g​h​t
+			 */
+			sceneFloor: string;
+			/**
+			 * R​e​a​d​i​n​g​ ​t​r​a​c​k
+			 */
+			scenePilot: string;
+			/**
+			 * P​a​r​t​i​c​l​e​s
+			 */
+			sceneDust: string;
+			/**
+			 * L​i​g​h​t​i​n​g
+			 */
+			sceneLight: string;
+			/**
+			 * 3​D​ ​t​e​x​t​ ​d​r​i​v​e​s​ ​t​h​e​ ​v​i​e​w​.​ ​W​i​t​h​ ​n​o​ ​s​c​e​n​e​ ​y​o​u​ ​c​a​n​ ​e​n​a​b​l​e​ ​p​a​r​a​l​l​a​x​ ​o​n​ ​y​o​u​r​ ​m​e​d​i​a​ ​a​l​o​n​e​.
+			 */
+			sceneHelp: string;
+			/**
+			 * B​a​c​k​g​r​o​u​n​d​ ​M​o​d​e
+			 */
+			backgroundMode: string;
+			/**
+			 * R​e​p​l​a​c​e​ ​b​a​c​k​g​r​o​u​n​d
+			 */
+			replaceBackground: string;
+			/**
+			 * O​v​e​r​l​a​y
+			 */
+			sceneOverlay: string;
+			/**
+			 * U​s​e​ ​v​i​d​e​o​ ​a​s​ ​b​a​c​k​g​r​o​u​n​d
+			 */
+			videoBackground: string;
+			/**
+			 * V​i​d​e​o​ ​p​a​r​a​l​l​a​x
+			 */
+			mediaParallax: string;
+			/**
+			 * E​d​g​e​ ​h​a​n​d​l​i​n​g
+			 */
+			camEdge: string;
+			/**
+			 * M​i​r​r​o​r
+			 */
+			camMirror: string;
+			/**
+			 * R​e​p​e​a​t
+			 */
+			camRepeat: string;
+			/**
+			 * S​t​r​e​t​c​h
+			 */
+			camStretch: string;
+			/**
+			 * A​u​t​o​ ​z​o​o​m​ ​i​s​ ​l​i​m​i​t​e​d​ ​t​o​ ​3​2​%​ ​p​e​r​ ​m​o​v​e​m​e​n​t​.​ ​B​e​y​o​n​d​ ​t​h​a​t​,​ ​o​n​l​y​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​i​s​ ​m​i​r​r​o​r​e​d​.​ ​T​h​e​ ​l​a​s​t​ ​a​c​t​i​v​e​ ​m​o​v​e​m​e​n​t​ ​s​e​t​s​ ​t​h​e​ ​e​d​g​e​s​.
+			 */
+			edgeHelp: string;
+			/**
+			 * Z​o​o​m
+			 */
+			camZoom: string;
+			/**
+			 * B​a​c​k​g​r​o​u​n​d​ ​b​r​i​g​h​t​n​e​s​s
+			 */
+			camBrightness: string;
+			/**
+			 * D​e​p​t​h​ ​b​l​u​r
+			 */
+			camBlur: string;
+			/**
+			 * D​a​m​p​i​n​g
+			 */
+			camDamping: string;
+			/**
+			 * H​o​l​d
+			 */
+			camHold: string;
+			/**
+			 * P​i​v​o​t​ ​X
+			 */
+			camPivotX: string;
+			/**
+			 * P​i​v​o​t​ ​Y
+			 */
+			camPivotY: string;
+			/**
+			 * S​h​a​k​e
+			 */
+			shake: string;
+			/**
+			 * E​a​r​t​h​q​u​a​k​e
+			 */
+			earthquake: string;
+			/**
+			 * I​m​p​a​c​t
+			 */
+			impact: string;
+			/**
+			 * B​r​e​a​t​h​i​n​g
+			 */
+			breathing: string;
+			/**
+			 * S​l​o​w​ ​Z​o​o​m​ ​I​n
+			 */
+			zoomIn: string;
+			/**
+			 * S​l​o​w​ ​Z​o​o​m​ ​O​u​t
+			 */
+			zoomOut: string;
+			/**
+			 * P​u​n​c​h​ ​Z​o​o​m
+			 */
+			punch: string;
+			/**
+			 * D​r​i​f​t
+			 */
+			drift: string;
+			/**
+			 * P​a​n
+			 */
+			pan: string;
+			/**
+			 * S​w​i​n​g
+			 */
+			swing: string;
+			/**
+			 * P​e​n​d​u​l​u​m
+			 */
+			pendulum: string;
+			/**
+			 * W​h​i​p​ ​P​a​n
+			 */
+			whipPan: string;
+			/**
+			 * B​o​u​n​c​e
+			 */
+			bounce: string;
+			/**
+			 * R​o​l​l
+			 */
+			roll: string;
+			/**
+			 * W​o​b​b​l​e
+			 */
+			wobble: string;
+			/**
+			 * S​p​i​n
+			 */
+			spin: string;
+			/**
 			 * C​a​m​e​r​a
 			 */
 			cameraMotion: string;
@@ -35360,6 +35532,178 @@ export type TranslationFunctions = {
 			mix13: () => LocalizedString;
 		};
 		animationControls: {
+			/**
+			 * Environment
+			 */
+			environment: () => LocalizedString;
+			/**
+			 * None
+			 */
+			staticScene: () => LocalizedString;
+			/**
+			 * Golden Hall
+			 */
+			goldenHall: () => LocalizedString;
+			/**
+			 * Infinite Darkness
+			 */
+			darkness: () => LocalizedString;
+			/**
+			 * Camera tracking
+			 */
+			followScene: () => LocalizedString;
+			/**
+			 * Floor height
+			 */
+			sceneFloor: () => LocalizedString;
+			/**
+			 * Reading track
+			 */
+			scenePilot: () => LocalizedString;
+			/**
+			 * Particles
+			 */
+			sceneDust: () => LocalizedString;
+			/**
+			 * Lighting
+			 */
+			sceneLight: () => LocalizedString;
+			/**
+			 * 3D text drives the view. With no scene you can enable parallax on your media alone.
+			 */
+			sceneHelp: () => LocalizedString;
+			/**
+			 * Background Mode
+			 */
+			backgroundMode: () => LocalizedString;
+			/**
+			 * Replace background
+			 */
+			replaceBackground: () => LocalizedString;
+			/**
+			 * Overlay
+			 */
+			sceneOverlay: () => LocalizedString;
+			/**
+			 * Use video as background
+			 */
+			videoBackground: () => LocalizedString;
+			/**
+			 * Video parallax
+			 */
+			mediaParallax: () => LocalizedString;
+			/**
+			 * Edge handling
+			 */
+			camEdge: () => LocalizedString;
+			/**
+			 * Mirror
+			 */
+			camMirror: () => LocalizedString;
+			/**
+			 * Repeat
+			 */
+			camRepeat: () => LocalizedString;
+			/**
+			 * Stretch
+			 */
+			camStretch: () => LocalizedString;
+			/**
+			 * Auto zoom is limited to 32% per movement. Beyond that, only the background is mirrored. The last active movement sets the edges.
+			 */
+			edgeHelp: () => LocalizedString;
+			/**
+			 * Zoom
+			 */
+			camZoom: () => LocalizedString;
+			/**
+			 * Background brightness
+			 */
+			camBrightness: () => LocalizedString;
+			/**
+			 * Depth blur
+			 */
+			camBlur: () => LocalizedString;
+			/**
+			 * Damping
+			 */
+			camDamping: () => LocalizedString;
+			/**
+			 * Hold
+			 */
+			camHold: () => LocalizedString;
+			/**
+			 * Pivot X
+			 */
+			camPivotX: () => LocalizedString;
+			/**
+			 * Pivot Y
+			 */
+			camPivotY: () => LocalizedString;
+			/**
+			 * Shake
+			 */
+			shake: () => LocalizedString;
+			/**
+			 * Earthquake
+			 */
+			earthquake: () => LocalizedString;
+			/**
+			 * Impact
+			 */
+			impact: () => LocalizedString;
+			/**
+			 * Breathing
+			 */
+			breathing: () => LocalizedString;
+			/**
+			 * Slow Zoom In
+			 */
+			zoomIn: () => LocalizedString;
+			/**
+			 * Slow Zoom Out
+			 */
+			zoomOut: () => LocalizedString;
+			/**
+			 * Punch Zoom
+			 */
+			punch: () => LocalizedString;
+			/**
+			 * Drift
+			 */
+			drift: () => LocalizedString;
+			/**
+			 * Pan
+			 */
+			pan: () => LocalizedString;
+			/**
+			 * Swing
+			 */
+			swing: () => LocalizedString;
+			/**
+			 * Pendulum
+			 */
+			pendulum: () => LocalizedString;
+			/**
+			 * Whip Pan
+			 */
+			whipPan: () => LocalizedString;
+			/**
+			 * Bounce
+			 */
+			bounce: () => LocalizedString;
+			/**
+			 * Roll
+			 */
+			roll: () => LocalizedString;
+			/**
+			 * Wobble
+			 */
+			wobble: () => LocalizedString;
+			/**
+			 * Spin
+			 */
+			spin: () => LocalizedString;
 			/**
 			 * Camera
 			 */

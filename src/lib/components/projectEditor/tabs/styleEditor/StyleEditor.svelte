@@ -20,6 +20,7 @@
 	import { toggleComposition } from './StyleTarget.svelte';
 	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
+	import EnvironmentPanel from '../animations/EnvironmentPanel.svelte';
 	import CameraPanel from '../animations/CameraPanel.svelte';
 	import ScreenInspector from '../animations/ScreenInspector.svelte';
 	import { animationUi } from '../animations/animationUi.svelte';
@@ -232,7 +233,9 @@
 					<!-- Quitter le tiroir annule aussi la projection native. -->
 				{:else if compact && controls && project}
 					<InspectorDock external>
-						{#if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
+						{#if animations && styles.animationTab === 'camera' && styles.environmentTab}<EnvironmentPanel
+								controls
+							/>{:else if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
 								layer={target}
 								controls
 							/>{:else if screen}<ScreenInspector />{:else if animations}
@@ -395,7 +398,9 @@
 					{#if publishing}<PublishForm />{/if}
 					<div class="h-full" hidden={publishing}>
 						<InspectorDock
-							>{#if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
+							>{#if animations && styles.animationTab === 'camera' && styles.environmentTab}<EnvironmentPanel
+									controls
+								/>{:else if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
 									layer={target}
 									controls
 								/>{:else if screen}<ScreenInspector />{:else if words}<WordInspector

@@ -43,6 +43,8 @@ pub struct Caption {
     rows: Vec<Row>,
     #[serde(default)]
     camera_motion: Vec<super::motion::Motion>,
+    #[serde(default)]
+    environment: Option<Environment>,
 }
 
 #[derive(Deserialize, Default)]
@@ -128,15 +130,53 @@ struct Row {
     sequence: usize,
 }
 
+#[derive(Deserialize)]
+pub(super) struct Environment {
+    pub kind: u32,
+    pub pilot: String,
+    pub mode: u32,
+    pub blend: u32,
+    pub opacity: f32,
+    pub parallax: f32,
+    pub pan_x: f32,
+    pub pan_y: f32,
+    pub zoom: f32,
+    pub edge: u32,
+    pub edge_blur: f32,
+    pub blur: f32,
+    pub brightness: f32,
+    pub tint: [f32; 3],
+    pub follow: f32,
+    pub depth: f32,
+    pub light: f32,
+    pub floor: f32,
+    pub fog: f32,
+    pub dust: f32,
+    pub reflection: f32,
+    pub seed: f32,
+    pub start: f64,
+    pub end: f64,
+}
+
 type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
 
 #[derive(Default)]
 pub struct Atlas {
     captions: Vec<Caption>,
+    path: Vec<camera::Step>,
     pub(super) hover: Option<HoverClock>,
 }
 
 impl Atlas {
+    /// Le décor est temporaire et ne remplace jamais les pistes du document.
+    pub(super) fn environment(&self, ms: f64) -> Option<&Environment> {
+        self.captions
+            .first()?
+            .environment
+            .as_ref()
+            .filter(|e| ms >= e.start && ms < e.end && (e.kind > 0 || e.mode == 2))
+    }
+
     /// Le montage commun est transmis une seule fois par lot de plans.
     pub(super) fn motions(&self) -> &[super::motion::Motion] {
         self.captions.first().map_or(&[], |c| &c.camera_motion)
@@ -250,7 +290,15 @@ impl Atlas {
                 r.geometry = h.finish();
             }
         }
-        Ok(Self { captions, hover })
+        let path = captions
+            .first()
+            .and_then(|c| c.environment.as_ref())
+            .map_or_else(Vec::new, |e| Self::path(&captions, &e.pilot));
+        Ok(Self {
+            captions,
+            hover,
+            path,
+        })
     }
     /// Résolution vidéo réelle, distincte de la surface affichée et alignée pour le 4:2:0.
     pub fn output(&self, default: [u32; 2]) -> [u32; 2] {
@@ -664,8 +712,13 @@ impl Cache {
         let scale = (1200.0 / w).max(800.0 / h);
         let (width, height) = (w * scale, h * scale);
         let (left, top) = (-width / 2.0, -height / 2.0);
-        format!(include_str!("../../resources/qc-promotion.svg.in"),
-            width = width, height = height, left = left, top = top)
+        format!(
+            include_str!("../../resources/qc-promotion.svg.in"),
+            width = width,
+            height = height,
+            left = left,
+            top = top
+        )
     }
 
     /// Rasterise le décor vectoriel intégré, sans ouvrir de fichier ni charger de sous-image.
@@ -787,7 +840,10 @@ impl Cache {
             self.images.insert(path.to_owned(), entry);
             entry
         } else {
-            let picture = if s.r.id == "ayah-container" && !path.contains(['/', '\\']) && path != ".." {
+            let picture = if s.r.id == "ayah-container"
+                && !path.contains(['/', '\\'])
+                && path != ".."
+            {
                 image::load_from_memory(&fonts::asset(&format!("styles/ayah-container/{path}"))?)
             } else {
                 image::open(super::platform::local(path.to_owned())?)
@@ -1173,7 +1229,14 @@ mod promotion_tests {
 
     #[test]
     fn promotion_fills_all_output_ratios() {
-        for [w, h] in [[320, 180], [180, 320], [224, 224], [168, 210], [420, 180], [100, 400]] {
+        for [w, h] in [
+            [320, 180],
+            [180, 320],
+            [224, 224],
+            [168, 210],
+            [420, 180],
+            [100, 400],
+        ] {
             let size = [w as f32, h as f32];
             let svg = Cache::promotion_svg(size);
             let pixels = Cache::overlay_svg(&svg, size).expect("promotion");

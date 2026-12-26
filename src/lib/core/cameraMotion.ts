@@ -1,7 +1,25 @@
 import type { ScreenEffect } from './screenEffects';
 import { keyframeModes } from './keyframes';
 
-export const movements = ['handheld'] as const;
+export const movements = [
+	'handheld',
+	'shake',
+	'earthquake',
+	'impact',
+	'breathing',
+	'zoomIn',
+	'zoomOut',
+	'punch',
+	'drift',
+	'pan',
+	'swing',
+	'pendulum',
+	'whipPan',
+	'bounce',
+	'roll',
+	'wobble',
+	'spin'
+] as const;
 export type CameraKind = (typeof movements)[number];
 export type CameraMotion = Pick<
 	ScreenEffect,
@@ -20,7 +38,13 @@ export type CameraMotion = Pick<
 	layer: string;
 	enabled: boolean;
 	locked: boolean;
-	crop: boolean;
+	edge: number;
+	edgeBlur: number;
+	pivotX: number;
+	pivotY: number;
+	damping: number;
+	direction: number;
+	hold: number;
 	x: number;
 	y: number;
 	rotation: number;
@@ -29,24 +53,31 @@ export type CameraMotion = Pick<
 /** @param {CameraKind} kind Mouvement. @param {number} [time] Curseur en ms.
  * @returns {CameraMotion} Une instance indépendante par ajout. */
 export function cameraDefaults(kind: CameraKind, time = 0): CameraMotion {
+	const burst = ['impact', 'punch', 'whipPan', 'bounce'].includes(kind);
 	return {
 		kind,
 		target: 'background',
 		layer: 'arabic',
 		enabled: true,
 		locked: false,
-		crop: true,
-		start: 0,
-		end: null,
+		edge: 0,
+		edgeBlur: 60,
+		pivotX: 50,
+		pivotY: kind === 'pendulum' ? 0 : 50,
+		damping: 55,
+		direction: kind === 'bounce' ? 25 : 0,
+		hold: 30,
+		start: burst ? time : 0,
+		end: burst ? time + (kind === 'impact' ? 740 : 1200) : null,
 		fadeIn: 0,
-		fadeOut: 0,
+		fadeOut: kind === 'impact' ? 420 : burst ? 220 : 0,
 		keys: [],
-		intensity: 45,
+		intensity: kind === 'spin' ? 100 : kind === 'handheld' ? 45 : 70,
 		speed: 100,
 		seed: 123,
 		x: 50,
 		y: 50,
-		rotation: 30
+		rotation: kind === 'spin' ? 20 : 30
 	};
 }
 
@@ -74,6 +105,7 @@ export function readCamera(data: unknown): CameraMotion[] {
 				});
 			if (typeof v === 'boolean' && typeof n === 'boolean') Object.assign(motion, { [k]: n });
 		}
+		motion.edge = Math.min(5, Math.round(motion.edge));
 		if (['background', 'text', 'composition'].includes(fx.target)) motion.target = fx.target;
 		if (typeof fx.layer === 'string' && !/[\\/]/.test(fx.layer)) motion.layer = fx.layer;
 		if (Number.isFinite(fx.end) && fx.end > motion.start) motion.end = fx.end;
@@ -104,4 +136,115 @@ export function readCamera(data: unknown): CameraMotion[] {
 			}
 		return [motion];
 	});
+}
+
+export const environments = ['staticScene', 'goldenHall', 'darkness'] as const;
+export type EnvironmentKind = (typeof environments)[number];
+
+/** @param {EnvironmentKind} kind Mode de fond. @returns {Environment} Réglages en pourcentages. */
+export function environmentDefaults(kind: EnvironmentKind) {
+	return {
+		kind,
+		mode: 0,
+		blend: 0,
+		opacity: 85,
+		parallax: 60,
+		panX: 50,
+		panY: 50,
+		zoom: 100,
+		brightness: 80,
+		blur: 0,
+		edge: 0,
+		edgeBlur: 60,
+		pilot: 'arabic',
+		tint: kind === 'darkness' ? '#9ed0ff' : '#ffa342',
+		follow: 100,
+		depth: 100,
+		light: 100,
+		floor: 50,
+		fog: 44,
+		dust: kind === 'darkness' ? 40 : 12,
+		reflection: 54,
+		seed: 123,
+		start: 0,
+		end: null as number | null
+	};
+}
+export type Environment = ReturnType<typeof environmentDefaults>;
+
+/** @param {unknown} value Décor importé. @returns {Environment} Les options inconnues restent locales au fichier. */
+export function readEnvironment(value: unknown): Environment {
+	const input = value as Environment;
+	const e = environmentDefaults(environments.includes(input?.kind) ? input.kind : 'staticScene');
+	if (!input) return e;
+	for (const k of [
+		'mode',
+		'blend',
+		'opacity',
+		'parallax',
+		'panX',
+		'panY',
+		'zoom',
+		'brightness',
+		'blur',
+		'edge',
+		'edgeBlur',
+		'follow',
+		'depth',
+		'light',
+		'floor',
+		'fog',
+		'dust',
+		'reflection',
+		'seed',
+		'start'
+	] as const)
+		if (Number.isFinite(input[k]))
+			e[k] = Math.max(
+				k === 'depth' ? 25 : 0,
+				Math.min(
+					input[k],
+					k === 'seed'
+						? 9999
+						: k === 'start'
+							? 2147483647
+							: ['follow', 'depth', 'light', 'brightness', 'zoom'].includes(k)
+								? 200
+								: 100
+				)
+			);
+	e.mode = Math.min(2, Math.round(e.mode));
+	e.blend = Math.min(1, Math.round(e.blend));
+	e.edge = Math.min(5, Math.round(e.edge));
+	e.zoom = Math.max(100, e.zoom);
+	if (e.kind === 'staticScene' && e.mode === 1) e.mode = 0;
+	if (typeof input.pilot === 'string' && !/[\\/]/.test(input.pilot)) e.pilot = input.pilot;
+	if (typeof input.tint === 'string' && /^#[0-9a-f]{6}$/i.test(input.tint)) e.tint = input.tint;
+	if (input.end !== null && Number.isFinite(input.end) && input.end > e.start) e.end = input.end;
+	return e;
+}
+
+/** @param {Environment} e Décor validé. @returns {object} Uniformes et plage du moteur natif. */
+export function nativeEnvironment(e: Environment) {
+	return {
+		...e,
+		kind: e.kind === 'staticScene' ? 0 : environments.indexOf(e.kind) + 1,
+		opacity: e.opacity / 100,
+		parallax: e.parallax / 100,
+		pan_x: (e.panX - 50) / 100,
+		pan_y: (e.panY - 50) / 100,
+		zoom: e.zoom / 100,
+		brightness: e.brightness / 100,
+		blur: e.blur / 100,
+		edge_blur: e.edgeBlur / 100,
+		end: e.end ?? 2147483647,
+		tint: [1, 3, 5].map((i) => parseInt(e.tint.slice(i, i + 2), 16) / 255),
+		follow: e.follow / 100,
+		depth: e.depth / 100,
+		light: e.light / 100,
+		floor: (e.floor - 50) / 70,
+		fog: e.fog / 100,
+		dust: e.dust / 100,
+		reflection: e.reflection / 100
+	};
 }

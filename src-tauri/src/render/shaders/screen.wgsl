@@ -1,11 +1,12 @@
 // Écran en coordonnées du projet. Les huit réglages sont ordonnés par le catalogue TypeScript.
 struct Params {
     rect: vec4f, clip: vec4f, size: vec4f, fx: vec4f,
-    tint: vec4f, a: vec4f, b: vec4f, options: vec4f, camera: vec4f
+    tint: vec4f, a: vec4f, b: vec4f, options: vec4f, camera: vec4f, media:vec4f, platePose:vec4f, mode:vec4f
 }
 @group(0) @binding(0) var<uniform> u: Params;
 @group(0) @binding(1) var source: texture_2d<f32>;
 @group(0) @binding(2) var linear_filter: sampler;
+@group(0) @binding(4) var plate: texture_2d<f32>;
 @group(0) @binding(3) var protection: texture_2d<f32>;
 
 /// Sommets du rectangle en bande.
@@ -351,19 +352,151 @@ fn render(uv:vec2f,base:vec3f,k:i32,t:f32,aspect:vec2f)->vec3f {
 }
 
 /// Modes normal, écran, addition et produit. Les distorsions lisent toujours le résultat inférieur.
+/// Éclats de poussière sur des plans fixes dans la salle.
+fn motes(eye:vec3f,ray:vec3f)->f32 {
+    var light=0.;
+    let count=select(6,3,u.options.x>0.);
+    for(var i=0;i<count;i++){
+        let spacing=2.4;
+        let z=(floor(eye.z/spacing)+f32(i)+1.)*spacing;
+        let d=(z-eye.z)/ray.z;
+        let p=(eye.xy+ray.xy*d)*2.+vec2f(z*32.,u.fx.y*.07);
+        let seed=hash(p);
+        let r=length(fract(p)-vec2f(.15+.7*seed,.15+.7*hash(p+37.)));
+        let radius=.009+.0015*d;
+        let fade=smoothstep(.35,2.,d)*(1.-smoothstep(8.,14.,d));
+        light+=fade*step(1.-u.b.z,seed)*(.45*exp(-r*r/(radius*radius))+.09*exp(-22.*r));
+    }
+    return light;
+}
+
+/// Intersection des rayons avec le dallage, ses reflets et les travées successives.
+fn hall(eye:vec3f,ray:vec3f)->vec3f {
+    let gold=u.tint.rgb;
+    let floorD=eye.y/max(-ray.y,.0001);
+    let floorP=eye.xz+floorD*ray.xz;
+    let fog=vec3f(.085,.062,.057)+gold*.095;
+    var c=fog+gold*.19*exp(-8.*length(ray.xy));
+    let sun=vec3f(1.0,.86,.55);
+    if ray.y<0. {
+        let grid=abs(fract(floorP*vec2f(.52,.38)+.5)-.5);
+        let seam=1.-smoothstep(.002,.009+.0007*floorD,min(grid.x,grid.y));
+        let inlay=abs(abs(floorP.x)-1.54);
+        let trim=1.-smoothstep(.007,.018,abs(inlay-.045));
+        let sheen=exp(-2.*abs(floorP.x))*.22;
+        let marble=abs(noise(floorP*1.7)-.5);
+        let floorColor=vec3f(.037,.034,.044)+gold*(.065+.06*marble+.14*seam+.5*trim+sheen);
+        c=mix(floorColor,c,smoothstep(4.,28.,floorD));
+    }
+    let spacing=3.4;
+    let count=select(9,5,u.options.x>0.);
+    for(var i=count;i>=0;i--){
+        let z=(floor(eye.z/spacing)+f32(i)+1.)*spacing;
+        let d=(z-eye.z)/ray.z;
+        let p=eye.xy+ray.xy*d;
+        let reflected=p.y<0.;
+        let y=abs(p.y);
+        let x=abs(fract(p.x/5.+.5)-.5)*5.;
+        let cap=.22*exp(-15.*abs(y-2.37))+.17*exp(-11.*abs(y-.15));
+        let arch=length(vec2f(x+.44,max(0.,y-2.48)))-2.57+cap;
+        let shaft=y<2.48;
+        let edge=select(.005,.05,reflected)+.001*d;
+        let mask=smoothstep(-edge,edge,arch);
+        let flutes=.12+.08*cos(x*98.);
+        let glint=pow(.5+.5*cos((x-2.28)*12.),9.);
+        let rim=exp(-23.*abs(arch-.055))+exp(-50.*abs(arch-.18));
+        let relief=select(.03+.06*pow(abs(cos(atan2(y-2.48,x+.44)*37.)),6.),flutes+.46*glint,shaft);
+        let bands=select(0.,.36*pow(abs(cos(y*48.)),4.),abs(y-2.38)<.17||y<.32);
+        var stone=vec3f(.04,.023,.02)+gold*(relief+bands+rim*.88);
+        let lamp=length(vec2f(x-1.94,y-2.16));
+        let glow=.13/(.07+lamp*3.4)+.94*exp(-26.*lamp);
+        let chain=(1.-smoothstep(.005,.013,abs(x-1.94)))*step(2.16,y);
+        stone=mix(stone,fog,1.-exp(-d*u.b.y*.16));
+        let vis=smoothstep(.05,.4,d)*exp(-d*.034);
+        let opacity=select(1.,u.b.w*exp(-y*.54),reflected);
+        c=mix(c,stone,vis*opacity*mask);
+        c+=vis*opacity*(sun*glow+gold*chain*.36+gold*.08*exp(-7.*abs(arch)));
+    }
+    return c;
+}
+
+/// Vue unique de l'environnement avant les effets d'écran et les glyphes.
+fn world(uv:vec2f)->vec3f {
+    let a=u.a.x;
+    let yaw=.145*sin(a);
+    let eye=vec3f(1.36*sin(a),1.46+u.b.x+.08*sin(a*1.8),u.a.y+.86*(1.-cos(a)));
+    let q=(uv-.5)*vec2f(1.,-u.rect.w/u.rect.z)/u.a.w;
+    let ray=vec3f(q.x*cos(yaw)+sin(yaw),q.y-.035,cos(yaw)-q.x*sin(yaw));
+    var c=vec3f(.004,.006,.014)+u.tint.rgb*.14*exp(-5.*length(q-vec2f(.09,.26)));
+    if u.fx.z==2. {c=hall(eye,ray);}
+    c+=motes(eye,ray)*u.tint.rgb;
+    let veil=.46+.54*smoothstep(.035,.38,length(q*vec2f(.74,1.35)));
+    return c*veil*u.tint.a*(1.-.39*dot(uv-.5,uv-.5));
+}
+
+
+/// Les bords de la composition proviennent uniquement de la texture des médias.
+fn cameraSample(p:vec2f,edge:f32,soft:f32,depthBlur:f32,front:bool)->vec4f {
+    let outside=any(p<vec2f(0.))||any(p>vec2f(1.));
+    var uv=p;
+    var blur=depthBlur;
+    if outside {
+        if edge==5. {return vec4f(0.);}
+        if edge<=1. {uv=1.-abs(fract(p*.5)*2.-1.);}
+        if edge==2. {uv=fract(p);}
+        if edge==3. {uv=.5+(p-.5)*.57;blur=max(soft,.001);}
+    }
+    let base=front&&outside;
+    var result=vec4f(0.);
+    let count=select(1,13,blur>0.);
+    for(var i=0;i<count;i++){
+        let angle=f32(i)*2.39996;
+        let s=uv+vec2f(cos(angle),sin(angle))*sqrt(f32(i))*.008*blur;
+        if base {
+            result+=textureSampleLevel(plate,linear_filter,clamp(s,vec2f(0.),vec2f(1.)),0.);
+        } else {
+            let at=clamp(u.rect.xy+s*u.rect.zw,u.rect.xy+.5,u.rect.xy+u.rect.zw-.5);
+            result+=textureSampleLevel(source,linear_filter,at/u.size.zw,0.);
+        }
+    }
+    return result/f32(count);
+}
+
+
 @fragment fn fs(@builtin(position) pos:vec4f)->@location(0) vec4f {
     let original=textureLoad(source,vec2i(pos.xy),0);
     let uv=(pos.xy-u.rect.xy)/u.rect.zw;
     if any(uv<vec2f(0.)) || any(uv>vec2f(1.)) || any(pos.xy<u.clip.xy) || any(pos.xy>=u.clip.zw) {return original;}
-    // Une seule lecture pour toute la pile de mouvements d'une cible.
+    if u.mode.x==2. {
+        let q=(uv-.5)*vec2f(1.,-u.rect.w/u.rect.z);
+        let at=q*11.+vec2f(2.7*sin(u.a.x),u.a.y*.8+u.fx.y*.18);
+        let r=length(fract(at)-.5);
+        let glow=step(1.-u.b.z*.45,hash(at))*exp(-170.*r*r)*smoothstep(.06,.3,length(q));
+        return vec4f(original.rgb+glow*.21*u.tint.rgb*u.options.z,original.a);
+    }
     if any(u.camera.xy!=vec2f(0.)) {
         let a=u.camera.x;
         let b=u.camera.y;
-        let p=mat2x2f(a,-b,b,a)*(uv*u.size.xy-u.camera.zw)/dot(u.camera.xy,u.camera.xy);
-        let at=u.rect.xy+p/u.size.xy*u.rect.zw;
-        if any(p<vec2f(0.)) || any(p>u.size.xy) {return vec4f(0.);}
-        return textureSampleLevel(source,linear_filter,clamp(at,u.rect.xy+.5,u.rect.xy+u.rect.zw-.5)/u.size.zw,0.);
+        let p=mat2x2f(a,-b,b,a)*(uv*u.size.xy-u.camera.zw)/dot(u.camera.xy,u.camera.xy)/u.size.xy;
+        if u.mode.x==0. {return cameraSample(p,u.mode.z,u.mode.w,0.,u.mode.y==1.);}
+        var video=original.rgb;
+        if u.fx.x==2. {
+            let v=(p-u.platePose.zw/u.size.xy)/u.platePose.x;
+            let edge=select(u.media.x,u.mode.z,any(p<vec2f(0.))||any(p>vec2f(1.)));
+            video=cameraSample(v,edge,u.media.y,u.media.z,false).rgb*u.media.w;
+        } else if u.fx.x==1. {
+            video=cameraSample(p,u.mode.z,u.mode.w,0.,false).rgb;
+        }
+        if u.fx.z==0. {return vec4f(video,1.);}
+        let room=world(p);
+        if u.fx.x==0. {return vec4f(room,1.);}
+        let screen=1.-(1.-video)*(1.-room);
+        if u.fx.x==1. {return vec4f(mix(video,select(room,screen,u.mode.y==1.),u.options.z),1.);}
+        let occlusion=smoothstep(.16,.42,max(room.r,max(room.g,room.b)));
+        let atmosphere=video*(.86-.32*occlusion-.12*u.b.y)+room*(.62+.38*occlusion);
+        return vec4f(mix(video,atmosphere,u.options.z),1.);
     }
+
     // Le code négatif est réservé au flou de la fenêtre, hors catalogue du projet.
     if u.fx.x<0. {
         let sigma=clamp(max(u.a.x,u.a.y),1.,16.);

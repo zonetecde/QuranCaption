@@ -830,3 +830,87 @@ fn camera_links_and_continuity() {
     assert_eq!(row.runs[1].words, [0]);
     assert_eq!(row.runs[2].words, [1]);
 }
+
+/// Une étape de la piste pilote, calculée avant toute correction de glyphes.
+pub(in crate::render) struct Step {
+    start: f64,
+    end: f64,
+    from: Color,
+    to: Color,
+    ease: f32,
+}
+
+impl super::Atlas {
+    /// Fusionne les plans issus des coupes vidéo et conserve la position pendant les silences.
+    pub(super) fn path(captions: &[super::Caption], pilot: &str) -> Vec<Step> {
+        let mut path = Vec::new();
+        let mut previous = None;
+        let mut last_end = -1.;
+        let mut position = [0., 0., 0., 0.8];
+        let mut exit = 0.;
+        for c in captions {
+            let Some(r) = c.rows.iter().find(|r| r.id == pilot && r.camera.is_some()) else {
+                continue;
+            };
+            let cam = r.camera.as_ref().unwrap();
+            if previous == Some(r.sequence)
+                || State::new(r, c.start, 0.).num("show-subtitles", 1.) <= 0.
+            {
+                continue;
+            }
+            previous = Some(r.sequence);
+            let dir = if cam.get("reverse", 0.) > 0. { -1. } else { 1. };
+            let strength = cam.get("strength", 80.) * 0.0125;
+            let turn = cam.get("angle", 26.).to_radians();
+            let step = match cam.variant {
+                0 => {
+                    (turn + std::f32::consts::TAU / cam.get("positions", 14.).max(1.)
+                        - 26_f32.to_radians())
+                        * 0.8
+                }
+                10 => (turn + 0.33) * 0.63,
+                1 => 0.,
+                _ => 0.26,
+            };
+            for (i, &[a, b]) in cam.times.iter().enumerate() {
+                let mut next = position;
+                next[3] = 0.5 / (cam.get("fov", 64.).clamp(20., 140.).to_radians() * 0.5).tan();
+                if !path.is_empty() && cam.get("transition", 0.) != 1. {
+                    next[0] += dir * step * strength;
+                    next[1] += if cam.variant == 1 {
+                        cam.get("depth", 38.) * 0.046
+                    } else {
+                        0.45
+                    } * strength;
+                    next[2] += if cam.variant == 5 { 0.3 * dir } else { 0. };
+                }
+                let before = if (last_end - a).abs() < 1. { exit } else { 0. };
+                let start = a - before as f64;
+                let end = a + cam.window(i, true) as f64;
+                path.push(Step {
+                    start,
+                    end,
+                    from: position,
+                    to: next,
+                    ease: cam.get("ease", 90.) * 0.01 * ((end - start) as f32 / 240.).min(1.),
+                });
+                position = next;
+                exit = cam.window(i, false);
+                last_end = b;
+            }
+        }
+        path
+    }
+
+    /// Une recherche et une lecture linéaire utilisent exactement les mêmes bornes.
+    pub(in crate::render) fn eye(&self, ms: f64) -> Color {
+        let n = self.path.partition_point(|s| s.start <= ms);
+        if n == 0 {
+            return [0., 0., 0., 0.8];
+        }
+        let s = &self.path[n - 1];
+        let x = ((ms - s.start) / (s.end - s.start).max(1.)).clamp(0., 1.) as f32;
+        let k = x + (x * x * (3. - 2. * x) - x) * s.ease;
+        std::array::from_fn(|i| s.from[i] + (s.to[i] - s.from[i]) * k)
+    }
+}

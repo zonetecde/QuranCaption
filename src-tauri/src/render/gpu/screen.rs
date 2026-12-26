@@ -23,7 +23,7 @@ pub(in crate::render) struct Effect {
     pub(in crate::render) preview: bool,
 }
 
-pub(super) type Params = [[f32; 4]; 9];
+pub(super) type Params = [[f32; 4]; 12];
 
 #[derive(Default)]
 pub(super) struct Passes {
@@ -118,7 +118,14 @@ impl Stage {
     }
 
     /// En alternant deux cibles, le dernier effet écrit directement dans la destination.
-    fn reserve(&mut self, gpu: &Gpu, size: [u32; 2], format: TextureFormat, count: usize) {
+    fn reserve(
+        &mut self,
+        gpu: &Gpu,
+        size: [u32; 2],
+        format: TextureFormat,
+        count: usize,
+        back: bool,
+    ) {
         let d = &gpu.device;
         if self.size != size {
             self.size = size;
@@ -131,6 +138,7 @@ impl Stage {
         }
         while self.slots.len() < count {
             let buffer = Gpu::media_params(d, std::mem::size_of::<Params>() as u64);
+            let plate = gpu.picture.create_view(&Default::default());
             let entries = [
                 BindGroupEntry {
                     binding: 0,
@@ -148,6 +156,10 @@ impl Stage {
                     binding: 3,
                     resource: BindingResource::TextureView(&self.mask),
                 },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::TextureView(if back { &self.mask } else { &plate }),
+                },
             ];
             let bind = |pipeline: &RenderPipeline, n| {
                 d.create_bind_group(&BindGroupDescriptor {
@@ -156,7 +168,7 @@ impl Stage {
                     entries: &entries[..n],
                 })
             };
-            let group = bind(&self.pipeline, 4);
+            let group = bind(&self.pipeline, 5);
             let mask = bind(&self.protect, 1);
             self.slots.push((buffer, group, mask));
         }
@@ -259,7 +271,7 @@ impl Passes {
             };
             stage
                 .get_or_insert_with(|| Stage::new(&gpu.device, format, size))
-                .reserve(gpu, size, format, effects.len());
+                .reserve(gpu, size, format, effects.len(), back);
         }
         let mut first = 0;
         let mut from = range.start;
@@ -318,11 +330,15 @@ impl Passes {
                 draw.draw(0..4, 0..1);
                 draw
             };
-            let (last, to) = if back && effects.get(i).is_some_and(|(_,p)| p[8]!=[0.;4]) {
-                (media.len(),range.end)
+            let (last, to) = if back
+                && effects
+                    .get(i)
+                    .is_some_and(|(_, p)| p[8][0] != 0. || p[8][1] != 0.)
+            {
+                (media.len(), range.start)
             } else if let Some((z, _)) = effects.get(i) {
                 (
-                    media.partition_point(|m| m.0 < *z),
+                    media.partition_point(|m| m.0 < *z).max(first),
                     rows.iter()
                         .find(|r| r.0 >= *z)
                         .map_or(range.end, |r| r.1)

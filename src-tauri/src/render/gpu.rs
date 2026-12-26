@@ -512,6 +512,7 @@ impl Gpu {
             (height * scale).ceil() as u32,
         ];
         if [self.picture.width(), self.picture.height()] != size {
+            self.effects = Default::default();
             self.picture = Self::render_texture(&self.device, size);
             (self.group, self.blur_group) = Self::bindings(
                 &self.device,
@@ -660,7 +661,7 @@ impl Gpu {
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
-        let (overlay, size, quads, offsets) = {
+        let (mut overlay, size, quads, offsets) = {
             self.text.cache.borrow_mut().frame(
                 &self.atlas,
                 time_ms,
@@ -673,6 +674,19 @@ impl Gpu {
                 },
             )?
         };
+        let atlas = self.atlas.clone();
+        let env = atlas
+            .environment(time_ms)
+            .filter(|_| !self.alpha && card < 1.);
+        if let Some(e) = env {
+            // Le décor remplace aussi l'aplat opaque des projets sans vidéo.
+            if e.kind > 0 {
+                overlay[0][3] = 0.;
+                overlay[1][1] = 0.;
+            } else {
+                overlay[0][3] = overlay[0][3].min(0.65);
+            }
+        }
         self.queue
             .write_buffer(&self.params, 48, bytemuck::cast_slice(&overlay));
         if let Some(frame) = geometry.as_deref_mut() {
@@ -728,7 +742,8 @@ impl Gpu {
                 .find(|(z, _, _)| *z >= 0)
                 .map_or(quads.len() as u32, |(_, n, _)| *n)
         };
-        let (groups, overlays) = self.compose(view, layers, size, split, geometry.as_deref_mut())?;
+        let (groups, overlays) =
+            self.compose(view, layers, size, split, geometry.as_deref_mut())?;
         let blur = fast_blur
             .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
             .flatten();
@@ -739,25 +754,81 @@ impl Gpu {
             self.alpha || card >= 1.,
             self.preview,
         );
-        let stack=self.atlas.motions();
-        if !stack.is_empty() && card<1. {
-            let bg=motion::pose(stack,"background","",time_ms,size);
-            let all=motion::pose(stack,"composition","",time_ms,size);
-            if let Some(frame)=geometry {
-                let tracks=layers.picture.iter().filter(|l|l.main.z<=0).map(|l|l.main.track_id).collect::<Vec<_>>();
-                frame.camera(stack,time_ms,bg,all,&tracks);
+        let stack = self.atlas.motions();
+        let mut replace = false;
+        if (!stack.is_empty() || env.is_some()) && card < 1. {
+            let bg = motion::pose(stack, "background", "", time_ms, size);
+            let all = motion::pose(stack, "composition", "", time_ms, size);
+            let mut plate = motion::Pose::STILL;
+            let mut p = screen::Params::default();
+            if let Some(e) = env {
+                let mut eye = self.atlas.eye(time_ms);
+                eye[0] *= e.follow;
+                eye[1] *= e.follow * e.depth;
+                replace = e.kind > 0 && e.mode == 0;
+                if e.mode == 2 {
+                    let k = e.follow * e.parallax * 0.075 / e.depth;
+                    let shift = [e.pan_x + k * eye[0].sin(), e.pan_y + k * 0.4 * eye[1].sin()];
+                    let margin = (e.pan_x.abs() + k).max(e.pan_y.abs() + 0.4 * k);
+                    let zoom = if e.edge == 0 {
+                        e.zoom.max((1. + margin * 2.).min(1.32))
+                    } else {
+                        e.zoom
+                    };
+                    plate = motion::Pose([
+                        zoom,
+                        0.,
+                        size[0] * (shift[0] + (1. - zoom) * 0.5),
+                        size[1] * (shift[1] + (1. - zoom) * 0.5),
+                    ]);
+                    p[9] = [e.edge as f32, e.edge_blur, e.blur, e.brightness];
+                    p[10] = plate.0;
+                }
+                p[3] = [e.mode as f32, time_ms as f32 * 0.001, e.kind as f32, e.seed];
+                p[4] = [e.tint[0], e.tint[1], e.tint[2], e.light];
+                p[5] = eye;
+                p[6] = [e.floor, e.fog, e.dust, e.reflection];
+                p[7][0] = cfg!(target_os = "android") as u8 as f32;
+                p[7][2] = e.opacity;
+                p[11] = [1., e.blend as f32, 0., 0.];
+                // Les poussières proches traversent le premier plan à faible opacité.
+                if e.kind > 0 && e.dust > 0. && e.opacity > 0. {
+                    let mut dust = p;
+                    dust[11][0] = 2.;
+                    active.push((i32::MAX - 1, dust));
+                }
             }
-            if bg!=motion::Pose::STILL && !self.alpha {
-                let mut params=screen::Params::default();
-                params[8]=bg.0;
-                active.insert(active.partition_point(|(z,_)|*z<0),(-1,params));
+            if let Some(frame) = geometry {
+                let tracks = layers
+                    .picture
+                    .iter()
+                    .filter(|l| l.main.z <= 0)
+                    .map(|l| l.main.track_id)
+                    .collect::<Vec<_>>();
+                frame.camera(stack, time_ms, plate.then(bg), all, &tracks);
             }
-            if all!=motion::Pose::STILL {
-                let mut params=screen::Params::default();
-                params[8]=all.0;
-                active.push((i32::MAX,params));
+            if (bg != motion::Pose::STILL || env.is_some()) && !self.alpha {
+                p[8] = bg.0;
+                p[11][2..].copy_from_slice(&motion::Motion::edge(stack, "background", time_ms));
+                active.insert(0, (i32::MIN, p));
+            }
+            if all != motion::Pose::STILL {
+                let mut params = screen::Params::default();
+                params[8] = all.0;
+                params[11][1] = 1.;
+                params[11][2..].copy_from_slice(&motion::Motion::edge(
+                    stack,
+                    "composition",
+                    time_ms,
+                ));
+                // Ne jamais prolonger un texte volontairement placé sous le filtre.
+                if split > 0 || self.alpha {
+                    params[11][2] = 5.;
+                }
+                active.push((i32::MAX, params));
             }
         }
+
         // Deux passes après tous les calques, sans modifier la scène ni les exports.
         if self.preview && self.backdrop > 0. {
             for axis in [0, 1] {
@@ -775,7 +846,7 @@ impl Gpu {
             &mut encoder,
             &picture,
             None,
-            &groups,
+            if replace { &[] } else { &groups },
             &offsets,
             0..split,
             &active[..boundary],

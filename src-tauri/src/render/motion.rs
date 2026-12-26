@@ -15,7 +15,14 @@ pub(super) struct Motion {
     x: f32,
     y: f32,
     rotation: f32,
-    crop: bool,
+    edge: u32,
+    edge_blur: f32,
+    peak: f32,
+    pivot_x: f32,
+    pivot_y: f32,
+    damping: f32,
+    hold: f32,
+    direction: f32,
     #[serde(flatten)]
     fades: media::ClipFades,
 }
@@ -74,45 +81,187 @@ impl Motion {
         self.target == "text"
     }
 
-    /// Évalue le mouvement et sa réserve de cadre, sans zoom asservi aux vibrations.
+    /// Le dernier mouvement actif choisit le prolongement de sa cible.
+    pub fn edge(stack: &[Self], target: &str, ms: f64) -> [f32; 2] {
+        stack
+            .iter()
+            .rev()
+            .find(|m| {
+                m.target == target
+                    && ms >= m.start
+                    && ms < m.end
+                    && m.intensity.at(ms - m.start) > 0.
+            })
+            .map_or([0., 0.], |m| [m.edge as f32, m.edge_blur])
+    }
+
+    /// Les translations sont des fractions du cadre, la rotation est exprimée en radians.
     fn at(&self, ms: f64, [w, h]: [f32; 2]) -> Pose {
         let local = ms - self.start;
         if local < 0. || ms >= self.end {
             return Pose::STILL;
         }
-        let k = self.intensity.at(local) * 0.01 * self.fades.at(local, self.end - self.start);
+        let duration = self.end - self.start;
+        let fade = self.fades.at(local, duration);
+        let k = self.intensity.at(local) * 0.01 * fade;
         if k <= 0. {
             return Pose::STILL;
         }
         let t = local as f32 * 0.001 * self.speed * 0.01;
         let s = self.seed * 0.017;
         let wave = |x: f32| (x + s).sin() * 0.72 + (x * 2.37 - s).sin() * 0.28;
-        let (x, y, angle, bound) = match self.kind.as_str() {
+        let p = (local / duration) as f32;
+        let ease = |v: f32| v * v * (3. - 2. * v);
+        let u = ease(p.powf(2_f32.powf((self.speed - 100.) / -100.)));
+        let f = self.direction * std::f32::consts::TAU / 100.;
+        let damp = (1. - p).powf(1. + self.damping * 0.055);
+        let mut zoom = 0.;
+        let (x, y, angle, dx, dy, da) = match self.kind.as_str() {
             "handheld" => (
                 wave(t * 2.1) * 0.022,
                 wave(t * 2.7 + 3.) * 0.018,
                 wave(t * 1.6) * 0.016,
                 0.022,
+                0.018,
+                0.016,
             ),
+            "shake" => (
+                wave(t * 45.) * 0.081,
+                wave(t * 61. + 4.) * 0.07,
+                wave(t * 32.) * 0.052,
+                0.081,
+                0.07,
+                0.052,
+            ),
+            "earthquake" => (
+                wave(t * 13.) * 0.054,
+                0.097 * (t * 17.).sin() + 0.023 * wave(t * 72.),
+                wave(t * 8.) * 0.058,
+                0.054,
+                0.12,
+                0.058,
+            ),
+            "impact" | "bounce" | "whipPan" => {
+                let v = match self.kind.as_str() {
+                    "impact" => 0.14 * damp * (t * 43.).cos(),
+                    "bounce" => 0.21 * damp * (t * 15.).sin().abs(),
+                    _ => {
+                        0.22 * (p * std::f32::consts::PI).sin().powi(4)
+                            * (1. - 0.2 * (t * 24.).sin() * damp)
+                    }
+                };
+                let bound = match self.kind.as_str() {
+                    "impact" => 0.14,
+                    "bounce" => 0.21,
+                    _ => 0.265,
+                };
+                (
+                    v * f.cos(),
+                    v * f.sin(),
+                    v * 0.34,
+                    bound * f.cos().abs(),
+                    bound * f.sin().abs(),
+                    bound * 0.34,
+                )
+            }
+            "breathing" | "zoomIn" | "zoomOut" | "punch" => {
+                zoom = match self.kind.as_str() {
+                    "breathing" => 0.065 * (1. - (t * 1.55).cos()),
+                    "zoomIn" => 0.38 * u,
+                    "zoomOut" => 0.38 * (1. - u),
+                    _ => {
+                        0.54 * ease((p * 6.).min(1.))
+                            * (1.
+                                - ease(
+                                    ((p - 0.18 - self.hold * 0.005) / (0.82 - self.hold * 0.005))
+                                        .clamp(0., 1.),
+                                ))
+                    }
+                };
+                (0., 0., 0., 0., 0., 0.)
+            }
+            "drift" => (
+                wave(t * 0.74) * 0.11,
+                wave(t * 0.58 + 2.) * 0.086,
+                wave(t * 0.6) * 0.02,
+                0.11,
+                0.086,
+                0.02,
+            ),
+            "pan" => {
+                let v = (u - 0.5) * 0.32;
+                (
+                    v * f.cos(),
+                    v * f.sin(),
+                    0.,
+                    0.16 * f.cos().abs(),
+                    0.16 * f.sin().abs(),
+                    0.,
+                )
+            }
+            "swing" => (
+                0.12 * (t * 2.6).sin(),
+                0.,
+                0.13 * (t * 2.6 + 0.4).sin(),
+                0.12,
+                0.,
+                0.13,
+            ),
+            "pendulum" => (0., 0., 0.36 * (t * 2.).sin(), 0., 0., 0.36),
+            "roll" => (0., 0., (u * 2. - 1.) * 0.55, 0., 0., 0.55),
+            "wobble" => (0., 0., wave(t * 4.3) * 0.09, 0., 0., 0.09),
+            "spin" => {
+                let turns =
+                    (self.rotation * 0.05).ceil() * if self.direction >= 50. { -1. } else { 1. };
+                (
+                    0.,
+                    0.,
+                    std::f32::consts::TAU * u * turns,
+                    0.,
+                    0.,
+                    std::f32::consts::PI,
+                )
+            }
             _ => return Pose::STILL,
         };
-        let dx = x * self.x * 0.02 * k * w;
-        let dy = y * self.y * 0.02 * k * h;
-        let turn = angle * self.rotation * 0.02 * k;
-        let ratio = (w / h).max(h / w);
-        let reserve = bound * k * (self.x.max(self.y) * 0.04 + self.rotation * 0.02 * ratio);
-        let zoom = if self.crop && self.target != "text" {
-            1. + reserve * 1.1
-        } else {
+        let ax = self.x * 0.02;
+        let ay = self.y * 0.02;
+        let ar = if self.kind == "spin" {
             1.
+        } else {
+            self.rotation * 0.02
         };
-        let (a, b) = (zoom * turn.cos(), zoom * turn.sin());
-        Pose([
+        let turn = angle * ar * k;
+        let (sin, cos) = turn.sin_cos();
+        let px = self.pivot_x * 0.01 * w;
+        let py = self.pivot_y * 0.01 * h;
+        let scale = 1. + zoom * k;
+        let (a, b) = (cos * scale, sin * scale);
+        let pose = Pose([
             a,
             b,
-            dx + ((1. - a) * w + b * h) * 0.5,
-            dy + ((1. - a) * h - b * w) * 0.5,
-        ])
+            x * ax * k * w + (1. - a) * px + b * py,
+            y * ay * k * h + (1. - a) * py - b * px,
+        ]);
+        if self.target == "text" || self.edge != 0 {
+            return pose;
+        }
+        // Enveloppe indépendante de la phase. Les quatre coins sont bornés dans le repère inverse.
+        let peak = self.peak * 0.01 * fade;
+        let max_turn = (da * ar * peak).min(std::f32::consts::PI);
+        let sx = dx * ax * peak * w;
+        let sy = dy * ay * peak * h;
+        let reach = |l: f32, r: f32| {
+            let v = max_turn.min(r.atan2(l));
+            l * v.cos() + r * v.sin()
+        };
+        let radius_x = w * 0.5 + sx;
+        let radius_y = h * 0.5 + sy;
+        let pivot = 2. * (max_turn * 0.5).sin() * (px - w * 0.5).hypot(py - h * 0.5);
+        let reserve = ((reach(radius_x, radius_y) + pivot) * 2. / w)
+            .max((reach(radius_y, radius_x) + pivot) * 2. / h);
+        let crop = reserve.clamp(1., 1.32);
+        Pose([crop, 0., (1. - crop) * w * 0.5, (1. - crop) * h * 0.5]).then(pose)
     }
 }
 

@@ -510,6 +510,9 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	const env = project.content.environment;
 	expect(env.kind).toBe('staticScene');
 	expect(root.querySelector('.library section select')).toBeNull();
+	const none = root.querySelector('.library [title="None"]')!;
+	expect(none.querySelector('.strip')?.textContent).toBe('block');
+	expect(none.querySelector('img')).toBeNull();
 	root.querySelector<HTMLInputElement>('.library section input[type=checkbox]')!.click();
 	await tick();
 	expect(env.mode).toBe(2);

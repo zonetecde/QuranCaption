@@ -311,9 +311,9 @@ impl Passes {
             let stage = stage.get_or_insert_with(|| Stage::new(&gpu.device, format, size));
             if back
                 && stage.nature.is_none()
-                && effects
-                    .iter()
-                    .any(|(_, p)| p[11][0] == 1. && (22.0..=31.0).contains(&p[3][2]))
+                && effects.iter().any(|(_, p)| {
+                    p[11][0] == 1. && matches!(p[3][2], 22.0..=31.0 | 54.0 | 56.0 | 59.0)
+                })
             {
                 stage.nature = Some(nature_texture(gpu));
                 stage.slots.clear();

@@ -250,7 +250,7 @@
 				<AnimationCard
 					{scope}
 					family={-1}
-					variant={0}
+					variant={kind === 'staticScene' ? 'cut' : 0}
 					{hover}
 					{id}
 					name={$labels[kind]()}

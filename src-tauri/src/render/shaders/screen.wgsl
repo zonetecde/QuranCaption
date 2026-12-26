@@ -383,102 +383,140 @@ fn galaxy(q:vec2f)->vec3f {
     return vec3f(.009,.014,.042)+nebula*n*n*(.51+.91*noise(q*51.))*mix(vec3f(.3,.18,.65),u.tint.rgb,n)+vec3f(star);
 }
 
-/// Horizon et plans étagés dans un paysage ouvert.
-fn horizon(eye:vec3f,ray:vec3f,desert:bool)->vec4f {
+/// Horizon et plans étagés des dunes.
+fn desertNight(eye:vec3f,ray:vec3f)->vec4f {
     let q=ray.xy/ray.z;
     let sun=length(q-vec2f(.28,.155)+.011*eye.xy);
-    var c=select(mix(vec3f(.54,.62,.75),vec3f(.062,.16,.33),smoothstep(-.16,.33,q.y)),galaxy(q)*.7+vec3f(.28,.11,.053)*exp(-6.*abs(q.y+.08)),desert);
+    var c=galaxy(q)*.7+vec3f(.28,.11,.053)*exp(-6.*abs(q.y+.08));
     var transmission=.90-.36*u.b.y;
     if u.fx.x==2. {c*=1.-transmission;}
     c+=u.tint.rgb*(.25*exp(-5.*sun)+1.-smoothstep(.032,.034,sun));
-    if desert {c+=vec3f(.78,.51,.21)*exp(-14.*sun);}
+    c+=vec3f(.78,.51,.21)*exp(-14.*sun);
     for(var i=4;i>=0;i--){
         let d=f32(i);
         let depth=4.+5.*d;
         let p=q+vec2f(eye.x,eye.y-.5)/(depth+1.)+vec2f(d*7.,-.03*eye.z/(depth+1.));
         let n=cloud(vec2f(p.x*3.+u.fx.w,d*7.+p.y*2.7));
         let ridge=q.y+.23-.036*d+u.b.x*.13;
-        if desert {
-            let dune=ridge+.079*sin(p.x*6.+d*23.)+.038*n+.034*sin(11.*p.x+d*.8);
-            let sand=noise(p*vec2f(18.,101.)+ridge*2.);
-            let ripples=.04*sin(381.*dune+4.*n)*(1.-smoothstep(.001,.006,footprint(1.)));
-            let slip=smoothstep(-.032,.017,.087*cos(p.x*6.+d*23.)+.048*cos(11.*p.x+d*.8));
-            let shade=(.037+.046*d+.153*slip+.052*cos(p.x*6.+d*23.))*(.69+.38*n+.18*sand+ripples);
-            transmission*=smoothstep(-.003,0.,dune);
-            c=mix(c,u.tint.rgb*shade+vec3f(.035,.025,.048)+.16*u.tint.rgb*exp(-68.*abs(dune)),1.-smoothstep(-.003,0.,dune));
-        } else {
-            let cover=.32*n-ridge-.087+.045*noise(p*53.);
-            let rim=exp(-22.*abs(cover));
-            transmission*=1.-smoothstep(-.055,.035,cover);
-            c=mix(c,vec3f(.075,.115,.22)+u.tint.rgb*(.23*n+.37*rim+.055*d),smoothstep(-.055,.035,cover));
-        }
+        let dune=ridge+.079*sin(p.x*6.+d*23.)+.038*n+.034*sin(11.*p.x+d*.8);
+        let sand=noise(p*vec2f(18.,101.)+ridge*2.);
+        let ripples=.04*sin(381.*dune+4.*n)*(1.-smoothstep(.001,.006,footprint(1.)));
+        let slip=smoothstep(-.032,.017,.087*cos(p.x*6.+d*23.)+.048*cos(11.*p.x+d*.8));
+        let shade=(.037+.046*d+.153*slip+.052*cos(p.x*6.+d*23.))*(.69+.38*n+.18*sand+ripples);
+        transmission*=smoothstep(-.003,0.,dune);
+        c=mix(c,u.tint.rgb*shade+vec3f(.035,.025,.048)+.16*u.tint.rgb*exp(-68.*abs(dune)),1.-smoothstep(-.003,0.,dune));
     }
     return vec4f(c,transmission);
 }
 
-/// Lignes de fuite sur les deux murs latéraux de la bibliothèque.
+/// Dos arrondi d'un volume relié, avec nerfs dorés et cartouche sans texte.
+fn binding(uv:vec2f,seed:f32,px:f32)->vec3f {
+    let gold=mix(u.tint.rgb,vec3f(1.,.68,.22),.48);
+    let dye=mix(vec3f(.041,.15,.167),vec3f(.48,.13,.06),seed);
+    let leather=mix(dye,vec3f(.31,.159,.079),smoothstep(.65,.94,seed));
+    let r=abs(uv.x-.5);
+    let tool=min(abs(abs(uv.y-.5)-.38),abs(abs(uv.y-.5)-.294));
+    let emboss=exp(-106.*tool)+.38*exp(-132.*abs(tool-.034));
+    let frame=max(r*.38,abs(uv.y-.61));
+    let gilt=emboss+exp(-136.*abs(frame-.109))+.59*exp(-54.*abs(frame-.051));
+    let spine=.21+.63*(1.-smoothstep(.07,.51,r))+.23*exp(-63.*abs(uv.x-.21));
+    let ink=leather*(.79+.41*seed)+gold*gilt*(.24+.54*seed)*(1.-smoothstep(.04,.19,px));
+    return ink*spine*(.81+.28*noise(uv*vec2f(11.,56.)+seed));
+}
+
+/// Rayonnages, appliques et lames du parquet projetés sur les parois du couloir.
 fn library(eye:vec3f,ray:vec3f)->vec4f {
+    let tint=u.tint.rgb;
     let side=select(-2.2,2.2,ray.x>0.);
-    let d=min(60.,abs(side-eye.x)/max(.001,abs(ray.x)));
-    let p=eye.yz+ray.yz*d;
-    let unit=fract(p*vec2f(1.7,.32));
-    let grain=hash(floor(p*vec2f(1.7,11.)));
-    let book=fract(p.y*11.);
-    let wood=vec3f(.29,.133,.046);
-    var c=wood*.45;
-    if unit.y>.058 && unit.x>.09 {
-        c=mix(vec3f(.035,.058,.068),wood,grain)*(1.-.67*smoothstep(.86,.95,book));
-        if unit.x>.7+.28*grain {c*=.1;}
-        if abs(unit.x-.23)<.023 {c+=u.tint.rgb*.33;}
+    let wall=abs(side-eye.x)/max(.001,abs(ray.x));
+    let plane=select(0.,4.7,ray.y>0.);
+    let d=min(60.,min(wall,abs(plane-eye.y)/max(.001,abs(ray.y))));
+    let p=eye+ray*d;
+    let unit=fract(p.zy*vec2f(.32,1.7));
+    let lamp=vec2f((unit.x-.5)*3.125,p.y-2.27);
+    let light=exp(-2.3*length(lamp));
+    let wood=vec3f(.33,.145,.061);
+    let grain=noise(p.zy*vec2f(48.,3.)+noise(p.zy*4.));
+    var c=wood*(.41+.34*grain);
+    if wall<=d {
+        let board=min(unit.x*3.,unit.y);
+        let id=vec2f(p.z*8.3,floor(p.y*1.7));
+        let seed=hash(id);
+        let book=vec2f(fract(id.x),(unit.y-.109)/(.58+.29*seed));
+        if board>.107 {
+            c=binding(book,seed,footprint(d))* (1.-smoothstep(.965,1.,book.y));
+            c*=smoothstep(.10,.19,board);
+        } else {
+            c+=tint*(.27*exp(-97.*abs(board-.082))+.19*exp(-87.*abs(board-.016)));
+        }
+        let bulb=length(lamp*vec2f(1.,.63));
+        let brass=abs(max(abs(lamp.x),abs(lamp.y)*.47)-.096);
+        c=c*(.77+2.14*light)+tint*(.4*light+1.62*exp(-157.*bulb*bulb)+.64*exp(-142.*brass));
+    } else {
+        let tile=fract(p.xz*vec2f(1.9,.38)+vec2f(0.,hash(vec2f(p.x*1.9,0.))));
+        let edge=min(.5-abs(tile.x-.5),.5-abs(tile.y-.5));
+        let plank=noise(p.xz*vec2f(51.,2.8));
+        let pool=exp(-.91*length(vec2f(2.2-abs(p.x),lamp.x)));
+        c=wood*(.33+.36*plank)*(.43+.57*smoothstep(.0,.018,edge));
+        if plane>0. {c*=.46+.33*ornament(p.xz*.87);}
+        c+=tint*pool*(.11+.42*plank);
     }
-    let light=exp(-8.*length(vec2f((unit.y-.5)*2.,p.x-2.27)));
-    let binding=.69+.31*sin(3.14159*book);
-    c*=binding*(.74+.39*noise(p*vec2f(14.,55.)));
-    c+=u.tint.rgb*(light*2.+exp(-28.*unit.y)*.3);
-    if p.x<0. {
-        let tiles=(eye.z-ray.z*eye.y/ray.y)*.55;
-        c=wood*(.34+.1*cos(tiles*6.28))+.018*u.tint.rgb*exp(-abs(ray.x)*7.);
-    }
-    let wallDepth=min(d,eye.y/max(-ray.y,.0001));
-    let opening=smoothstep(4.8,5.1,wallDepth*ray.z);
-    let transmission=opening*(1.-.4*u.b.y);
-    c=mix(vec3f(.023,.018,.024),c,exp(-d*(.031+.12*u.b.y)));
-    return vec4f(c*select(1.,1.-transmission,u.fx.x==2.),transmission);
+    let air=exp(-d*(.046+.079*u.b.y));
+    let glow=exp(-7.*length(ray.xy-vec2f(.0,.032)));
+    let through=smoothstep(4.8,6.,d*ray.z);
+    return distant(mix(vec3f(.025,.013,.024)+.34*tint*glow,c,air),through);
 }
 
-/// Prismes translucides à facettes et éclats réfléchis sur le sol.
+/// Faces taillées, inclusions et pointes des cristaux réfléchis dans le sol.
 fn crystals(eye:vec3f,ray:vec3f)->vec4f {
-    var transmission=1.;
-    var c=vec3f(.018,.014,.057)+.08*u.tint.rgb;
+    let tint=u.tint.rgb;
+    let q=ray.xy/ray.z;
+    let glow=exp(-4.*length(q-vec2f(.19,.21)));
+    var room=distant(vec3f(.028,.021,.111)+tint*(.09+.51*glow),.91);
     for(var i=6;i>=0;i--){
-        let z=(floor(eye.z/2.5)+1.+f32(i))*2.5;
-        let d=(z-eye.z)/ray.z;
+        let layer=floor(eye.z/2.5)+1.+f32(i);
+        let dz=layer*2.5-eye.z;
+        let d=dz/ray.z;
         let p=eye.xy+ray.xy*d;
+        let lane=p.x/2.32+.14*hash(vec2f(layer,27.));
+        let n=hash(vec2f(lane,layer));
         let y=abs(p.y);
-        let id=floor(p.x/2.5);
-        let n=hash(vec2f(id,z+u.fx.w));
-        let x=fract(p.x/2.5)-.5+.13*(n-.5)*y;
-        let shape=max(abs(x)*2.1-.36,y-1.1-2.4*n+abs(x)*4.);
-        let reflection=select(u.b.w*.6,1.,p.y>=0.);
-        let weight=reflection*smoothstep(.25,1.3,d)*(1.-smoothstep(11.,16.8,d))*exp(-d*.065);
-        let facet=select(.13,.36,x>0.)+exp(-85.*abs(x))*.6;
-        let fuzz=.003+footprint(d);
-        let cover=weight*.6*(1.-smoothstep(-fuzz,fuzz,shape));
-        transmission*=1.-cover;
-        c=mix(c,u.tint.rgb*facet*(.79+.41*noise(p*4.))+vec3f(.25*exp(-38.*abs(y-1.1-2.4*n+abs(x)*4.))),cover);
-        c+=u.tint.rgb*exp(-42.*abs(shape))*weight;
+        let x=(fract(lane)-.5)*2.32+.12*(n-.5)*y;
+        let span=.36+.41*n;
+        let h=y-1.16-2.04*n;
+        let roof=h+abs(x)*1.44;
+        let side=abs(x)-span;
+        let shape=max(side,roof);
+        let cut=abs(x+.16*span)-span*.46;
+        let bevel=abs(h+.76-.56*x);
+        let edge=footprint(d);
+        let mist=exp(-d*.061);
+        let reflection=mix(u.b.w*.59,1.,smoothstep(-.16,.19,p.y));
+        let fade=reflection*smoothstep(.56,2.4,d)*(1.-smoothstep(11.,17.5,dz))*mist;
+        let face=select(.16,.42,x>0.)+.21*smoothstep(-edge,edge,cut);
+        let sparkle=exp(-54.*min(abs(shape),min(abs(cut),bevel)));
+        let facet=mix(tint,vec3f(.49,.31,.99),smoothstep(.0,3.8,y));
+        let glint=exp(-14.*length(vec2f(x,h)));
+        let sheen=exp(-19.*abs(x-.16+.32*y-.71*n));
+        let base=vec3f(.061,.21,.25)*exp(-6.*y);
+        let c=base+facet*(face*(.43+.64*noise(p*2.))+.69*sparkle+.27*step(.0,h+.76-.56*x)+.44*sheen);
+        let cover=.83*(1.-smoothstep(-edge,edge,shape));
+        room=mix(room,vec4f(c,0.),cover*fade);
+        room+=vec4f((tint*.56*exp(-49.*abs(shape))+vec3f(1.43*glint))*fade,0.);
     }
-    return vec4f(c,transmission);
+    return room;
 }
 
-/// Courbe continue entre le sol et le mur du cyclorama.
+/// Cyclorama mat avec lumière latérale et ombre de contact diffuse.
 fn studio(eye:vec3f,ray:vec3f)->vec3f {
-    let q=ray.xy/ray.z+vec2f(.06*eye.x,u.b.x*.14);
-    let shadow=exp(-length(vec2f(q.x*4.,(q.y+.21)*36.)));
-    let c=.38+.25*smoothstep(-.17,.23,q.y)-.17*length(q)+.13*exp(-6.*abs(q.y+.3));
-    return u.tint.rgb*(c-.22*shadow+.021*(noise(q*19.)-.5));
+    let p=ray.xy/ray.z+vec2f(.063*eye.x,u.b.x*.14);
+    let sweep=smoothstep(-.24,-.064,p.y);
+    let spot=exp(-3.4*length((p-vec2f(-.27,.39))*vec2f(.94,.73)));
+    let pool=exp(-3.*length((p+vec2f(.08,.272))*vec2f(1.,4.)));
+    let shadow=exp(-length(vec2f(p.x*4.,(p.y+.238)*38.)));
+    let wall=.31+.28*sweep+.34*spot+.33*pool-.26*shadow-.13*length(p);
+    return u.tint.rgb*wall+vec3f(.079,.052,.028)*spot;
 }
-
 
 /// Couleur et transmission du fond lointain, avant les objets proches.
 fn distant(color:vec3f,through:f32)->vec4f {
@@ -1085,294 +1123,695 @@ fn reflectedSky(eye:vec3f,ray:vec3f)->vec2f {
     return vec2f(v.x+wave*v.y*.21,-v.y*(1.+wave*.18));
 }
 
-/// Ciel éloigné et voiles plus proches, projetés à des profondeurs distinctes.
-fn cosmos(eye:vec3f,ray:vec3f,k:i32)->vec4f {
-    let tint=u.tint.rgb;
-    let t=u.fx.y;
-    var q=ray.xy/ray.z;
-    if k==40 {q=reflectedSky(eye,ray);}
-    let p=q+.017*eye.xy;
-    let sky=galaxy(p);
-    var c=sky*.56;
-    let center=p-vec2f(.19,.16);
-    let r=length(center);
-    let n=cloud(p*6.+u.fx.w);
-    var through=.93;
-    switch k {
-        case 32,40: {
-            for(var i=1;i<=3;i++){
-                let f=f32(i);
-                let x=p.x+.041*eye.x*f;
-                let wave=.15+.091*sin(5.*x+f+t*.13)+.061*sin(12.*x+f*2.);
-                let y=p.y-wave+.039*f;
-                let streak=noise(vec2f(120.*x+y*4.,f+u.fx.w))*(.69+.66*n);
-                c+=mix(tint,vec3f(.49,.12,.89),smoothstep(.0,.24,y))*smoothstep(-.03,.026,y)*exp(-9.*abs(y))*(.21+.53*streak);
-            }
-            if k==40 {
-                c+=vec3f(.88,.95,1.)*(1.-smoothstep(.041,.045,r));
-                if ray.y<0. {c*=u.b.w; through=0.;}
-            }
-        }
-        case 33,35: {
-            let band=abs(p.y-p.x*.48+.32*n-.132);
-            let dust=cloud(p*23.+n*1.9+eye.xz*.08);
-            let gas=mix(vec3f(.22,.086,.41),tint,dust);
-            if k==33 {
-                c+=gas*(.11+.87*exp(-14.*abs(n-.55)))*dust*1.55;
-            } else {
-                let grains=hash(p*882.);
-                c+=gas*exp(-10.*band)*(.29+grains*grains+dust)*smoothstep(.28,.65,n);
-            }
-        }
-        case 34: {
-            let disk=p-vec2f(.0,.092);
-            let ring=length(disk);
-            let corona=noise(disk/max(.00001,ring)*21.+t*.047);
-            let flare=exp(-19.*abs(ring-.159))*(.26+.54*corona);
-            c+=tint*(flare+1.6*exp(-240.*abs(ring-.16))+.44*exp(-27.*length(disk-vec2f(.122,.101))));
-            c*=smoothstep(.154,.158,ring);
-            through*=smoothstep(.154,.158,ring);
-        }
-        case 36: {
-            let grid=mat2x2f(.84,.54,-.54,.84)*p*vec2f(2.7,8.)+vec2f(.42*t,0.)+eye.xz*.08;
-            let f=fract(grid);
-            let y=abs(f.y-.2-.6*hash(grid));
-            c+=tint*step(.61,hash(grid+32.))*exp(-58.*y-5.*f.x)*smoothstep(.0,.018,f.x)*1.84;
-        }
-        case 37: {
-            let body=p-vec2f(.228,.16)+eye.xy*.018;
-            let radius=length(body);
-            let orbit=length(vec2f(body.x,3.8*(body.y-.22*body.x)));
-            let z=sqrt(max(.0,.103*.103-radius*radius));
-            let diffuse=max(.0,dot(vec3f(body,z),vec3f(-.7,.67,.24))*10.);
-            let planet=tint*(.08+diffuse)*(.81+.13*sin(body.y*290.+n*22.));
-            c=mix(planet,c,smoothstep(.102,.104,radius));
-            if body.y<body.x*.22||radius>.103 {c+=tint*(.54+.18*sin(orbit*485.))*step(.15,orbit)*step(orbit,.223);}
-            through*=smoothstep(.102,.104,radius);
-        }
-        default: {
-            let wind=vec2f(t*.018,0.)+.085*eye.xz;
-            let shape=cloud(p*vec2f(3.,6.)+wind+n);
-            let horizon=exp(-6.*abs(p.y));
-            c=mix(vec3f(.055,.107,.22),tint,horizon)*(.39+.61*shape);
-            if k==38 {
-                c+=tint*(.69*exp(-6.*r)+(1.-smoothstep(.048,.052,r)))+vec3f(.9,.46,.39)*smoothstep(.5,.68,shape)*horizon;
-            } else {c=tint*(.04+shape*shape)*(.3+.59*n)+tint*.38*exp(-19.*abs(shape-.64));}
-        }
-    }
-    let veil=cloud(q*4.5+.09*eye.xz);
-    return distant(c+tint*u.b.y*veil*.083,through);
+/// Deux tailles d'étoiles. La largeur minimale suit le pixel pour éviter
+/// le scintillement des points fins lors d'un mouvement de caméra.
+fn starlight(p:vec2f,scale:f32,density:f32)->vec3f {
+    let grid=p*scale;
+    let seed=hash(grid);
+    let at=fract(grid)-.18-.64*vec2f(hash(grid+71.),hash(grid-53.));
+    let r2=dot(at,at);
+    let size=.025+.035*hash(grid+11.);
+    let width=max(size,footprint(1.)*scale*.6);
+    let core=exp(-r2/(width*width))*size/width;
+    let flare=.17*exp(-r2*65.)+.048*exp(-r2*16.);
+    let color=mix(vec3f(.56,.75,1.),vec3f(1.,.79,.54),smoothstep(.38,.84,hash(grid-7.)));
+    return color*step(1.-density,seed)*(core*1.6+flare)*(.6+.4*sin(73.*seed+u.fx.y*.67));
 }
 
-/// Anneaux et matières translucides traversés dans l'ordre des plans de la caméra.
-fn abstractScene(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+/// Gaz diffus et poussières opaques à des distances différentes du regard.
+fn starCloud(p:vec2f,eye:vec3f,k:i32)->vec3f {
     let tint=u.tint.rgb;
-    let t=u.fx.y*.21;
-    let q=ray.xy/ray.z;
-    let v=q+.095*eye.xz;
-    let r=length(q);
-    var c=tint*(.015+.054*u.b.y);
-    var through=.91;
-    if k==44||k==45||k==46||k==47||k==49||k==51 {
-        let n=cloud(v*3.1+u.fx.w);
-        let folds=sin(9.*v.x+4.*n+t)+.43*sin(14.*v.x-3.*v.y+t);
-        let strand=v.y+.11*folds-.21*v.x;
-        if k==44||k==46 {
-            let shine=.5+.5*cos(17.*strand+1.6*n);
-            c=tint*(.065+.18*shine+.55*pow(shine,8.))*(.94+.06*sin(396.*strand)*(1.-smoothstep(.001,.006,footprint(1.))));
-            if k==46 {c=tint*(.62+.23*shine+.15*exp(-9.*abs(strand)));}
-        } else if k==49 {
-            let drape=.5+.5*sin(37.*v.x+4.*folds+5.*n);
-            c+=tint*(.2*drape+.43*pow(drape,8.)+.16*noise(vec2f(v.x*267.,t)))*exp(2.*q.y);
-        } else {
-            let vein=cloud(v*5.2+n*2.7+t*.18)+.017*noise(v*75.);
-            if k==45 {
-                let gold=.5+.5*sin(21.*vein+folds);
-                c+=tint*(gold*gold*.64+.12)+vec3f(.67,.54,.31)*pow(gold,12.);
-            } else if k==47 {
-                let line=abs(vein-.5);
-                c+=vec3f(.047*n)+tint*(.44*exp(-138.*line)+.22*exp(-66.*abs(n-.38)));
-            } else {
-                let ink=smoothstep(.35,.68,vein)*smoothstep(.15,.55,n);
-                c+=mix(vec3f(.63,.78,.85),tint*.21,ink)+tint*.39*exp(-37.*abs(vein-.47));
-            }
-        }
-        through=.72;
-    } else {
-        for(var i=8;i>=0;i--){
-            let layer=floor(eye.z/1.94)+f32(i)+1.;
-            let d=(layer*1.94-eye.z)/ray.z;
-            let p=eye.xy+ray.xy*d-vec2f(0.,1.46);
-            let seed=hash(vec2f(layer,22.));
-            let fade=smoothstep(.23,1.4,d)*(1.-smoothstep(10.,17.,d));
-            let angle=seed*6.28+.15*t;
-            let m=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
-            var a=m*p;
-            var glow=0.;
-            if k==41||k==52 {
-                let cells=a*select(3.2,.73,k==52)+vec2f(.0,t);
-                let radius=length(fract(cells)-.39-.22*vec2f(hash(cells),hash(cells+37.)));
-                let s=hash(cells+layer*18.);
-                let size=select(.023+d*.0017+min(.009,footprint(d)*.46),.19*s,k==52);
-                glow=step(.73,s)*(.74*exp(-radius*radius/max(.0001,size*size))+.09*exp(-12.*radius));
-            } else if k==43 {
-                let tile=abs(fract(a*.53)-.5);
-                let edge=max(tile.x,tile.y)-.36;
-                let opacity=step(edge,.0)*.19*step(.59,hash(a*.53+layer*7.));
-                glow=(exp(-92.*abs(edge))*.51+opacity*(.23+tile.y))*step(.59,hash(a*.53+layer*7.));
-                through*=1.-opacity*fade;
-            } else if k==48 {
-                glow=ornament(a*.35)*.24*exp(-.094*d);
-            } else {
-                if k==50 {a+=vec2f(1.7*seed+.3,.0);}
-                let ring=abs(length(a)-select(2.07,.42+seed,k==50));
-                glow=exp(-48.*ring)+.24*exp(-6.*ring);
-                if k==42 {glow*=.42+.58*pow(abs(cos(atan2(a.y,a.x+.00001)*8.)),3.);}
-            }
-            c+=fade*glow*select(1.,1.62,k==41)*mix(tint,vec3f(1.),.24*seed);
-        }
-        if k==52 {c+=mix(tint,vec3f(.52,.48,.96),smoothstep(-.25,.25,q.y))*.46;}
+    let drift=vec2f(eye.x+.17*sin(eye.z*.31),eye.y-1.46);
+    let q=p+.029*drift;
+    let warp=cloud(q*4.6+u.fx.w);
+    let fine=cloud(q*43.+warp*3.+.24*drift);
+    let density=cloud(q*9.1+vec2f(warp*2.7,fine*.54)+.13*drift);
+    let dust=smoothstep(.35,.68,density+.24*(fine-.5));
+    let grain=cloud(q*155.+.71*drift);
+    if k==4 {
+        let v=q-vec2f(.233,.108);
+        let disk=vec2f(v.x+.44*v.y,(v.y-.44*v.x)*2.34);
+        let r=length(disk);
+        let angle=2.*atan2(disk.y,disk.x+.00001)+5.*log(.033+r);
+        let arms=.5+.5*cos(angle+3.1*warp+1.6*fine);
+        let spiral=exp(-4.8*r)*(.27+arms*arms)*(.24+1.4*dust+grain);
+        return mix(tint,vec3f(.55,.32,.94),fine)*spiral+vec3f(1.,.86,.69)*(1.53*exp(-37.*r)+.32*exp(-12.*r));
     }
-    return vec4f(c*select(1.,.51,u.fx.x==2.)*(.92+.19*r),through);
+    let lane=q.y-.46*q.x+.15*(warp-.5);
+    if k==35 {
+        let band=exp(-7.8*abs(lane));
+        let core=exp(-3.9*length(q-vec2f(-.17,-.073)));
+        let split=smoothstep(.0,.046,abs(lane+.062*(density-.5)+.026*(fine-.5)));
+        let stars=starlight(p,207.,.47)*.81+vec3f(grain*grain);
+        let light=mix(tint,vec3f(1.,.65,.4),core);
+        return band*(.15*tint+(stars+light*(.34+core))*mix(.18,1.,split)*(.46+dust)*(.19+fine));
+    }
+    let fold=density+.43*warp+.13*fine-.78;
+    let rim=exp(-20.*abs(fold))*(.21+fine*grain*1.84);
+    let gas=mix(vec3f(.084,.28,.59),tint,smoothstep(.22,.78,warp));
+    let glow=exp(-4.6*abs(q.y+.47*q.x-.13));
+    return (.26+glow)*(gas*(.17+dust*.49+rim)+vec3f(1.,.46,.32)*rim*glow)*smoothstep(-.18,.0,fold);
 }
 
-/// Plans d'eau, verre ruisselant, brume et coupes rocheuses.
-fn lagoon(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+/// Bancs de nuages éclairés à contre-jour. Le décalage entre les plans
+/// suit la caméra, le vent et les ombres restent continus pendant une recherche.
+fn cloudscape(eye:vec3f,q:vec2f,k:i32)->vec4f {
     let tint=u.tint.rgb;
+    let storm=k==39;
+    let sunset=k==38;
+    let sun=q-vec2f(.215,.112)+.012*eye.xy;
+    let radius=length(sun);
+    let warm=select(tint,mix(tint,vec3f(1.,.51,.18),.45),sunset);
+    let high=select(vec3f(.046,.22,.46),vec3f(.17,.095,.33),sunset);
+    let haze=exp(-5.*abs(q.y-.006));
+    let horizon=select(vec3f(.93,.88,.86),warm*1.25,sunset);
+    var sky=mix(high,horizon,haze);
+    let radiance=exp(-7.*radius);
+    let disk=1.-smoothstep(.032,.032+2.*footprint(1.),radius);
+    sky+=warm*(.22*haze+.73*radiance)+vec3f(1.,.9,.68)*(disk+2.36*exp(-24.*radius));
+    if storm {sky=tint*(.16+.68*haze);}
     let t=u.fx.y;
-    let q=ray.xy/ray.z;
-    let v=q+.07*eye.xz;
-    if k==53 {
-        let lights=v*vec2f(9.,6.)+.28*noise(v*6.);
-        let focus=vec2f(hash(lights-17.),hash(lights+19.));
-        let bokeh=1.-smoothstep(.14,.37,length(fract(lights)-.35-.3*focus));
-        let color=mix(tint,vec3f(1.,.52,.23),hash(lights));
-        var pane=distant(vec3f(.014,.025,.06)+color*bokeh*hash(lights+74.)*.63,.86);
-        for(var i=1;i<=3;i++){
-            let f=f32(i);
-            let grid=v*vec2f(18.,9.)*f+vec2f(f,t*f*.11);
-            let p=fract(grid)-.31-.38*vec2f(hash(grid+8.),hash(grid-7.));
-            let r=length(p*vec2f(1.,1.43));
-            let drop=step(.51,hash(grid))*(1.-smoothstep(.19,.24,r));
-            pane+=vec4f(tint*drop*(.05+.12*exp(-41.*abs(r-.19))+.87*exp(-19.*length(p+vec2f(.04,.09)))),-.18*drop);
+    let cirrus=cloud(q*vec2f(4.,24.)+vec2f(.024*t,u.fx.w));
+    sky+=tint*smoothstep(.43,.88,cirrus)*.36;
+    var room=distant(sky,.92-.64*max(disk,radiance));
+    for(var i=3;i>=0;i--){
+        let f=f32(i);
+        let depth=4.+f*5.;
+        let parallax=vec2f(eye.x,eye.y-1.46)/(depth+1.);
+        let at=(q+parallax)*(1.+.093*sin(eye.z/depth));
+        let p=at*vec2f(2.6+f,4.2+f)+vec2f(.027*t+7.13*f,16.3*f);
+        let n=cloud(p);
+        let detail=cloud(p*4.3+vec2f(n*1.7,t*.017));
+        let cotton=n+.24*detail+.023*noise(p*29.);
+        var height=q.y+.223-.054*f+u.b.x*.13;
+        if storm {height=-q.y+.13-.092*f;}
+        if sunset&&i==1 {height=.224-q.y;}
+        let cover=.37*(cotton-.555)-height;
+        let edge=smoothstep(-.057,.029,cover);
+        let silver=exp(-24.*abs(cover))*(.45+.7*detail);
+        let scattered=smoothstep(.24,.74,n)*(.32+.68*detail);
+        let shadow=select(vec3f(.085,.15,.29),vec3f(.15,.077,.16),sunset);
+        var bank=mix(shadow,horizon,.064*f+scattered*.42)+warm*silver*(.46+2.27*radiance);
+        bank+=warm*radiance*(.36+scattered)*exp(-6.*abs(cover));
+        if storm {
+            let flash=pow(max(0.,cos(.83*t+1.1)),24.);
+            let back=exp(-6.*length(sun+vec2f(.47,.042)));
+            bank=tint*(.033+.042*f+.46*scattered+.38*silver+back*(.75+flash)*detail);
         }
-        return pane;
-    }
-    if k==54||k==55 {
-        let s=reflectedSky(eye,ray);
-        let sun=length(s-vec2f(.19,.139)+.012*eye.xy);
-        let horizon=exp(-6.*s.y);
-        let hue=select(vec3f(.052,.13,.24),vec3f(.17,.043,.19),k==55);
-        var sky=mix(hue,tint,horizon)*(.76+.31*cloud(s*5.+eye.xz*.06));
-        sky+=vec3f(1.,.87,.65)*(.51*exp(-7.*sun)+(1.-smoothstep(-.002,.002,sun-select(.033,.071,k==55))));
-        if k==54 {
-            for(var i=1;i<=4;i++){
-                let f=f32(i);
-                let ridge=cloud(vec2f(s.x*6.+eye.x*f*.17,f*16.+u.fx.w));
-                let h=ridge*(abs(s.x)*.69+.14)/f;
-                sky=mix(sky,tint*(.027+.32/f),1.-smoothstep(h,h+.004,s.y));
-            }
-        }
-        if q.y<0. {
-            let at=eye.xz+ray.xz*eye.y/max(.0001,-ray.y);
-            let ripple=noise(at*vec2f(.86,15.)+t*.41);
-            let path=exp(-20.*abs(s.x-.19+.012*eye.x));
-            let glint=path*smoothstep(.57,.84,ripple);
-            return vec4f((sky*(.79+.21*ripple)+vec3f(glint))*u.b.w+tint*.046,0.);
-        }
-        return distant(sky,.84);
-    }
-    var room=distant(tint*(.28+u.b.y*.43+.51*exp(-5.*length(q))),.8);
-    for(var i=6;i>=0;i--){
-        let layer=floor(eye.z/3.6)+1.+f32(i);
-        let d=(3.6*layer-eye.z)/ray.z;
-        let p=eye.xy+ray.xy*d;
-        let fade=smoothstep(.3,2.1,d)*(1.-smoothstep(15.,25.,d));
-        let n=cloud(p*.57+layer);
-        var mask=0.;
-        var color=tint*(.16+.38*n);
-        if k==56 {
-            let tile=fract(p.x*.62+layer*.73);
-            let tip=1.-abs(tile-.5)*2.;
-            let h=tip*(.4+3.3*hash(vec2f(p.x*.62+layer*.73,layer)))*smoothstep(.78,2.,abs(p.x));
-            mask=.68*(1.-smoothstep(h,h+.03,p.y+.13*(n-.5)));
-            color=tint*(.08+.31*n+step(tile,.5)*.23)+vec3f(.48)*exp(-23.*abs(p.y-h));
-        } else if k==57 {
-            mask=.43*smoothstep(.24,.76,cloud(p*.34+vec2f(t*.055,layer)));
-            color=tint*(.17+.53*n);
-        } else if k==58 {
-            let portal=length((p-vec2f(0.,1.6))*vec2f(.81,1.))-.97-1.6*n;
-            mask=smoothstep(-.026,.026,portal);
-            color=tint*(.023+.18*n*n+.41*exp(-6.*abs(portal)));
-        } else {
-            let x=fract(p.x*.17+layer*.39)-.5;
-            let h=p.y-1.-2.7*sin(layer*47.)-.77*hash(vec2f(layer,p.x*.17+layer*.39));
-            let cliff=abs(x)*9.1-1.14-.78*min(h,0.)-.91*n-.32*noise(p*8.);
-            mask=1.-smoothstep(.0,.052,max(cliff,h-.39*n));
-            color=mix(vec3f(.071,.064,.076)+tint*.21*n,tint*(.23+.62*n),smoothstep(-.06,.12,h));
-        }
-        room=mix(room,vec4f(color,0.),mask*fade*exp(-d*u.b.y*.14));
+        room=mix(room,vec4f(bank,0.),edge);
     }
     return room;
 }
 
-/// Papier découpé, reliures et pages enluminées sans inscription.
-fn paper(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+/// Voiles polaires repliés et reflet de la lune sur les petites vagues.
+fn polarSky(eye:vec3f,ray:vec3f,ocean:bool)->vec4f {
+    let tint=u.tint.rgb;
+    let t=u.fx.y;
+    let water=ocean&&ray.y<0.;
+    var p=ray.xy/ray.z;
+    if ocean {p=reflectedSky(eye,ray);}
+    let moon=p-vec2f(.21,.158)+eye.xy*.012;
+    let n=cloud(p*6.+u.fx.w);
+    var c=vec3f(.01,.017,.066)+tint*.19*exp(-7.*abs(p.y))+.6*starlight(p,92.,.061);
+    for(var i=0;i<3;i++){
+        let f=f32(i);
+        let x=p.x+.025*eye.x*(f+1.)+.017*sin(eye.z*.31)+.013*t+.68*f+p.y*(.24-.48*p.x);
+        let bend=sin(5.*x+.25*t)+.36*sin(13.*x-.18*t);
+        let fold=x+.095*bend+.021*noise(vec2f(16.*x,t*.13));
+        let y=p.y-.072-.045*f-.076*bend-.022*sin(31.*fold+f);
+        let threads=noise(vec2f(fold*118.,f+t*.17));
+        let ribbon=smoothstep(-.025,.023,y)*exp(-10.*abs(y))*(.16+threads*.55+n*.24);
+        let shade=mix(tint,vec3f(.61,.19,.94),smoothstep(.014,.158,y));
+        c+=select(1.,.34,ocean)*(shade*ribbon*(.32+.79*noise(vec2f(15.*fold,f)))+.082*tint*exp(-53.*abs(y)));
+    }
+    if !ocean {
+        let x=p.x+.053*eye.x;
+        let hill=cloud(vec2f(x*3.7,13.))+.046*noise(vec2f(x*112.,3.));
+        let ridge=p.y+.247-.202*hill;
+        let rock=cloud(vec2f(x*37.+p.y*31.,p.y*18.));
+        let snow=vec3f(.36,.51,.63)*smoothstep(.35,.68,rock)*exp(-26.*abs(ridge));
+        let fog=exp(-19.*abs(p.y+.153));
+        c=mix(vec3f(.01,.022,.053)+snow,c,smoothstep(-.002,.003,ridge))+tint*.13*fog;
+        let shore=p.y+.317-.16*cloud(vec2f(p.x*4.+.72*eye.x,7.));
+        c*=.14+.86*smoothstep(-.006,.003,shore);
+    } else {
+        let belt=p.y+.28*p.x-.21+.12*(n-.5);
+        let dust=cloud(p*29.+n+.12*eye.xz);
+        c+=mix(tint,vec3f(.94,.49,.79),n)*exp(-11.*abs(belt))*(.12+1.12*dust*dust);
+        c+=vec3f(.41,.21,.33)*exp(-17.*p.y);
+        let r=length(moon);
+        let disk=1.-smoothstep(.042,.042+footprint(1.)*2.,r);
+        c+=vec3f(.83,.94,1.)*(disk*(1.15-.84*cloud(moon*67.))+.49*exp(-12.*r));
+        if water {
+            let ripples=noise(vec2f(p.x*41.,p.y*348.+t*1.72));
+            let path=exp(-abs(moon.x)*22.)*smoothstep(.51,.91,ripples);
+            return vec4f(vec3f(.006,.028,.058)+u.b.w*(c*(.19+.69*ripples)+tint*path*1.24),0.);
+        }
+    }
+    return distant(c+tint*u.b.y*n*.091,.91);
+}
+
+/// Éclipse totale, couronne effilée et dernier éclat à la limite du disque.
+fn eclipse(p:vec2f,sky:vec3f)->vec4f {
+    let tint=u.tint.rgb;
+    let v=p-vec2f(.012,.091);
+    let r=length(v);
+    let dir=v/max(r,.0001);
+    let edge=r-.159;
+    let t=u.fx.y;
+    let corona=cloud(dir*5.2+t*.044);
+    let hair=noise(dir*96.+r*7.+t*.13);
+    let rays=exp(-abs(edge)*(12.+34.*corona))*(.15+1.6*corona*corona)*(.73+.52*hair);
+    let aureole=exp(-106.*abs(edge))*(.91+.53*noise(dir*33.+t*.09));
+    let bead=length(v-vec2f(.119,.105));
+    let pearl=exp(-49.*bead)*2.1+.36*exp(-9.*bead);
+    let light=tint*(rays+aureole)+vec3f(1.,.92,.76)*(pearl+exp(-310.*abs(edge)));
+    let mask=smoothstep(-footprint(1.),footprint(1.),edge);
+    return mix(vec4f(.005,.007,.015,0.),distant(sky*.5+light,.92),mask);
+}
+
+/// La face éclairée et l'ombre sur les anneaux utilisent la même direction.
+fn planet(p:vec2f,eye:vec3f,sky:vec3f)->vec4f {
+    let tint=u.tint.rgb;
+    let v=p-vec2f(.164,.106)+eye.xy*.018;
+    let body=mat2x2f(.956,-.294,.294,.956)*v/(.139+.006*sin(eye.z*.34));
+    let r=length(body);
+    let px=footprint(1.)/.139;
+    let normal=vec3f(body,sqrt(max(.0,1.-r*r)));
+    let sun=normalize(vec3f(-.8,.57,.39));
+    let diffuse=smoothstep(-.19,1.,dot(normal,sun));
+    let latitude=body.y-.22*normal.z;
+    let n=cloud(vec2f(body.x*2.+u.fx.y*.063,latitude*12.));
+    let stripe=noise(vec2f(latitude*41.+.62*n,12.));
+    let bands=mix(tint*.55,vec3f(1.,.9,.76),.69*n+.31*stripe);
+    let shade=bands*(.062+1.27*diffuse)+tint*.38*exp(-18.*abs(1.-r))*diffuse;
+    let orbit=vec3f(body,-body.y*3.4);
+    let radius=length(orbit);
+    let width=px*mix(1.,3.55,abs(orbit.z)/max(radius,.001));
+    let rings=smoothstep(1.24,1.24+width,radius)*(1.-smoothstep(2.15-width,2.15,radius));
+    let gap=smoothstep(.0,.043+width,abs(radius-1.837));
+    let grain=mix(noise(vec2f(radius*52.,1.)),.5,smoothstep(.011,.051,width));
+    let depth=clamp(.54+.29*grain+.21*sin(radius*16.),0.,1.);
+    let shadow=length(orbit-sun*min(0.,dot(orbit,sun)));
+    let ringLight=.12+.92*smoothstep(.88,1.06,shadow);
+    let mask=1.-smoothstep(1.-px,1.+px,r);
+    let lit=mix(tint,vec3f(1.,.91,.79),.55)*ringLight*depth;
+    let alpha=rings*gap*select(1.-mask,1.,orbit.z>0.);
+    let background=distant(sky+tint*.16*exp(-5.*abs(r-1.)),.93);
+    return mix(mix(background,vec4f(shade,0.),mask),vec4f(lit,0.),alpha);
+}
+
+/// Traînées indépendantes dont la tête et la queue s'éteignent avant le cycle suivant.
+fn meteors(p:vec2f,eye:vec3f)->vec3f {
+    let tint=u.tint.rgb;
+    var c=tint*.16*exp(-5.*abs(p.y-.38*p.x))*cloud(p*8.);
+    for(var i=0;i<8;i++){
+        let f=f32(i);
+        let cycle=u.fx.y*(.24+.023*f)+hash(vec2f(f,22.));
+        let seed=hash(vec2f(f,cycle));
+        let phase=fract(cycle);
+        let dir=normalize(vec2f(1.,.41+.36*seed));
+        let pos=vec2f((seed-.5)*1.32,.49*hash(vec2f(f+17.,cycle))-.111);
+        let v=p-pos+dir*(phase-.27)*.88+eye.xy*.004*f;
+        let x=dot(v,dir);
+        let y=abs(dot(v,vec2f(-dir.y,dir.x)));
+        let head=exp(-length(v)*136.);
+        let width=.0011+footprint(1.)*.39;
+        let trail=smoothstep(-width,.002,x)*exp(-abs(x)*13.)*(exp(-y/width)+.18*exp(-y*142.));
+        let life=smoothstep(.0,.14,phase)*(1.-smoothstep(.52,.78,phase));
+        c+=life*(vec3f(1.,.93,.84)*head+tint*trail)*(.82+1.22*seed);
+    }
+    let belt=p.y+.216;
+    let mist=cloud(vec2f(p.x*4.+.31*eye.x,9.));
+    return c+tint*(.27+.29*mist)*exp(-14.*abs(belt))+.13*vec3f(.92,.33,.31)*exp(-21.*abs(belt));
+}
+
+/// Ciel lointain, étoiles et voiles proches sous la même caméra de lecture.
+fn cosmos(eye:vec3f,ray:vec3f,k:i32)->vec4f {
     let tint=u.tint.rgb;
     let q=ray.xy/ray.z;
-    let dark=vec3f(.041,.024,.016);
-    var room=distant(dark+tint*(.11+.28*exp(-5.*length(q))),.9);
+    if k==5||k==38||k==39 {return cloudscape(eye,q,k);}
+    if k==32||k==40 {return polarSky(eye,ray,k==40);}
+    let p=q*(1.-.033*sin(.23*eye.z))+.012*eye.xy;
+    let veil=cloud(q*4.5+.09*eye.xz);
+    if k==3 {
+        let halo=exp(-4.6*length(p-vec2f(.09,.26)));
+        let dust=tint*halo*(.02+.26*veil*veil)*(.75+u.b.y);
+        return distant(vec3f(.003,.005,.014)+dust+.32*starlight(p,44.,.042),.88);
+    }
+    let stars=starlight(p,109.,.092)+starlight(q+.036*eye.xy,34.,.058);
+    var c=vec3f(.007,.012,.042)+stars+tint*u.b.y*veil*.094;
+    switch k {
+        case 4,33,35: {c+=starCloud(p,eye,k);}
+        case 34: {return eclipse(p,c);}
+        case 36: {
+            c+=meteors(p,eye);
+            let ridge=p.y+.336-.195*cloud(vec2f(p.x*6.+.57*eye.x,4.));
+            c*=.067+.933*smoothstep(-.003,.003,ridge);
+        }
+        case 37: {return planet(p,eye,c);}
+        default: {}
+    }
+    return distant(c,.93);
+}
+
+
+/// Étoffes, métal, marbre et encres. Les ondulations se déplacent plus
+/// lentement que les fils et les reflets proches de l'objectif.
+fn material(eye:vec3f,q:vec2f,k:i32)->vec4f {
+    let tint=u.tint.rgb;
+    let t=u.fx.y*.21;
+    let v=q+.065*eye.xz;
+    let n=cloud(v*3.1+u.fx.w);
+    let wind=sin(v.x*4.4+t)+.43*sin(8.*v.x-3.*v.y+t);
+    let strand=v.y+.087*wind-.22*v.x+.096*n;
+    let phase=19.*strand+1.41*sin(v.x*4.-v.y*2.4+t);
+    let sheen=.5+.5*cos(phase);
+    var c=vec3f(0.);
+    if k==44 {
+        let weave=sin(446.*strand)*(1.-smoothstep(.001,.006,footprint(1.)));
+        let silk=.091+.26*sheen+.38*pow(sheen,4.)+.42*pow(sheen,21.);
+        let thread=sin(54.*strand+3.*n+t+2.*sin(4.6*v.x));
+        c=mix(tint,vec3f(.37,.15,.55),.35+.32*sin(phase+.81))*silk*(1.+.068*weave+.17*thread);
+        c+=tint*.14*exp(-4.*abs(strand-.15));
+    } else if k==46 {
+        let curve=exp(-16.*abs(strand-.31));
+        let pearl=.61+.17*sheen+.13*curve+.14*exp(-3.*abs(v.x+.18));
+        let shade=1.-.33*exp(-4.*length(q*vec2f(1.,1.4)+vec2f(0.,.19)));
+        c=tint*pearl*shade+vec3f(.069,.041,.016)*(.5+.5*sin(phase));
+    } else if k==49 {
+        let drape=v.x+.024*wind+.047*n+.038*sin(4.*v.x+t)*v.y;
+        let ridge=.5+.5*sin(57.*drape+1.63*sin(19.*drape));
+        let fibers=noise(vec2f(drape*226.,.5*t));
+        let beam=(.14+.66*pow(ridge,6.)+.26*ridge+.19*fibers)*(.44+.68*fibers);
+        let base=mix(vec3f(.24,.074,.21),tint,smoothstep(-.42,.24,q.y+.12*ridge));
+        c=base*beam*(.62+.51*smoothstep(-.27,.21,q.y))+.21*tint*exp(-6.*abs(q.y-.29));
+    } else if k==45 {
+        let v0=vec2f(v.x+.24*sin(5.*v.y+t),v.y+.16*sin(4.*v.x-t));
+        let swirl=cloud(v0*2.34+.42*n+t*.19);
+        let wave=sin(v0.y*14.+10.*swirl+2.7*n);
+        let light=.5+.5*sin(5.1*wave+5.*swirl);
+        c=tint*(.117+.51*light*light+.16*swirl)+vec3f(1.,.82,.48)*(.42*pow(light,14.)+.36*exp(-19.*abs(wave+.24)));
+    } else if k==47 {
+        let grain=cloud(v*vec2f(7.,13.)+n*2.);
+        let branch=cloud(v*42.+grain*3.);
+        let stone=cloud(v*3.6+vec2f(n*1.52,grain*.38))+.12*grain+.039*branch;
+        let seam=abs(stone-.59);
+        let width=.004+footprint(1.)*.87;
+        let line=exp(-seam/width)*.77+.17*exp(-49.*seam);
+        let polish=.13*exp(-12.*abs(v.y+.52*v.x-.27));
+        c=vec3f(.026,.034,.058)*(.86+grain)+vec3f(polish)+tint*(line*(.44+.69*branch)+.14*exp(-116.*abs(grain-.38)));
+    } else {
+        let drift=vec2f(.21*sin(v.y*5.+t),t*.094);
+        let dye=cloud(v*3.4+drift+1.67*n);
+        let plume=cloud(v*8.6+vec2f(3.12*dye,n*2.6)+drift);
+        let wisp=cloud(v*36.+plume*2.41);
+        let fluid=dye*.62+plume*.3+wisp*.08;
+        let ink=mix(vec3f(.014,.018,.091),tint,smoothstep(.42,.69,fluid));
+        let milk=mix(tint,vec3f(.68,.81,.89),.74);
+        c=mix(milk*(.71+.28*n),ink,smoothstep(.31,.54,fluid));
+        c+=tint*.39*exp(-53.*abs(fluid-.51));
+    }
+    return distant(c*(.84+.32*u.b.y),.69);
+}
+
+/// Plans lumineux ordonnés du fond vers la caméra. Le fondu est nul
+/// à chaque extrémité de la rangée pour éviter les sauts lors du défilement.
+fn abstractScene(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+    let tint=u.tint.rgb;
+    let t=u.fx.y*.21;
+    let q=ray.xy/ray.z;
+    if k==44||k==45||k==46||k==47||k==49||k==51 {return material(eye,q,k);}
+    let v=q+.031*eye.xz;
+    let n=cloud(v*4.+u.fx.w);
+    let halo=exp(-4.3*length(v-vec2f(-.22,.24)));
+    let mist=.14*n*n+.33*halo;
+    var c=tint*(.027+mist)+vec3f(.009,.013,.039);
+    if k==41 {
+        let arc=abs(v.y-.21*sin(4.*v.x+t)-.12*n+.055);
+        c=tint*(.013+.18*mist+.47*exp(-12.*arc)*n);
+    }
+    if k==52 {
+        c=mix(tint,vec3f(.31,.28,.81),smoothstep(-.31,.25,q.y))*(.29+.48*n+.29*halo);
+        c+=vec3f(.31,.15,.046)*exp(-9.*abs(q.y+.13));
+    }
+    if k==42 {c+=tint*.34*exp(-8.*length(q));}
+    var through=.91;
+    for(var i=8;i>=0;i--){
+        let layer=floor(eye.z/1.94)+f32(i)+1.;
+        let dz=layer*1.94-eye.z;
+        let d=dz/ray.z;
+        let p=eye.xy+ray.xy*d-vec2f(0.,1.46);
+        let seed=hash(vec2f(layer,22.));
+        let fade=smoothstep(.43,2.14,d)*(1.-smoothstep(10.,17.46,dz));
+        let angle=seed*6.28+.17*t;
+        let m=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
+        var a=m*p;
+        let px=footprint(d);
+        let depth=fade*exp(-d*(.023+.083*u.b.y));
+        let light=mix(tint,vec3f(.99,.88,.79),.54*seed);
+        if k==41||k==52 {
+            let cells=a*select(2.51,.64,k==52)+vec2f(.19*sin(t+layer),t*.72);
+            let at=fract(cells)-.36-.28*vec2f(hash(cells),hash(cells+37.));
+            let radius=length(at);
+            let s=hash(cells+layer*18.);
+            let size=select(.017+.037*s*s+.32*px,.059+.18*s,k==52);
+            let blur=exp(-radius*radius/(size*size));
+            let ring=exp(-39.*abs(radius-size));
+            let glow=select(blur+.21*exp(-13.*radius),.34*blur+.22*ring,k==52);
+            let pulse=.69+.31*sin(s*78.+t*4.);
+            c+=step(.71,s)*depth*light*glow*pulse*select(1.61,.71,k==52);
+        } else if k==43 {
+            let grid=a*.42+seed;
+            let id=hash(grid);
+            let tile=fract(grid)-.5;
+            let bevel=abs(tile)-vec2f(.29,.187+.082*id);
+            let edge=length(max(bevel,vec2f(0.)))+min(max(bevel.x,bevel.y),0.)-.043;
+            let glass=depth*step(.65,id);
+            let coverage=glass*(1.-smoothstep(-px,px,edge));
+            let shine=exp(-12.*abs(tile.y+.61*tile.x+.17*sin(t+layer)));
+            let rim=exp(-abs(edge)/(.005+.37*px));
+            let facet=mix(tint,vec3f(.56,.36,.95),smoothstep(-.3,.24,tile.y));
+            c=mix(c,facet*(.143+.58*shine),coverage*.67);
+            c+=glass*rim*light*(.48+1.32*shine);
+            through*=1.-coverage*.39;
+        } else if k==48 {
+            let u0=a*.31;
+            let v0=abs(fract(u0)-.5);
+            let r=length(v0);
+            let shape=min(max(v0.x,v0.y),.707*(v0.x+v0.y));
+            let edge=min(abs(shape-.302),abs(r-.094));
+            let ink=exp(-edge/(.005+.23*px))+.16*exp(-28.*edge);
+            let gold=vec3f(1.,.69,.28)*exp(-88.*abs(shape-.21));
+            let weight=depth*smoothstep(.73,1.9,length(p))*(1.-smoothstep(8.,16.,d));
+            c=mix(c,tint*(.041+.26*ornament(u0))+light*ink+gold,weight);
+            through*=1.-weight*.49;
+        } else {
+            if k==50 {a+=vec2f(1.35*seed+.81,.0);a.y*=1.+.89*seed;}
+            let radius=length(a);
+            let ring=radius-select(2.07,.59+.89*seed,k==50);
+            let phi=atan2(a.y,a.x+.00001);
+            let gleam=pow(abs(cos(phi*2.+t+layer)),8.);
+            let rim=exp(-abs(ring)/(.017+.81*px));
+            var glow=rim+.24*exp(-6.*abs(ring));
+            if k==42 {
+                let spokes=pow(abs(cos(12.*phi)),15.);
+                glow+=.38*exp(-49.*abs(ring-.19))+spokes*.44*exp(-3.*abs(ring));
+            } else {
+                glow+=.34*exp(-43.*abs(ring-.079));
+            }
+            c+=depth*glow*(light*(.49+.67*gleam)+tint*.18);
+        }
+    }
+    return distant(c,through);
+}
+
+/// Rayons réfractés au plafond de l'eau et bulles à plusieurs profondeurs.
+fn underwater(eye:vec3f,ray:vec3f)->vec4f {
+    let q=ray.xy/ray.z;
+    let tint=u.tint.rgb;
+    let t=u.fx.y;
+    let x=(q.x+.19)/(1.31-clamp(q.y,-1.,.92))+.041*eye.x;
+    let shafts=cloud(vec2f(11.*x,t*.13+eye.z*.24));
+    let beam=noise(vec2f(x*91.,t*.38))*.21+shafts;
+    let light=exp(-2.2*length(q-vec2f(-.19,.4)));
+    let surface=vec2f(q.x*6.,q.y*26.)+eye.xz*.32;
+    let wave=cloud(surface+vec2f(t*.25,.3*sin(t*.4)));
+    let ripple=abs(cloud(surface*1.8+wave*1.7-t*.19)-.5);
+    let shine=smoothstep(.103,.33,q.y+.12*(wave-.5))*(.36+wave+.69*exp(-27.*ripple));
+    var c=vec3f(.002,.029,.084)+tint*(.06+light*(.33+beam*beam+shine));
+    for(var i=1;i<=3;i++){
+        let f=f32(i);
+        let grid=q*(5.+6.*f)+eye.xy*.61+vec2f(.16*sin(t+f),-t*(.33+.14*f));
+        let p=fract(grid)-.23-.54*vec2f(hash(grid+19.),hash(grid-8.));
+        let seed=hash(grid);
+        let r=length(p);
+        let bubble=exp(-86.*abs(r-.042-.039*seed))*(.36+.29*sign(p.y));
+        c+=tint*bubble*step(.93,seed)*(.76-.16*f);
+    }
+    return distant(c,.64+.24*clamp(q.y,-1.,1.));
+}
+
+/// Reflets diffus de la ville à travers les perles et les filets de pluie.
+fn rainyPane(p:vec2f)->vec4f {
+    let tint=u.tint.rgb;
+    let t=u.fx.y;
+    var c=vec3f(.012,.029,.08)+tint*.21*exp(-5.*abs(p.y-.05));
+    var drops=0.;
+    for(var i=1;i<=3;i++){
+        let f=f32(i);
+        let lights=p*vec2f(4.5,3.8)*f+.31*noise(p*6.)+f;
+        let b=fract(lights)-.32-.36*vec2f(hash(lights-17.),hash(lights+19.));
+        let color=mix(tint,vec3f(1.,.46,.17),hash(lights));
+        let blur=1.-smoothstep(.085,.315,length(b));
+        c+=color*blur*hash(lights+74.)*.89*exp(-5.*abs(p.y+.105));
+        let x=p.x*f*16.+f;
+        let speed=hash(vec2f(x,f));
+        let grid=vec2f(x,p.y*8.*f+speed*37.+t*(.025+.56*speed*speed));
+        let v=fract(grid)-.25-.5*vec2f(hash(grid+8.),hash(grid-7.));
+        let at=vec2f(v.x+.033*sin(12.*v.y),v.y*1.48);
+        let r=length(at)/(.074+.134*hash(grid));
+        let wet=(1.-smoothstep(.86,1.,r))*step(.39,hash(grid+9.));
+        let rim=exp(-9.*abs(r-.83))*(.22+.16*sign(v.y));
+        let glint=exp(-32.*length(at+vec2f(.043,.061)));
+        let trail=exp(-27.*abs(v.x))*smoothstep(.03,.16,v.y)*(1.-smoothstep(.21,.41,v.y));
+        c=c*(1.-.71*wet)+tint*(wet*(rim+1.86*glint)+.21*trail*speed);
+        drops+=wet*.18;
+    }
+    return distant(c,.84-drops);
+}
+
+/// Un même horizon pour la rive et son reflet. Les rides lointaines se
+/// fondent progressivement afin d'éviter le scintillement près de l'horizon.
+fn seascape(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+    let tint=u.tint.rgb;
+    let sunset=k==55;
+    let ice=k==56;
+    let t=u.fx.y;
+    let q=ray.xy/ray.z+vec2f(0.,.11*u.b.x);
+    let depth=abs(q.y);
+    let surface=vec2f(q.x*7.,13.*log(.08+depth))+eye.xz*.49;
+    let swell=cloud(surface+vec2f(.19*t,-.52*t));
+    let ripple=noise(surface*vec2f(4.,3.)+3.*swell+.91*t);
+    let water=q.y<0.;
+    let amp=select(.058,.17,sunset)*smoothstep(.0,.076,depth);
+    let s=vec2f(q.x,depth)+select(vec2f(0.),amp*vec2f(.5*(swell-.5),swell+.52*ripple-.76),water&&!ice);
+    let sun=length(s-vec2f(select(.075,.187,sunset),.136)+.013*eye.xy);
+    let cloudbank=cloud(s*vec2f(4.,16.)+vec2f(.019*t,.0)+eye.xz*.052);
+    let high=select(vec3f(.073,.21,.37),vec3f(.157,.071,.241),sunset);
+    let low=select(vec3f(.94,.86,.72),vec3f(1.,.64,.23),sunset);
+    var sky=mix(high,low,exp(-6.*abs(s.y-.02)));
+    sky+=tint*(.48*smoothstep(.42,.88,cloudbank)+.54*exp(-8.*sun));
+    let disk=1.-smoothstep(.0,2.*footprint(1.),sun-select(.028,.057,sunset));
+    sky+=vec3f(1.,.87,.63)*(disk+.97*exp(-19.*sun));
+    if !sunset {
+        for(var i=2;i>=0;i--){
+            let f=f32(i);
+            let x=s.x+eye.x/(8.+f*6.)+.027*sin(eye.z*.13);
+            let coord=abs(fract(.21+x*.31+.09*f)*2.-1.);
+            let y=select(.95+s.y*1.7-.39*abs(x)-.065*f,.89+s.y*1.29-.72*abs(x)-.074*f,ice);
+            let peak=specimen(10,vec2f(coord,y),footprint(1.));
+            let rock=mix(vec3f(.17,.26,.34),tint*.74,f*.5);
+            let air=select(vec3f(.21,.26,.34),tint*.31,ice);
+            sky=sky*(1.-peak.a)+peak.rgb*rock+air*(.34+.43*f)*peak.a;
+        }
+        let edge=cloud(vec2f(14.*s.x+.71*eye.x,2.));
+        let shore=edge*(.027+.17*abs(s.x));
+        sky=mix(tint*(.05+.14*edge),sky,smoothstep(shore,shore+.004,s.y));
+        if ice {
+            let v=vec2f(abs(s.x),s.y);
+            let cut=cloud(v*vec2f(11.,8.)+vec2f(eye.x*.93+v.y*6.,0.));
+            let crack=cloud(v*vec2f(41.,28.)+vec2f(eye.x*3.47+v.y*19.,cut*2.));
+            let lip=.48*v.x-.082+.105*cut+.033*crack;
+            let glacier=tint*(.09+.38*cut+.26*crack)+vec3f(.58,.78,.85)*(.92*exp(-34.*abs(lip-v.y))+.21*exp(-54.*abs(cut+.21*crack-.65)));
+            sky=mix(sky,glacier,1.-smoothstep(lip,lip+.007,v.y));
+        } else {
+            let coord=s.x*26.+eye.x*2.+.34*noise(vec2f(13.*s.x,3.));
+            let tree=specimen(12,vec2f(fract(coord)*.76+.12,(s.y-shore+.017)/(.016+.075*hash(vec2f(coord,0.)))),footprint(1.)*22.);
+            sky=sky*(1.-tree.a)+tree.rgb*.28;
+        }
+        sky+=tint*.34*exp(-38.*s.y);
+    }
+    if !water {return distant(sky,.84-.49*disk);}
+    if ice {
+        let v=q*vec2f(4.,8.)+eye.xz*.14;
+        let split=abs(cloud(v+2.*swell)-.52);
+        let frost=.31*swell+.14*ripple+.32*exp(-89.*split);
+        return vec4f(sky*.26+tint*frost,0.);
+    }
+    let path=exp(-abs(s.x-select(.075,.187,sunset)+.013*eye.x)*select(32.,17.,sunset));
+    let glint=path*smoothstep(.53,.86,ripple)*(.6+swell);
+    let reflection=sky*(.59+.56*swell+.17*ripple)+low*glint*2.;
+    return vec4f(reflection*u.b.w+tint*.046,0.);
+}
+
+/// Plans atmosphériques, roche et îles suspendues dans le repère du projet.
+fn lagoon(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+    let tint=u.tint.rgb;
+    let t=u.fx.y;
+    let q=ray.xy/ray.z;
+    if k==53 {return rainyPane(q+.061*eye.xy);}
+    if k<=56 {return seascape(eye,ray,k);}
+    let n=cloud(q*vec2f(4.,8.)+.041*eye.xz);
+    let halo=exp(-4.*length(q+vec2f(.16,-.17)));
+    let haze=vec3f(.57,.71,.83)+vec3f(.46,.29,.12)*halo;
+    var room=distant(haze*(.59+.51*n),.86);
+    if k==57 {room=distant(tint*(.27+.79*halo+.43*n),.87);}
+    if k==58 {room=distant(tint*(.56+.61*halo+.45*n),.8);}
+    for(var i=6;i>=0;i--){
+        let layer=floor(eye.z/3.6)+1.+f32(i);
+        let dz=3.6*layer-eye.z;
+        let d=dz/ray.z;
+        let p=eye.xy+ray.xy*d;
+        let fade=smoothstep(.71,3.8,d)*(1.-smoothstep(15.,25.2,dz));
+        let mist=exp(-d*(.023+.113*u.b.y));
+        if fade==0. {continue;}
+        let stone=.71*noise(p*.57+layer)+.29*noise(p*1.39-layer);
+        let edge=footprint(d);
+        if k==57 {
+            let smoke=cloud(p*vec2f(.27,.47)+vec2f(t*.057,layer)+stone*1.72);
+            let density=smoothstep(.21,.82,smoke);
+            let light=exp(-.51*length(p-vec2f(-1.3,3.)));
+            let color=mix(vec3f(.103,.116,.24),tint,stone*.73)+vec3f(.84,.59,.39)*light;
+            room=mix(room,vec4f(color,0.),density*fade*(.22+.64*mist));
+        } else if k==58 {
+            let portal=length((p-vec2f(0.,1.61))*vec2f(.83,1.))-.81-1.6*stone;
+            if portal< -edge {continue;}
+            let rock=noise(p*4.3+stone*2.);
+            let rim=portal-.57*rock-.096*noise(p*26.);
+            let glow=exp(-3.2*abs(rim))*(.21+rock*rock);
+            let wall=vec3f(.13,.135,.17)*rock*(.56+.61*noise(p*23.))+tint*(glow+.041*stone);
+            room=mix(room,vec4f(mix(tint*.37,wall,mist),0.),smoothstep(-edge,edge,rim)*fade);
+        } else {
+            let lane=p.x/6.+.125*(hash(vec2f(layer,19.))-.5);
+            let seed=hash(vec2f(lane,layer));
+            let x=(fract(lane)-.5)*6.;
+            let h=p.y-1.28-1.83*sin(layer*47.+seed*4.)-1.5*(seed-.5)-.085*sin(t*.71+layer);
+            let r=.86+.83*seed;
+            if h>1.5*r || h< -3.2 || abs(x)>r+.48 {continue;}
+            let detail=.73*noise(p*vec2f(4.4,1.39)+seed)+.27*noise(p*8.);
+            let top=h-.19*(stone-.5)-.063*noise(p*16.);
+            let side=abs(x)-r-.74*min(h,0.)+.69*(detail-.5);
+            let shape=max(side,top);
+            let grass=mix(.36,1.07,detail)*tint;
+            let cliff=vec3f(.42,.34,.29)*(.27+.91*detail)*(.79-.21*x)*(.56+.82*noise(p*vec2f(13.,7.)+stone*2.));
+            let land=mix(cliff,grass,smoothstep(-.23,-.034,top));
+            let cover=1.-smoothstep(-edge,edge,shape);
+            room=mix(room,vec4f(mix(haze,land,mist),0.),cover*fade);
+            let tree=specimen(select(0,12,seed>.66),vec2f(.5+(x+.19)/r,(h+.17)/((.72+.57*seed)*r)),edge/r);
+            room=plantOver(room,tree,vec3f(.87,1.,.79),haze,mist,fade);
+            let stream=exp(-12.*abs(x-.71*r+.066*detail))*smoothstep(-3.,-.3,h)*(1.-smoothstep(-.1,.03,h));
+            room=mix(room,vec4f(haze,0.),stream*fade*mist*(.4+.41*noise(p*vec2f(27.,2.)+t)));
+        }
+    }
+    return room;
+}
+
+/// Enluminure végétale et filets de dorure, sans simuler d'écriture.
+fn vellum(p:vec2f,gold:bool,px:f32)->vec3f {
+    let tint=u.tint.rgb;
+    let box=abs(p);
+    let border=max(box.x,box.y);
+    let n=cloud(p*4.7);
+    let grain=noise(p*171.)*(1.-smoothstep(.004,.023,px));
+    let fibers=noise(p*vec2f(39.,147.));
+    let base=select(tint*.78,vec3f(.017,.077,.118),gold);
+    var c=base*(.55+.45*n+.09*grain+.084*fibers-.17*border);
+    let edge=min(abs(border-.941),abs(border-.773));
+    let frame=1.-smoothstep(.004,.008+px,edge);
+    let curl=sin(p.x*39.)*cos(p.y*27.);
+    let band=ornament(p*vec2f(7.,4.7)+.031*curl);
+    let corner=length(box-vec2f(.72));
+    let a=atan2(box.y-.72,box.x-.72001);
+    let rosette=abs(corner-.143-.031*cos(10.*a));
+    let foil=mix(vec3f(.97,.56,.14),tint,.48)*(.73+.49*n+.22*grain);
+    let pigment=select(vec3f(.19,.084,.032),foil,gold);
+    let trim=smoothstep(.78,.801,border)*(1.-smoothstep(.914,.937,border));
+    c=mix(c,pigment,.8*trim);
+    c=mix(c,select(foil,vec3f(.033,.14,.186),gold),trim*band);
+    c+=foil*(frame+.86*exp(-84.*rosette)+.38*exp(-93.*abs(corner-.084)));
+    return c*(1.-.48*smoothstep(.925,1.,border));
+}
+
+/// Double page courbée autour de la couture, avec ombre portée sur le cuir.
+fn manuscript(eye:vec3f,ray:vec3f,gold:bool)->vec4f {
+    let q=ray.xy/ray.z;
+    let d=12.+.89*sin(.38*eye.z);
+    let extent=mix(vec2f(1.42,2.21),vec2f(1.57,1.51),smoothstep(.76,1.68,u.rect.w/u.rect.z));
+    let p=(q+vec2f(eye.x,eye.y-1.46)/d)*extent*(1.+.037*sin(eye.z*.44));
+    let fold=abs(p.x);
+    let v=vec2f(fold*2.-1.,p.y-.055*sin(fold*3.14)+.03);
+    let edge=max(abs(v.x),abs(v.y));
+    let leaf=1.-smoothstep(.997,1.012,edge);
+    let sheen=.56+.47*sin(.48+fold*3.14)-.51*exp(-26.*fold);
+    let page=vellum(v,gold,footprint(2.5))*sheen;
+    let light=exp(-6.*abs(p.x-.42+.19*p.y+.17*eye.x));
+    let leather=vec3f(.073,.032,.016)*(.38+cloud(p*7.));
+    let cover=leather+u.tint.rgb*.31*exp(-43.*abs(edge-1.023));
+    let c=mix(cover,page+u.tint.rgb*.19*light,leaf);
+    let window=1.-smoothstep(.31,.77,length(p*vec2f(1.,.86)));
+    return distant(c,window*.88);
+}
+
+/// Feuilles en suspension, rayonnages circulaires et reliefs en papier découpé.
+fn paper(eye:vec3f,ray:vec3f,k:i32)->vec4f {
+    if k==61||k==63 {return manuscript(eye,ray,k==63);}
+    let tint=u.tint.rgb;
+    let q=ray.xy/ray.z;
+    let sky=q+eye.xy*.017;
+    let sun=length(sky-vec2f(.18,.18));
+    let glow=exp(-4.*length(sky-vec2f(-.19,.25)));
+    var room=distant(vec3f(.029,.017,.024)+tint*(.096+.75*glow),.91);
+    if k==64 {
+        let c=mix(vec3f(.24,.43,.57),tint,smoothstep(.04,.41,.42-sky.y));
+        room=distant(c+vec3f(1.,.56,.21)*(.51*exp(-9.*sun)+1.-smoothstep(.063,.066,sun)),.84);
+    }
     for(var i=8;i>=0;i--){
         let layer=floor(eye.z/2.5)+f32(i)+1.;
-        let d=(layer*2.5-eye.z)/ray.z;
+        let dz=layer*2.5-eye.z;
+        let d=dz/ray.z;
         let p=eye.xy+ray.xy*d;
+        let pos=p-vec2f(0.,1.46);
         let seed=hash(vec2f(layer,27.));
-        let fade=smoothstep(.35,2.4,d)*(1.-smoothstep(14.,22.,d));
-        let edge=.003+footprint(d);
-        var mask=0.;
-        var color=tint;
+        let fade=smoothstep(.57,2.8,d)*(1.-smoothstep(14.,22.5,dz));
+        let edge=footprint(d);
+        let air=exp(-d*(.023+.085*u.b.y));
         if k==64 {
-            let ridge=sin(.91*p.x+layer)*.64+.53*noise(vec2f(p.x,layer));
-            let h=p.y-ridge-1.+.27*cos(layer)+.017*noise(p*32.);
-            mask=1.-smoothstep(-edge,edge,h);
-            color=tint*(.25+.51*seed+.24*exp(-32.*abs(h)));
+            let ridge=.34*sin(.79*p.x+layer)+.73*noise(vec2f(p.x*.62,layer));
+            let h=p.y-ridge-.31+.19*cos(layer)-.059*dz+.027*noise(p*26.);
+            let dye=mix(vec3f(.064,.19,.28),tint,.14+.72*seed);
+            let sheet=dye*(.83+.104*noise(p*53.)+.62*exp(-37.*abs(h)));
+            let cut=(1.-smoothstep(-edge,edge,h))*smoothstep(2.6,3.8,d);
+            room=mix(room,vec4f(mix(tint*.88,sheet,air),0.),cut*fade);
+            room*=vec4f(vec3f(1.-.29*fade*exp(-8.*abs(h-.04))),1.);
         } else if k==62 {
-            let v=p-vec2f(0.,1.46);
-            let r=length(v);
-            let a=atan2(v.y,v.x+.00001)*14./6.283185+seed;
-            let x=abs(fract(a)-.5);
-            let book=hash(vec2f(a,layer));
-            let side=abs(r-2.31-.23*book);
-            mask=(1.-smoothstep(.42,.46,x))*(1.-smoothstep(.57,.59,side));
-            let band=step(abs(side-.44),.023)+ornament(vec2f(x,r)*3.)*.28;
-            color=mix(vec3f(.079,.2,.17),tint,book)*(.48-.27*x)+tint*band;
+            let r=length(pos);
+            let a=fract(atan2(pos.y,pos.x+.00001)/6.283185+seed)*32.;
+            let id=hash(vec2f(a,layer));
+            let h=(r-1.88+.24*id)/(1.31+.24*id);
+            let book=binding(vec2f(fract(a),h),id,edge*2.);
+            let rim=min(abs(h-.015),abs(h-.985));
+            let mask=smoothstep(.0,.017+edge,min(h,1.-h));
+            let color=book*(.93+1.13*glow)+tint*.68*exp(-42.*rim);
+            room=mix(room,vec4f(color*air,0.),mask*fade);
         } else {
-            let loose=k==60;
-            let theta=select((seed-.5)*.24,seed*6.28+.28*u.fx.y,loose);
+            let t=u.fx.y;
+            let grid=pos/3.6+seed;
+            let id=hash(grid);
+            let theta=(id-.5)*3.7+.23*t;
             let m=mat2x2f(cos(theta),sin(theta),-sin(theta),cos(theta));
-            let pos=p-vec2f(0.,1.46);
-            var v=m*pos;
-            if loose {
-                let cell=pos/3.3+seed;
-                v=m*((fract(cell)-.5)*3.3);
-                v.x+=.39*(hash(cell)-.5);
-                v.x*=1.51+.46*sin(u.fx.y*.64+layer);
-                v.y+=.08*sin(v.x*6.+layer);
+            let center=(floor(grid)+.5-seed)*3.6+vec2f(.47*(id-.5),.23*sin(t*.71+id*57.));
+            var v=m*(pos-center);
+            v.x*=1.24+.32*sin(t*.68+layer);
+            v.y+=.091*sin(v.x*5.+layer+.69*t);
+            let uv=v/vec2f(.59,.77);
+            let mask=1.-smoothstep(1.-edge,1.+edge,max(abs(uv.x),abs(uv.y)));
+            let weight=fade*smoothstep(1.33,2.38,length(center))*mask*step(.38,id)*(1.-smoothstep(9.,19.,d));
+            if weight>0. {
+                let page=vellum(uv,false,edge)*(1.12+.32*cos(v.x*6.+layer)+.39*glow);
+                room=mix(room,vec4f(page,0.),weight*air);
             }
-            let size=select(vec2f(2.84,1.81),vec2f(.49,.61),loose);
-            let box=abs(v)/size;
-            let border=max(box.x,box.y);
-            let decor=ornament(v*select(2.2,4.2,loose));
-            let trim=step(abs(border-.76),.066)*decor+step(abs(abs(border-.76)-.086),.012);
-            let ink=vec3f(.12,.06,.025);
-            color=tint*(.56+.21*noise(v*19.)-.18*box.x+.12*sin(5.*v.x+layer))+.16*ink;
-            color=mix(color,ink,trim*.84);
-            if k==63 {color=vec3f(.016,.047,.067)+tint*(trim+.27*decor)*(.69+.46*noise(v*13.));}
-            mask=1.-smoothstep(1.-edge,1.+edge,border);
-            if !loose {mask*=smoothstep(.52,.56,border);}
-            else {mask*=smoothstep(.91,1.73,length(pos-v));}
         }
-        room=mix(room,vec4f(color*exp(-u.b.y*.16*d),0.),mask*fade);
     }
     return room;
 }
@@ -1387,31 +1826,17 @@ fn world(uv:vec2f)->vec4f {
     let ray=vec3f(q.x*cos(yaw)+sin(yaw),q.y-.035,cos(yaw)-q.x*sin(yaw));
     var room=vec4f(0.);
     switch i32(u.fx.z) {
-        case 3: {
-            let halo=exp(-5.*length(q+vec2f(.055*eye.x,.014*sin(eye.z))-vec2f(.09,.26)))*(.69+.54*cloud(q*4.+u.fx.w));
-            room=vec4f((vec3f(.004,.006,.014)+u.tint.rgb*.14*halo)*(.6+u.b.y),.85-.44*u.b.y);
-        }
-        case 4: {
-            let sky=galaxy(ray.xy+.009*eye.xy);
-            room=vec4f(sky, .92-.35*u.b.y-.25*sky.b);
-        }
-        case 5: {room=horizon(eye,ray,false);}
         case 6: {room=crystals(eye,ray);}
-        case 7: {
-            let beam=ray.x+.14*ray.y+.015*eye.x;
-            let caustic=cloud(vec2f(beam*14.,u.fx.y*.18+eye.z*.14));
-            let waterLight=vec3f(.003,.042,.085)+u.tint.rgb*(.18+.85*caustic*caustic)*exp(3.9*(ray.y-.15))*(.74+.48*noise(vec2f(beam*47.,ray.y)));
-            room=vec4f(waterLight,clamp(.65+.37*ray.y-.36*u.b.y,.12,.87));
-        }
+        case 7: {room=underwater(eye,ray);}
         case 8: {room=library(eye,ray);}
-        case 9: {room=horizon(eye,ray,true);}
+        case 9: {room=desertNight(eye,ray);}
         case 11: {
             let wall=smoothstep(-.29,-.18,ray.y+u.b.x*.14);
             room=vec4f(studio(eye,ray)*select(1.,1.-.8*wall,u.fx.x==2.),wall*.9);
         }
         case 2, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21: {room=arcade(eye,ray,i32(u.fx.z));}
         case 22, 23, 24, 25, 26, 27, 28, 29, 30, 31: {room=natureScene(eye,ray,i32(u.fx.z));}
-        case 32, 33, 34, 35, 36, 37, 38, 39, 40: {room=cosmos(eye,ray,i32(u.fx.z));}
+        case 3, 4, 5, 32, 33, 34, 35, 36, 37, 38, 39, 40: {room=cosmos(eye,ray,i32(u.fx.z));}
         case 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52: {room=abstractScene(eye,ray,i32(u.fx.z));}
         case 53, 54, 55, 56, 57, 58, 59: {room=lagoon(eye,ray,i32(u.fx.z));}
         case 60, 61, 62, 63, 64: {room=paper(eye,ray,i32(u.fx.z));}

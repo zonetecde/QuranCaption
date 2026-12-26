@@ -291,6 +291,7 @@ export default {
 		empty: 'Sélectionnez un préréglage',
 		emptyAnimation: 'Sélectionnez une animation',
 		emptyEffect: 'Sélectionnez un effet',
+		emptyMovement: 'Sélectionnez un mouvement',
 		emptyCamera: 'Sélectionnez un effet 3D',
 		inherit: 'Hériter de l’animation globale',
 		ms: 'ms',

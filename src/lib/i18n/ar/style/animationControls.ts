@@ -263,6 +263,7 @@ export default {
 		empty: 'اختر إعدادًا مسبقًا',
 		emptyAnimation: 'اختر حركة',
 		emptyEffect: 'اختر تأثيرًا',
+		emptyMovement: 'اختر حركة للكاميرا',
 		emptyCamera: 'اختر تأثيرًا ثلاثي الأبعاد',
 		inherit: 'استخدام الحركة العامة',
 		ms: 'ملث',

@@ -275,6 +275,7 @@ export default {
 		empty: 'Pilih preset',
 		emptyAnimation: 'Pilih animasi',
 		emptyEffect: 'Pilih efek',
+		emptyMovement: 'Pilih gerakan',
 		emptyCamera: 'Pilih efek 3D',
 		inherit: 'Gunakan animasi global',
 		ms: 'md',

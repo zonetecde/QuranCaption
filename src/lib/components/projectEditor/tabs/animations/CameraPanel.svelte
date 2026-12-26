@@ -428,12 +428,10 @@
 			</div>
 		{/key}
 	{:else}
-		<button
-			class="flex items-center gap-2 justify-center text-accent m-3 py-3 bg-primary rounded-md"
-			onclick={() => browseAnimation(-2)}
-		>
-			<span class="material-icons-outlined" aria-hidden="true">add</span>{$labels.camAdd()}
-		</button>
+		<div class="p-5 text-secondary text-center">
+			<span class="material-icons-outlined text-3xl! mb-2" aria-hidden="true">animation</span>
+			<p>{$labels.emptyMovement()}</p>
+		</div>
 	{/if}
 </section>
 

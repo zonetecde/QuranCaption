@@ -16816,6 +16816,10 @@ type RootTranslation = {
 			 */
 			emptyEffect: string;
 			/**
+			 * S​e​l​e​c​t​ ​a​ ​m​o​v​e​m​e​n​t
+			 */
+			emptyMovement: string;
+			/**
 			 * S​e​l​e​c​t​ ​a​ ​3​D​ ​e​f​f​e​c​t
 			 */
 			emptyCamera: string;
@@ -36600,6 +36604,10 @@ export type TranslationFunctions = {
 			 * Select an effect
 			 */
 			emptyEffect: () => LocalizedString;
+			/**
+			 * Select a movement
+			 */
+			emptyMovement: () => LocalizedString;
 			/**
 			 * Select a 3D effect
 			 */

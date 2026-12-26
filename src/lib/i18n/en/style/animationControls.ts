@@ -272,6 +272,7 @@ export default {
 		empty: 'Select a preset',
 		emptyAnimation: 'Select an animation',
 		emptyEffect: 'Select an effect',
+		emptyMovement: 'Select a movement',
 		emptyCamera: 'Select a 3D effect',
 		inherit: 'Use global animation',
 		ms: 'ms',

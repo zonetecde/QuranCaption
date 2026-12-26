@@ -16,6 +16,8 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
+import * as access from '$lib/services/ai/community';
+import { addSpeechTashkeel } from '$lib/services/subtitles/SpeechTashkeel';
 import { markClipAsVerified } from '$lib/classes/timeline/clips/Clip.svelte';
 import {
 	applySubtitleCorrections,
@@ -69,6 +71,159 @@ afterEach(() => {
 	ProjectHistoryManager.clear();
 	globalState.currentProject = null;
 	globalState.settings = originalSettings;
+});
+
+test('tashkeel never sends a Quran-only or non-Arabic project to a provider', async () => {
+	track.clips.push(
+		new SpeechClip(3000, 4000, [quranPart({ surah: 1, verse: 1, startWord: null, endWord: null })])
+	);
+	await expect(
+		addSpeechTashkeel(
+			project,
+			globalState.settings!.aiTranslationSettings,
+			new ManualAiSession('personal'),
+			new AbortController().signal
+		)
+	).rejects.toThrow();
+	expect(invoke).not.toHaveBeenCalled();
+});
+
+test('personal tashkeel vocalizes only speech and citations and preserves word links in one undo', async () => {
+	const clip = new SpeechClip(0, 1000, [
+		textPart('قال'),
+		quranPart({ surah: 1, verse: 1, startWord: null, endWord: null }),
+		citationPart('كتب'),
+		textPart('English')
+	]);
+	const translation = new SpeechTranslation(clip.parts, 'reviewed');
+	translation.parts[clip.parts[0].id].wbwRanges = [
+		{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }
+	];
+	clip.translations.english = translation;
+	track.clips = [clip];
+	const before = JSON.stringify(clip.parts);
+	const translations = JSON.stringify(clip.translations);
+	const verse = clip.parts.find((part) => part.type === 'quran');
+	ProjectHistoryManager.resetForCurrentProject();
+	vi.mocked(invoke).mockResolvedValue({
+		subtitles: [
+			{ id: 1, text: 'قَالَ' },
+			{ id: 2, text: 'كَتَبَ' }
+		]
+	});
+	await addSpeechTashkeel(
+		project,
+		globalState.settings!.aiTranslationSettings,
+		new ManualAiSession('personal'),
+		new AbortController().signal
+	);
+	expect(invoke).toHaveBeenCalledWith('add_speech_tashkeel', {
+		request: expect.objectContaining({
+			apiKey: 'personal-key',
+			batch: {
+				subtitles: [
+					{ id: 1, text: 'قال' },
+					{ id: 2, text: 'كتب' }
+				]
+			}
+		})
+	});
+	expect(clip.parts).toContain(verse);
+	expect(clip.parts).toContainEqual(expect.objectContaining({ type: 'citation', text: 'كَتَبَ' }));
+	expect(clip.text).toContain('قَالَ');
+	expect(JSON.stringify(clip.translations)).toBe(translations);
+	ProjectHistoryManager.undo();
+	expect(JSON.stringify(globalState.getSpeechClips[0].parts)).toBe(before);
+});
+
+test('manual tashkeel retries rewrites, lost marks, changed spacing and marks on Latin letters', async () => {
+	const clip = new SpeechClip(0, 1000, 'A قَال');
+	track.clips = [clip];
+	globalState.settings!.aiTranslationSettings.openAiApiKey = '';
+	vi.mocked(invoke).mockResolvedValue('Tashkeel prompt');
+	const session = new ManualAiSession();
+	const pending = addSpeechTashkeel(
+		project,
+		globalState.settings!.aiTranslationSettings,
+		session,
+		new AbortController().signal
+	);
+	await vi.waitFor(() => expect(session.steps).toHaveLength(1));
+	const step = session.steps[0];
+	const requestId = step.prompt.match(/"requestId":"([^"]+)"/)![1];
+	for (const text of ['A كتب', 'A قال', 'A  قَال', 'Aَ قَال', 'A قَُال', 'A قَالأ']) {
+		step.response = JSON.stringify({ requestId, result: { subtitles: [{ id: 1, text }] } });
+		session.submit();
+		expect(step.error).toBeTruthy();
+		expect(clip.text).toBe('A قَال');
+	}
+	step.response = JSON.stringify({
+		requestId,
+		result: { subtitles: [{ id: 1, text: 'A قَالَ' }] }
+	});
+	session.submit();
+	await pending;
+	expect(clip.text).toBe('A قَالَ');
+	expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+test.each([true, false])('community tashkeel respects review approval=%s', async (approve) => {
+	vi.stubGlobal('localStorage', { getItem: () => '1' });
+	try {
+		const clip = new SpeechClip(0, 1000, 'كتب');
+		track.clips = [clip];
+		const session = new ManualAiSession('community');
+		vi.mocked(invoke).mockResolvedValue('INPUT DATA');
+		vi.spyOn(access, 'community').mockImplementation(async (input) => {
+			expect(input.context).toMatchObject({ kind: 'add_speech_tashkeel' });
+			return {
+				requestId: input.message.match(/"requestId":"([^"]+)"/)![1],
+				result: { subtitles: [{ id: 1, text: 'كَتَبَ' }] }
+			};
+		});
+		const pending = addSpeechTashkeel(
+			project,
+			globalState.settings!.aiTranslationSettings,
+			session,
+			new AbortController().signal
+		);
+		await vi.waitFor(() => expect(session.review).toEqual(['كَتَبَ']));
+		expect(clip.text).toBe('كتب');
+		if (approve) {
+			session.submit(-1);
+			await pending;
+			expect(clip.text).toBe('كَتَبَ');
+		} else {
+			session.cancel();
+			await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+			expect(clip.text).toBe('كتب');
+		}
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+test('tashkeel rejects a mismatched last batch without applying earlier batches', async () => {
+	track.clips = Array.from(
+		{ length: 26 },
+		(_, i) => new SpeechClip(i * 1000, (i + 1) * 1000, 'كتب')
+	);
+	globalState.settings!.aiTranslationSettings.analysisBatchSize = 25;
+	vi.mocked(invoke)
+		.mockResolvedValueOnce({
+			subtitles: track.clips.slice(0, 25).map((_, i) => ({ id: i + 1, text: 'كَتَبَ' }))
+		})
+		.mockResolvedValueOnce({ subtitles: [{ id: 2, text: 'كَتَبَ' }] });
+	await expect(
+		addSpeechTashkeel(
+			project,
+			globalState.settings!.aiTranslationSettings,
+			new ManualAiSession('personal'),
+			new AbortController().signal
+		)
+	).rejects.toThrow();
+	expect(invoke).toHaveBeenCalledTimes(2);
+	expect(globalState.getSpeechClips.every((clip) => clip.text === 'كتب')).toBe(true);
 });
 
 test('rejects stale manual corrections even if an edit is subsequently reverted', async () => {

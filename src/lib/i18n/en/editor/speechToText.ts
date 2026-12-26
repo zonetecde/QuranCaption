@@ -1,5 +1,13 @@
 export default {
 	speechToText: {
+		aiTools: 'AI tools',
+		tashkeelTitle: 'Add tashkeel (harakat)',
+		tashkeelHint: 'Vocalize Arabic subtitles and quotations',
+		tashkeelDescription:
+			'AI adds vowel marks to the original Arabic text and quotations. Quran passages and translations stay unchanged. Review the result for accuracy.',
+		tashkeelEmpty: 'No Arabic text or quotations were found outside Quran passages.',
+		tashkeelKey: 'Add your API key in Text AI settings to use this option.',
+		tashkeelInvalid: 'The reply must keep every fragment in order and only add Arabic vowel marks.',
 		title: 'Automatic transcription',
 		description: 'Transcribe a timeline audio clip with your own Groq or ElevenLabs account.',
 		provider: 'Provider',

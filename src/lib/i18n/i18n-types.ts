@@ -5462,6 +5462,34 @@ type RootTranslation = {
 		};
 		speechToText: {
 			/**
+			 * A​I​ ​t​o​o​l​s
+			 */
+			aiTools: string;
+			/**
+			 * A​d​d​ ​t​a​s​h​k​e​e​l​ ​(​h​a​r​a​k​a​t​)
+			 */
+			tashkeelTitle: string;
+			/**
+			 * V​o​c​a​l​i​z​e​ ​A​r​a​b​i​c​ ​s​u​b​t​i​t​l​e​s​ ​a​n​d​ ​q​u​o​t​a​t​i​o​n​s
+			 */
+			tashkeelHint: string;
+			/**
+			 * A​I​ ​a​d​d​s​ ​v​o​w​e​l​ ​m​a​r​k​s​ ​t​o​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​A​r​a​b​i​c​ ​t​e​x​t​ ​a​n​d​ ​q​u​o​t​a​t​i​o​n​s​.​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e​s​ ​a​n​d​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​s​t​a​y​ ​u​n​c​h​a​n​g​e​d​.​ ​R​e​v​i​e​w​ ​t​h​e​ ​r​e​s​u​l​t​ ​f​o​r​ ​a​c​c​u​r​a​c​y​.
+			 */
+			tashkeelDescription: string;
+			/**
+			 * N​o​ ​A​r​a​b​i​c​ ​t​e​x​t​ ​o​r​ ​q​u​o​t​a​t​i​o​n​s​ ​w​e​r​e​ ​f​o​u​n​d​ ​o​u​t​s​i​d​e​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e​s​.
+			 */
+			tashkeelEmpty: string;
+			/**
+			 * A​d​d​ ​y​o​u​r​ ​A​P​I​ ​k​e​y​ ​i​n​ ​T​e​x​t​ ​A​I​ ​s​e​t​t​i​n​g​s​ ​t​o​ ​u​s​e​ ​t​h​i​s​ ​o​p​t​i​o​n​.
+			 */
+			tashkeelKey: string;
+			/**
+			 * T​h​e​ ​r​e​p​l​y​ ​m​u​s​t​ ​k​e​e​p​ ​e​v​e​r​y​ ​f​r​a​g​m​e​n​t​ ​i​n​ ​o​r​d​e​r​ ​a​n​d​ ​o​n​l​y​ ​a​d​d​ ​A​r​a​b​i​c​ ​v​o​w​e​l​ ​m​a​r​k​s​.
+			 */
+			tashkeelInvalid: string;
+			/**
 			 * A​u​t​o​m​a​t​i​c​ ​t​r​a​n​s​c​r​i​p​t​i​o​n
 			 */
 			title: string;
@@ -25875,6 +25903,34 @@ export type TranslationFunctions = {
 			invalidSelection: () => LocalizedString;
 		};
 		speechToText: {
+			/**
+			 * AI tools
+			 */
+			aiTools: () => LocalizedString;
+			/**
+			 * Add tashkeel (harakat)
+			 */
+			tashkeelTitle: () => LocalizedString;
+			/**
+			 * Vocalize Arabic subtitles and quotations
+			 */
+			tashkeelHint: () => LocalizedString;
+			/**
+			 * AI adds vowel marks to the original Arabic text and quotations. Quran passages and translations stay unchanged. Review the result for accuracy.
+			 */
+			tashkeelDescription: () => LocalizedString;
+			/**
+			 * No Arabic text or quotations were found outside Quran passages.
+			 */
+			tashkeelEmpty: () => LocalizedString;
+			/**
+			 * Add your API key in Text AI settings to use this option.
+			 */
+			tashkeelKey: () => LocalizedString;
+			/**
+			 * The reply must keep every fragment in order and only add Arabic vowel marks.
+			 */
+			tashkeelInvalid: () => LocalizedString;
 			/**
 			 * Automatic transcription
 			 */

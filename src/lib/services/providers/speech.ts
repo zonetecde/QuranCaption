@@ -23,6 +23,7 @@ type SpeechCommands = {
 	transcribe_audio_chunk: AudioInput;
 	detect_subtitle_references: TextInput;
 	detect_subtitle_corrections: TextInput;
+	add_speech_tashkeel: TextInput;
 	rearrange_subtitle_words: TextInput;
 	suggest_meaning_export_ranges: TextInput;
 	run_ai_project_translation_batch_streaming: TextInput & {

@@ -165,6 +165,11 @@ export default class ModalManager {
 		return ModalManager.speechTool(() => import('./tools/CorrectTranscriptionModal.svelte'));
 	}
 
+	/** Ouvre la vocalisation du discours arabe. @returns {Promise<void>} Résolution après fermeture. */
+	static speechTashkeelModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/SpeechTashkeelModal.svelte'));
+	}
+
 	/** Ouvre le sélecteur d’extraits. @returns {Promise<void>} Résolution après fermeture. */
 	static meaningExportModal(): Promise<void> {
 		return ModalManager.speechTool(() => import('./tools/MeaningExportModal.svelte'));

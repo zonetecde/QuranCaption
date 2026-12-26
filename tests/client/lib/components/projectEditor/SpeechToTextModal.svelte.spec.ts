@@ -362,6 +362,29 @@ test('discards a rearrangement preview when preferences change and keeps failed 
 	expect(close).not.toHaveBeenCalled();
 });
 
+test('opens the three tashkeel modes from Speech tools and gates personal requests on a key', async () => {
+	await page.viewport(1280, 900);
+	globalState.getSubtitlesEditorState.showTools = true;
+	globalState.settings!.aiTranslationSettings.openAiApiKey = '';
+	const component = render(SubtitlesEditorSettings, { onPick: vi.fn() });
+	const entry = component.getByRole('button', { name: /Add tashkeel/ });
+	await expect.element(entry).toBeDisabled();
+	globalState.getSpeechTrack.clips.push(new SpeechClip(0, 1000, 'قال'));
+	await entry.click();
+	const modal = page.getByRole('dialog', { name: 'Add tashkeel (harakat)' });
+	await expect
+		.element(modal.getByRole('tab', { name: /Community AI/ }))
+		.toHaveAttribute('aria-selected', 'true');
+	await modal.getByRole('tab', { name: /Personal key/ }).click();
+	const start = modal.getByRole('button', { name: 'Add tashkeel (harakat)' });
+	await expect.element(start).toBeDisabled();
+	globalState.settings!.aiTranslationSettings.openAiApiKey = 'personal-key';
+	await expect.element(start).toBeEnabled();
+	await modal.getByRole('tab', { name: /Copy and paste/ }).click();
+	await expect.element(modal.getByRole('button', { name: 'Prepare prompts' })).toBeEnabled();
+	await modal.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('enables the guided speech steps only after subtitles exist and marks the next step', async () => {
 	const transcribe = vi.spyOn(ModalManager, 'speechToTextModal').mockResolvedValue(undefined);
 	const open = vi.spyOn(ModalManager, 'rearrangeSubtitlesModal').mockResolvedValue(undefined);

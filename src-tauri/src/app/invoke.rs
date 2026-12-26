@@ -47,6 +47,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::ai::speech::rearrange_subtitle_words,
         crate::ai::speech::detect_subtitle_references,
         crate::ai::speech::detect_subtitle_corrections,
+        crate::ai::speech::add_speech_tashkeel,
         crate::ai::speech::suggest_meaning_export_ranges,
         crate::ai::bold::run_advanced_ai_bold_batch_streaming,
         crate::ai::subtitle_split::run_advanced_ai_subtitle_split_batch_streaming,

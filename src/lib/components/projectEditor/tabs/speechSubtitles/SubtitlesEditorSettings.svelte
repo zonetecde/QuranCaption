@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import InspectorTabs from '../InspectorTabs.svelte';
+	import ToolAction from '../ToolAction.svelte';
 	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -48,6 +49,21 @@
 />
 <div class="min-h-0 overflow-y-auto text-sm text-primary">
 	{#if editor.showTools}
+		<section class="flex flex-col border-b border-color p-4 lg:px-5 lg:py-[17px]">
+			<h3 class="text-[11px] leading-4 font-semibold tracking-[1px] text-secondary uppercase">
+				{$LL.editor.speechToText.aiTools()}
+			</h3>
+			<ToolAction
+				icon="WandSparkles"
+				title={$LL.editor.speechToText.tashkeelTitle()}
+				hint={$LL.editor.speechToText.tashkeelHint()}
+				disabled={!hasSpeech || globalState.getSpeechTrack.isLocked()}
+				run={() => {
+					onPick();
+					void ModalManager.speechTashkeelModal();
+				}}
+			/>
+		</section>
 		<section class="space-y-3 border-b border-color p-4">
 			<h3 class="font-semibold">{$LL.editor.playbackSpeed()}</h3>
 			<div use:choiceKeys class="flex flex-wrap gap-1">

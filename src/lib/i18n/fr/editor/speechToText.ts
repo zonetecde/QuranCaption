@@ -1,5 +1,15 @@
 export default {
 	speechToText: {
+		aiTools: 'Outils IA',
+		tashkeelTitle: 'Ajouter les voyelles (tashkīl)',
+		tashkeelHint: 'Vocaliser les sous-titres et les citations en arabe',
+		tashkeelDescription:
+			'L’IA ajoute les signes de vocalisation au texte arabe original et aux citations. Les versets du Coran et les traductions restent inchangés. Vérifiez le résultat.',
+		tashkeelEmpty: 'Aucun texte ni aucune citation en arabe en dehors des versets du Coran.',
+		tashkeelKey:
+			'Ajoutez votre clé API dans les paramètres de l’IA textuelle pour utiliser cette option.',
+		tashkeelInvalid:
+			'La réponse doit conserver chaque passage dans l’ordre et ajouter uniquement des signes de vocalisation arabes.',
 		title: 'Transcription automatique',
 		description: 'Transcrivez un clip audio de la timeline avec votre compte Groq ou ElevenLabs.',
 		provider: 'Fournisseur',

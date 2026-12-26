@@ -1,5 +1,14 @@
 export default {
 	speechToText: {
+		aiTools: 'Alat AI',
+		tashkeelTitle: 'Tambahkan harakat',
+		tashkeelHint: 'Beri harakat pada takarir dan kutipan berbahasa Arab',
+		tashkeelDescription:
+			'AI menambahkan harakat pada teks asli dan kutipan berbahasa Arab. Ayat Al-Qur’an dan terjemahan tetap sama. Periksa kembali hasilnya.',
+		tashkeelEmpty: 'Tidak ditemukan teks atau kutipan berbahasa Arab di luar ayat Al-Qur’an.',
+		tashkeelKey: 'Tambahkan kunci API Anda di pengaturan AI teks untuk menggunakan opsi ini.',
+		tashkeelInvalid:
+			'Jawaban harus mempertahankan urutan dan isi setiap bagian serta hanya menambahkan harakat.',
 		title: 'Transkripsi otomatis',
 		description: 'Transkripsikan klip audio di linimasa dengan akun Groq atau ElevenLabs milikmu.',
 		provider: 'Penyedia',

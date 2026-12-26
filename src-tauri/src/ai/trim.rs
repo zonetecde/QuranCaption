@@ -127,7 +127,7 @@ pub fn prepare_manual_ai_prompt(kind: String, request: Value) -> Result<String, 
                 Some(prompts::build_subtitle_split_response_schema()),
             )
         }
-        "detect_subtitle_corrections" | "detect_subtitle_references" |
+        "detect_subtitle_corrections" | "detect_subtitle_references" | "add_speech_tashkeel" |
         "rearrange_subtitle_words" | "suggest_meaning_export_ranges" | "project_translation" =>
             return crate::ai::speech::prepare_speech_prompt(&kind, &request),
         _ => return Err("MANUAL_AI_KIND".into()),
@@ -147,6 +147,17 @@ pub fn prepare_manual_ai_prompt(kind: String, request: Value) -> Result<String, 
 #[cfg(test)]
 mod manual_ai_prompt_tests {
     use super::*;
+
+    /// Vérifie que le copier-coller inclut les consignes et que le serveur reçoit uniquement le lot.
+    #[test]
+    fn speech_tashkeel_prompt_modes() {
+        let mut input = json!({"batch":{"subtitles":[{"id":1,"text":"كتب"}]}});
+        let manual = prepare_manual_ai_prompt("add_speech_tashkeel".into(), input.clone()).unwrap();
+        assert!(manual.contains("tashkeel") && manual.contains("كتب") && manual.contains("كَتَبَ"));
+        input["community"] = json!(true);
+        let data = prepare_manual_ai_prompt("add_speech_tashkeel".into(), input).unwrap();
+        assert!(data.contains("كتب") && !data.contains("tashkeel"));
+    }
 
     /// Vérifie que les chats reçoivent les instructions, données et schémas API existants.
     #[test]

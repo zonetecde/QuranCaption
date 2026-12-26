@@ -65,7 +65,7 @@
 		{:else if session.method === 'personal'}
 			<div class="p-5"><AiWaiting {startedAt} /></div>
 		{:else}
-			<ManualAiWorkflow {session} />
+			<ManualAiWorkflow {session} total={session.totalSteps || null} />
 		{/if}
 	</TranslationsEditorModalShell>
 </div>

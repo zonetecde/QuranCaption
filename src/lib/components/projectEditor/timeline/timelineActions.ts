@@ -231,7 +231,7 @@ export function movePlayhead(delta?: number): void {
 	const state = globalState.getTimelineState;
 	if (delta === undefined && preview.isPlaying) preview.togglePlayPause();
 	state.cursorPosition =
-		delta === undefined ? 1 : Math.max(1, normalizeTimeMs(state.cursorPosition + delta));
+		delta === undefined ? 0 : Math.max(0, normalizeTimeMs(state.cursorPosition + delta));
 	state.movePreviewTo = state.cursorPosition;
 	preview.scrollTimelineToCursor();
 }

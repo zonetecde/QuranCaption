@@ -6,6 +6,7 @@ use rustybuzz::{
 };
 use std::sync::Arc;
 use tiny_skia::{BlendMode, FillRule, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
+use unicode_bidi::{bidi_class, BidiClass};
 
 /// Conserve les contours en unités de la police jusqu'à la rastérisation.
 #[derive(Default)]
@@ -31,6 +32,23 @@ impl OutlineBuilder for Outline {
     /// Ferme le contour en cours.
     fn close(&mut self) {
         self.0.close()
+    }
+}
+
+/// Georgia ne couvre pas l'ourdou. Vérifie les lettres liées, la ponctuation et la salutation.
+#[cfg(all(test, windows))]
+#[test]
+fn speech_urdu_fallback() {
+    let mut cache = Cache::default();
+    for text in ["کے", "ہے۔", "فضائل:", "فرمایا:", "ﷺ", "جنت”"] {
+        let (_, word) = cache.shape(text, "Georgia", 400, false, true, 0.).unwrap();
+        let (_, expected) = cache
+            .shape(text, "Scheherazade New", 400, false, true, 0.)
+            .unwrap();
+        assert!(
+            Arc::ptr_eq(&word, &expected) && !word.paths.is_empty(),
+            "{text}"
+        );
     }
 }
 
@@ -138,13 +156,21 @@ impl Cache {
                 if !matches!(missing,'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
                 {
                     // Ne jamais remplacer un code de page coranique par un caractère d'une autre fonte.
-                    // Refaçonne le mot complet pour conserver les liaisons et les signes coraniques.
                     if rtl
                         && !name.eq_ignore_ascii_case("Hafs")
-                        && matches!(missing, '\u{0600}'..='\u{06ff}' | '\u{08a0}'..='\u{08ff}')
+                        && !name.starts_with("QPC")
                         && !text.chars().any(|c| matches!(c, '\u{e000}'..='\u{f8ff}'))
+                        && (matches!(missing, '\u{0600}'..='\u{06ff}' | '\u{08a0}'..='\u{08ff}')
+                            || text.chars().any(|c| bidi_class(c) == BidiClass::AL))
                     {
-                        let (_, word) = self.shape(text, "Hafs", weight, italic, rtl, spacing)?;
+                        // Refaçonner le mot entier pour lier les lettres ourdoues et garder la
+                        // ponctuation. Hafs reste le dernier recours pour les signes coraniques.
+                        let family = if name.eq_ignore_ascii_case("Scheherazade New") {
+                            "Hafs"
+                        } else {
+                            "Scheherazade New"
+                        };
+                        let (_, word) = self.shape(text, family, weight, italic, rtl, spacing)?;
                         self.paths.insert(id, word.clone());
                         return Ok((id, word));
                     }

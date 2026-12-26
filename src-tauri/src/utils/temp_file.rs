@@ -58,8 +58,24 @@ pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> Result<(), S
         tempfile::NamedTempFile::new_in(path.parent().ok_or("path")?).map_err(|e| e.to_string())?;
     tmp.write_all(bytes).map_err(|e| e.to_string())?;
     tmp.as_file().sync_all().map_err(|e| e.to_string())?;
-    tmp.persist(path).map_err(|e| e.to_string())?;
-    Ok(())
+    // Sous Windows, un lecteur peut interdire brièvement le remplacement.
+    // persist rend le fichier déjà synchronisé, inutile de réécrire les données.
+    let mut retries = 0;
+    loop {
+        match tmp.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(e)
+                if cfg!(windows)
+                    && retries < 5
+                    && matches!(e.error.raw_os_error(), Some(5 | 32 | 33)) =>
+            {
+                tmp = e.file;
+                std::thread::sleep(std::time::Duration::from_millis(25 << retries));
+                retries += 1;
+            }
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        }
+    }
 }
 
 #[cfg(test)]

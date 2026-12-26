@@ -35,6 +35,7 @@ import {
 	planTimelineTrim,
 	projectedTransitions,
 	splitTimelineClips,
+	timelineSnapPoints,
 	unbindTimelineSubtitles
 } from '$lib/editor/timeline/timelineEdits';
 
@@ -85,6 +86,22 @@ function fixture() {
 }
 
 describe('timeline multipiste', () => {
+	it('covers frame zero for a 1 ms video gap without moving later cuts or the source offset', () => {
+		const { project, v1, v2, movie } = fixture();
+		const clip = new AssetClip(1, 79_066, movie.id);
+		clip.loopToClipEnd = true;
+		clip.sourceStartTime = 500;
+		v1.clips = [clip];
+		v2.clips = [new AssetClip(2, 4000, movie.id)];
+
+		expect(nativeMedia(project, 30).videos).toMatchObject([
+			{ start: 0, end: 79.066, offset: 0.5, repeat: true },
+			{ start: 0.002, end: 4 }
+		]);
+		expect(clip.startTime).toBe(1);
+		expect(timelineSnapPoints(project, clip.id, [])).toContain(0);
+	});
+
 	it('loops only inside the edited video bounds and keeps the original frames aligned', async () => {
 		const { project, timeline, v1, a1, movie, sound } = fixture();
 		const video = new AssetClip(4000, 12000, movie.id);

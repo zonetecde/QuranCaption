@@ -39,11 +39,15 @@ export function videoSchedule(project: Project) {
 		.flatMap((lane, track) =>
 			lane.clips
 				.filter((clip): clip is AssetClip => clip instanceof AssetClip)
-				.map((clip) => ({
+				.map((clip, index) => ({
 					clip,
 					track,
 					trackId: lane.id,
-					start: clip.startTime,
+					// Un écart de 1 ms au bord de la piste laisse toute la première image vide.
+					start:
+						index === 0 && clip.startTime <= 1 && clip.endTime > clip.startTime
+							? 0
+							: clip.startTime,
 					end: clip.endTime
 				}))
 		);
@@ -200,9 +204,7 @@ export function nativeMedia(
 	) {
 		const asset = content.getAssetById(clip.assetId);
 		const image = asset.type === AssetType.Image;
-		const end =
-			cutTime ??
-			start + (clip.endTime - clip.startTime) + (next?.startTime === clip.endTime + 1 ? 1 : 0);
+		const end = cutTime ?? clip.endTime + (next?.startTime === clip.endTime + 1 ? 1 : 0);
 		const full = video && image && single && clip.endTime === 0;
 		const stop = full ? duration : timelineMsToSeconds(end);
 		return {

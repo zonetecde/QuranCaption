@@ -9,7 +9,8 @@ import {
 import {
 	handleRemoveSelectedSubtitles,
 	handleRemoveSubtitleAtCursor,
-	handleSplitSubtitle
+	handleSplitSubtitle,
+	movePlayhead
 } from '$lib/components/projectEditor/timeline/timelineActions';
 import {
 	enterManualWordByWordEdit,
@@ -1090,6 +1091,16 @@ describe('asset insertion at the cursor', () => {
 			expect((globalState.getVideoTrack.clips[0] as AssetClip).adjustments).toEqual({});
 		}
 	);
+
+	it('starts and seeks to exactly zero when placing media at the playhead', () => {
+		const timeline = globalState.getTimelineState;
+		expect(timeline.cursorPosition).toBe(0);
+		timeline.cursorPosition = 500;
+		movePlayhead();
+		expect(timeline.cursorPosition).toBe(0);
+		movePlayhead(-2000);
+		expect(timeline.movePreviewTo).toBe(0);
+	});
 
 	it.each([undefined, 0, 12000])(
 		'adds video and audio at %s with a single undo/redo',

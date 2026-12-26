@@ -303,7 +303,7 @@ export function timelineSnapPoints(
 			? []
 			: selectedClips(edit, [clipId, ...ids], 'move').map((item) => item.clip.id)
 	);
-	const points: number[] = [];
+	const points: number[] = [0];
 	for (const { clip, startTime, effectiveEnd } of edit.originals.values())
 		if (!excluded.has(clip.id)) points.push(startTime, effectiveEnd);
 	return points;

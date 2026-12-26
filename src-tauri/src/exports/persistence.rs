@@ -90,11 +90,15 @@ fn load(dir: &Path) -> Result<(Vec<Value>, Option<String>), String> {
 
 /// Lit sous le même verrou que les fusions et signale toute récupération à l'hôte.
 #[tauri::command]
-pub fn load_export_entries(
+pub async fn load_export_entries(
     app_handle: tauri::AppHandle,
 ) -> Result<(Vec<Value>, Option<String>), String> {
-    let _guard = EXPORTS_FILE_LOCK.lock().map_err(|e| e.to_string())?;
-    load(&directory(&app_handle)?)
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = EXPORTS_FILE_LOCK.lock().map_err(|e| e.to_string())?;
+        load(&directory(&app_handle)?)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Limite les remplacements et suppressions aux identifiants de la fenêtre appelante.
@@ -140,13 +144,17 @@ fn publish(
 
 /// Sérialise le cycle lecture, fusion et publication entre toutes les fenêtres.
 #[tauri::command]
-pub fn merge_export_entries(
+pub async fn merge_export_entries(
     app_handle: tauri::AppHandle,
     owned_export_ids: Vec<i64>,
     exports: Vec<Value>,
 ) -> Result<Option<String>, String> {
-    let _guard = EXPORTS_FILE_LOCK.lock().map_err(|e| e.to_string())?;
-    merge(&directory(&app_handle)?, owned_export_ids, exports)
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = EXPORTS_FILE_LOCK.lock().map_err(|e| e.to_string())?;
+        merge(&directory(&app_handle)?, owned_export_ids, exports)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
@@ -219,6 +227,61 @@ mod tests {
         fs::remove_dir(&backup).unwrap();
         merge(root, vec![2], vec![entry(2)]).unwrap();
         assert_eq!(load(root).unwrap().0, vec![entry(2), entry(1)]);
+    }
+
+    /// Simule un lecteur Windows qui autorise la lecture mais bloque le remplacement.
+    #[cfg(windows)]
+    fn lock_backup(path: &Path) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::File::options()
+            .read(true)
+            .share_mode(1) // FILE_SHARE_READ, sans FILE_SHARE_DELETE
+            .open(path)
+            .unwrap()
+    }
+
+    /// Une ouverture brève ne doit ni déclencher d'alerte ni dupliquer l'export.
+    #[cfg(windows)]
+    #[test]
+    fn retries_locked_backup_without_republishing_the_job() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        merge(root, vec![1], vec![entry(1)]).unwrap();
+        let backup = root.join("exports.backup.json");
+        let reader = lock_backup(&backup);
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            drop(reader);
+        });
+        let warning = merge(root, vec![2], vec![entry(2)]).unwrap();
+        release.join().unwrap();
+        assert_eq!(warning, None);
+        assert_eq!(
+            decode(&fs::read(backup).unwrap()).unwrap(),
+            vec![entry(2), entry(1)]
+        );
+    }
+
+    /// Si le verrou persiste, le prochain enregistrement répare la copie.
+    #[cfg(windows)]
+    #[test]
+    fn reports_persistent_lock_and_preserves_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        merge(root, vec![1], vec![entry(1)]).unwrap();
+        let backup = root.join("exports.backup.json");
+        let reader = lock_backup(&backup);
+        let warning = merge(root, vec![2], vec![entry(2)]).unwrap().unwrap();
+        assert!(warning.starts_with("BACKUP_WRITE_FAILED:"));
+        assert!(warning.contains("exports.backup.json"));
+        assert_eq!(load(root).unwrap().0, vec![entry(2), entry(1)]);
+        assert_eq!(decode(&fs::read(&backup).unwrap()).unwrap(), vec![entry(1)]);
+        drop(reader);
+        assert_eq!(merge(root, vec![], vec![]).unwrap(), None);
+        assert_eq!(
+            fs::read(backup).unwrap(),
+            fs::read(root.join("exports.json")).unwrap()
+        );
     }
 
     /// Une panne de la seconde écriture ne doit pas faire abandonner un export déjà publié.

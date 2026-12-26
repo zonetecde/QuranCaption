@@ -187,27 +187,50 @@ export function moveOverlayLayer(
 		direction > 0
 	);
 }
+/** @param {ProjectContent} content Projet de destination. @param {CameraPreset} preset Cibles demandées.
+ * @returns {string[]} Pistes à réaffecter avant toute modification de la pile. */
+export function cameraConflicts(content: ProjectContent, preset: CameraPreset): string[] {
+	const order = getOverlayLayerOrder(content);
+	const missing = new Set<string>();
+	const pilot = preset.environment?.pilot;
+	if (
+		pilot !== undefined &&
+		pilot !== 'arabic' &&
+		!content.projectTranslation.addedTranslationEditions.some((e) => e.name === pilot)
+	)
+		missing.add(pilot);
+	for (const m of preset.cameraMotion ?? []) {
+		if (m.target === 'text' && (!order.includes(m.layer) || layerFlags(content, m.layer).locked))
+			missing.add(m.layer);
+	}
+	return [...missing];
+}
+
+/** @param {CameraPreset} preset Réglages d'origine. @param {Map<string,string>} tracks Cibles choisies.
+ * @returns {CameraPreset} Réaffectation commune aux mouvements et à la piste pilote. */
+export function cameraTargets(preset: CameraPreset, tracks: Map<string, string>): CameraPreset {
+	const env = preset.environment;
+	return {
+		...preset,
+		environment: env && { ...env, pilot: tracks.get(env.pilot) ?? env.pilot },
+		cameraMotion: preset.cameraMotion?.map((m) =>
+			m.target === 'text' ? { ...m, layer: tracks.get(m.layer) ?? m.layer } : m
+		)
+	};
+}
+
 /** @param {ProjectContent} content Destination. @param {CameraPreset} preset Réglages portables.
  * @returns {CameraPreset} Résout les pistes et conserve les mouvements verrouillés. */
 export function cameraPatch(content: ProjectContent, preset: CameraPreset): CameraPreset {
-	const order = getOverlayLayerOrder(content);
+	if (cameraConflicts(content, preset).length) return {};
 	const result: CameraPreset = {};
-	if (preset.environment) {
-		const env = readEnvironment(preset.environment);
-		if (!order.includes(env.pilot)) env.pilot = 'arabic';
-		result.environment = env;
-	}
+	if (preset.environment) result.environment = readEnvironment(preset.environment);
 	if (preset.cameraMotion) {
 		const existing = content.cameraMotion.filter(
 			(m) =>
 				preset.append || m.locked || (m.target === 'text' && layerFlags(content, m.layer).locked)
 		);
-		const additions = readCamera(preset.cameraMotion).filter((m) => {
-			if (m.target !== 'text') return true;
-			if (!order.includes(m.layer)) m.layer = 'arabic';
-			return !layerFlags(content, m.layer).locked;
-		});
-		result.cameraMotion = [...existing, ...additions];
+		result.cameraMotion = [...existing, ...readCamera(preset.cameraMotion)];
 	}
 	return result;
 }

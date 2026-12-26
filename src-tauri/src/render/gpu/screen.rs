@@ -176,14 +176,14 @@ impl Stage {
 }
 
 /// Ouvre une passe de composition sans relire le contenu précédent de la cible.
-fn pass<'a>(encoder: &'a mut CommandEncoder, target: &TextureView) -> RenderPass<'a> {
+fn pass<'a>(encoder: &'a mut CommandEncoder, target: &TextureView, clear: Color) -> RenderPass<'a> {
     encoder.begin_render_pass(&RenderPassDescriptor {
         color_attachments: &[Some(RenderPassColorAttachment {
             view: target,
             depth_slice: None,
             resolve_target: None,
             ops: Operations {
-                load: LoadOp::Clear(Color::TRANSPARENT),
+                load: LoadOp::Clear(clear),
                 store: StoreOp::Store,
             },
         })],
@@ -243,6 +243,7 @@ impl Passes {
         gpu: &Gpu,
         encoder: &mut CommandEncoder,
         out: &TextureView,
+        clear: Color,
         scene: Option<(&RenderPipeline, &BindGroup)>,
         media: &[(i32, BindGroup)],
         rows: &[(i32, u32, bool)],
@@ -283,7 +284,7 @@ impl Passes {
                 &stage.as_ref().unwrap().images[i % 2]
             };
             let mut draw = if i == 0 {
-                let mut draw = pass(encoder, target);
+                let mut draw = pass(encoder, target, clear);
                 if let Some((pipeline, group)) = scene {
                     draw.set_pipeline(pipeline);
                     draw.set_bind_group(0, group, &[]);
@@ -308,7 +309,7 @@ impl Passes {
                 let mask_key = (subtitle, u[7][2]);
                 if u[7][1] > 0. && last_mask != Some(mask_key) {
                     last_mask = Some(mask_key);
-                    let mut mask = pass(encoder, &stage.mask);
+                    let mut mask = pass(encoder, &stage.mask, Color::TRANSPARENT);
                     mask.set_pipeline(&stage.protect);
                     mask.set_bind_group(0, protect, &[]);
                     mask.set_vertex_buffer(0, gpu.text.vertices.slice(..));
@@ -324,7 +325,7 @@ impl Passes {
                         }
                     }
                 }
-                let mut draw = pass(encoder, target);
+                let mut draw = pass(encoder, target, clear);
                 draw.set_pipeline(&stage.pipeline);
                 draw.set_bind_group(0, group, &[]);
                 draw.draw(0..4, 0..1);

@@ -24,6 +24,8 @@
 	const env = $derived(content.environment);
 	const duration = $derived(content.timeline.getLongestTrackDuration().ms);
 	const fields = $derived({
+		ambientStrength: $labels.ambientStrength(),
+		ambientSpeed: $common.speed(),
 		parallax: $labels.mediaParallax(),
 		panX: $common.x(),
 		panY: $common.y(),
@@ -43,6 +45,56 @@
 		start: $common.start(),
 		end: $common.end()
 	});
+	/** @param {keyof typeof fields} k Propriété de la scène. @returns {boolean} Réglage utilisé par le matériau ou la vidéo. */
+	function visible(k: keyof typeof fields): boolean {
+		const scene = env.kind !== 'staticScene';
+		const video = env.mode === 2;
+		const motion = scene || (video && env.parallax > 0);
+		switch (k) {
+			case 'ambientStrength':
+			case 'ambientSpeed':
+				return motion && env.ambient !== 0;
+			case 'follow':
+				return motion;
+			case 'depth':
+				return (
+					(video && env.parallax > 0) ||
+					(scene && (env.dust > 0 || !['studioScene', 'spaceScene'].includes(env.kind)))
+				);
+			case 'start':
+			case 'end':
+				return true;
+			case 'edgeBlur':
+				return video && env.edge === 3;
+			case 'parallax':
+			case 'panX':
+			case 'panY':
+			case 'zoom':
+			case 'brightness':
+			case 'blur':
+				return video;
+			case 'opacity':
+				return scene && env.mode === 1;
+			case 'reflection':
+				return ['goldenHall', 'crystalRoom', 'courtyard'].includes(env.kind);
+			case 'floor':
+				return scene && !['spaceScene', 'darkness', 'underwater'].includes(env.kind);
+			case 'fog':
+				return (
+					scene &&
+					(['goldenHall', 'darkness', 'libraryScene', 'courtyard'].includes(env.kind) ||
+						(video && env.kind !== 'studioScene'))
+				);
+			case 'seed':
+				return (
+					scene &&
+					(env.dust > 0 ||
+						['spaceScene', 'cloudScene', 'desertNight', 'crystalRoom'].includes(env.kind))
+				);
+			default:
+				return scene;
+		}
+	}
 	/** @param {Partial<Environment>} patch Options du décor actif. @returns {void} */
 	function set(patch: Partial<Environment>): void {
 		editDocument(content, 'edit environment', () => Object.assign(env, patch));
@@ -74,6 +126,9 @@
 									edgeBlur: env.edgeBlur,
 									depth: env.depth,
 									follow: env.follow,
+									ambient: env.ambient,
+									ambientStrength: env.ambientStrength,
+									ambientSpeed: env.ambientSpeed,
 									brightness:
 										env.kind === 'staticScene' && env.mode === 0
 											? environmentDefaults(kind).brightness
@@ -168,18 +223,29 @@
 					></label
 				>
 			{/if}
-			<label
-				>{$labels.scenePilot()}
-				{#if env.pilot !== 'arabic' && !content.projectTranslation.addedTranslationEditions.some((e) => e.name === env.pilot)}<small
-						>{$labels.sceneFallback()}</small
-					>{/if}
-				<select value={env.pilot} onchange={(e) => set({ pilot: e.currentTarget.value })}>
-					<option value="arabic">{$LL.editor.arabic()}</option>
-					{#each content.projectTranslation.addedTranslationEditions as edition}<option
-							value={edition.name}>{edition.name}</option
-						>{/each}
-				</select></label
-			>
+			{#if visible('follow')}
+				<label
+					>{$labels.scenePilot()}
+					{#if env.pilot !== 'arabic' && !content.projectTranslation.addedTranslationEditions.some((e) => e.name === env.pilot)}<small
+							>{$labels.sceneFallback()}</small
+						>{/if}
+					<select value={env.pilot} onchange={(e) => set({ pilot: e.currentTarget.value })}>
+						<option value="arabic">{$LL.editor.arabic()}</option>
+						{#each content.projectTranslation.addedTranslationEditions as edition}<option
+								value={edition.name}>{edition.name}</option
+							>{/each}
+					</select></label
+				>
+				<label
+					>{$labels.ambient()}
+					<select value={env.ambient} onchange={(e) => set({ ambient: +e.currentTarget.value })}>
+						<option value={0}>{$labels.ambientOff()}</option>
+						<option value={1}>{$labels.ambientAuto()}</option>
+						<option value={2}>{$labels.ambientAlways()}</option>
+					</select>
+				</label>
+				<p class="text-secondary leading-relaxed">{$labels.ambientHelp()}</p>
+			{/if}
 			{#if env.kind !== 'staticScene'}
 				<label
 					>{$common.color()}<input
@@ -200,7 +266,7 @@
 						: ['follow', 'depth', 'light', 'zoom', 'brightness'].includes(k)
 							? 200
 							: 100}
-				{#if ms || ['follow', 'depth'].includes(k) || (['panX', 'panY', 'zoom', 'brightness', 'blur', 'parallax', 'edgeBlur'].includes(k) ? env.mode === 2 && (k !== 'edgeBlur' || env.edge === 3) : env.kind !== 'staticScene' && (k !== 'opacity' || env.mode !== 0) && (env.kind !== 'darkness' || !['floor', 'reflection'].includes(k)))}
+				{#if visible(k)}
 					<div class="mt-2">{label}</div>
 					<div class="grid grid-cols-[minmax(0,1fr)_80px] items-center gap-2">
 						<NumberControl
@@ -236,7 +302,7 @@
 				>{$common.reset()}</button
 			>
 			<button class="btn w-full" onclick={() => set(environmentDefaults('staticScene'))}
-				>{$labels.staticScene()}</button
+				>{$labels.restoreVideo()}</button
 			>
 		{/if}
 	{/if}

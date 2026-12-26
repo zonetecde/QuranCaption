@@ -10,7 +10,11 @@ import {
 	type ScreenEffect,
 	type ScreenKind
 } from '$lib/core/screenEffects';
-import { layerFlags, applyCameraPreset } from '$lib/services/styles/OverlayLayerService';
+import {
+	layerFlags,
+	cameraConflicts,
+	applyCameraPreset
+} from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import { fromStore } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
@@ -816,6 +820,7 @@ function applyPatch(scope: EffectScope, patch: Values): void {
 /** @param {EffectScope} scope Target. @param {Combination} combo Active slots and look.
  * @param {boolean} full Include authored appearance. @returns {void} Apply exactly the previewed changes. */
 export function applyCombination(scope: EffectScope, combo: Combination, full: boolean): void {
+	if (combo.camera && cameraConflicts(scope.project.content, combo.camera).length) return;
 	getProjectSession(scope.project).history.track('apply text animation', () => {
 		for (const { scope: target, combo: motion } of combinationTargets(scope, combo)) {
 			if (!full && motion.animations[11] && target.clips.length > 1) {

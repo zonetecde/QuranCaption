@@ -15952,7 +15952,43 @@ type RootTranslation = {
 			 */
 			camStretch: string;
 			/**
-			 * A​u​t​o​ ​z​o​o​m​ ​i​s​ ​l​i​m​i​t​e​d​ ​t​o​ ​3​2​%​ ​p​e​r​ ​m​o​v​e​m​e​n​t​.​ ​B​e​y​o​n​d​ ​t​h​a​t​,​ ​o​n​l​y​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​i​s​ ​m​i​r​r​o​r​e​d​.​ ​T​h​e​ ​l​a​s​t​ ​a​c​t​i​v​e​ ​m​o​v​e​m​e​n​t​ ​s​e​t​s​ ​t​h​e​ ​e​d​g​e​s​.
+			 * A​m​b​i​e​n​t​ ​m​o​t​i​o​n
+			 */
+			ambient: string;
+			/**
+			 * O​f​f
+			 */
+			ambientOff: string;
+			/**
+			 * A​u​t​o
+			 */
+			ambientAuto: string;
+			/**
+			 * A​l​w​a​y​s
+			 */
+			ambientAlways: string;
+			/**
+			 * A​m​p​l​i​t​u​d​e
+			 */
+			ambientStrength: string;
+			/**
+			 * W​i​t​h​o​u​t​ ​3​D​ ​t​e​x​t​ ​o​n​ ​t​h​e​ ​r​e​a​d​i​n​g​ ​t​r​a​c​k​,​ ​p​a​r​a​l​l​a​x​ ​n​e​e​d​s​ ​a​m​b​i​e​n​t​ ​m​o​t​i​o​n​.​ ​A​u​t​o​ ​f​i​l​l​s​ ​t​h​o​s​e​ ​g​a​p​s​.​ ​A​l​w​a​y​s​ ​a​d​d​s​ ​d​r​i​f​t​ ​d​u​r​i​n​g​ ​3​D​ ​r​e​a​d​i​n​g​ ​t​o​o​.
+			 */
+			ambientHelp: string;
+			/**
+			 * R​e​s​t​o​r​e​ ​o​r​i​g​i​n​a​l​ ​v​i​d​e​o
+			 */
+			restoreVideo: string;
+			/**
+			 * T​u​r​n​s
+			 */
+			turnCount: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​n​ ​u​n​l​o​c​k​e​d​ ​t​r​a​c​k​ ​f​o​r​ ​e​a​c​h​ ​m​i​s​s​i​n​g​ ​o​r​ ​l​o​c​k​e​d​ ​t​a​r​g​e​t​.
+			 */
+			chooseCameraTracks: string;
+			/**
+			 * A​u​t​o​ ​Z​o​o​m​ ​i​s​ ​l​i​m​i​t​e​d​ ​t​o​ ​3​2​%​ ​a​c​r​o​s​s​ ​a​l​l​ ​m​o​v​e​m​e​n​t​s​.​ ​B​e​y​o​n​d​ ​t​h​a​t​,​ ​o​n​l​y​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​i​s​ ​m​i​r​r​o​r​e​d​.​ ​T​h​e​ ​l​a​s​t​ ​a​c​t​i​v​e​ ​m​o​v​e​m​e​n​t​ ​s​e​t​s​ ​t​h​e​ ​e​d​g​e​s​.
 			 */
 			edgeHelp: string;
 			/**
@@ -35741,7 +35777,43 @@ export type TranslationFunctions = {
 			 */
 			camStretch: () => LocalizedString;
 			/**
-			 * Auto zoom is limited to 32% per movement. Beyond that, only the background is mirrored. The last active movement sets the edges.
+			 * Ambient motion
+			 */
+			ambient: () => LocalizedString;
+			/**
+			 * Off
+			 */
+			ambientOff: () => LocalizedString;
+			/**
+			 * Auto
+			 */
+			ambientAuto: () => LocalizedString;
+			/**
+			 * Always
+			 */
+			ambientAlways: () => LocalizedString;
+			/**
+			 * Amplitude
+			 */
+			ambientStrength: () => LocalizedString;
+			/**
+			 * Without 3D text on the reading track, parallax needs ambient motion. Auto fills those gaps. Always adds drift during 3D reading too.
+			 */
+			ambientHelp: () => LocalizedString;
+			/**
+			 * Restore original video
+			 */
+			restoreVideo: () => LocalizedString;
+			/**
+			 * Turns
+			 */
+			turnCount: () => LocalizedString;
+			/**
+			 * Choose an unlocked track for each missing or locked target.
+			 */
+			chooseCameraTracks: () => LocalizedString;
+			/**
+			 * Auto Zoom is limited to 32% across all movements. Beyond that, only the background is mirrored. The last active movement sets the edges.
 			 */
 			edgeHelp: () => LocalizedString;
 			/**

@@ -522,6 +522,7 @@ function values(source: SceneSource, row: Layer, clip: number | undefined, time:
 
 /** Prépare les calques visibles entre deux événements du projet, indépendamment du curseur.
  * @param {CaptionSource} source Révision de la scène.
+ * @param {boolean} pilotOnly Préparer uniquement la piste de lecture.
  * @param {number} time Temps absolu. @param {Subtitle|undefined} active Sous-titre affiché.
  * @param {Subtitle|undefined} bg Clip de fond. @param {string[]} targets Cibles.
  * @param {number[]} size Résolution logique. @returns {Layer[]} Calques triés par profondeur.
@@ -532,9 +533,10 @@ function layers(
 	active: Subtitle | SpeechClip | undefined,
 	bg: Subtitle | SpeechClip | undefined,
 	targets: string[],
-	size: number[]
+	size: number[],
+	pilotOnly: boolean
 ): Layer[] {
-	const rows: Layer[] = nativeDecorations(source, time, active);
+	const rows: Layer[] = pilotOnly ? [] : nativeDecorations(source, time, active);
 	for (const id of targets) {
 		// Les intervalles sont visités dans l'ordre. Seul le dernier groupe de chaque piste est utile.
 		const key = active && 'visualMerges' in active && active.visualMerges[id];
@@ -559,6 +561,7 @@ function layers(
 					s['camera-block'] = true;
 			}
 		}
+		if (pilotOnly && !s['animation-13']) continue;
 		const timingMode = s['background-timing'];
 		if (s['background-enable'] || s['border-enable']) {
 			// Keep the default RGBA fill for animated panels. Explicit CSS still takes precedence.
@@ -611,6 +614,7 @@ function layers(
 		if (merged) source.merges.set(id, { group: merged, row });
 		if (row.runs.length || row.background) rows.push(row);
 	}
+	if (pilotOnly) return rows.filter((row) => !source.project.content.layerFlags[row.id]?.hidden);
 	const { schedule } = source;
 
 	const media = schedule.findLast(
@@ -727,6 +731,52 @@ export function ayahRanges(clips: readonly Clip[]): Map<number, [number, number]
 	return ayahs;
 }
 
+/** Conserve les groupes et les horloges de lecture indépendamment de la page affichée.
+ * @param {Project} project Projet affiché.
+ * @param {SceneSource['preview']} [preview] Valeurs temporaires de la bibliothèque.
+ * @returns {Layer[] | undefined} Piste pilote allégée, sans les autres calques ni les styles de rendu.
+ */
+export function nativePilot(
+	project: Project,
+	preview?: SceneSource['preview']
+): Layer[] | undefined {
+	const env = preview?.camera?.environment ?? project.content.environment;
+	if ((env.kind === 'staticScene' && env.mode !== 2) || (env.mode === 1 && env.opacity === 0))
+		return;
+	const path: Layer[] = [];
+	for (const { rows } of nativeCaptions(
+		project,
+		30,
+		undefined,
+		undefined,
+		preview,
+		false,
+		'pilot'
+	)) {
+		const r = rows[0];
+		if (!r?.ranges || !r.runs.length || path.at(-1)?.sequence === r.sequence) continue;
+		const { id, z, ranges, sequence, times, links, styles, curves } = r;
+		path.push({
+			id,
+			z,
+			ranges,
+			sequence,
+			times,
+			links,
+			curves,
+			styles: {
+				'animation-13': styles['animation-13'],
+				'show-subtitles': styles['show-subtitles'],
+				'text-direction': styles['text-direction'],
+				speech: styles.speech,
+				'camera-block': styles['camera-block']
+			},
+			runs: r.runs.map(({ text, words, font, verse }) => ({ text, words, font, verse }))
+		});
+	}
+	return path;
+}
+
 /** Fige le montage et les courbes partagées entre l'aperçu et l'export.
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence de la vidéo.
@@ -734,6 +784,7 @@ export function ayahRanges(clips: readonly Clip[]): Map<number, [number, number]
  * @param {SceneSource['preview']} [preview] Temporary values supplied only by the viewer.
  * @param {boolean} [editWords] Inclure les cibles de l’outil de mise en forme.
  * @param {Interval} [bounds] Plage du montage utilisée pour les références affichées.
+ * @param {Layer[] | 'pilot'} [pilot] Cache de lecture ou préparation du cache seul.
  * @returns {object[]} Intervalles et images clés en temps absolu.
  */
 export function nativeCaptions(
@@ -742,8 +793,11 @@ export function nativeCaptions(
 	range?: [number, number],
 	bounds?: Interval,
 	preview?: SceneSource['preview'],
-	editWords = false
+	editWords = false,
+	pilot?: Layer[] | 'pilot'
 ) {
+	const pilotOnly = pilot === 'pilot';
+	const env = preview?.camera?.environment ?? project.content.environment;
 	const rate = frameRate(fps);
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
 	const schedule = videoSchedule(project);
@@ -751,12 +805,13 @@ export function nativeCaptions(
 	const global = video.getStylesOfTarget('global');
 	const dim = global.findStyle('video-dimension')!.value as { width: number; height: number };
 	const size = previewSize(dim);
-	const targets = [
+	let targets = [
 		...(subtitles.hidden ? [] : ['arabic']),
 		...projectTranslation.addedTranslationEditions
 			.map((e) => e.name)
 			.filter((id) => !timeline.translations[id]?.hidden && video.doesTargetStyleExist(id))
 	];
+	if (pilotOnly) targets = targets.filter((id) => id === env.pilot);
 	const subs = (subtitles.clips as Clip[])
 		.filter(
 			(c): c is Subtitle | SpeechClip =>
@@ -864,38 +919,41 @@ export function nativeCaptions(
 	].sort((a, b) => a - b);
 	let cursor = 0;
 	// Conserve les bornes réelles des clips pour les fondus et le surlignage mot par mot.
-	const env = source.preview?.camera?.environment ?? project.content.environment;
 	const environment =
-		env.kind !== 'staticScene' || env.mode === 2 ? nativeEnvironment(env) : undefined;
-	// La piste pilote est cumulative, y compris lors d'une recherche hors de la page courante.
-	if (environment) range = undefined;
+		!pilotOnly &&
+		(env.kind !== 'staticScene' || env.mode === 2) &&
+		(env.mode !== 1 || env.opacity > 0)
+			? { ...nativeEnvironment(env), preview: !!preview?.camera?.environment }
+			: undefined;
+	const path = environment && range ? (pilot ?? nativePilot(project, preview)) : undefined;
 	const previewCamera = source.preview?.camera?.cameraMotion;
-	const camera = (previewCamera ?? project.content.cameraMotion).flatMap((fx) => {
-		if (!fx.enabled) return [];
-		// Seuls les mouvements ajoutés par la carte tournent en boucle, même sur un projet long.
-		const audition = previewCamera && !project.content.cameraMotion.includes(fx);
-		// Les balayages ont besoin d'une durée courte. Les oscillations restent continues.
-		const sweep = audition && ['zoomIn', 'zoomOut', 'pan', 'roll', 'spin'].includes(fx.kind);
-		const ranges = audition
-			? [
-					{
-						startTime: 0,
-						endTime: fx.end === null ? (sweep ? 4000 : 2147483647) : fx.end - fx.start
-					}
-				]
-			: screenRanges(fx, source.end, true);
-		return ranges.map(({ startTime, endTime }) => ({
-			...fx,
-			...(audition ? { preview: true } : {}),
-			peak: fx.keys.length ? fx.keys.reduce((n, k) => Math.max(n, k.value), 0) : fx.intensity,
-			pivot_x: fx.pivotX,
-			pivot_y: fx.pivotY,
-			edge_blur: fx.edgeBlur / 100,
-			start: startTime,
-			end: endTime,
-			intensity: fx.keys.length ? fx.keys : fx.intensity
-		}));
-	});
+	const camera = pilotOnly
+		? []
+		: (previewCamera ?? project.content.cameraMotion).flatMap((fx) => {
+				if (!fx.enabled) return [];
+				// Seuls les mouvements ajoutés par la carte tournent en boucle, même sur un projet long.
+				const audition = previewCamera && !project.content.cameraMotion.includes(fx);
+				// Les balayages ont besoin d'une durée courte. Les oscillations restent continues.
+				const sweep = audition && ['zoomIn', 'zoomOut', 'pan', 'roll', 'spin'].includes(fx.kind);
+				const ranges = audition
+					? [
+							{
+								startTime: 0,
+								endTime: fx.end === null ? (sweep ? 4000 : 2147483647) : fx.end - fx.start
+							}
+						]
+					: screenRanges(fx, source.end, true);
+				return ranges.map(({ startTime, endTime }) => ({
+					...fx,
+					...(audition ? { preview: true } : {}),
+					pivot_x: fx.pivotX,
+					pivot_y: fx.pivotY,
+					edge_blur: fx.edgeBlur / 100,
+					start: startTime,
+					end: endTime,
+					intensity: fx.keys.length ? fx.keys : fx.intensity
+				}));
+			});
 	const firstCut = range
 		? Math.max(
 				0,
@@ -910,11 +968,10 @@ export function nativeCaptions(
 		const active = bg && start >= bg.startTime && start < bg.endTime ? bg : undefined;
 		startTime = start;
 		endTime = end;
-		const rows = layers(source, start, active, bg, targets, size);
+		const rows = layers(source, start, active, bg, targets, size, pilotOnly);
 		for (const row of rows) {
 			if (!row.styles['animation-13']) continue;
-			if (source.preview?.camera?.environment && row.id === env.pilot)
-				row.styles['preview-motion'] ??= 13;
+			if (environment?.preview && row.id === env.pilot) row.styles['preview-motion'] ??= 13;
 			row.sequence ??= cursor;
 			const span = row.ranges?.[0];
 			if (span && bounds) {
@@ -924,6 +981,7 @@ export function nativeCaptions(
 		}
 		return {
 			...(i === 0 && environment ? { environment } : {}),
+			...(i === 0 && Array.isArray(path) ? { camera_path: path } : {}),
 			...(i === 0 && camera.length ? { camera_motion: camera } : {}),
 			start,
 			end,

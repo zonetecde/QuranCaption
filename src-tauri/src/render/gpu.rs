@@ -677,15 +677,22 @@ impl Gpu {
         let atlas = self.atlas.clone();
         let env = atlas
             .environment(time_ms)
-            .filter(|_| !self.alpha && card < 1.);
-        if let Some(e) = env {
-            // Le décor remplace aussi l'aplat opaque des projets sans vidéo.
-            if e.kind > 0 {
-                overlay[0][3] = 0.;
-                overlay[1][1] = 0.;
-            } else {
-                overlay[0][3] = overlay[0][3].min(0.65);
-            }
+            .filter(|e| !self.alpha && card < 1. && (e.mode != 1 || e.opacity > 0.));
+        // Sans média, un aplat uniforme est le fond de la scène. Les dégradés et le flou
+        // restent des filtres, tout comme la teinte des projets comportant une vidéo.
+        let mut clear = Color::TRANSPARENT;
+        if env.is_some_and(|e| e.kind > 0)
+            && overlay[1][0] == 0.
+            && !layers.picture.iter().any(|l| l.main.z <= 0)
+        {
+            let [r, g, b, a] = overlay[0];
+            clear = Color {
+                r: (r * a) as f64,
+                g: (g * a) as f64,
+                b: (b * a) as f64,
+                a: 1.,
+            };
+            overlay[0][3] = 0.;
         }
         self.queue
             .write_buffer(&self.params, 48, bytemuck::cast_slice(&overlay));
@@ -757,21 +764,20 @@ impl Gpu {
         let stack = self.atlas.motions();
         let mut replace = false;
         if (!stack.is_empty() || env.is_some()) && card < 1. {
-            let bg = motion::pose(stack, "background", "", time_ms, size);
-            let all = motion::pose(stack, "composition", "", time_ms, size);
+            let mut budget = 1.32;
+            let all = motion::pose_with_crop(stack, "composition", "", time_ms, size, &mut budget);
+            let bg = motion::pose_with_crop(stack, "background", "", time_ms, size, &mut budget);
             let mut plate = motion::Pose::STILL;
             let mut p = screen::Params::default();
             if let Some(e) = env {
-                let mut eye = self.atlas.eye(scene_ms);
-                eye[0] *= e.follow;
-                eye[1] *= e.follow * e.depth;
+                let eye = atlas.environment_eye(scene_ms, e);
                 replace = e.kind > 0 && e.mode == 0;
                 if e.mode == 2 {
-                    let k = e.follow * e.parallax * 0.075 / e.depth;
+                    let k = e.parallax * 0.075 / e.depth;
                     let shift = [e.pan_x + k * eye[0].sin(), e.pan_y + k * 0.4 * eye[1].sin()];
-                    let margin = (e.pan_x.abs() + k).max(e.pan_y.abs() + 0.4 * k);
+                    let margin = shift[0].abs().max(shift[1].abs());
                     let zoom = if e.edge == 0 {
-                        e.zoom.max((1. + margin * 2.).min(1.32))
+                        e.zoom.max((1. + margin * 2.).min(budget))
                     } else {
                         e.zoom
                     };
@@ -786,7 +792,7 @@ impl Gpu {
                 }
                 p[3] = [
                     e.mode as f32,
-                    scene_ms as f32 * 0.001,
+                    atlas.environment_time(scene_ms, e) as f32 * 0.001,
                     e.kind as f32,
                     e.seed,
                 ];
@@ -794,10 +800,10 @@ impl Gpu {
                 p[5] = eye;
                 p[6] = [e.floor, e.fog, e.dust, e.reflection];
                 p[7][0] = cfg!(target_os = "android") as u8 as f32;
-                p[7][2] = e.opacity;
+                p[7][2] = if e.mode == 1 { e.opacity } else { 1. };
                 p[11] = [1., e.blend as f32, 0., 0.];
                 // Les poussières proches traversent le premier plan à faible opacité.
-                if e.kind > 0 && e.dust > 0. && e.opacity > 0. {
+                if e.kind > 0 && e.dust > 0. {
                     let mut dust = p;
                     dust[11][0] = 2.;
                     active.push((i32::MAX - 1, dust));
@@ -850,6 +856,7 @@ impl Gpu {
             self,
             &mut encoder,
             &picture,
+            clear,
             None,
             if replace { &[] } else { &groups },
             &offsets,
@@ -862,6 +869,7 @@ impl Gpu {
             self,
             &mut encoder,
             out,
+            Color::TRANSPARENT,
             Some(scene),
             &overlays,
             &offsets,

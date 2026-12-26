@@ -142,6 +142,10 @@ function hydrateProject(value: ProjectFile): Project {
 			const adapter = clipAdapters.get(clip.type);
 			if (!adapter) throw new TypeError('Unknown clip');
 			clip.__className = adapter;
+			if (track.type === 'Video' && 'loopUntilAudioEnd' in clip) {
+				clip.loopToClipEnd ??= clip.loopUntilAudioEnd === true;
+				delete clip.loopUntilAudioEnd;
+			}
 			if (clip.type === 'Custom Text')
 				clip.category = readText(clip.category as Record<string, unknown>).toJSON();
 			if (clip.type === 'quran-verse' || clip.type === 'speech-segment') clip.type = 'Subtitle';

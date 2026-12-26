@@ -1,4 +1,4 @@
-import { cameraPatch } from '$lib/services/styles/OverlayLayerService';
+import { cameraConflicts, cameraPatch } from '$lib/services/styles/OverlayLayerService';
 import { display } from '$lib/runes/display.svelte';
 import { holdTouch } from '../../timeline/timelineDrag';
 import { animationKeys, type Animation } from '$lib/classes/styles/definitions/animations';
@@ -135,12 +135,23 @@ export function combinePreviews(
 /** @param {EffectScope} scope Target. @param {Combination} combo Candidate. @param {boolean} full Include appearance.
  * @returns {void} Resolve the same style switch and animation changes as the editor command. */
 export function previewCombination(scope: EffectScope, combo: Combination, full: boolean): void {
+	const content = scope.project.content;
+	const motions = combo.camera?.cameraMotion;
+	const existing =
+		combo.camera?.append && motions?.length === 1 && content.cameraMotion.includes(motions[0]);
+	if (!existing && combo.camera && cameraConflicts(content, combo.camera).length) {
+		effectPreview.value = undefined;
+		return;
+	}
 	const previews = combinationTargets(scope, combo).map(({ scope: target, combo: motion }) =>
 		previewMotion(target, motion, full)
 	);
 	effectPreview.value = Object.assign(combinePreviews(previews), {
 		screen: combinationScreen(scope, combo, full),
-		camera: combo.camera && cameraPatch(scope.project.content, combo.camera)
+		// Only the selected copy gets a preview clock. Its original slot stays in the same order.
+		camera: existing
+			? { cameraMotion: content.cameraMotion.map((m) => (m === motions[0] ? { ...m } : m)) }
+			: combo.camera && cameraPatch(content, combo.camera)
 	});
 }
 

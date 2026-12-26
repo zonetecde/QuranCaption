@@ -10,7 +10,7 @@ import {
 	readEnvironment
 } from '$lib/core/cameraMotion';
 import { recitationScreenId, screenDefaults, validScreen } from '$lib/core/screenEffects';
-import { cameraPatch } from '$lib/services/styles/OverlayLayerService';
+import { cameraPatch, cameraTargets } from '$lib/services/styles/OverlayLayerService';
 import { nativeMedia } from '$lib/render/nativeProject';
 import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import {
@@ -26,7 +26,12 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
-import { listCaptionRuns, nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
+import {
+	listCaptionRuns,
+	nativeCaptions,
+	nativePilot,
+	resolveWordGuides
+} from '$lib/render/nativeCaptions';
 import { Quran, Verse, type Surah } from '$lib/classes/quran/Quran';
 import { RiwayahProvider } from '$lib/services/quran/RiwayahProvider';
 import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
@@ -1110,7 +1115,7 @@ it('keeps the original 3D Parallax and omits absent camera data in legacy scenes
 	const caption = nativeCaptions(copy, 30)[0];
 	expect(caption).toMatchObject({
 		environment: { kind: 0, mode: 2, parallax: 0.37 },
-		camera_motion: [{ kind: 'impact', start: 5000, peak: 80 }, { start: 9000 }]
+		camera_motion: [{ kind: 'impact', start: 5000 }, { start: 9000 }]
 	});
 });
 
@@ -1180,7 +1185,8 @@ it('isolates malformed camera options and keeps all catalogue entries portable',
 		expect(readEnvironment(environmentDefaults(kind))).toEqual(environmentDefaults(kind));
 	for (const kind of movements) {
 		const defaults = cameraDefaults(kind);
-		expect(defaults).toMatchObject({ fadeIn: 500, fadeOut: 500 });
+		if (defaults.end === null) expect(defaults).toMatchObject({ fadeIn: 500, fadeOut: 500 });
+		else expect(defaults.fadeIn + defaults.fadeOut).toBeLessThan(defaults.end);
 		expect(readCamera([null, { kind: 'invalid' }, defaults])).toEqual([defaults]);
 	}
 	const motion = {
@@ -1226,4 +1232,104 @@ it('moves and trims the second camera range without changing the first one', () 
 	} finally {
 		globalState.currentProject = original;
 	}
+});
+
+it('migrates a video loop once without extending either end of the clip', () => {
+	const file = encodeProject(target().project);
+	const video = file.content.timeline.tracks.find((track) => track.type === 'Video')!;
+	const audio = file.content.timeline.tracks.find((track) => track.type === 'Audio')!;
+	const clip = audio.clips[0];
+	const legacy = { ...clip, id: 910001, loopUntilAudioEnd: true };
+	Reflect.deleteProperty(legacy, 'loopToClipEnd');
+	video.clips.push(legacy);
+	const reopened = decodeProject(encodeProject(decodeProject(file)));
+	const saved = encodeProject(reopened).content.timeline.tracks.find(
+		(track) => track.type === 'Video'
+	)!.clips[0];
+	expect(saved).toMatchObject({
+		startTime: clip.startTime,
+		endTime: clip.endTime,
+		loopToClipEnd: true
+	});
+	expect(saved).not.toHaveProperty('loopUntilAudioEnd');
+	expect(nativeMedia(reopened).videos[0].repeat).toBe(true);
+	video.clips[0].loopToClipEnd = false;
+	expect(nativeMedia(decodeProject(file)).videos[0].repeat).toBe(false);
+});
+
+it('keeps pilot groups across pages and serializes ambient settings for the native renderer', () => {
+	const scope = target();
+	applyAnimation(scope, 13, { variant: 10 });
+	scope.project.content.environment = { ...environmentDefaults('goldenHall'), ambient: 2 };
+	const project = decodeProject(encodeProject(scope.project));
+	const pilot = nativePilot(project)!;
+	const full = nativeCaptions(project);
+	const page = nativeCaptions(project, 30, [1000, 1100], undefined, undefined, false, pilot);
+	expect(pilot.length).toBeGreaterThan(1);
+	expect(page.length).toBeLessThan(full.length);
+	expect(page[0].camera_path).toBe(pilot);
+	expect(page[0].environment).toMatchObject({
+		ambient: 2,
+		ambient_strength: 0.35,
+		ambient_speed: 0.35
+	});
+	expect(full[0].camera_path).toBeUndefined();
+	for (const r of pilot) {
+		const row = full
+			.flatMap((c) => c.rows)
+			.find((row) => row.id === r.id && row.sequence === r.sequence);
+		expect([r.ranges, r.times, r.links]).toEqual([row?.ranges, row?.times, row?.links]);
+	}
+});
+
+it('keeps a custom camera target and rejects partial presets until all targets are resolved', () => {
+	const scope = target();
+	const c = scope.project.content;
+	const track = new CustomTextTrack();
+	const text = new CustomTextClip(VideoStyleFactory.createCustomCategory());
+	track.clips.push(text);
+	c.timeline.tracks.push(track);
+	const layer = 'custom:' + text.id;
+	const preset = cameraPreset({
+		cameraMotion: [cameraDefaults('impact'), { ...cameraDefaults('shake'), target: 'text', layer }],
+		environment: environmentDefaults('goldenHall')
+	});
+	expect(cameraPatch(c, preset).cameraMotion?.[1].layer).toBe(layer);
+	track.locked = true;
+	expect(cameraPatch(c, preset)).toEqual({});
+	const other = target();
+	other.project.content.cameraMotion.push(cameraDefaults('pan'));
+	const combo = { ...cameraCombinations.goldenCarousel, camera: preset };
+	applyCombination(other, combo, true);
+	expect(getAnimation(other, 13)).toBeFalsy();
+	expect(other.project.content.cameraMotion.map((m) => m.kind)).toEqual(['pan']);
+	expect(other.project.content.environment.kind).toBe('staticScene');
+	const resolved = cameraTargets(preset, new Map([[layer, 'arabic']]));
+	applyCombination(other, { ...combo, camera: resolved }, true);
+	expect(other.project.content.cameraMotion[1].layer).toBe('arabic');
+	expect(other.project.content.environment.kind).toBe('goldenHall');
+	expect(
+		cameraPatch(c, {
+			environment: { ...environmentDefaults('darkness'), pilot: 'missing-translation' }
+		})
+	).toEqual({});
+});
+
+it('auditions a customized movement in place instead of adding it twice', async () => {
+	const { effectPreview, previewCombination } = await import(
+		'$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte'
+	);
+	const scope = target();
+	const stack = scope.project.content.cameraMotion;
+	stack.push({ ...cameraDefaults('shake'), intensity: 17 }, cameraDefaults('pan'));
+	previewCombination(
+		scope,
+		{ animations: {}, look: {}, camera: { append: true, cameraMotion: [stack[0]] } },
+		true
+	);
+	const frame = nativeCaptions(scope.project, 30, undefined, undefined, effectPreview.value)[0];
+	expect(frame.camera_motion).toHaveLength(2);
+	expect(frame.camera_motion?.[0]).toMatchObject({ preview: true, intensity: 17 });
+	expect(frame.camera_motion?.[1]).not.toHaveProperty('preview');
+	effectPreview.value = undefined;
 });

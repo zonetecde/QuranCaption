@@ -383,7 +383,7 @@ export async function convertLegacy(
 			const clip = {
 				...pick(
 					original,
-					'id type startTime endTime assetId sourceStartTime loopToClipEnd animateImageZoom imageZoomEnd volumePercent showWaveform surah verse startWordIndex endWordIndex isFullVerse isLastWordsOfVerse wbwTranslation wbwTimestampsManuallyEdited alignmentMetadata hasBeenVerified needsLongReview needsWbwTimestampReview needsReview needsCoverageReview comeFromIA confidence predefinedSubtitleType text arabicInlineStyleRuns speaker'
+					'id type startTime endTime assetId sourceStartTime loopUntilAudioEnd loopToClipEnd animateImageZoom imageZoomEnd volumePercent showWaveform surah verse startWordIndex endWordIndex isFullVerse isLastWordsOfVerse wbwTranslation wbwTimestampsManuallyEdited alignmentMetadata hasBeenVerified needsLongReview needsWbwTimestampReview needsReview needsCoverageReview comeFromIA confidence predefinedSubtitleType text arabicInlineStyleRuns speaker'
 				),
 				duration: durationBetweenMs(original.startTime, original.endTime)
 			} as LegacyClip;

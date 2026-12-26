@@ -45,6 +45,8 @@ pub struct Caption {
     camera_motion: Vec<super::motion::Motion>,
     #[serde(default)]
     environment: Option<Environment>,
+    #[serde(default)]
+    camera_path: Option<Vec<Row>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -134,6 +136,8 @@ struct Row {
 pub(super) struct Environment {
     pub kind: u32,
     pub pilot: String,
+    #[serde(default)]
+    pub preview: bool,
     pub mode: u32,
     pub blend: u32,
     pub opacity: f32,
@@ -147,6 +151,12 @@ pub(super) struct Environment {
     pub brightness: f32,
     pub tint: [f32; 3],
     pub follow: f32,
+    #[serde(default)]
+    pub ambient: u32,
+    #[serde(default)]
+    pub ambient_strength: f32,
+    #[serde(default)]
+    pub ambient_speed: f32,
     pub depth: f32,
     pub light: f32,
     pub floor: f32,
@@ -164,6 +174,7 @@ pub(super) type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
 pub struct Atlas {
     captions: Vec<Caption>,
     path: Vec<camera::Step>,
+    driven: Vec<[f64; 2]>,
     pub(super) hover: Option<HoverClock>,
 }
 
@@ -184,7 +195,11 @@ impl Atlas {
 
     /// Valide le projet, puis prépare une signature indépendante des couleurs et du temps de lecture.
     pub fn prepare(&self, mut captions: Vec<Caption>) -> Result<Self, String> {
-        let mut hover: Option<HoverClock> = None;
+        let mut hover: Option<HoverClock> = captions
+            .first()
+            .and_then(|c| c.environment.as_ref())
+            .filter(|env| env.preview)
+            .map(|_| Default::default());
         let mut definitions = HashMap::new();
         for c in &mut captions {
             if !c.rate.valid()
@@ -295,14 +310,26 @@ impl Atlas {
                 r.geometry = h.finish();
             }
         }
-        let path = captions
-            .first()
-            .and_then(|c| c.environment.as_ref())
-            .map_or_else(Vec::new, |e| Self::path(&captions, &e.pilot));
+        let (path, driven) =
+            if let Some(mut rows) = captions.first_mut().and_then(|c| c.camera_path.take()) {
+                for r in &mut rows {
+                    r.camera = camera::Camera::prepare(r);
+                }
+                Self::path(rows.iter())
+            } else if let Some(e) = captions.first().and_then(|c| c.environment.as_ref()) {
+                Self::path(captions.iter().filter_map(|c| {
+                    c.rows
+                        .iter()
+                        .find(|r| r.id == e.pilot && r.camera.is_some())
+                }))
+            } else {
+                Default::default()
+            };
         Ok(Self {
             captions,
             hover,
             path,
+            driven,
         })
     }
     /// Résolution vidéo réelle, distincte de la surface affichée et alignée pour le 4:2:0.

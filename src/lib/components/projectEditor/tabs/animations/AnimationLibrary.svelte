@@ -1,6 +1,11 @@
 <script lang="ts">
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
-	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
+	import {
+		cameraConflicts,
+		cameraTargets,
+		layerFlags
+	} from '$lib/services/styles/OverlayLayerService';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -133,7 +138,20 @@
 						.some((a) => a.sync === 'word'))
 		)
 	);
-	const chosen = $derived(filtered.find((item) => item.id === selected));
+	const source = $derived(filtered.find((item) => item.id === selected));
+	const content = $derived(scope.project.content);
+	let replacements = $state<Record<string, string>>({});
+	const missing = $derived(
+		source?.combo.camera ? cameraConflicts(content, source.combo.camera) : []
+	);
+	const chosen = $derived.by(() => {
+		if (!source?.combo.camera || !missing.length) return source;
+		const camera = cameraTargets(source.combo.camera, new Map(Object.entries(replacements)));
+		return { ...source, combo: { ...source.combo, camera } };
+	});
+	const unresolved = $derived(
+		!!chosen?.combo.camera && cameraConflicts(content, chosen.combo.camera).length > 0
+	);
 	const changes = $derived.by(() => {
 		if (!chosen) return [];
 		const screen = combinationScreen(scope, chosen.combo, full);
@@ -435,7 +453,10 @@
 										{...item}
 										{full}
 										selected={selected === item.id}
-										onselect={() => (selected = item.id)}
+										onselect={() => {
+											replacements = {};
+											selected = item.id;
+										}}
 									/>
 								{/each}
 							</div>
@@ -484,6 +505,42 @@
 						{$labels.replace()}
 						{#each changes as line}<span class="block mt-1">{line}</span>{/each}
 					</p>
+					{#if missing.length}
+						<p class="text-amber-400 mt-2">{$labels.chooseCameraTracks()}</p>
+						{#each missing as id}
+							<label class="flex items-center justify-between gap-2 my-2">
+								<span class="truncate">{id || $labels.camText()}</span>
+								<select
+									class="bg-primary min-w-0 max-w-[65%] p-2"
+									value={replacements[id] ?? ''}
+									onchange={(e) => {
+										effectPreview.value = undefined;
+										replacements[id] = e.currentTarget.value;
+									}}
+								>
+									<option value="" disabled>—</option>
+									<option value="arabic" disabled={layerFlags(content, 'arabic').locked}
+										>{$LL.editor.arabic()}</option
+									>
+									{#each content.projectTranslation.addedTranslationEditions as edition}
+										<option value={edition.name} disabled={layerFlags(content, edition.name).locked}
+											>{edition.name}</option
+										>
+									{/each}
+									{#if source?.combo.camera?.environment?.pilot !== id}
+										{#each getCustomStyleClips(content) as clip}
+											{@const key = 'custom:' + clip.id}
+											<option value={key} disabled={layerFlags(content, key).locked}
+												>{String(
+													clip.category?.getStyle('text')?.value || clip.category?.name || clip.id
+												)}</option
+											>
+										{/each}
+									{/if}
+								</select>
+							</label>
+						{/each}
+					{/if}
 					{#if Object.values(chosen.combo.animations)
 						.flatMap(animationList)
 						.some((a) => a.sync === 'word') && getWordByWordHintTarget(scope)}<p
@@ -495,6 +552,7 @@
 						<button
 							type="button"
 							class="flex-1 rounded-md bg-primary"
+							disabled={unresolved}
 							class:preview={!!effectPreview.value}
 							aria-pressed={display.compact ? !!effectPreview.value : undefined}
 							onclick={() => {
@@ -519,7 +577,7 @@
 						<button
 							type="button"
 							class="flex-1 rounded-md bg-accent text-accent p-2"
-							disabled={!changes.length}
+							disabled={unresolved || !changes.length}
 							onclick={() => chosen && apply(chosen.combo)}>{$LL.common.apply()}</button
 						>
 					</div>

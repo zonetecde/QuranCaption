@@ -234,7 +234,7 @@
 								combo={{
 									animations: {},
 									look: {},
-									camera: { cameraMotion: [motion], append: true }
+									camera: { cameraMotion: [stack[existing] ?? motion], append: true }
 								}}
 								selected={existing >= 0}
 								onselect={() => (existing < 0 ? add(motion) : select(existing))}
@@ -349,7 +349,7 @@
 				<fieldset disabled={locked(fx)} class="min-w-0">
 					{@render slider('intensity', $common.intensity())}
 					{@render slider('speed', $common.speed(), 300)}
-					{#if ['impact', 'bounce', 'whipPan', 'pan', 'spin'].includes(fx.kind)}{@render slider(
+					{#if ['impact', 'bounce', 'whipPan', 'pan'].includes(fx.kind)}{@render slider(
 							'direction',
 							$common.direction()
 						)}{/if}
@@ -402,15 +402,36 @@
 						<InspectorHeading title={$common.advanced()} />
 						{#if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pendulum', 'roll', 'spin', 'wobble'].includes(fx.kind)}
 							{@render slider('x', $labels.camX())}
-							{@render slider('y', $labels.camY())}
+							{#if fx.kind !== 'swing'}{@render slider('y', $labels.camY())}{/if}
 						{/if}
-						{#if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pan'].includes(fx.kind)}{@render slider(
+						{#if fx.kind === 'spin'}
+							<label class="flex items-center gap-2 my-2"
+								><input
+									type="checkbox"
+									checked={fx.direction >= 50}
+									onchange={(event) => set({ direction: event.currentTarget.checked ? 100 : 0 })}
+								/>{$labels.reverse()}</label
+							>
+							<label class="flex items-center justify-between my-2"
+								>{$labels.turnCount()}
+								<select
+									value={Math.ceil(fx.rotation / 20)}
+									onchange={(event) => set({ rotation: +event.currentTarget.value * 20 })}
+								>
+									{#each [0, 1, 2, 3, 4, 5] as turns}<option value={turns}>{turns}</option>{/each}
+								</select>
+							</label>
+						{:else if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pan'].includes(fx.kind)}{@render slider(
 								'rotation',
 								$labels.camAngle()
 							)}{/if}
-						{@render slider('pivotX', $labels.camPivotX())}
-						{@render slider('pivotY', $labels.camPivotY())}
-						{@render slider('seed', $common.seed(), 9999)}
+						{#if fx.kind !== 'pan'}
+							{@render slider('pivotX', $labels.camPivotX())}
+							{@render slider('pivotY', $labels.camPivotY())}
+						{/if}
+						{#if ['handheld', 'shake', 'earthquake', 'drift', 'wobble'].includes(fx.kind)}
+							{@render slider('seed', $common.seed(), 9999)}
+						{/if}
 					</details>
 					<button
 						class="btn w-full py-2"

@@ -1,3 +1,4 @@
+import { cameraTargets } from '$lib/services/styles/OverlayLayerService';
 import { presetElements } from '$lib/services/styles/StylePresetApplicationService';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
@@ -205,6 +206,7 @@ export async function updatePreset(): Promise<void> {
 		c.timing = previous.timing;
 	}
 	captured.overlayLayerOrder = captured.overlayLayerOrder?.map((id) => layers.get(id) ?? id);
+	if (captured.camera) captured.camera = cameraTargets(captured.camera, layers);
 	const { data: portable, files } = await packPreset(prune(captured));
 	const data = await materialize(portable, async (key) => files.get(key)!);
 	data.sourceProjectId = old.sourceProjectId;

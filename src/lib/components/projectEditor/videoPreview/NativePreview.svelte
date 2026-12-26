@@ -20,7 +20,7 @@
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 	import { screenPreview } from '../tabs/animations/animationUi.svelte';
 	import { effectPreview } from '../tabs/styleEditor/effectPreview.svelte';
-	import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
+	import { nativeCaptions, nativePilot, resolveWordGuides } from '$lib/render/nativeCaptions';
 	import {
 		projectGeometry,
 		type FrameGeometry,
@@ -156,6 +156,10 @@
 	});
 	// Prépare la suite avant la fin du passage pour garder une lecture continue.
 	let fps = $derived(playbackFps(globalState.getExportState.fps));
+	const pilot = $derived.by(() => {
+		const project = globalState.presetLibrary.preview ?? globalState.currentProject;
+		return project && nativePilot(project, effectPreview.value);
+	});
 	let captionData = $derived.by(() => {
 		if (page === undefined) return '';
 		void globalState.getTimelineState.previewRefreshToken;
@@ -170,7 +174,8 @@
 				endTime: globalState.getExportState.videoEndTime
 			},
 			effectPreview.value,
-			wordEditor(globalState.currentProject!).active
+			wordEditor(globalState.currentProject!).active,
+			pilot ?? undefined
 		);
 		if (presetMode === 'hover') {
 			const time = hover?.time ?? globalState.getTimelineState.cursorPosition;

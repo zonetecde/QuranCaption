@@ -36,8 +36,19 @@ export default {
 		camMirror: 'Cermin',
 		camRepeat: 'Ulangi',
 		camStretch: 'Regangkan',
+		ambient: 'Gerakan sekitar',
+		ambientOff: 'Nonaktif',
+		ambientAuto: 'Otomatis',
+		ambientAlways: 'Selalu',
+		ambientStrength: 'Amplitudo',
+		ambientHelp:
+			'Tanpa teks 3D di trek bacaan, paralaks memerlukan gerakan sekitar. Otomatis mengisi jeda tersebut. Selalu juga menambahkan gerakan saat teks 3D aktif.',
+		restoreVideo: 'Pulihkan video asli',
+		turnCount: 'Jumlah putaran',
+		chooseCameraTracks:
+			'Pilih trek yang tidak terkunci untuk setiap target yang hilang atau terkunci.',
 		edgeHelp:
-			'Zoom otomatis dibatasi 32% per gerakan. Selebihnya hanya latar yang dicerminkan. Gerakan aktif terakhir menentukan tepi.',
+			'Zoom otomatis dibatasi hingga 32% untuk semua gerakan digabungkan. Selebihnya hanya latar yang dicerminkan. Gerakan aktif terakhir menentukan tepi.',
 		camZoom: 'Zoom',
 		camBrightness: 'Kecerahan latar',
 		camBlur: 'Buram kedalaman',

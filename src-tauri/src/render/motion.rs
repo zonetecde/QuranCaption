@@ -21,7 +21,8 @@ pub(super) struct Motion {
     rotation: f32,
     edge: u32,
     edge_blur: f32,
-    peak: f32,
+    #[serde(skip)]
+    spin: std::sync::OnceLock<Vec<[f64; 2]>>,
     pivot_x: f32,
     pivot_y: f32,
     damping: f32,
@@ -106,21 +107,64 @@ impl Motion {
                 let local = m.local(ms);
                 m.target == target
                     && (0.0..m.end - m.start).contains(&local)
-                    && m.intensity.at(local) > 0.
+                    && (m.kind == "spin" && m.spin_progress(local, m.end - m.start) > 0.
+                        || m.intensity.at(local) > 0.
+                            && m.fades.camera(local, m.end - m.start) > 0.)
             })
             .map_or([0., 0.], |m| [m.edge as f32, m.edge_blur])
     }
 
+    /// Intègre une vitesse positive sur des intervalles fixes, y compris les clés très rapprochées.
+    /// La normalisation garantit un nombre entier de tours, quelle que soit la durée des fondus.
+    fn spin_progress(&self, local: f64, duration: f64) -> f32 {
+        let table = self.spin.get_or_init(|| {
+            let mut times: Vec<_> = (0..=256).map(|i| duration * i as f64 / 256.).collect();
+            if let media::Curve::Keys(keys) = &self.intensity {
+                times.extend(
+                    keys.iter()
+                        .map(|k| k.time)
+                        .filter(|&t| t > 0. && t < duration),
+                );
+                times.sort_by(f64::total_cmp);
+                times.dedup();
+            }
+            let mut sum = 0.;
+            let mut prev = 0.;
+            times
+                .into_iter()
+                .map(|time| {
+                    let t = (time + prev) * 0.5;
+                    let velocity = self.fades.camera(t, duration) * self.intensity.at(t).max(0.);
+                    sum += (time - prev) * velocity as f64;
+                    prev = time;
+                    [time, sum]
+                })
+                .collect()
+        });
+        let total = table.last().unwrap()[1];
+        if total <= 0. {
+            return 0.;
+        }
+        let i = table.partition_point(|p| p[0] <= local);
+        let [a, u] = table[i - 1];
+        let [b, v] = table[i];
+        let p = ((u + (v - u) * (local - a) / (b - a)) / total) as f32;
+        // À faible intensité, la vitesse se rapproche d'une rotation uniforme.
+        let strength = (total / duration * 0.01).min(1.) as f32;
+        let progress = p.powf(2_f32.powf((100. - self.speed) / 150.));
+        progress + strength * progress * (1. - progress) * (2. * progress - 1.)
+    }
+
     /// Les translations sont des fractions du cadre, la rotation est exprimée en radians.
-    fn at(&self, ms: f64, [w, h]: [f32; 2]) -> Pose {
+    fn at(&self, ms: f64, [w, h]: [f32; 2], budget: &mut f32) -> Pose {
         let local = self.local(ms);
         if local < 0. || local >= self.end - self.start {
             return Pose::STILL;
         }
         let duration = self.end - self.start;
-        let fade = self.fades.at(local, duration);
+        let fade = self.fades.camera(local, duration);
         let k = self.intensity.at(local) * 0.01 * fade;
-        if k <= 0. {
+        if k <= 0. && self.kind != "spin" {
             return Pose::STILL;
         }
         let t = local as f32 * 0.001 * self.speed * 0.01;
@@ -232,7 +276,7 @@ impl Motion {
                 (
                     0.,
                     0.,
-                    std::f32::consts::TAU * u * turns,
+                    std::f32::consts::TAU * self.spin_progress(local, duration) * turns,
                     0.,
                     0.,
                     std::f32::consts::PI,
@@ -247,7 +291,11 @@ impl Motion {
         } else {
             self.rotation * 0.02
         };
-        let turn = angle * ar * k;
+        let turn = if self.kind == "spin" {
+            angle
+        } else {
+            angle * ar * k
+        };
         let (sin, cos) = turn.sin_cos();
         let px = self.pivot_x * 0.01 * w;
         let py = self.pivot_y * 0.01 * h;
@@ -263,10 +311,16 @@ impl Motion {
             return pose;
         }
         // Enveloppe indépendante de la phase. Les quatre coins sont bornés dans le repère inverse.
-        let peak = self.peak * 0.01 * fade;
-        let max_turn = (da * ar * peak).min(std::f32::consts::PI);
-        let sx = dx * ax * peak * w;
-        let sy = dy * ay * peak * h;
+        let max_turn = if self.kind == "spin" {
+            // Le cadrage reste stable entre deux tours et pendant les pauses de vitesse.
+            let extent = std::f32::consts::TAU * (self.rotation * 0.05).ceil();
+            turn.abs().min(extent - turn.abs()).max(0.)
+        } else {
+            da * ar * k
+        }
+        .min(std::f32::consts::PI);
+        let sx = dx * ax * k * w;
+        let sy = dy * ay * k * h;
         let reach = |l: f32, r: f32| {
             let v = max_turn.min(r.atan2(l));
             l * v.cos() + r * v.sin()
@@ -276,17 +330,30 @@ impl Motion {
         let pivot = 2. * (max_turn * 0.5).sin() * (px - w * 0.5).hypot(py - h * 0.5);
         let reserve = ((reach(radius_x, radius_y) + pivot) * 2. / w)
             .max((reach(radius_y, radius_x) + pivot) * 2. / h);
-        let crop = reserve.clamp(1., 1.32);
+        let crop = reserve.clamp(1., *budget);
+        *budget /= crop;
         Pose([crop, 0., (1. - crop) * w * 0.5, (1. - crop) * h * 0.5]).then(pose)
     }
 }
 
 /// Réunit les mouvements d'une même cible en une seule passe.
 pub(super) fn pose(stack: &[Motion], target: &str, layer: &str, ms: f64, size: [f32; 2]) -> Pose {
+    pose_with_crop(stack, target, layer, ms, size, &mut 1.32)
+}
+
+/// Partage le plafond du recadrage automatique sans limiter les zooms artistiques.
+pub(super) fn pose_with_crop(
+    stack: &[Motion],
+    target: &str,
+    layer: &str,
+    ms: f64,
+    size: [f32; 2],
+    budget: &mut f32,
+) -> Pose {
     stack
         .iter()
         .filter(|m| m.target == target && (target != "text" || m.layer == layer))
-        .fold(Pose::STILL, |p, m| p.then(m.at(ms, size)))
+        .fold(Pose::STILL, |p, m| p.then(m.at(ms, size, budget)))
 }
 
 #[cfg(test)]
@@ -340,12 +407,12 @@ mod tests {
         for t in [4999., 5740., 6000.] {
             assert_eq!(
                 pose(&stack, "background", "", t, size),
-                stack[0].at(t, size)
+                stack[0].at(t, size, &mut 1.32)
             );
         }
         assert_ne!(
             pose(&stack, "background", "", 5000., size),
-            stack[0].at(5000., size)
+            stack[0].at(5000., size, &mut 1.32)
         );
         assert_eq!(pose(&stack, "text", "arabic", 5000., size), Pose::STILL);
         assert_eq!(pose(&stack, "composition", "", 5000., size), Pose::STILL);
@@ -356,7 +423,7 @@ mod tests {
     fn stable_handheld() {
         let mut m = example("handheld");
         for [w, h] in [[960., 540.], [540., 960.], [640., 640.]] {
-            let at = |t| m.at(t, [w, h]);
+            let at = |t| m.at(t, [w, h], &mut 1.32);
             let first = at(5300.);
             let [a, b, ..] = first.0;
             let zoom = a.hypot(b);
@@ -372,6 +439,54 @@ mod tests {
             assert_eq!(first, at(5300.));
         }
         m.intensity = media::Curve::Constant(0.);
-        assert_eq!(m.at(5300., [960., 540.]), Pose::STILL);
+        assert_eq!(m.at(5300., [960., 540.], &mut 1.32), Pose::STILL);
+    }
+
+    /// Contrôle le sens et le retour au cadrage initial, avec une pause et des rampes superposées.
+    #[test]
+    fn spin_never_reverses() {
+        for duration in [10000., 120.] {
+            let mut m = example("spin");
+            m.rotation = 20.;
+            m.end = m.start + duration;
+            m.fades =
+                serde_json::from_value(serde_json::json!({"fadeIn":500,"fadeOut":500})).unwrap();
+            m.intensity = serde_json::from_value(serde_json::json!([
+                {"time":0,"value":100},{"time":duration*0.3,"value":0},
+                {"time":duration*0.6,"value":0},{"time":duration,"value":100}
+            ]))
+            .unwrap();
+            let mut previous = Pose::STILL;
+            let mut total = 0.;
+            for i in 0..=1000 {
+                let next = m.at(
+                    m.start + duration * i as f64 / 1000.,
+                    [960., 540.],
+                    &mut 1.32,
+                );
+                let [a, b, ..] = previous.0;
+                let [c, d, ..] = next.0;
+                let delta = (a * d - b * c).atan2(a * c + b * d);
+                assert!(delta >= -0.00001);
+                total += delta;
+                previous = next;
+            }
+            assert!((total - std::f32::consts::TAU).abs() < 0.001);
+        }
+    }
+
+    /// Un passage par zéro ne doit pas anticiper la valeur maximale des clés suivantes.
+    #[test]
+    fn keyed_crop_is_continuous_and_bounded() {
+        let mut m = example("shake");
+        m.intensity = serde_json::from_value(
+            serde_json::json!([{"time":0,"value":0},{"time":500,"value":100}]),
+        )
+        .unwrap();
+        let size = [960., 540.];
+        assert!((m.at(5000.05, size, &mut 1.32).0[0] - 1.).abs() < 0.0001);
+        let stack = [m, example("earthquake"), example("drift")];
+        let [a, b, ..] = pose(&stack, "background", "", 5600., size).0;
+        assert!(a.hypot(b) <= 1.32001);
     }
 }

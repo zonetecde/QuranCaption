@@ -94,7 +94,7 @@ pub(super) enum Curve {
 }
 #[derive(Clone, Debug, Deserialize)]
 pub(super) struct Key {
-    time: f64,
+    pub(super) time: f64,
     value: f32,
     #[serde(default)]
     easing: Interpolation,
@@ -176,6 +176,12 @@ pub(super) struct ClipFades {
 }
 
 impl ClipFades {
+    /// Réduit proportionnellement les deux fondus de caméra si la plage est trop courte.
+    pub(super) fn camera(&self, ms: f64, duration: f64) -> f32 {
+        let scale = ((self.fade_in + self.fade_out) / duration).max(1.);
+        self.at(ms * scale, duration * scale)
+    }
+
     /// Evaluate the quieter of the two quadratic ramps within the edited clip, in ms.
     pub(super) fn at(&self, ms: f64, duration: f64) -> f32 {
         let [a, b] = self.ramps(ms, duration);

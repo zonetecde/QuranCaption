@@ -726,9 +726,9 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left + rect.width / 2 })
 	);
 	seek.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
-	await tick();
 	const time = project.projectEditorState.timeline.cursorPosition;
 	expect(project.projectEditorState.timeline.movePreviewTo).toBe(time);
+	await tick();
 	expect(parseFloat(inspector.querySelector<HTMLElement>('.playhead')!.style.left)).toBeCloseTo(
 		50,
 		0
@@ -3058,11 +3058,16 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	]);
 	expect(nav[1].ariaPressed).toBe('true');
 	expect(container.querySelectorAll('.library .categories button')).toHaveLength(9);
-	const target = container.querySelector<HTMLSelectElement>('.targets select')!;
-	target.value = project.content.videoStyle.styles[2].target;
-	target.dispatchEvent(new Event('change', { bubbles: true }));
+	container.querySelector<HTMLButtonElement>('.targets .target')!.click();
 	await tick();
-	expect(state.stylesEditor.getCurrentSelection()).toBe(target.value);
+	const translation = Array.from(
+		document.querySelectorAll<HTMLElement>('.context-menu .material-icons-outlined')
+	).find((icon) => icon.textContent?.trim() === 'translate');
+	translation!.click();
+	await tick();
+	expect(state.stylesEditor.getCurrentSelection()).toBe(
+		project.content.videoStyle.styles[2].target
+	);
 	container.querySelector<HTMLButtonElement>('[data-family="word-by-word-highlight"]')!.click();
 	await tick();
 	expect(container.querySelector('[data-word-list] [data-word]')).toBeTruthy();

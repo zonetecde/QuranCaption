@@ -69,8 +69,8 @@ export function cameraDefaults(kind: CameraKind, time = 0): CameraMotion {
 		hold: 30,
 		start: burst ? time : 0,
 		end: burst ? time + (kind === 'impact' ? 740 : 1200) : null,
-		fadeIn: 500,
-		fadeOut: 500,
+		fadeIn: kind === 'impact' ? 12 : burst ? 60 : 500,
+		fadeOut: burst ? 240 : 500,
 		keys: [],
 		intensity: kind === 'spin' ? 100 : kind === 'handheld' ? 45 : 70,
 		speed: 100,
@@ -108,6 +108,7 @@ export function readCamera(data: unknown): CameraMotion[] {
 		motion.edge = Math.min(5, Math.round(motion.edge));
 		if (['background', 'text', 'composition'].includes(fx.target)) motion.target = fx.target;
 		if (typeof fx.layer === 'string' && !/[\\/]/.test(fx.layer)) motion.layer = fx.layer;
+		else if (motion.target === 'text') motion.layer = '';
 		if (fx.end === null) motion.end = null;
 		else if (Number.isFinite(fx.end) && fx.end > motion.start) motion.end = fx.end;
 		else if (motion.end !== null) motion.end += motion.start;
@@ -184,6 +185,9 @@ export function environmentDefaults(kind: EnvironmentKind) {
 			'#57cfc1',
 			'#abb9cf'
 		][environments.indexOf(kind)],
+		ambient: 1,
+		ambientStrength: 35,
+		ambientSpeed: 35,
 		follow: 100,
 		depth: 100,
 		light: 100,
@@ -220,6 +224,9 @@ export function readEnvironment(value: unknown): Environment {
 		'blur',
 		'edge',
 		'edgeBlur',
+		'ambient',
+		'ambientStrength',
+		'ambientSpeed',
 		'follow',
 		'depth',
 		'light',
@@ -244,6 +251,7 @@ export function readEnvironment(value: unknown): Environment {
 								: 100
 				)
 			);
+	e.ambient = Math.min(2, Math.round(e.ambient));
 	e.mode = Math.min(2, Math.round(e.mode));
 	e.blend = Math.min(1, Math.round(e.blend));
 	e.edge = Math.min(5, Math.round(e.edge));
@@ -270,6 +278,8 @@ export function nativeEnvironment(e: Environment) {
 		edge_blur: e.edgeBlur / 100,
 		end: e.end ?? 2147483647,
 		tint: [1, 3, 5].map((i) => parseInt(e.tint.slice(i, i + 2), 16) / 255),
+		ambient_strength: e.ambientStrength / 100,
+		ambient_speed: e.ambientSpeed / 100,
 		follow: e.follow / 100,
 		depth: e.depth / 100,
 		light: e.light / 100,
@@ -293,8 +303,7 @@ export function cameraPreset(value: CameraPreset): CameraPreset {
 		result.append = value.append === true;
 		result.cameraMotion = readCamera(value.cameraMotion).map((m) => ({
 			...m,
-			locked: false,
-			layer: m.layer.startsWith('custom:') ? 'arabic' : m.layer
+			locked: false
 		}));
 	}
 	if (

@@ -842,23 +842,28 @@ pub(in crate::render) struct Step {
 
 impl super::Atlas {
     /// Fusionne les plans issus des coupes vidéo et conserve la position pendant les silences.
-    pub(super) fn path(captions: &[super::Caption], pilot: &str) -> Vec<Step> {
+    pub(super) fn path<'a>(rows: impl Iterator<Item = &'a Row>) -> (Vec<Step>, Vec<[f64; 2]>) {
         let mut path = Vec::new();
+        let mut driven: Vec<[f64; 2]> = Vec::new();
         let mut previous = None;
         let mut last_end = -1.;
         let mut position = [0., 0., 0., 0.8];
         let mut exit = 0.;
-        for c in captions {
-            let Some(r) = c.rows.iter().find(|r| r.id == pilot && r.camera.is_some()) else {
+        for r in rows {
+            let (Some(cam), Some(&[start, end])) = (&r.camera, r.ranges.first()) else {
                 continue;
             };
-            let cam = r.camera.as_ref().unwrap();
             if previous == Some(r.sequence)
-                || State::new(r, c.start, 0.).num("show-subtitles", 1.) <= 0.
+                || State::new(r, start, 0.).num("show-subtitles", 1.) <= 0.
             {
                 continue;
             }
             previous = Some(r.sequence);
+            if let Some(span) = driven.last_mut().filter(|span| start <= span[1]) {
+                span[1] = span[1].max(end);
+            } else {
+                driven.push([start, end]);
+            }
             let dir = if cam.get("reverse", 0.) > 0. { -1. } else { 1. };
             let strength = cam.get("strength", 80.) * 0.0125;
             let turn = cam.get("angle", 26.).to_radians();
@@ -899,7 +904,51 @@ impl super::Atlas {
                 last_end = b;
             }
         }
-        path
+        (path, driven)
+    }
+
+    /// Atténue les deux extrémités d'un silence, même lorsqu'il dure moins de deux rampes.
+    fn ambient_weight(&self, ms: f64) -> f32 {
+        let n = self.driven.partition_point(|span| span[1] <= ms);
+        let ramp = |delta: f64| {
+            let t = (delta / 850.).clamp(0., 1.) as f32;
+            t * t * (3. - 2. * t)
+        };
+        let enter = self.driven.get(n).map_or(1., |span| ramp(span[0] - ms));
+        if n == 0 {
+            enter
+        } else {
+            enter * ramp(ms - self.driven[n - 1][1])
+        }
+    }
+
+    /// En pause, une carte sans texte pilote anime le décor sans avancer la lecture.
+    pub(in crate::render) fn environment_time(&self, ms: f64, e: &super::Environment) -> f64 {
+        if e.preview && self.ambient_weight(ms) > 0. {
+            if let Some(clock) = self.hover.as_ref().and_then(|c| c.get()) {
+                return ms + clock.elapsed().as_secs_f64() * 1000.;
+            }
+        }
+        ms
+    }
+
+    /// Décalage relatif du décor uniquement, indépendant des images précédemment affichées.
+    pub(in crate::render) fn environment_eye(&self, ms: f64, e: &super::Environment) -> Color {
+        let mut eye = self.eye(ms);
+        eye[0] *= e.follow;
+        eye[1] *= e.follow * e.depth;
+        eye[3] = 0.8 + (eye[3] - 0.8) * e.follow.min(1.);
+        let weight = match e.ambient {
+            1 => self.ambient_weight(ms),
+            2 => 1.,
+            _ => 0.,
+        } * e.ambient_strength;
+        if weight > 0. && e.ambient_speed > 0. {
+            let t = ((self.environment_time(ms, e) - e.start) * 0.001) as f32 * e.ambient_speed;
+            eye[0] += weight * (0.46 * t.sin() + 0.12 * (1.73 * t).sin());
+            eye[1] += weight * 0.9 * (0.69 * t).sin() * e.depth;
+        }
+        eye
     }
 
     /// Une recherche et une lecture linéaire utilisent exactement les mêmes bornes.
@@ -912,5 +961,68 @@ impl super::Atlas {
         let x = ((ms - s.start) / (s.end - s.start).max(1.)).clamp(0., 1.) as f32;
         let k = x + (x * x * (3. - 2. * x) - x) * s.ease;
         std::array::from_fn(|i| s.from[i] + (s.to[i] - s.from[i]) * k)
+    }
+}
+
+/// Compare les raccords du décor à la trajectoire de lecture, sur une page et sur le montage entier.
+#[test]
+fn ambient_between_reading_spans() {
+    use serde_json::json;
+    let rows = [1000, 2450].map(|start| {
+        json!({
+            "id":"arabic","subtitle":true,"sequence":start,"ranges":[[start,start+1000]],
+            "styles":{"animation-13":"{\"variant\":10}"},"runs":[{"text":"a"}]
+        })
+    });
+    let mut scene = json!({
+        "start":0,"end":5000,"size":[960,540],"output":[960,540],"rows":[],
+        "camera_path":rows,
+        "environment":{"kind":2,"pilot":"arabic","mode":2,"blend":0,"opacity":1,
+            "parallax":0.6,"pan_x":0,"pan_y":0,"zoom":1,"edge":0,"edge_blur":0,
+            "blur":0,"brightness":1,"tint":[1,1,1],"follow":1,"depth":1,"light":1,
+            "floor":0,"fog":0,"dust":0,"reflection":0,"seed":0,"start":0,"end":5000,
+            "ambient":1,"ambient_strength":0.5,"ambient_speed":0.5}
+    });
+    let atlas = super::Atlas::default()
+        .prepare(vec![serde_json::from_value(scene.clone()).unwrap()])
+        .unwrap();
+    let env = atlas.environment(0.).unwrap();
+    assert_eq!(atlas.driven, [[1000., 2000.], [2450., 3450.]]);
+    for t in [1000., 1500., 2000., 2450., 3450.] {
+        assert_eq!(atlas.environment_eye(t, env), atlas.eye(t));
+        for dt in [-0.01, 0.01] {
+            let at = atlas.environment_eye(t + dt, env);
+            assert!(at
+                .iter()
+                .zip(atlas.eye(t))
+                .all(|(a, b)| (a - b).abs() < 0.001));
+        }
+    }
+    assert_ne!(atlas.environment_eye(2200., env), atlas.eye(2200.));
+    scene.as_object_mut().unwrap().remove("camera_path");
+    let full = super::Atlas::default()
+        .prepare(
+            rows.iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    scene["start"] = json!(i * 2450);
+                    scene["end"] = json!((i + 1) * 2450);
+                    scene["rows"] = json!([r]);
+                    serde_json::from_value(scene.clone()).unwrap()
+                })
+                .collect(),
+        )
+        .unwrap();
+    for t in [4700., 2220., 1200., 2453., 4700.] {
+        assert_eq!(atlas.environment_eye(t, env), full.environment_eye(t, env));
+    }
+    for mode in [0, 2] {
+        scene["environment"]["ambient"] = json!(mode);
+        let other: super::Environment =
+            serde_json::from_value(scene["environment"].clone()).unwrap();
+        assert_eq!(
+            atlas.environment_eye(1500., &other) == atlas.eye(1500.),
+            mode == 0
+        );
     }
 }

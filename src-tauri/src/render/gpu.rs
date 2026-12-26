@@ -179,6 +179,7 @@ impl Gpu {
             let filter = device.create_sampler(&SamplerDescriptor {
                 mag_filter: FilterMode::Linear,
                 min_filter: FilterMode::Linear,
+                mipmap_filter: FilterMode::Linear,
                 ..Default::default()
             });
             let media_pipeline = Self::media_pipeline(&device, TextureFormat::Rgba8Unorm, "fs");

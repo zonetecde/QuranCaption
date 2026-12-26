@@ -38,6 +38,7 @@ struct Stage {
     size: [u32; 2],
     images: Vec<TextureView>,
     mask: TextureView,
+    nature: Option<TextureView>,
     slots: Vec<(Buffer, BindGroup, BindGroup)>,
 }
 
@@ -58,6 +59,36 @@ fn surface(d: &Device, [width, height]: [u32; 2], format: TextureFormat) -> Text
         view_formats: &[],
     })
     .create_view(&Default::default())
+}
+
+/// La planche prémultipliée contient quatre niveaux de détail consécutifs,
+/// du plus grand au plus petit. Seul un décor végétal déclenche son chargement.
+fn nature_texture(gpu: &Gpu) -> TextureView {
+    use wgpu::util::{DeviceExt, TextureDataOrder};
+    let atlas = image::load_from_memory(include_bytes!("../../../../resources/render/nature.webp"))
+        .expect("embedded nature atlas")
+        .into_rgba8();
+    gpu.device
+        .create_texture_with_data(
+            &gpu.queue,
+            &TextureDescriptor {
+                label: Some("Nature"),
+                size: Extent3d {
+                    width: atlas.width(),
+                    height: atlas.width(),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 4,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba8Unorm,
+                usage: TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            TextureDataOrder::MipMajor,
+            atlas.as_raw(),
+        )
+        .create_view(&Default::default())
 }
 
 impl Stage {
@@ -112,6 +143,7 @@ impl Stage {
             protect: pipeline(true),
             size,
             images: vec![],
+            nature: None,
             slots: vec![],
             mask: surface(d, size.map(|v| v.div_ceil(4)), TextureFormat::R8Unorm),
         }
@@ -160,6 +192,12 @@ impl Stage {
                     binding: 4,
                     resource: BindingResource::TextureView(if back { &self.mask } else { &plate }),
                 },
+                BindGroupEntry {
+                    binding: 5,
+                    resource: BindingResource::TextureView(
+                        self.nature.as_ref().unwrap_or(&self.mask),
+                    ),
+                },
             ];
             let bind = |pipeline: &RenderPipeline, n| {
                 d.create_bind_group(&BindGroupDescriptor {
@@ -168,7 +206,7 @@ impl Stage {
                     entries: &entries[..n],
                 })
             };
-            let group = bind(&self.pipeline, 5);
+            let group = bind(&self.pipeline, entries.len());
             let mask = bind(&self.protect, 1);
             self.slots.push((buffer, group, mask));
         }
@@ -270,9 +308,17 @@ impl Passes {
             } else {
                 gpu.format
             };
-            stage
-                .get_or_insert_with(|| Stage::new(&gpu.device, format, size))
-                .reserve(gpu, size, format, effects.len(), back);
+            let stage = stage.get_or_insert_with(|| Stage::new(&gpu.device, format, size));
+            if back
+                && stage.nature.is_none()
+                && effects
+                    .iter()
+                    .any(|(_, p)| p[11][0] == 1. && (22.0..=31.0).contains(&p[3][2]))
+            {
+                stage.nature = Some(nature_texture(gpu));
+                stage.slots.clear();
+            }
+            stage.reserve(gpu, size, format, effects.len(), back);
         }
         let mut first = 0;
         let mut from = range.start;

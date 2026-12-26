@@ -329,6 +329,7 @@
 								class:quote={word.kind === 'citation'}
 								class:playing={word.clipId !== null && word.clipId === activePlaybackClipId}
 								data-word-index={i}
+								data-segment-id={word.clipId}
 								aria-pressed={chosen}
 								onmousedown={(event) => start(i, event)}
 								onmouseenter={() => extend(i)}

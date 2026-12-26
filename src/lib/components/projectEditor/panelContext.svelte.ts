@@ -6,6 +6,8 @@ type PanelContext = {
 	favorites: boolean;
 	grid: boolean;
 	scroll: number;
+	criteria?: string;
+	limit?: number;
 	selected: number[];
 	follow: boolean;
 	collapsed?: boolean;
@@ -32,6 +34,57 @@ export function panelContext(owner: object, key: string): PanelContext {
 	contexts.set(key, context);
 	return context;
 }
+/**
+ * @param {() => PanelContext} memory Contexte du projet courant.
+ * @param {() => readonly {id: number}[]} results Passages filtrés.
+ * @param {() => HTMLElement | null} container Liste montée.
+ * @param {() => string} filters Critères de la liste.
+ * @param {() => boolean} [fromEnd] Position de départ du discours sur ordinateur.
+ * @returns {{readonly limit: number, include: (id:number)=>void, more: (event:Event)=>void}} Fenêtre paginée commune.
+ */
+export function passageWindow(
+	memory: () => PanelContext,
+	results: () => readonly { id: number }[],
+	container: () => HTMLElement | null,
+	filters: () => string,
+	fromEnd?: () => boolean
+) {
+	const page = 80;
+	$effect(() => {
+		const state = memory();
+		const node = container();
+		const criteria = filters();
+		if (!node || state.criteria === criteria) return;
+		const initial = state.criteria === undefined;
+		state.criteria = criteria;
+		state.limit = page;
+		state.scroll = initial && fromEnd?.() ? node.scrollHeight : 0;
+		node.scrollTop = state.scroll;
+	});
+	return {
+		/** @returns {number} Nombre maximal de lignes affichées. */
+		get limit() {
+			return memory().limit ?? page;
+		},
+		/** @param {number} id Passage à atteindre. @returns {void} */
+		include(id: number) {
+			const rows = results();
+			const index = rows.findIndex((clip) => clip.id === id);
+			const state = memory();
+			if (index >= (state.limit ?? page)) state.limit = Math.min(rows.length, index + page);
+		},
+		/** @param {Event} event Défilement à proximité de la fin de liste. @returns {void} */
+		more(event: Event) {
+			const node = event.currentTarget as HTMLElement;
+			if (node.scrollTop + node.clientHeight < node.scrollHeight - 600) return;
+			const state = memory();
+			const current = state.limit ?? page;
+			const length = results().length;
+			if (current < length) state.limit = Math.min(current + page, length);
+		}
+	};
+}
+
 /** @param {HTMLElement} node Zone défilante. @param {PanelContext} context Vue. @returns {{update:(next:PanelContext)=>void,destroy:()=>void}} Restaure la position lors du retour dans une vue. */
 export function rememberScroll(node: HTMLElement, context: PanelContext) {
 	let frame = 0;

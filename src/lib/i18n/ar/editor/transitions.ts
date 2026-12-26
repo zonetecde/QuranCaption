@@ -13,6 +13,8 @@ export default {
 		empty: 'لا توجد انتقالات مطابقة',
 		favorite: 'تبديل المفضلة',
 		setDefault: 'تعيين كافتراضي',
+		defaultBadge: 'افتراضي',
+		defaultReplacement: 'سيصبح «{name}» الانتقال الافتراضي.',
 		defaultDuration: 'مدة الانتقال الافتراضية (ث)',
 		add: 'إضافة الانتقال الافتراضي',
 		addSelected: 'إضافة الانتقال',

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { panelContext } from '../../panelContext.svelte';
+	import { panelContext, passageWindow, rememberScroll } from '../../panelContext.svelte';
 	import { meetsMinimum, passageKey } from '../passageList';
 	import EmptySearch from '../EmptySearch.svelte';
 	import PassageStatus from '../PassageStatus.svelte';
@@ -16,14 +16,12 @@
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 
-	const TRANSCRIPT_LIST_PAGE_SIZE = 80;
 	const AUTO_SCROLL_THROTTLE_MS = 250;
 
 	let listElement: HTMLDivElement | null = $state(null);
 	let referenceRenderVersion = $state(0);
 	let lastTranscriptId = 0;
 	let lastAutoScrollAt = 0;
-	let visibleClipCount = $state(TRANSCRIPT_LIST_PAGE_SIZE);
 	let currentTranscriptId: number | null = $state(null);
 
 	const allClips = $derived(() => {
@@ -47,7 +45,14 @@
 		});
 	});
 	const numbers = $derived(new Map(globalState.getSpeechClips.map((clip, i) => [clip.id, i + 1])));
-	const visibleClips = $derived(filteredClips.slice(0, visibleClipCount));
+	const pages = passageWindow(
+		() => passageContext,
+		() => filteredClips,
+		() => listElement,
+		() => JSON.stringify([passageContext.query, globalState.getSubtitlesEditorState.minWordCount]),
+		() => !passageContext.query && !display.compact
+	);
+	const visibleClips = $derived(filteredClips.slice(0, pages.limit));
 
 	/**
 	 * Résout les versets et citations après le chargement du corpus arabe.
@@ -78,25 +83,6 @@
 			})
 			.catch((error) => console.error('Failed to load transcript references:', error));
 	});
-
-	/** Étend la liste visible à la page suivante. @returns {void} */
-	function loadMoreVisibleClips(): void {
-		visibleClipCount = Math.min(filteredClips.length, visibleClipCount + TRANSCRIPT_LIST_PAGE_SIZE);
-	}
-
-	/** Inclut le segment actif dans la fenêtre visible. @param {number} transcriptId Identifiant du segment. @returns {void} */
-	function ensureTranscriptRendered(transcriptId: number): void {
-		const index = filteredClips.findIndex((clip) => clip.id === transcriptId);
-		if (index === -1 || index < visibleClipCount) return;
-		visibleClipCount = Math.min(filteredClips.length, index + TRANSCRIPT_LIST_PAGE_SIZE);
-	}
-
-	/** Affiche la page suivante près du bas de la liste. @param {Event} event Défilement de la liste. @returns {void} */
-	function handleScroll(event: Event): void {
-		const list = event.currentTarget as HTMLDivElement;
-		if (list.scrollTop + list.clientHeight < list.scrollHeight - 600) return;
-		loadMoreVisibleClips();
-	}
 
 	/** Ouvre le segment dans le compositeur. @param {Clip} clip Segment choisi. @returns {void} */
 	function selectClip(clip: Clip): void {
@@ -131,12 +117,6 @@
 	});
 
 	$effect(() => {
-		const _clipCount = allClips().length;
-		const list = listElement;
-		if (list) list.scrollTop = passageContext.query || display.compact ? 0 : list.scrollHeight;
-	});
-
-	$effect(() => {
 		if (!passageContext.follow) {
 			lastTranscriptId = 0;
 			return;
@@ -146,7 +126,7 @@
 		if (!transcriptId || !globalState.getVideoPreviewState.isPlaying) return;
 		if (transcriptId === lastTranscriptId) return;
 
-		ensureTranscriptRendered(transcriptId);
+		untrack(() => pages.include(transcriptId));
 		const now = Date.now();
 		if (now - lastAutoScrollAt < AUTO_SCROLL_THROTTLE_MS) return;
 		lastAutoScrollAt = now;
@@ -226,13 +206,14 @@
 	<div
 		class="flex-1 overflow-y-auto"
 		bind:this={listElement}
+		use:rememberScroll={passageContext}
 		onwheel={() => {
 			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
 		}}
 		ontouchmove={() => {
 			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
 		}}
-		onscroll={handleScroll}
+		onscroll={pages.more}
 	>
 		{#each visibleClips as clip (clip.id)}
 			{@const isTranscript = clip instanceof SpeechClip}

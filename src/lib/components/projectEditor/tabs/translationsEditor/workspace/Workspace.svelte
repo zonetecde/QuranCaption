@@ -198,6 +198,7 @@
 			if (event.pointerType === 'touch') nav.select(clip.id, false);
 		}}
 		data-translation-clip-id={clip.id}
+		tabindex="-1"
 		role="group"
 		onpointerdown={(e) => {
 			if (e.pointerType !== 'touch') nav.select(clip.id, false);

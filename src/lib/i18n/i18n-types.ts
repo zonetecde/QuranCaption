@@ -4267,6 +4267,15 @@ type RootTranslation = {
 			 */
 			setDefault: string;
 			/**
+			 * D​e​f​a​u​l​t
+			 */
+			defaultBadge: string;
+			/**
+			 * T​h​e​ ​d​e​f​a​u​l​t​ ​t​r​a​n​s​i​t​i​o​n​ ​w​i​l​l​ ​c​h​a​n​g​e​ ​t​o​ ​“​{​n​a​m​e​}​”​.
+			 * @param {unknown} name
+			 */
+			defaultReplacement: RequiredParams<'name'>;
+			/**
 			 * D​e​f​a​u​l​t​ ​t​r​a​n​s​i​t​i​o​n​ ​d​u​r​a​t​i​o​n​ ​(​s​)
 			 */
 			defaultDuration: string;
@@ -24594,6 +24603,14 @@ export type TranslationFunctions = {
 			 * Set as default
 			 */
 			setDefault: () => LocalizedString;
+			/**
+			 * Default
+			 */
+			defaultBadge: () => LocalizedString;
+			/**
+			 * The default transition will change to “{name}”.
+			 */
+			defaultReplacement: (arg: { name: unknown }) => LocalizedString;
 			/**
 			 * Default transition duration (s)
 			 */

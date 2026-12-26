@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { panelContext } from '../../panelContext.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
@@ -80,6 +81,13 @@
 	function go(id: number): void {
 		close();
 		nav.jump(id);
+		if (compact)
+			void tick().then(() => {
+				if (nav.project === globalState.currentProject && nav.current?.clip.id === id && !panel)
+					document
+						.querySelector<HTMLElement>('[data-translation-clip-id="' + id + '"]')
+						?.focus({ preventScroll: true });
+			});
 	}
 	/** @param {Edition} [edition] Cible explicite de la configuration IA. @returns {void} */
 	function ai(edition?: Edition): void {

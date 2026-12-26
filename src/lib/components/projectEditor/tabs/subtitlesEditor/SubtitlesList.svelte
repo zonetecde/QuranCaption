@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
-	import { panelContext } from '../../panelContext.svelte';
+	import { panelContext, passageWindow, rememberScroll } from '../../panelContext.svelte';
 	import { meetsMinimum, passageKey } from '../passageList';
 	import EmptySearch from '../EmptySearch.svelte';
 	import PassageStatus from '../PassageStatus.svelte';
@@ -32,14 +32,12 @@
 		onAddWords?: () => Promise<void> | undefined;
 	} = $props();
 
-	const SUBTITLE_LIST_PAGE_SIZE = 80;
 	const SUBTITLE_AUTO_SCROLL_THROTTLE_MS = 250;
 
 	// div contenant tout les sous-titres
 	let subtitlesListElement: HTMLDivElement | null = $state(null);
 	let lastSubtitleId: number | null = null;
 	let lastAutoScrollAt = 0;
-	let visibleClipCount = $state(SUBTITLE_LIST_PAGE_SIZE);
 	let currentSubtitleId: number | null = $state(null);
 
 	let allClips = $derived(() => {
@@ -140,47 +138,14 @@
 			);
 		});
 	});
-	$effect(() => {
-		void passageContext.query;
-		void editor.listMode;
-		void editor.minWordCount;
-		visibleClipCount = SUBTITLE_LIST_PAGE_SIZE;
-		if (subtitlesListElement) subtitlesListElement.scrollTop = 0;
-	});
-	let visibleFilteredClips = $derived(() => {
-		return filtered.slice(0, visibleClipCount);
-	});
 
-	/**
-	 * Augmente progressivement le nombre de sous-titres rendus.
-	 * @returns {void}
-	 */
-	function loadMoreVisibleClips(): void {
-		const nextCount = Math.min(filtered.length, visibleClipCount + SUBTITLE_LIST_PAGE_SIZE);
-		if (nextCount > visibleClipCount) visibleClipCount = nextCount;
-	}
-
-	/**
-	 * Charge assez d'éléments pour rendre un sous-titre donné.
-	 * @param {number} subtitleId ID du sous-titre à rendre.
-	 * @returns {void}
-	 */
-	function ensureSubtitleRendered(subtitleId: number): void {
-		const index = filtered.findIndex((clip) => clip.id === subtitleId);
-		if (index === -1 || index < visibleClipCount) return;
-		visibleClipCount = Math.min(filtered.length, index + SUBTITLE_LIST_PAGE_SIZE);
-	}
-
-	/**
-	 * Charge la page suivante quand le scroll approche du bas.
-	 * @param {Event} event Événement de scroll de la liste.
-	 * @returns {void}
-	 */
-	function handleSubtitlesListScroll(event: Event): void {
-		const list = event.currentTarget as HTMLDivElement;
-		if (list.scrollTop + list.clientHeight < list.scrollHeight - 600) return;
-		loadMoreVisibleClips();
-	}
+	const pages = passageWindow(
+		() => passageContext,
+		() => filtered,
+		() => subtitlesListElement,
+		() => JSON.stringify([passageContext.query, editor.listMode, editor.minWordCount])
+	);
+	const visibleFilteredClips = $derived(() => filtered.slice(0, pages.limit));
 
 	// timeline settings
 	let getTimelineSettings = $derived(() => {
@@ -218,7 +183,7 @@
 			return;
 		}
 		// La pagination ne doit pas annuler le centrage demandé à l'ouverture.
-		untrack(() => ensureSubtitleRendered(subtitleId));
+		untrack(() => pages.include(subtitleId));
 		const delay = Math.max(0, SUBTITLE_AUTO_SCROLL_THROTTLE_MS - (Date.now() - lastAutoScrollAt));
 
 		const listElement = subtitlesListElement;
@@ -363,13 +328,14 @@
 	<div
 		class="subtitles-list"
 		bind:this={subtitlesListElement}
+		use:rememberScroll={passageContext}
 		onwheel={() => {
 			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
 		}}
 		ontouchmove={() => {
 			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
 		}}
-		onscroll={handleSubtitlesListScroll}
+		onscroll={pages.more}
 	>
 		{#each visibleFilteredClips() as item (item.id)}
 			{@const clip = item as SubtitleClip | PredefinedSubtitleClip}

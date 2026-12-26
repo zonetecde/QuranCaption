@@ -13,6 +13,8 @@ export default {
 		empty: 'Tidak ada transisi yang cocok',
 		favorite: 'Alihkan favorit',
 		setDefault: 'Jadikan bawaan',
+		defaultBadge: 'Bawaan',
+		defaultReplacement: 'Transisi bawaan akan berubah menjadi “{name}”.',
 		defaultDuration: 'Durasi transisi bawaan (d)',
 		add: 'Tambahkan transisi bawaan',
 		addSelected: 'Tambahkan transisi',

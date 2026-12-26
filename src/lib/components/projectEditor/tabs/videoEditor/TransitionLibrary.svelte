@@ -97,18 +97,26 @@
 
 	/** @param {TransitionItem} item User-created preset. @returns {Promise<void>} */
 	async function deletePreset(item: TransitionItem): Promise<void> {
+		if (!item.name) return;
 		const owner = settings;
+		const kind = transitionCatalog[item.effect].kind;
+		const fallback = kind === 'audio' ? 'cross-fade-0db' : 'cross-dissolve';
+		const previous = owner[kind];
+		const replacement =
+			previous === item.id
+				? ' ' + $labels.defaultReplacement({ name: $labels.effects[fallback]() })
+				: '';
 		if (
-			!item.name ||
-			!(await ModalManager.confirmModal($LL.common.delete() + ' “' + item.name + '” ?')) ||
-			owner !== settings
+			!(await ModalManager.confirmModal(
+				$LL.common.delete() + ' “' + item.name + '” ?' + replacement
+			)) ||
+			owner !== settings ||
+			owner[kind] !== previous
 		)
 			return;
 		settings.presets = settings.presets.filter(({ id }) => id !== item.id);
 		settings.favorites = settings.favorites.filter((id) => id !== item.id);
-		const kind = transitionCatalog[item.effect].kind;
-		if (settings[kind] === item.id)
-			settings[kind] = kind === 'audio' ? 'cross-fade-0db' : 'cross-dissolve';
+		if (previous === item.id) settings[kind] = fallback;
 		void Settings.save();
 	}
 </script>
@@ -132,13 +140,12 @@
 			>
 				<span class="demo {item.effect}" aria-hidden="true"
 					>{#if kind === 'audio'}<Icon name="AudioLines" size={15} />{/if}</span
-				><span class="truncate">{item.name ?? $labels.effects[item.effect]()}</span>
-				{#if settings[kind] === item.id}
-					<span
-						class="material-icons-outlined ms-auto text-sm text-accent"
-						title={$labels.setDefault()}>check</span
-					>
-				{/if}
+				><span class="min-w-0">
+					<span class="block truncate">{item.name ?? $labels.effects[item.effect]()}</span>
+					{#if settings[kind] === item.id}
+						<span class="block text-xs text-accent">{$labels.defaultBadge()}</span>
+					{/if}
+				</span>
 			</button>
 			<FavoriteButton
 				label={$labels.favorite()}
@@ -470,17 +477,17 @@
 			width: 21px;
 		}
 	}
-	@media (hover: hover) {
+	@media (hover: hover) and (not (any-pointer: coarse)) {
 		.effect-row:not(:hover, :focus-within) .row-action:last-child {
 			opacity: 0;
 		}
 	}
-	@media (width<64rem) {
+	@media (width<64rem), (any-pointer: coarse) {
 		.effect {
-			min-height: 42px;
+			min-height: 44px;
 		}
 		.row-action {
-			width: 38px;
+			min-width: 44px;
 		}
 	}
 </style>

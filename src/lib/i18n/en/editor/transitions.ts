@@ -13,6 +13,8 @@ export default {
 		empty: 'No matching transitions',
 		favorite: 'Toggle favorite',
 		setDefault: 'Set as default',
+		defaultBadge: 'Default',
+		defaultReplacement: 'The default transition will change to “{name}”.',
 		defaultDuration: 'Default transition duration (s)',
 		add: 'Add default transition',
 		addSelected: 'Add transition',

@@ -31,6 +31,11 @@
 			timeline.cursorPosition === next.startTime &&
 			globalState.getSpeechTrack.clips.includes(next)
 		) {
+			const target =
+				document.querySelector<HTMLElement>('[data-transcript-id="' + next.id + '"]') ??
+				document.querySelector<HTMLElement>('[data-segment-id="' + next.id + '"]');
+			target?.focus({ preventScroll: true });
+			target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 			ProjectHistoryManager.ignore(() => {
 				next.hasBeenVerified = false;
 			});

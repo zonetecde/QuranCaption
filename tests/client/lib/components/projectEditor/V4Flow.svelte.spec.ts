@@ -5004,6 +5004,7 @@ it('compact panels distinguish speech playback from selection and include the ex
 	];
 	await tick();
 	const row = '[data-transcript-id]';
+	await expect.poll(() => root.querySelectorAll(row).length).toBe(2);
 	await pressPanel(root, row);
 	const timeline = globalState.currentProject!.projectEditorState.timeline;
 	timeline.cursorPosition = 2600;
@@ -5016,6 +5017,35 @@ it('compact panels distinguish speech playback from selection and include the ex
 	minimum.dispatchEvent(new Event('input', { bubbles: true }));
 	await tick();
 	expect(root.querySelectorAll(row)).toHaveLength(2);
+});
+
+it('compact panels restore the paged speech list and reset it for a new filter', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, true);
+	const project = globalState.currentProject!;
+	globalState.getSpeechTrack.clips = Array.from(
+		{ length: 95 },
+		(_, i) => new SpeechClip(i * 1000, (i + 1) * 1000, 'Segment ' + i)
+	);
+	await page.viewport(1440, 900);
+	const rows = '[data-transcript-id]';
+	await expect.poll(() => root.querySelectorAll(rows).length).toBe(80);
+	const list = root.querySelector(rows)!.parentElement!;
+	list.scrollTop = list.scrollHeight;
+	list.dispatchEvent(new Event('scroll'));
+	await expect.poll(() => root.querySelectorAll(rows).length).toBe(95);
+	const offset = list.scrollTop;
+	expect(offset).toBeGreaterThan(0);
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(root.querySelector(rows)).toBeNull();
+	project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	await expect.poll(() => root.querySelectorAll(rows).length).toBe(95);
+	await expect.poll(() => root.querySelector(rows)?.parentElement?.scrollTop).toBe(offset);
+	const minimum = root.querySelector<HTMLInputElement>('.panel-start input[type=number]')!;
+	minimum.value = '3';
+	minimum.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(root.querySelector(rows)).toBeNull();
 });
 
 it('compact panels insert text only once for a double tap and accept touch on a wide screen', async () => {

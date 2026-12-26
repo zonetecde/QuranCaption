@@ -249,12 +249,17 @@
 			type="button"
 			aria-pressed={!preview.layersNow}
 			onclick={() => (preview.layersNow = false)}
-			>{$layerCopy.layersAll()} <span>{used.size}</span></button
+			>{$layerCopy.layersAll()}
+			<span
+				>{#if memory.query && !preview.layersNow}{filtered.length}/{/if}{used.size}</span
+			></button
 		>
 		<button
 			type="button"
 			aria-pressed={preview.layersNow}
-			onclick={() => (preview.layersNow = true)}>{$layerCopy.layersNow()}</button
+			onclick={() => (preview.layersNow = true)}
+			>{$layerCopy.layersNow()}
+			{#if preview.layersNow}<span>{filtered.length}</span>{/if}</button
 		>
 	</div>
 	<div

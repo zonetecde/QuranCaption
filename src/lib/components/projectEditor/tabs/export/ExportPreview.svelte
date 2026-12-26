@@ -39,9 +39,7 @@
 	const opts = $derived(globalState.getExportState);
 	const player = $derived(globalState.getVideoPreviewState);
 	const timeline = $derived(globalState.getTimelineState);
-	const duration = $derived(
-		Math.max(1, project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
-	);
+	const duration = $derived(Math.max(1, project.content.timeline.getLongestTrackDuration().ms));
 
 	const verses = $derived(suppliedVerses ?? exportVerseOptions(globalState.getSubtitleClips));
 	const units = $derived(imageUnits ?? (opts.exportRangeMode === 'verse' ? verses : undefined));

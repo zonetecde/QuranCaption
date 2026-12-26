@@ -33,7 +33,7 @@ export default {
 	mergeBoth: 'Gabungkan semua trek',
 	splitVisualMergeHere: 'Pisahkan tampilan gabungan di sini',
 	quickMergeTooltip: 'Gabungkan di trek ini',
-	loopUntilTheEnd: 'Ulangi hingga akhir',
+	loopUntilTheEnd: 'Ulangi hingga akhir klip',
 	removeClip: 'Hapus klip',
 	removeCustomImage: 'Hapus gambar khusus',
 	toggleAlwaysShow: 'Aktifkan/nonaktifkan gaya "Selalu tampilkan"',

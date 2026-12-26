@@ -36,11 +36,11 @@ export function sameTransitionCut(left: TransitionPair, right: TransitionPair): 
 
 /**
  * Lists editable cut locations on a single media track.
- * @param {Project} project Project whose timeline defines effective loop lengths.
+ * @param {Project} _project Project owning the track.
  * @param {Track} track Track containing the cuts.
  * @returns {TransitionCut[]} Adjacent pairs in timeline order.
  */
-export function transitionCuts(project: Project, track: Track): TransitionCut[] {
+export function transitionCuts(_project: Project, track: Track): TransitionCut[] {
 	if (track.type !== TrackType.Video && track.type !== TrackType.Audio) return [];
 	const clips = track.clips
 		.filter((clip): clip is AssetClip => clip instanceof AssetClip)
@@ -49,12 +49,7 @@ export function transitionCuts(project: Project, track: Track): TransitionCut[] 
 		const incoming = clips[index + 1];
 		if (!incoming) return [];
 		const time = transitionCutTime(outgoing, incoming);
-		if (
-			time === undefined ||
-			(outgoing.loopUntilAudioEnd &&
-				project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms > time)
-		)
-			return [];
+		if (time === undefined) return [];
 		return [{ outgoingId: outgoing.id, incomingId: incoming.id, time }];
 	});
 }
@@ -78,7 +73,7 @@ function sourceLimits(project: Project, track: Track, clip: AssetClip) {
 	const sourceDuration = stream?.durationMs ?? asset.duration?.ms ?? 0;
 	if (!(sourceDuration > 0)) return undefined;
 	const start = clip.startTime + sourceStart - (clip.sourceStartTime ?? 0);
-	return { start, end: clip.loopUntilAudioEnd ? Infinity : start + sourceDuration };
+	return { start, end: clip.loopToClipEnd ? Infinity : start + sourceDuration };
 }
 
 type CutBounds = TransitionCut & { start: number; end: number };
@@ -212,10 +207,7 @@ function resolveTransition(
 	)
 		return undefined;
 	const start = Math.max(boundary.start, outgoing.startTime, first.start, second.start);
-	const incomingEnd = incoming.loopUntilAudioEnd
-		? project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
-		: incoming.endTime;
-	const end = Math.min(boundary.end, incomingEnd, first.end, second.end);
+	const end = Math.min(boundary.end, incoming.endTime, first.end, second.end);
 	if (start > time || end < time) return undefined;
 	const before = Math.max(0, time - start);
 	const after = Math.max(0, end - time);

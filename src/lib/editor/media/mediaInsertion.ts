@@ -42,8 +42,6 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
 		if (!track) continue;
 		const reason = track === video ? 'errorVideoTrack' : 'errorAudioTrack';
 		if (track.locked) return { error: 'locked', reason } as const;
-		const looped = track.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd);
-		if (looped && time === undefined) return { error: 'looped', reason } as const;
 		if (time !== undefined) {
 			const { asset } = items[0];
 			const stream = timelineStreams(asset).find(
@@ -55,7 +53,6 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
 				(asset.type === AssetType.Image ? DEFAULT_IMAGE_CLIP_DURATION_MS : asset.duration.ms);
 			const span = { startTime: start, endTime: start + duration };
 			if (
-				looped ||
 				track.clips.some((clip) => (track === video && clip.endTime === 0) || overlaps(span, clip))
 			) {
 				if (track === video) newVideo = true;

@@ -16,7 +16,11 @@
 	import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 	import { AssetClip, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { type Track } from '$lib/classes/timeline/tracks';
-	import { DEFAULT_IMAGE_CLIP_DURATION_MS } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
+	import {
+		DEFAULT_IMAGE_CLIP_DURATION_MS,
+		loopSourceTime,
+		timelineStreams
+	} from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { flushSync, onMount, untrack } from 'svelte';
@@ -72,14 +76,12 @@
 	const visibleDurationMs = $derived(
 		placement ? placement.endTime - placement.startTime : clip.duration
 	);
-	const sourceStartMs = $derived(
-		clip instanceof AssetClip
-			? Math.max(
-					0,
-					clip.sourceStartTime + (placement?.slice ? placement.slice.startTime - clip.startTime : 0)
-				)
-			: 0
-	);
+	const sourceStartMs = $derived.by(() => {
+		if (!(clip instanceof AssetClip)) return 0;
+		const offset =
+			clip.sourceStartTime + (placement?.slice ? placement.slice.startTime - clip.startTime : 0);
+		return clip.loopToClipEnd ? loopSourceTime(asset, offset) : Math.max(0, offset);
+	});
 
 	let asset = $derived.by(() => {
 		const clipAssetId = (clip as AssetClip).assetId;
@@ -117,10 +119,7 @@
 			track.clips.length === 1 &&
 			clip.endTime === 0
 	);
-	let canTrim = $derived(
-		clip instanceof AssetClip && !clip.loopUntilAudioEnd && !isFullVideoBackgroundImage
-	);
-	let canMove = $derived(clip instanceof AssetClip && !isFullVideoBackgroundImage);
+	const canMove = $derived(clip instanceof AssetClip && !isFullVideoBackgroundImage);
 
 	$effect(() => {
 		if (globalState.settings?.defaultValuesSettings.showTimelineVideoThumbnails === false) {
@@ -143,7 +142,7 @@
 			viewportStartMs: thumbnailRangeStartMs,
 			viewportEndMs: thumbnailRangeEndMs,
 			zoom: timelineZoom,
-			loop: clip.loopUntilAudioEnd
+			loop: clip.loopToClipEnd
 		});
 		const filePath = asset.filePath;
 		const mediaReloadToken = asset.mediaReloadToken;
@@ -303,44 +302,24 @@
 		if (event instanceof PointerEvent && event.pointerType === 'touch')
 			selectTimelineClip(track, clip.id, !!tools?.multiple);
 	}
-	function loopUntilTheEndClicked(): void {
-		if (track.locked) return;
-		ProjectHistoryManager.begin('toggle looped video');
-		try {
-			const assetClip = clip as AssetClip;
-			const willEnable = !assetClip.loopUntilAudioEnd && !isFullVideoBackgroundImage;
-			assetClip.loopUntilAudioEnd = willEnable;
-
-			if (assetClip.loopUntilAudioEnd) {
-				// If there are other clips in the track, the loop cannot be activated.
-				if (track.clips.length > 1) {
-					assetClip.loopUntilAudioEnd = false;
-					ModalManager.errorModal(
-						get(LL).editor.loopingError(),
-						get(LL).editor.canOnlyEnableLoopIfOnlyClip()
-					);
-					return;
-				}
-
-				if (globalState.currentProject) {
-					assetClip.setEndTime(
-						globalState.currentProject.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
-							.ms
-					);
-				}
-			} else {
-				const asset = globalState.currentProject?.content.getAssetById(assetClip.assetId);
-				if (asset) {
-					const duration =
-						asset.type === AssetType.Image
-							? assetClip.duration || DEFAULT_IMAGE_CLIP_DURATION_MS
-							: asset.duration.ms;
-					assetClip.setEndTime(assetClip.startTime + duration);
-				}
+	/** @returns {void} Répète la vidéo sur la durée du clip ou bascule une image de fond. */
+	function toggleLoop(): void {
+		if (track.locked || !(clip instanceof AssetClip)) return;
+		const target = clip;
+		ProjectHistoryManager.track('toggle clip loop', () => {
+			if (asset.type === AssetType.Image) {
+				target.setEndTime(isFullVideoBackgroundImage ? DEFAULT_IMAGE_CLIP_DURATION_MS : 0);
+				return;
 			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+			target.loopToClipEnd = !target.loopToClipEnd;
+			if (target.loopToClipEnd) return;
+			const stream = timelineStreams(asset).find((s) => s.type === 'video');
+			if (!stream) return;
+			target.sourceStartTime = loopSourceTime(asset, target.sourceStartTime);
+			const remaining =
+				(stream.sourceStartMs ?? stream.startMs) + stream.durationMs - target.sourceStartTime;
+			if (target.duration > remaining) target.setEndTime(target.startTime + remaining);
+		});
 	}
 	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
@@ -403,11 +382,11 @@
 			{track}
 			selected={isSelectedAsset}
 			projected={!!placement}
-			duration={clip.loopUntilAudioEnd || !visibleDurationMs
+			duration={!visibleDurationMs
 				? Math.max(
 						0,
-						globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
-							.ms - visualStartMs
+						globalState.currentProject!.content.timeline.getLongestTrackDuration().ms -
+							visualStartMs
 					)
 				: visibleDurationMs}
 		/>
@@ -507,7 +486,7 @@
 		{/if}
 	</section>
 
-	{#if canTrim}
+	{#if canMove}
 		<div
 			class="asset-trim-handle timeline-grip touch-none absolute inset-y-0 left-0 z-30 w-2 cursor-ew-resize"
 			data-trim="start"
@@ -548,20 +527,22 @@
 			</Item>
 			<hr />
 		{/if}
-		{#if track.type === TrackType.Video && clip instanceof AssetClip && (asset.type === AssetType.Video || asset.type === AssetType.Image)}
-			<Item onclick={loopUntilTheEndClicked}>
+		{#if track.type === TrackType.Video && clip instanceof AssetClip && (asset.type === AssetType.Video || (asset.type === AssetType.Image && track.clips.length === 1 && clip.startTime === 0))}
+			<Item onclick={toggleLoop}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">
-						{(clip as AssetClip).loopUntilAudioEnd || isFullVideoBackgroundImage
+						{(clip as AssetClip).loopToClipEnd || isFullVideoBackgroundImage
 							? 'check_box'
 							: 'check_box_outline_blank'}
 					</span>
-					{get(LL).editor.loopUntilTheEnd()}
+					{asset.type === AssetType.Image
+						? $LL.style.screens.entire()
+						: $LL.editor.loopUntilTheEnd()}
 				</div>
 			</Item>
 			<hr />
 		{/if}
-		{#if canTrim && selectedClipIds().length <= 1}
+		{#if canMove && selectedClipIds().length <= 1}
 			<Item
 				shortcut={globalState.currentProject?.projectEditorState.currentTab ===
 				ProjectEditorTabs.VideoEditor

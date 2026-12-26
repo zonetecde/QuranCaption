@@ -35,7 +35,7 @@ export default {
 	mergeBoth: 'Fusionner toutes les pistes',
 	splitVisualMergeHere: 'Diviser la fusion visuelle ici',
 	quickMergeTooltip: 'Fusionner sur cette piste',
-	loopUntilTheEnd: 'Boucler jusqu’à la fin',
+	loopUntilTheEnd: 'Boucler jusqu’à la fin du clip',
 	removeClip: 'Supprimer le clip',
 	removeCustomImage: 'Supprimer l’image personnalisée',
 	toggleAlwaysShow: 'Basculer le style « Toujours afficher »',

@@ -201,7 +201,7 @@ export async function inspectBatchExportEligibility(
 				[settings.videoStartTime, settings.videoEndTime] = resolveProjectVideoExportRange(
 					settings.videoStartTime,
 					settings.videoEndTime,
-					project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
+					project.content.timeline.getLongestTrackDuration().ms
 				);
 			results.push(
 				lightweight

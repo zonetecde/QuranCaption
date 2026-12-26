@@ -1,3 +1,4 @@
+import { loopSourceTime } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import {
 	AssetClip,
 	ClipWithTranslation,
@@ -225,11 +226,11 @@ export async function sliceTimelineClip(
 		result.retimeKeys(startTime - original.startTime);
 		const asset = project.content.getAssetById(result.assetId);
 		if (asset?.type !== AssetType.Image) {
+			const offset = result.sourceStartTime + startTime - original.startTime;
 			result.sourceStartTime = normalizeTimeMs(
-				result.sourceStartTime + startTime - original.startTime
+				result.loopToClipEnd && asset ? loopSourceTime(asset, offset) : offset
 			);
 		}
-		result.loopUntilAudioEnd = false;
 	} else if (result instanceof ClipWithTranslation) {
 		if (startTime > result.startTime) result = await sliceSubtitleAt(project, result, startTime, 1);
 		if (endTime < result.endTime) result = await sliceSubtitleAt(project, result, endTime, 0);

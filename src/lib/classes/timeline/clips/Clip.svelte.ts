@@ -119,7 +119,7 @@ export class AssetClip extends Clip {
 	assetId: number = $state(0);
 	animateImageZoom: boolean = $state(false);
 	imageZoomEnd: number = $state(1.5);
-	loopUntilAudioEnd: boolean = $state(false);
+	loopToClipEnd: boolean = $state(false);
 	sourceStartTime: number = $state(0);
 	volumePercent: number = $state(100);
 	adjustments = $state<Adjustments>({});

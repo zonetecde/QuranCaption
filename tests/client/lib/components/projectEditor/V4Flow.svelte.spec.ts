@@ -421,7 +421,9 @@ it('opens the exact camera movement from the timeline and removes one range at a
 		const clip = [...container.querySelectorAll('[data-timeline-menu] span')].find(
 			(node) => node.textContent?.trim() === 'Shake'
 		)!;
-		clip.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+		clip.dispatchEvent(
+			new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+		);
 		await tick();
 		return [...document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')];
 	}
@@ -4449,7 +4451,7 @@ it('keeps the end handle under the pointer during a drag in fit mode', async () 
 	const rail = container.querySelector<HTMLElement>('.rail')!;
 	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
 	const opts = globalState.getExportState;
-	const duration = project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+	const duration = project.content.timeline.getLongestTrackDuration().ms;
 	opts.exportRangeMode = 'time';
 	opts.videoStartTime = 0;
 	opts.videoEndTime = duration;

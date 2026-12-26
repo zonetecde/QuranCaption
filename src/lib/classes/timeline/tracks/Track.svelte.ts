@@ -172,7 +172,7 @@ export class Track extends SerializableBase {
 		const matches = this.clips.filter(
 			(candidate): candidate is AssetClip =>
 				candidate instanceof AssetClip &&
-				!candidate.loopUntilAudioEnd &&
+				!candidate.loopToClipEnd &&
 				candidate.assetId === clip.assetId &&
 				candidate.startTime === clip.startTime &&
 				candidate.endTime === clip.endTime &&
@@ -210,8 +210,7 @@ export class Track extends SerializableBase {
 			.sort((left, right) => left.startTime - right.startTime);
 		let startTime = 0;
 		for (const other of otherClips) {
-			if (!clip.loopUntilAudioEnd && startTime + clip.duration < other.startTime) break;
-			if (other instanceof AssetClip && other.loopUntilAudioEnd) return null;
+			if (startTime + clip.duration < other.startTime) break;
 			startTime = Math.max(startTime, other.endTime + 1);
 			if (startTime >= clip.startTime) return null;
 		}
@@ -249,7 +248,7 @@ export class Track extends SerializableBase {
 			if (this.type !== TrackType.Video && this.type !== TrackType.Audio) return false;
 			const clipIndex = this.clips.findIndex((clip) => clip.id === clipId);
 			const clip = this.clips[clipIndex];
-			if (!(clip instanceof AssetClip) || clip.loopUntilAudioEnd) return false;
+			if (!(clip instanceof AssetClip)) return false;
 			if (!Number.isFinite(splitTime)) return false;
 			if (splitTime <= clip.startTime || splitTime >= clip.endTime) return false;
 			if (splitTime - clip.startTime < 100 || clip.endTime - splitTime < 100) {
@@ -261,6 +260,7 @@ export class Track extends SerializableBase {
 			const isImage = projectOf(this)?.content.getAssetById(clip.assetId)?.type === AssetType.Image;
 			clip.setEndTime(splitTime);
 			const newClip = new AssetClip(splitTime, originalEndTime, clip.assetId);
+			newClip.loopToClipEnd = clip.loopToClipEnd;
 			if (isImage) {
 				newClip.animateImageZoom = clip.animateImageZoom;
 				newClip.imageZoomEnd = clip.imageZoomEnd;

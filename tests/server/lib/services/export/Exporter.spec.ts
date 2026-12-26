@@ -808,11 +808,11 @@ describe('Random export backgrounds', () => {
 			expect(visible).toHaveLength(1);
 			expect(visible[0].clips[0]).toMatchObject({
 				assetId: 42,
-				loopUntilAudioEnd: type === AssetType.Video
+				loopToClipEnd: type === AssetType.Video
 			});
 			expect(project.content.overlayLayerOrder[0]).toBe('track:' + visible[0].id);
 			expect(videoTrack.clips[0]).toMatchObject({ assetId: 4 });
-			expect(timeline.getLongestTrackDurationIgnoringLoopedVideo().ms).toBe(9000);
+			expect(timeline.getLongestTrackDuration().ms).toBe(9000);
 			expect(timeline.tracks.filter((t) => t.type === TrackType.Audio).map((t) => t.id)).toEqual(
 				audio
 			);
@@ -946,7 +946,7 @@ describe('Random export backgrounds', () => {
 			assetId: 7,
 			startTime: 0,
 			endTime: 0,
-			loopUntilAudioEnd: false
+			loopToClipEnd: false
 		});
 	});
 
@@ -972,7 +972,7 @@ describe('Random export backgrounds', () => {
 			assetId: 8,
 			startTime: 0,
 			endTime: 5000,
-			loopUntilAudioEnd: true
+			loopToClipEnd: true
 		});
 	});
 

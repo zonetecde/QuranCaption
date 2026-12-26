@@ -480,7 +480,7 @@ export async function rearrangeProjectSubtitles(
 				(clip): clip is SpeechClip => clip instanceof SpeechClip && !retained.includes(clip)
 			)
 		),
-		project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
+		project.content.timeline.getLongestTrackDuration().ms
 	);
 	let applied = false;
 	/**

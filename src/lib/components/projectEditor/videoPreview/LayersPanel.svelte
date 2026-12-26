@@ -62,7 +62,7 @@
 	const visible = $derived.by(() => {
 		const ids = new Set(selection.presented);
 		const t = project.projectEditorState.timeline.cursorPosition;
-		const duration = content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+		const duration = content.timeline.getLongestTrackDuration().ms;
 		for (const [id, fx] of Object.entries(content.screenEffects))
 			if (
 				!content.layerFlags[id]?.hidden &&

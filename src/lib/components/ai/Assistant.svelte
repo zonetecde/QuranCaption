@@ -294,7 +294,7 @@
 						)
 					: undefined,
 				timelineEdits: true,
-				duration: owner?.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms,
+				duration: owner?.content.timeline.getLongestTrackDuration().ms,
 				layerOrder: owner ? getOverlayLayerOrder(owner.content) : undefined,
 				commands: [
 					...(resources

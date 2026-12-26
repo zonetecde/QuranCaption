@@ -629,9 +629,7 @@
 			globalState.getExportState.videoStartTime = 0;
 		}
 		if (!globalState.getExportState.videoEndTime && !globalState.getExportState.videoStartTime) {
-			const endTime =
-				globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
-					.ms;
+			const endTime = globalState.currentProject!.content.timeline.getLongestTrackDuration().ms;
 			ProjectHistoryManager.ignore(() => {
 				opts.videoEndTime = endTime;
 			});
@@ -687,9 +685,7 @@
 			noRecitation: () => string;
 		}
 	);
-	const duration = $derived(
-		project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
-	);
+	const duration = $derived(project.content.timeline.getLongestTrackDuration().ms);
 	const dim = $derived(
 		project.content.videoStyle ? outputDimensions(project) : { width: 1920, height: 1080 }
 	);

@@ -104,7 +104,7 @@ export function createRandomBackgroundClip(
 	if (assetType === AssetType.Image) return new AssetClip(0, 0, assetId);
 
 	const clip = new AssetClip(0, Math.max(0, audioDurationMs), assetId);
-	clip.loopUntilAudioEnd = true;
+	clip.loopToClipEnd = true;
 	return clip;
 }
 
@@ -132,7 +132,7 @@ export async function prepareRandomBackgroundProject(
 
 	const { timeline } = project.content;
 	const videos = timeline.tracks.filter((track) => track.type === TrackType.Video);
-	const audioDurationMs = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+	const audioDurationMs = timeline.getLongestTrackDuration().ms;
 
 	let entries: readonly RandomBackgroundDirectoryEntry[];
 	try {
@@ -652,7 +652,7 @@ export default class Exporter {
 		const [videoStartTime, videoEndTime] = resolveProjectVideoExportRange(
 			exportSettings.videoStartTime,
 			exportSettings.videoEndTime,
-			project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
+			project.content.timeline.getLongestTrackDuration().ms
 		);
 		exportSettings.videoStartTime = videoStartTime;
 		exportSettings.videoEndTime = videoEndTime;

@@ -124,10 +124,10 @@ describe('Track lookup helpers', () => {
 
 		expect(track.getAlignedAssetClip(video)).toBe(aligned);
 
-		aligned.loopUntilAudioEnd = true;
+		aligned.loopToClipEnd = true;
 		expect(track.getAlignedAssetClip(video)).toBeNull();
 
-		aligned.loopUntilAudioEnd = false;
+		aligned.loopToClipEnd = false;
 		track.clips.push(AssetClip.fromJSON(aligned.toJSON()) as AssetClip);
 		expect(track.getAlignedAssetClip(video)).toBeNull();
 	});

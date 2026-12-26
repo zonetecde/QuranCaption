@@ -45,6 +45,10 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
+vi.mock('@tauri-apps/api/webview', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/webview')>()),
+	getCurrentWebview: () => ({ onDragDropEvent: async () => vi.fn() })
+}));
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
 	convertFileSrc: (path: string) => path,
@@ -621,6 +625,61 @@ it('edits gain, inserts, moves and deletes volume keys without moving the audio 
 	expect(clip.curves.volumePercent![0].value).toBeLessThan(keys[0].value);
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	expect(clip.curves.volumePercent).toHaveLength(2);
+});
+
+it('loops a video between both dragged edges without extending to the project end', async () => {
+	await page.viewport(1440, 900);
+	const asset = new Asset();
+	asset.id = 42;
+	asset.type = AssetType.Video;
+	asset.duration = new Duration(1000);
+	globalState.currentProject!.content.assets.push(asset);
+	globalState.settings = new Settings();
+	const track = globalState.getVideoTrack;
+	const clip = new AssetClip(500, 1500, asset.id);
+	track.clips = [clip, new AssetClip(3000, 4000, asset.id)];
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const selector = '[data-edit-clip="' + clip.id + '"]';
+	await vi.waitFor(() => expect(container.querySelector(selector)).toBeTruthy());
+	/** @returns {Promise<void>} Bascule la boucle depuis le menu du clip. */
+	async function toggleLoop(): Promise<void> {
+		container.querySelector(selector)!.dispatchEvent(
+			new MouseEvent('contextmenu', {
+				bubbles: true,
+				cancelable: true,
+				button: 2,
+				clientX: 100,
+				clientY: 100
+			})
+		);
+		await tick();
+		const items = document.querySelectorAll<HTMLElement>('[role="menuitem"]');
+		const action = Array.from(items).find((item) =>
+			item.textContent?.includes('Loop to end of clip')
+		);
+		expect(action).toBeTruthy();
+		action!.click();
+		await tick();
+	}
+	await toggleLoop();
+	expect(clip).toMatchObject({ loopToClipEnd: true, startTime: 500, endTime: 1500 });
+	for (const [edge, clientX] of [
+		['end', 800],
+		['start', 300]
+	] as const) {
+		const grip = container.querySelector(selector + ' [data-trim="' + edge + '"]')!;
+		grip.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, clientX: 500 })
+		);
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX }));
+		document.dispatchEvent(new PointerEvent('pointerup', { clientX }));
+		await vi.waitFor(() => expect(track.clips[0].duration).toBe(edge === 'end' ? 1300 : 1500));
+	}
+	expect(track.clips[0]).toMatchObject({ startTime: 300, endTime: 1800, sourceStartTime: 800 });
+	await toggleLoop();
+	expect(track.clips[0]).toMatchObject({ loopToClipEnd: false, startTime: 300, endTime: 500 });
 });
 
 it.each([TrackType.Video, TrackType.Audio])(

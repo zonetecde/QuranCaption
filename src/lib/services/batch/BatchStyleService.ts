@@ -71,7 +71,7 @@ export async function setBatchBackground(
 						.map((track) => track.getDuration().ms)
 				);
 	const clip = new AssetClip(0, endTime, asset.id);
-	if (type === AssetType.Video) clip.loopUntilAudioEnd = true;
+	if (type === AssetType.Video) clip.loopToClipEnd = true;
 	getProjectSession(project).history.track('set batch background', () => {
 		content.addAssetHeadless(asset);
 		videoTrack.clips = [clip];

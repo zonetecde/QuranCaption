@@ -253,7 +253,7 @@ type RootTranslation = {
 		 */
 		quickMergeTooltip: string;
 		/**
-		 * L​o​o​p​ ​u​n​t​i​l​ ​t​h​e​ ​e​n​d
+		 * L​o​o​p​ ​t​o​ ​e​n​d​ ​o​f​ ​c​l​i​p
 		 */
 		loopUntilTheEnd: string;
 		/**
@@ -20291,7 +20291,7 @@ export type TranslationFunctions = {
 		 */
 		quickMergeTooltip: () => LocalizedString;
 		/**
-		 * Loop until the end
+		 * Loop to end of clip
 		 */
 		loopUntilTheEnd: () => LocalizedString;
 		/**

@@ -47,8 +47,7 @@ export class VideoStylePresetSerializer {
 		for (const clip of [...customClips, ...imageClips]) {
 			if (clip.endTime === 0 && clip.startTime === 0) clip.endTime = duration || 1000;
 			clip.timing =
-				clip.startTime === 0 &&
-				(clip.endTime === 0 || Number(clip.endTime) >= duration || clip.loopUntilAudioEnd)
+				clip.startTime === 0 && (clip.endTime === 0 || Number(clip.endTime) >= duration)
 					? 'entire'
 					: 'original';
 		}

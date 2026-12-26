@@ -722,29 +722,6 @@
 		void zoomAt(timelineTracksDiv, view, view.zoom * Math.pow(1.25, direction), anchor, offset);
 	}
 
-	$effect(() => {
-		if (exporting) return;
-		// Synchronisation des clips bouclés
-		if (globalState.currentProject) {
-			const timeline = globalState.currentProject.content.timeline;
-			const longestMs = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
-
-			for (const track of timeline.tracks) {
-				if (track.type !== TrackType.Video) continue;
-				for (const clip of track.clips) {
-					if (
-						!track.locked &&
-						clip instanceof AssetClip &&
-						clip.loopUntilAudioEnd &&
-						longestMs > clip.startTime &&
-						clip.endTime !== longestMs
-					)
-						ProjectHistoryManager.ignore(() => clip.setEndTime(longestMs));
-				}
-			}
-		}
-	});
-
 	onMount(() => {
 		/** Libère la piste avant les gestes des autres panneaux.
 		 * @param {PointerEvent} event Appui dans la fenêtre.

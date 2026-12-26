@@ -52,8 +52,7 @@
 			subtitleClips.length > 0 &&
 			selectedOption.clip.duration >=
 				0.9 *
-					(globalState.currentProject?.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
-						.ms ?? Infinity)
+					(globalState.currentProject?.content.timeline.getLongestTrackDuration().ms ?? Infinity)
 	);
 	let selectedAsset = $derived(
 		assets.find((asset) =>

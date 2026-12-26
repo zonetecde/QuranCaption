@@ -38,9 +38,7 @@
 	const content = $derived(project.content);
 	const preferences = $derived(project.projectEditorState.stylesEditor);
 	const time = $derived(project.projectEditorState.timeline.cursorPosition);
-	const duration = $derived(
-		Math.max(1, content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
-	);
+	const duration = $derived(Math.max(1, content.timeline.getLongestTrackDuration().ms));
 	const stack = $derived(content.cameraMotion);
 	const index = $derived(Math.min(Math.max(0, preferences.cameraIndex), stack.length - 1));
 	const fx = $derived(stack[index]);

@@ -32,12 +32,10 @@ export async function addToEditorTimeline(
 	if (!valid()) return;
 	const plan = planMediaInsertion(project, items, startTime);
 	if ('error' in plan) {
-		if (plan.error === 'looped' || plan.error === 'occupied')
+		if (plan.error === 'occupied')
 			ModalManager.errorModal(
 				get(LL).editor.clipAdditionError(),
-				plan.error === 'looped'
-					? get(LL).editor.cannotAddMoreClips()
-					: get(LL).editor.cannotAddAssetAtCursor()
+				get(LL).editor.cannotAddAssetAtCursor()
 			);
 		return;
 	}

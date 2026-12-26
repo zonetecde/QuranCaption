@@ -618,7 +618,7 @@ function layers(
 			source.z('track:' + trackId) < 0 &&
 			!clip.adjustments.naturalSize &&
 			time >= start &&
-			(time < end || clip.loopUntilAudioEnd || end === 0)
+			(time < end || end === 0)
 	)?.clip;
 	const global: Layer = { id: 'global', z: source.z('overlay'), runs: [], styles: {} };
 	const styles = values(source, global, media?.id, time);

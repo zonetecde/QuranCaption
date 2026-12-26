@@ -104,7 +104,7 @@ export function targets(project: Project) {
 		...(kind === 'recitation' && !content.timeline.getSubtitleTrack().locked
 			? ['translations']
 			: []),
-		...(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms > 0 ? ['export'] : []),
+		...(content.timeline.getLongestTrackDuration().ms > 0 ? ['export'] : []),
 		...content.timeline.tracks.flatMap((track) =>
 			track.locked
 				? []
@@ -533,7 +533,7 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 				if (clip instanceof AssetClip) {
 					if (
 						key === 'splitKeep' ||
-						clip.loopUntilAudioEnd ||
+						clip.loopToClipEnd ||
 						clip.linkId != null ||
 						clip.streamPair ||
 						!content.assets.some((asset) => asset.id === clip.assetId) ||
@@ -687,7 +687,7 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 		}
 		if (!available.has(target)) throw new Error(copy.locked() + ' — ' + target);
 		if (target === 'export') {
-			const duration = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+			const duration = timeline.getLongestTrackDuration().ms;
 			const state = output;
 			if (!state || projectOf(state) !== project) throw invalid;
 			if (

@@ -15,7 +15,7 @@
 		if (!opts.videoEndTime && !opts.videoStartTime && !opts.rangeInitialized) {
 			ProjectHistoryManager.ignore(() => {
 				opts.videoEndTime =
-					globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+					globalState.currentProject!.content.timeline.getLongestTrackDuration().ms;
 			});
 		}
 		// Élargir la plage vidéo aux sous-titres entiers sans modifier le montage.

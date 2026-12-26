@@ -46,6 +46,20 @@ export function timelineStreams(asset: Asset): TimelineMediaStream[] {
 	return [];
 }
 
+/**
+ * Recale une coupe sur le cycle vidéo, y compris avant le début de la source.
+ * @param {Asset} asset Média vidéo.
+ * @param {number} offset Position source en millisecondes.
+ * @returns {number} Position dans le flux vidéo.
+ */
+export function loopSourceTime(asset: Asset, offset: number): number {
+	const stream = timelineStreams(asset).find((s) => s.type === 'video');
+	if (!stream) return Math.max(0, offset);
+	const start = stream.sourceStartMs ?? stream.startMs;
+	const duration = stream.durationMs;
+	return start + ((((offset - start) % duration) + duration) % duration);
+}
+
 export class AssetTrack extends Track {
 	volumePercent: number = $state(100);
 
@@ -75,14 +89,11 @@ export class AssetTrack extends Track {
 	 * Insère un clip d'asset sans historique, modal ni effet de preview.
 	 * @param {Asset} asset Asset à placer après le dernier clip.
 	 * @param {boolean} imageAsFullBackground Étendre une première image à toute la vidéo.
-	 * @returns {'added' | 'looped'} Résultat de l'insertion.
+	 * @returns {'added'} Résultat de l'insertion.
 	 */
-	addAssetHeadless(asset: Asset, imageAsFullBackground: boolean = true): 'added' | 'looped' {
+	addAssetHeadless(asset: Asset, imageAsFullBackground: boolean = true): 'added' {
 		const lastClip = this.clips.length > 0 ? this.clips[this.clips.length - 1] : null;
 		if (lastClip) {
-			if (this.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd)) {
-				return 'looped';
-			}
 			if (
 				this.type === TrackType.Video &&
 				this.clips.length === 1 &&

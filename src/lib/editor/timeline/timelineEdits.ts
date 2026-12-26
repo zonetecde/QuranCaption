@@ -168,13 +168,12 @@ function timelineEdit(project: Project): Edit {
 	const { timeline } = project.content;
 	const tracks = [...timeline.tracks];
 	const originals = new Map<number, LocatedClip>();
-	const contentEnd = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+	const contentEnd = timeline.getLongestTrackDuration().ms;
 	for (const track of tracks) {
 		for (const clip of track.clips) {
 			const { startTime, endTime } = clip;
 			const full =
-				clip instanceof AssetClip &&
-				(clip.loopUntilAudioEnd || (track.type === TrackType.Video && clip.endTime === 0));
+				clip instanceof AssetClip && track.type === TrackType.Video && clip.endTime === 0;
 			const effectiveEnd = full
 				? Math.max(endTime, contentEnd, startTime + DEFAULT_IMAGE_CLIP_DURATION_MS)
 				: endTime;
@@ -862,7 +861,7 @@ function trimDeltas(edit: Edit, entry: LocatedClip, edge: 'start' | 'end'): [num
 	const duration = effectiveEnd - startTime;
 	if (clip instanceof AssetClip) {
 		const media = edit.project.content.getAssetById(clip.assetId);
-		const still = media?.type === AssetType.Image;
+		const unlimited = media?.type === AssetType.Image || clip.loopToClipEnd;
 		const stream =
 			media &&
 			timelineStreams(media).find(
@@ -871,12 +870,14 @@ function trimDeltas(edit: Edit, entry: LocatedClip, edge: 'start' | 'end'): [num
 		const sourceStart = stream?.sourceStartMs ?? stream?.startMs ?? 0;
 		const sourceEnd = stream ? sourceStart + stream.durationMs : (media?.duration.ms ?? 0);
 		if (edge === 'start') {
-			const available = still ? startTime : Math.min(startTime, clip.sourceStartTime - sourceStart);
+			const available = unlimited
+				? startTime
+				: Math.min(startTime, clip.sourceStartTime - sourceStart);
 			return [-available, duration - MINIMUM_CLIP_MS];
 		}
 		return [
 			MINIMUM_CLIP_MS - duration,
-			still
+			unlimited
 				? MAXIMUM_TIME_MS - effectiveEnd
 				: Math.min(MAXIMUM_TIME_MS - effectiveEnd, sourceEnd - clip.sourceStartTime - duration)
 		];
@@ -911,7 +912,10 @@ export function planTimelineTrim(
 ): TimelineEditPlan | null {
 	if (!Number.isFinite(time)) return null;
 	const edit = timelineEdit(project);
-	const entries = selectedClips(edit, [clipId, ...ids]);
+	const anchorClip = edit.originals.get(clipId)?.clip;
+	// La boucle vidéo étend uniquement la piste visuelle, même si le son est lié.
+	const loop = anchorClip instanceof AssetClip && anchorClip.loopToClipEnd;
+	const entries = selectedClips(edit, [clipId, ...ids], false, !loop);
 	if (!canEditClips(project, entries)) return null;
 	const targetIds = new Set(entries.map(({ clip }) => clip.id));
 	const groupEnds = new Map<number, number>();

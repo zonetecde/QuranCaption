@@ -33,7 +33,7 @@ export default {
 	mergeBoth: 'Merge all tracks',
 	splitVisualMergeHere: 'Split visual merge here',
 	quickMergeTooltip: 'Merge on this track',
-	loopUntilTheEnd: 'Loop until the end',
+	loopUntilTheEnd: 'Loop to end of clip',
 	removeClip: 'Remove clip',
 	removeCustomImage: 'Remove Custom Image',
 	toggleAlwaysShow: 'Toggle "Always Show" style',

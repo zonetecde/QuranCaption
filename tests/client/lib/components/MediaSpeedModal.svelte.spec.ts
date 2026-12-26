@@ -45,7 +45,7 @@ const mocks = vi.hoisted(() => {
 					{ type: 'Subtitle', clips: [] as SubtitleClip[] },
 					{ type: 'Video', clips: [] as AssetClip[] }
 				],
-				getLongestTrackDurationIgnoringLoopedVideo: vi.fn(() => ({ ms: 12000 }))
+				getLongestTrackDuration: vi.fn(() => ({ ms: 12000 }))
 			}
 		},
 		detail: { updateVideoDetailAttributes: vi.fn() }

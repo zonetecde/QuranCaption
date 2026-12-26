@@ -67,11 +67,8 @@
 			: 0
 	);
 	const duration = $derived(
-		clip && (clip.loopUntilAudioEnd || !clip.duration)
-			? Math.max(
-					0,
-					project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms - start
-				)
+		clip && !clip.duration
+			? Math.max(0, project.content.timeline.getLongestTrackDuration().ms - start)
 			: (clip?.duration ?? 0)
 	);
 	const local = $derived(normalizeTimeMs(globalState.getTimelineState.cursorPosition - start));

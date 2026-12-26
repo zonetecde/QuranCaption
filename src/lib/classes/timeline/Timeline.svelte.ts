@@ -35,24 +35,6 @@ export class Timeline extends SerializableBase {
 		return new Duration(this.getLongestTrackDuration().ms + 120_000);
 	}
 
-	getLongestTrackDurationIgnoringLoopedVideo(): Duration {
-		return new Duration(
-			Math.max(
-				0,
-				...this.tracks.map((track) => {
-					if (track.type === TrackType.Video) {
-						const nonLoopedClips = track.clips.filter(
-							(clip) => !(clip instanceof AssetClip && clip.loopUntilAudioEnd)
-						);
-						if (nonLoopedClips.length === 0) return 0;
-						return Math.max(...nonLoopedClips.map((clip) => clip.endTime));
-					}
-					return track.getDuration().ms;
-				})
-			)
-		);
-	}
-
 	/**
 	 * Retire les occurrences du média et leurs sous-titres sans déplacer les autres clips.
 	 * @param {Asset} asset Média retiré du projet.

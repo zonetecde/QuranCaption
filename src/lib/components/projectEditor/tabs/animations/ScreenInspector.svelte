@@ -33,9 +33,7 @@
 	const fx = $derived(content.screenEffects[id]);
 	const flags = $derived(content.layerFlags[id]);
 	const defaults = $derived(fx && screenDefaults(fx.kind));
-	const duration = $derived(
-		Math.max(1, content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
-	);
+	const duration = $derived(Math.max(1, content.timeline.getLongestTrackDuration().ms));
 	const local = $derived.by(() => {
 		if (!fx) return 0;
 		const time = editor.timeline.cursorPosition;

@@ -43,7 +43,6 @@ export function exportImageClips(content: ProjectContent, included: Set<number>)
 				curves: clip.curves,
 				animateImageZoom: clip.animateImageZoom,
 				imageZoomEnd: clip.imageZoomEnd,
-				loopUntilAudioEnd: clip.loopUntilAudioEnd,
 				filePath: content.getAssetById(clip.assetId).filePath,
 				trackId: track.id,
 				hidden: track.hidden,
@@ -86,7 +85,6 @@ export function importImageClips(
 		if (typeof raw.presetOrigin === 'string') clip.presetOrigin = raw.presetOrigin;
 		clip.adjustments = JSON.parse(JSON.stringify(adjustments ?? {}));
 		clip.curves = JSON.parse(JSON.stringify(curves ?? {}));
-		clip.loopUntilAudioEnd = raw.loopUntilAudioEnd === true;
 		clip.animateImageZoom = raw.animateImageZoom === true;
 		if (typeof raw.imageZoomEnd === 'number' && Number.isFinite(raw.imageZoomEnd))
 			clip.imageZoomEnd = raw.imageZoomEnd;

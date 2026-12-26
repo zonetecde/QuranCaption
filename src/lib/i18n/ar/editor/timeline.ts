@@ -33,7 +33,7 @@ export default {
 	mergeBoth: 'دمج جميع المسارات',
 	splitVisualMergeHere: 'تقسيم الدمج البصري هنا',
 	quickMergeTooltip: 'دمج في هذا المسار',
-	loopUntilTheEnd: 'حلقة حتى النهاية',
+	loopUntilTheEnd: 'تكرار حتى نهاية المقطع',
 	removeClip: 'إزالة المقطع',
 	removeCustomImage: 'إزالة الصورة المخصصة',
 	toggleAlwaysShow: 'تبديل نمط "العرض دائمًا".',

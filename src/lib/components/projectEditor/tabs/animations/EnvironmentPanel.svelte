@@ -22,7 +22,7 @@
 	const settings = $derived(globalState.settings!);
 	const content = $derived(project.content);
 	const env = $derived(content.environment);
-	const duration = $derived(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms);
+	const duration = $derived(content.timeline.getLongestTrackDuration().ms);
 	const fields = $derived({
 		parallax: $labels.mediaParallax(),
 		panX: $common.x(),

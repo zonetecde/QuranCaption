@@ -223,8 +223,7 @@ export function usedLayers(project: Project): Set<string> {
 		const a = cuts[i - 1],
 			b = cuts[i];
 		const clip = local
-			? media.findLast((c) => c.start <= a && (c.end > a || c.clip.loopUntilAudioEnd || !c.end))
-					?.clip.id
+			? media.findLast((c) => c.start <= a && (c.end > a || !c.end))?.clip.id
 			: undefined;
 		if (enabled(global, 'video-frame-enable', a, b, clip)) used.add('video-frame');
 		if (!enabled(global, 'overlay-enable', a, b, clip)) continue;

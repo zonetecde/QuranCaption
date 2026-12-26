@@ -1329,9 +1329,9 @@ describe('asset insertion at the cursor', () => {
 		}
 	);
 
-	it('adds a new video lane over a looped clip', async () => {
+	it('reuses the video lane after the end of a looped clip', async () => {
 		const clip = new AssetClip(0, 1000, 1);
-		clip.loopUntilAudioEnd = true;
+		clip.loopToClipEnd = true;
 		globalState.getVideoTrack.clips = [clip];
 		await addToEditorTimeline(
 			globalState.currentProject!,
@@ -1341,9 +1341,9 @@ describe('asset insertion at the cursor', () => {
 		const videos = globalState.currentProject!.content.timeline.tracks.filter(
 			(t) => t.type === TrackType.Video
 		);
-		expect(videos).toHaveLength(2);
-		expect(videos[0].clips[0]).toMatchObject({ startTime: 4000, assetId: 42 });
-		expect(videos[1].clips[0]).toBe(clip);
+		expect(videos).toHaveLength(1);
+		expect(videos[0].clips[0]).toBe(clip);
+		expect(videos[0].clips[1]).toMatchObject({ startTime: 4000, assetId: 42 });
 		expect(ModalManager.errorModal).not.toHaveBeenCalled();
 	});
 

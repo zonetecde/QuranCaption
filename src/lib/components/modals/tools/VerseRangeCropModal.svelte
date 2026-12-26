@@ -117,17 +117,10 @@
 	 * @param {Clip} clip Clip à rogner.
 	 * @param {number} cropStartMs Début exact du rognage.
 	 * @param {number} cropEndMs Fin exacte du rognage.
-	 * @param {boolean} [video=false] Piste vidéo dont les boucles couvrent la plage du montage.
 	 * @returns {boolean} `true` lorsque le clip chevauche encore la fenêtre.
 	 */
-	function cropClipToRange(
-		clip: Clip,
-		cropStartMs: number,
-		cropEndMs: number,
-		video = false
-	): boolean {
-		const looping = video && clip instanceof AssetClip && clip.loopUntilAudioEnd;
-		const endTime = looping ? cropEndMs : clip.endTime;
+	function cropClipToRange(clip: Clip, cropStartMs: number, cropEndMs: number): boolean {
+		const endTime = clip.endTime;
 		if (endTime <= cropStartMs || clip.startTime >= cropEndMs) return false;
 
 		const originalStartTime = clip.startTime;
@@ -231,7 +224,7 @@
 							!(clip instanceof SubtitleClip && selectedClipIds.has(clip.id))
 						)
 							return false;
-						return cropClipToRange(clip, cropStartMs, cropEndMs, video);
+						return cropClipToRange(clip, cropStartMs, cropEndMs);
 					});
 					if (clips.length !== track.clips.length) track.clips = clips;
 					for (const clip of clips) {

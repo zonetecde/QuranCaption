@@ -448,7 +448,7 @@ function apply(target: Project, change: Change, reverse: boolean, replay: boolea
 			const before = [clip.startTime, clip.endTime];
 			if (replay && !same(before, expected)) throw Error('CONFLICT');
 			const [start, end] = next as number[];
-			const limit = content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+			const limit = content.timeline.getLongestTrackDuration().ms;
 			if (
 				start < 0 ||
 				end < start ||
@@ -527,7 +527,7 @@ function insert(p: Project, kind: string, row: Values, id?: number): Change {
  * @returns {Promise<Values>} Temps adaptés et fichier privé. */
 async function prepare(p: Project, raw: Values, duration: number): Promise<Values> {
 	const row = structuredClone(raw);
-	const end = p.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+	const end = p.content.timeline.getLongestTrackDuration().ms;
 	if (row.sourceStartTime === undefined && !row.startTime && row.endTime === duration && end)
 		row.endTime = end;
 	else if (row.endTime === duration && end && row.startTime) {
@@ -687,7 +687,7 @@ async function distribute(
 				let after = change.after;
 				if (path[0] === 'range') {
 					const [start, end] = after as number[];
-					const limit = p.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+					const limit = p.content.timeline.getLongestTrackDuration().ms;
 					if (end === duration && limit) after = [start ? limit - (end - start) : 0, limit];
 				}
 				prepared.push({
@@ -836,7 +836,7 @@ export function bindEdits(
 			collective.report = [String(e)];
 			return;
 		}
-		const duration = p.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+		const duration = p.content.timeline.getLongestTrackDuration().ms;
 		return () => {
 			let changes: Change[];
 			try {

@@ -155,7 +155,7 @@ export function nativeMedia(
 	const rate = frameRate(fps);
 	const duration = Math.max(
 		toSeconds(frameTime(1, rate)),
-		toSeconds(durationMs(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms))
+		toSeconds(durationMs(content.timeline.getLongestTrackDuration().ms))
 	);
 	const schedule = videoSchedule(project);
 	const order = getOverlayLayerOrder(content);
@@ -203,7 +203,7 @@ export function nativeMedia(
 		const end =
 			cutTime ??
 			start + (clip.endTime - clip.startTime) + (next?.startTime === clip.endTime + 1 ? 1 : 0);
-		const full = clip.loopUntilAudioEnd || (video && image && single && clip.endTime === 0);
+		const full = video && image && single && clip.endTime === 0;
 		const stop = full ? duration : timelineMsToSeconds(end);
 		return {
 			id: clip.id,
@@ -213,7 +213,7 @@ export function nativeMedia(
 			end: stop,
 			offset: toSeconds(sourceMs(clip.sourceStartTime ?? 0)),
 			image,
-			repeat: clip.loopUntilAudioEnd ?? false,
+			repeat: clip.loopToClipEnd ?? false,
 			reload: asset.mediaReloadToken,
 			appearance: appearance(clip, video, image, video ? depths[track] : undefined)
 		};
@@ -236,7 +236,7 @@ export function nativeMedia(
 			start: timelineMsToSeconds(head),
 			offset: toSeconds(sourceMs(clip.sourceStartTime + (head - start))),
 			editStart: video.start,
-			editEnd: clip.loopUntilAudioEnd ? video.end : timelineMsToSeconds(clip.endTime)
+			editEnd: timelineMsToSeconds(clip.endTime)
 		};
 	});
 	const audios = content.timeline.tracks
@@ -284,7 +284,7 @@ export function nativeMedia(
 					end,
 					offset: Math.max(0, audio.offset + start - audio.start),
 					editStart: audio.start,
-					editEnd: clip.loopUntilAudioEnd ? audio.end : timelineMsToSeconds(clip.endTime),
+					editEnd: timelineMsToSeconds(clip.endTime),
 					audioTransitions
 				};
 			});

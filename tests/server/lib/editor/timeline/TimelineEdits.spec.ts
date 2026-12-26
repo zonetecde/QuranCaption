@@ -85,6 +85,35 @@ function fixture() {
 }
 
 describe('timeline multipiste', () => {
+	it('loops only inside the edited video bounds and keeps the original frames aligned', async () => {
+		const { project, timeline, v1, a1, movie, sound } = fixture();
+		const video = new AssetClip(4000, 12000, movie.id);
+		const audio = new AssetClip(4000, 12000, sound.id);
+		video.linkId = audio.linkId = 123;
+		v1.clips = [video];
+		a1.clips = [audio];
+		expect(planTimelineTrim(project, video.id, [], 'end', 25000)).toBeNull();
+		video.loopToClipEnd = true;
+		expect(timeline.getLongestTrackDuration().ms).toBe(12000);
+		for (const [edge, time] of [
+			['end', 25000],
+			['start', 1000]
+		] as const) {
+			const plan = planTimelineTrim(project, video.id, [], edge, time);
+			expect(await applyTimelineEdit(project, plan)).toBe(true);
+		}
+		expect(timeline.getLongestTrackDuration().ms).toBe(25000);
+		expect(a1.clips[0]).toMatchObject({ startTime: 4000, endTime: 12000 });
+		a1.clips.push(new AssetClip(26000, 30000, sound.id));
+		const reopened = decodeProject(encodeProject(project));
+		expect(nativeMedia(reopened).videos[0]).toMatchObject({
+			start: 1,
+			end: 25,
+			offset: 5,
+			repeat: true
+		});
+	});
+
 	it('keeps animated texts independent across cuts, tracks, copies and undo', async () => {
 		const { project, timeline } = fixture();
 		const track = timeline.getCustomClipTrack()!;

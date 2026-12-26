@@ -160,7 +160,7 @@ export function presetCoverTimes(project: Project): number[] {
 	const lengths = candidates.map((c) => c.length).sort((a, b) => a - b);
 	const middle = (lengths.length - 1) / 2;
 	const median = (lengths[Math.floor(middle)] + lengths[Math.ceil(middle)]) / 2;
-	const duration = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+	const duration = timeline.getLongestTrackDuration().ms;
 	return candidates
 		.map(({ time, length }) => ({
 			time,

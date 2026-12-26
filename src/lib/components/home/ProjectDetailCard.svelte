@@ -117,7 +117,7 @@
 				const [start, end] = resolveProjectVideoExportRange(
 					settings.videoStartTime,
 					settings.videoEndTime,
-					project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
+					project.content.timeline.getLongestTrackDuration().ms
 				);
 				if (!retainedRanges(project, start, end).length)
 					return void toast.error($LL.export.desk.empty());

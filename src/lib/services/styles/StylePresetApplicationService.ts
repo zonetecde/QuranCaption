@@ -174,7 +174,7 @@ function additions(content: ProjectContent, data: VideoStyleFileData, projectId?
 	return changes.map((rows, index) =>
 		rows.flatMap(({ raw, presetOrigin, match, startTime, endTime }) => {
 			if (endTime <= startTime && duration > 0) return [];
-			if (!match) return [{ ...raw, startTime, endTime, presetOrigin, loopUntilAudioEnd: false }];
+			if (!match) return [{ ...raw, startTime, endTime, presetOrigin }];
 			const { clip, track } = match;
 			if (!moving.delete(clip.id)) return [];
 			const overlaps = (c: typeof clip) =>
@@ -208,7 +208,6 @@ function additions(content: ProjectContent, data: VideoStyleFileData, projectId?
 			clip.startTime = startTime;
 			clip.endTime = endTime;
 			clip.duration = endTime - startTime;
-			if ('loopUntilAudioEnd' in clip) clip.loopUntilAudioEnd = false;
 			destination.clips.sort((a, b) => a.startTime - b.startTime);
 			return [];
 		})

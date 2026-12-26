@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { editDocument } from '$lib/editor/session/projectSession';
-	import { environmentDefaults, environments, type Environment } from '$lib/core/cameraMotion';
+	import {
+		environmentDefaults,
+		environments,
+		sceneCatalog,
+		type Environment
+	} from '$lib/core/cameraMotion';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { animationLabels as labels } from './animationLabels';
 	import { screenLabels as common, animationUi } from './animationUi.svelte';
@@ -23,6 +28,54 @@
 	const content = $derived(project.content);
 	const env = $derived(content.environment);
 	const duration = $derived(content.timeline.getLongestTrackDuration().ms);
+	const scope = $derived(animationScope(project, 'arabic'));
+	let panel = $state<HTMLElement>();
+	const categories = [
+		'allScenes',
+		'architectureScenes',
+		'natureScenes',
+		'skyScenes',
+		'abstractScenes',
+		'waterScenes',
+		'booksScenes'
+	] as const;
+	let category = $state<(typeof categories)[number]>('allScenes');
+	const choices = $derived(
+		environments.filter(
+			(kind) =>
+				(category === 'allScenes' || sceneCatalog[kind].category === category) &&
+				(!favorites || settings.animationFavorites.includes('environment:' + kind)) &&
+				$labels[kind]().toLocaleLowerCase().includes(query)
+		)
+	);
+	const defaults = $derived(environmentDefaults(env.kind));
+	const palettes = $derived({
+		sceneOriginal: {
+			tint: defaults.tint,
+			light: defaults.light,
+			fog: defaults.fog,
+			dust: defaults.dust
+		},
+		royalBlue: { tint: '#4585ff', light: 105, fog: 32, dust: 18 },
+		emeraldGreen: { tint: '#20db98', light: 97, fog: 38, dust: 14 },
+		roseGold: { tint: '#ff9e8d', light: 108, fog: 56, dust: 17 },
+		pureWhite: { tint: '#ffffff', light: 116, fog: 48, dust: 8 },
+		midnightBlue: { tint: '#5854d6', light: 74, fog: 21, dust: 24 },
+		blackSilver: { tint: '#c4ccda', light: 68, fog: 12, dust: 6 }
+	});
+	const paletteKeys = $derived(Object.keys(palettes) as (keyof typeof palettes)[]);
+	const palette = $derived(
+		paletteKeys.find((key) => {
+			const p = palettes[key];
+			return (
+				p.tint === env.tint && p.light === env.light && p.fog === env.fog && p.dust === env.dust
+			);
+		})
+	);
+	/** @param {keyof typeof palettes} key Palette du décor. @returns {string} Nom localisé. */
+	function paletteName(key: keyof typeof palettes): string {
+		return $labels[key === 'sceneOriginal' && env.kind === 'goldenHall' ? 'classicGold' : key]();
+	}
 	const fields = $derived({
 		ambientStrength: $labels.ambientStrength(),
 		ambientSpeed: $common.speed(),
@@ -47,6 +100,7 @@
 	});
 	/** @param {keyof typeof fields} k Propriété de la scène. @returns {boolean} Réglage utilisé par le matériau ou la vidéo. */
 	function visible(k: keyof typeof fields): boolean {
+		const id = sceneCatalog[env.kind].id;
 		const scene = env.kind !== 'staticScene';
 		const video = env.mode === 2;
 		const motion = scene || (video && env.parallax > 0);
@@ -76,19 +130,24 @@
 			case 'opacity':
 				return scene && env.mode === 1;
 			case 'reflection':
-				return ['goldenHall', 'crystalRoom', 'courtyard'].includes(env.kind);
+				return [2, 6, 10, 29, 40, 54, 55].includes(id) || (id >= 12 && id <= 21);
 			case 'floor':
-				return scene && !['spaceScene', 'darkness', 'underwater'].includes(env.kind);
+				return (
+					scene &&
+					((id <= 31 && ![3, 4, 7].includes(id)) || [40, 54, 55, 56, 58, 59, 64].includes(id))
+				);
 			case 'fog':
 				return (
 					scene &&
-					(['goldenHall', 'darkness', 'libraryScene', 'courtyard'].includes(env.kind) ||
+					(id >= 12 ||
+						['goldenHall', 'darkness', 'libraryScene', 'courtyard'].includes(env.kind) ||
 						(video && env.kind !== 'studioScene'))
 				);
 			case 'seed':
 				return (
 					scene &&
-					(env.dust > 0 ||
+					(id >= 12 ||
+						env.dust > 0 ||
 						['spaceScene', 'cloudScene', 'desertNight', 'crystalRoom'].includes(env.kind))
 				);
 			default:
@@ -101,81 +160,115 @@
 	}
 </script>
 
+{#snippet backgroundMode()}
+	{#if env.kind === 'staticScene'}
+		<label
+			><input
+				type="checkbox"
+				checked={env.mode === 2}
+				onchange={(e) => set({ mode: e.currentTarget.checked ? 2 : 0 })}
+			/>{$labels.mediaParallax()}</label
+		>
+	{:else}
+		<label
+			>{$labels.backgroundMode()}
+			<select value={env.mode} onchange={(e) => set({ mode: +e.currentTarget.value })}>
+				<option value={0}>{$labels.replaceBackground()}</option><option value={1}
+					>{$labels.sceneOverlay()}</option
+				><option value={2}>{$labels.videoBackground()}</option></select
+			>
+		</label>
+	{/if}
+{/snippet}
+
+{#if !controls}
+	<div
+		onwheel={(e) => {
+			if (!e.deltaX && !e.shiftKey && !e.ctrlKey) {
+				e.currentTarget.scrollLeft +=
+					e.deltaY * (getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1);
+			}
+		}}
+		class="categories flex shrink-0 gap-1 overflow-x-auto mx-2 mt-2 pb-1"
+	>
+		{#each categories as group}
+			<button
+				type="button"
+				class="rounded-md shrink-0 px-3 py-2"
+				aria-pressed={category === group}
+				onclick={(e) => {
+					category = group;
+					panel?.scrollTo(0, 0);
+					e.currentTarget.scrollIntoView({
+						block: 'nearest',
+						inline: 'nearest',
+						container: 'nearest'
+					} as ScrollIntoViewOptions);
+				}}>{$labels[group]()}</button
+			>
+		{/each}
+	</div>
+{/if}
 <section
+	bind:this={panel}
 	class="min-h-0 overflow-y-auto p-3 text-xs bg-secondary text-primary"
 	class:h-full={controls}
 >
 	{#if !controls}
+		{@render backgroundMode()}
 		<div class="grid grid-cols-2 gap-2">
-			{#each environments as kind}
+			{#each choices as kind (kind)}
 				{@const id = 'environment:' + kind}
-				{#if (!favorites || settings.animationFavorites.includes(id)) && $labels[kind]()
-						.toLocaleLowerCase()
-						.includes(query)}
-					{@const environment =
-						env.kind === kind
-							? env
-							: {
-									...env,
-									...environmentDefaults(kind),
-									panX: env.panX,
-									panY: env.panY,
-									zoom: env.zoom,
-									blur: env.blur,
-									edge: env.edge,
-									edgeBlur: env.edgeBlur,
-									depth: env.depth,
-									follow: env.follow,
-									ambient: env.ambient,
-									ambientStrength: env.ambientStrength,
-									ambientSpeed: env.ambientSpeed,
-									brightness:
-										env.kind === 'staticScene' && env.mode === 0
-											? environmentDefaults(kind).brightness
-											: env.brightness,
-									kind,
-									mode: kind === 'staticScene' && env.mode === 1 ? 0 : env.mode,
-									parallax: env.parallax,
-									pilot: env.pilot,
-									start: env.start,
-									end: env.end
-								}}
-					<AnimationCard
-						scope={animationScope(project, 'arabic')}
-						family={-1}
-						variant={0}
-						{hover}
-						{id}
-						name={$labels[kind]()}
-						selected={env.kind === kind}
-						combo={{ animations: {}, look: {}, camera: { environment } }}
-						onselect={() => {
-							if (env.kind !== kind) set(environment);
-							inspector.open = true;
-							animationUi.inspectorHint++;
-						}}
-					/>
-				{/if}
+				{@const environment =
+					env.kind === kind
+						? env
+						: {
+								...env,
+								...environmentDefaults(kind),
+								panX: env.panX,
+								panY: env.panY,
+								zoom: env.zoom,
+								blur: env.blur,
+								edge: env.edge,
+								edgeBlur: env.edgeBlur,
+								depth: env.depth,
+								follow: env.follow,
+								ambient: env.ambient,
+								ambientStrength: env.ambientStrength,
+								ambientSpeed: env.ambientSpeed,
+								brightness:
+									env.kind === 'staticScene' && env.mode === 0
+										? environmentDefaults(kind).brightness
+										: env.brightness,
+								kind,
+								mode: kind === 'staticScene' && env.mode === 1 ? 0 : env.mode,
+								parallax: env.parallax,
+								pilot: env.pilot,
+								start: env.start,
+								end: env.end
+							}}
+				<AnimationCard
+					{scope}
+					family={-1}
+					variant={0}
+					{hover}
+					{id}
+					name={$labels[kind]()}
+					selected={env.kind === kind}
+					ondeselect={kind !== 'staticScene'
+						? () => set({ kind: 'staticScene', mode: env.mode === 2 ? 2 : 0 })
+						: undefined}
+					combo={{ animations: {}, look: {}, camera: { environment } }}
+					onselect={() => {
+						if (env.kind !== kind) set(environment);
+						inspector.open = true;
+						animationUi.inspectorHint++;
+					}}
+				/>
+			{:else}
+				<p class="col-span-2 text-secondary">{$labels.noSceneMatch()}</p>
 			{/each}
 		</div>
-		{#if env.kind === 'staticScene'}
-			<label
-				><input
-					type="checkbox"
-					checked={env.mode === 2}
-					onchange={(e) => set({ mode: e.currentTarget.checked ? 2 : 0 })}
-				/>{$labels.mediaParallax()}</label
-			>
-		{:else}
-			<label
-				>{$labels.backgroundMode()}
-				<select value={env.mode} onchange={(e) => set({ mode: +e.currentTarget.value })}>
-					<option value={0}>{$labels.replaceBackground()}</option><option value={1}
-						>{$labels.sceneOverlay()}</option
-					><option value={2}>{$labels.videoBackground()}</option></select
-				>
-			</label>
-		{/if}
 		<p class="text-secondary mt-3">{$labels.sceneHelp()}</p>
 	{:else}
 		<strong>{$labels[env.kind]()}</strong>
@@ -184,24 +277,7 @@
 				title={$LL.style.savePreset()}
 				onclick={() => saveCamera({ environment: env })}>bookmark_add</button
 			>{/if}
-		{#if env.kind === 'staticScene'}
-			<label
-				><input
-					type="checkbox"
-					checked={env.mode === 2}
-					onchange={(e) => set({ mode: e.currentTarget.checked ? 2 : 0 })}
-				/>{$labels.mediaParallax()}</label
-			>
-		{:else}
-			<label
-				>{$labels.backgroundMode()}
-				<select value={env.mode} onchange={(e) => set({ mode: +e.currentTarget.value })}>
-					<option value={0}>{$labels.replaceBackground()}</option><option value={1}
-						>{$labels.sceneOverlay()}</option
-					><option value={2}>{$labels.videoBackground()}</option></select
-				>
-			</label>
-		{/if}
+		{@render backgroundMode()}
 		{#if env.kind !== 'staticScene' || env.mode === 2}
 			{#if env.mode === 2}<label
 					>{$labels.camEdge()}
@@ -247,6 +323,24 @@
 				<p class="text-secondary leading-relaxed">{$labels.ambientHelp()}</p>
 			{/if}
 			{#if env.kind !== 'staticScene'}
+				<div class="mt-3 flex justify-between">
+					{$labels.sceneStyle()}<span class="text-secondary"
+						>{palette ? paletteName(palette) : $labels.sceneCustom()}</span
+					>
+				</div>
+				<div class="palettes grid grid-cols-7 gap-1 mt-1">
+					{#each paletteKeys as key}
+						<button
+							type="button"
+							title={paletteName(key)}
+							aria-label={paletteName(key)}
+							aria-pressed={palette === key}
+							onclick={() => set(palettes[key])}
+						>
+							<span style:background={palettes[key].tint}></span>
+						</button>
+					{/each}
+				</div>
 				<label
 					>{$common.color()}<input
 						type="color"
@@ -309,6 +403,44 @@
 </section>
 
 <style>
+	section {
+		container-type: inline-size;
+	}
+	@container (max-width: 280px) {
+		label:has(select) {
+			flex-wrap: wrap;
+		}
+		select {
+			width: 100%;
+		}
+	}
+	.categories {
+		scrollbar-width: thin;
+	}
+	.categories button,
+	.palettes button {
+		background: var(--bg-primary);
+		cursor: pointer;
+	}
+	.categories button[aria-pressed='true'],
+	.categories button:hover {
+		color: var(--accent-primary);
+		background: var(--bg-accent);
+	}
+	.palettes button {
+		padding: 5px;
+		border-radius: 6px;
+		min-height: 34px;
+	}
+	.palettes span {
+		display: block;
+		height: 22px;
+		border-radius: 3px;
+	}
+	.palettes button[aria-pressed='true'],
+	.palettes button:hover {
+		box-shadow: inset 0 0 0 2px var(--accent-primary);
+	}
 	label {
 		display: flex;
 		align-items: center;

@@ -47,6 +47,7 @@
 		name,
 		selected = false,
 		onselect,
+		ondeselect,
 		id = family + '-' + variant,
 		thumbnail
 	}: {
@@ -60,6 +61,7 @@
 		name?: string;
 		selected?: boolean;
 		onselect?: () => void;
+		ondeselect?: () => void;
 		id?: string;
 		thumbnail?: SavedEffect['thumbnail'];
 	} = $props();
@@ -144,6 +146,7 @@
 	function select(deselect = false): void {
 		clear();
 		if (family === 13) effectPreview.value = undefined;
+		if (deselect && ondeselect) return ondeselect();
 		if (onselect) return onselect();
 		if (remove) {
 			if (!quick) animationUi.inspectorHint = 0;
@@ -182,7 +185,7 @@
 		type="button"
 		class="sample"
 		class:none={variant === 'cut'}
-		class:movement={id.startsWith('motion:')}
+		class:movement={id.startsWith('motion:') && !ondeselect}
 		{title}
 		aria-label={revealStyles || variant === 'cut' ? title : undefined}
 		aria-pressed={current}
@@ -239,7 +242,7 @@
 			<span>{title}</span>&nbsp;<StyleInfo description={$wordLabels.manual()} />
 		</div>
 	{/if}
-	{#if current && !combo && variant !== 'cut'}
+	{#if current && (!combo || ondeselect) && variant !== 'cut'}
 		<DeselectButton name={title} onclick={() => select(true)} />
 	{/if}
 	{#if !quick}<FavoriteButton

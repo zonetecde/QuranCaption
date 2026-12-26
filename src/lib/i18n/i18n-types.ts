@@ -15884,6 +15884,290 @@ type RootTranslation = {
 			 */
 			staticScene: string;
 			/**
+			 * A​l​l
+			 */
+			allScenes: string;
+			/**
+			 * A​r​c​h​i​t​e​c​t​u​r​e
+			 */
+			architectureScenes: string;
+			/**
+			 * N​a​t​u​r​e
+			 */
+			natureScenes: string;
+			/**
+			 * S​k​y​ ​&​ ​S​p​a​c​e
+			 */
+			skyScenes: string;
+			/**
+			 * A​b​s​t​r​a​c​t
+			 */
+			abstractScenes: string;
+			/**
+			 * W​a​t​e​r​ ​&​ ​A​t​m​o​s​p​h​e​r​e
+			 */
+			waterScenes: string;
+			/**
+			 * B​o​o​k​s
+			 */
+			booksScenes: string;
+			/**
+			 * P​a​l​e​t​t​e
+			 */
+			sceneStyle: string;
+			/**
+			 * O​r​i​g​i​n​a​l
+			 */
+			sceneOriginal: string;
+			/**
+			 * C​l​a​s​s​i​c​ ​G​o​l​d
+			 */
+			classicGold: string;
+			/**
+			 * R​o​y​a​l​ ​B​l​u​e
+			 */
+			royalBlue: string;
+			/**
+			 * E​m​e​r​a​l​d​ ​G​r​e​e​n
+			 */
+			emeraldGreen: string;
+			/**
+			 * R​o​s​e​ ​G​o​l​d
+			 */
+			roseGold: string;
+			/**
+			 * P​u​r​e​ ​W​h​i​t​e
+			 */
+			pureWhite: string;
+			/**
+			 * M​i​d​n​i​g​h​t​ ​B​l​u​e
+			 */
+			midnightBlue: string;
+			/**
+			 * B​l​a​c​k​ ​&​ ​S​i​l​v​e​r
+			 */
+			blackSilver: string;
+			/**
+			 * C​u​s​t​o​m
+			 */
+			sceneCustom: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​e​n​v​i​r​o​n​m​e​n​t​s
+			 */
+			noSceneMatch: string;
+			/**
+			 * W​h​i​t​e​ ​M​a​r​b​l​e​ ​M​o​s​q​u​e
+			 */
+			whiteMosque: string;
+			/**
+			 * A​n​d​a​l​u​s​i​a​n​ ​P​a​l​a​c​e
+			 */
+			andalusianPalace: string;
+			/**
+			 * O​t​t​o​m​a​n​ ​M​o​s​q​u​e
+			 */
+			ottomanMosque: string;
+			/**
+			 * L​a​n​t​e​r​n​ ​A​l​l​e​y
+			 */
+			lanternAlley: string;
+			/**
+			 * R​o​y​a​l​ ​C​o​u​r​t​y​a​r​d
+			 */
+			royalCourtyard: string;
+			/**
+			 * E​m​e​r​a​l​d​ ​P​a​l​a​c​e
+			 */
+			emeraldPalace: string;
+			/**
+			 * A​n​c​i​e​n​t​ ​M​e​d​i​n​a
+			 */
+			ancientMedina: string;
+			/**
+			 * M​o​o​n​l​i​g​h​t​ ​M​o​s​q​u​e
+			 */
+			moonlightMosque: string;
+			/**
+			 * H​a​n​g​i​n​g​ ​C​h​a​n​d​e​l​i​e​r​s
+			 */
+			chandeliers: string;
+			/**
+			 * M​a​s​h​r​a​b​i​y​a
+			 */
+			mashrabiya: string;
+			/**
+			 * E​n​c​h​a​n​t​e​d​ ​F​o​r​e​s​t
+			 */
+			enchantedForest: string;
+			/**
+			 * C​h​e​r​r​y​ ​B​l​o​s​s​o​m
+			 */
+			cherryBlossom: string;
+			/**
+			 * B​a​m​b​o​o​ ​F​o​r​e​s​t
+			 */
+			bambooForest: string;
+			/**
+			 * M​o​u​n​t​a​i​n​ ​V​a​l​l​e​y
+			 */
+			mountainValley: string;
+			/**
+			 * G​o​l​d​e​n​ ​W​h​e​a​t
+			 */
+			goldenWheat: string;
+			/**
+			 * A​u​t​u​m​n​ ​W​o​o​d​s
+			 */
+			autumnWoods: string;
+			/**
+			 * S​n​o​w​ ​F​o​r​e​s​t
+			 */
+			snowForest: string;
+			/**
+			 * P​a​l​m​ ​O​a​s​i​s
+			 */
+			palmOasis: string;
+			/**
+			 * W​a​t​e​r​f​a​l​l
+			 */
+			waterfall: string;
+			/**
+			 * F​i​r​e​f​l​y​ ​G​a​r​d​e​n
+			 */
+			fireflyGarden: string;
+			/**
+			 * A​u​r​o​r​a​ ​B​o​r​e​a​l​i​s
+			 */
+			aurora: string;
+			/**
+			 * N​e​b​u​l​a
+			 */
+			nebula: string;
+			/**
+			 * S​o​l​a​r​ ​E​c​l​i​p​s​e
+			 */
+			solarEclipse: string;
+			/**
+			 * M​i​l​k​y​ ​W​a​y
+			 */
+			milkyWay: string;
+			/**
+			 * M​e​t​e​o​r​ ​S​h​o​w​e​r
+			 */
+			meteorShower: string;
+			/**
+			 * P​l​a​n​e​t​a​r​y​ ​O​r​b​i​t
+			 */
+			planetaryOrbit: string;
+			/**
+			 * S​u​n​s​e​t​ ​C​l​o​u​d​s
+			 */
+			sunsetClouds: string;
+			/**
+			 * S​t​o​r​m​ ​C​l​o​u​d​s
+			 */
+			stormClouds: string;
+			/**
+			 * C​e​l​e​s​t​i​a​l​ ​O​c​e​a​n
+			 */
+			celestialOcean: string;
+			/**
+			 * G​o​l​d​e​n​ ​D​u​s​t
+			 */
+			goldenDust: string;
+			/**
+			 * L​i​g​h​t​ ​T​u​n​n​e​l
+			 */
+			lightTunnel: string;
+			/**
+			 * F​l​o​a​t​i​n​g​ ​G​l​a​s​s
+			 */
+			floatingGlass: string;
+			/**
+			 * S​i​l​k​ ​W​a​v​e​s
+			 */
+			silkWaves: string;
+			/**
+			 * L​i​q​u​i​d​ ​G​o​l​d
+			 */
+			liquidGold: string;
+			/**
+			 * W​h​i​t​e​ ​I​n​f​i​n​i​t​y
+			 */
+			whiteInfinity: string;
+			/**
+			 * B​l​a​c​k​ ​M​a​r​b​l​e
+			 */
+			blackMarble: string;
+			/**
+			 * G​e​o​m​e​t​r​i​c​ ​U​n​i​v​e​r​s​e
+			 */
+			geometricUniverse: string;
+			/**
+			 * L​i​g​h​t​ ​C​u​r​t​a​i​n​s
+			 */
+			lightCurtains: string;
+			/**
+			 * F​l​o​a​t​i​n​g​ ​R​i​n​g​s
+			 */
+			floatingRings: string;
+			/**
+			 * I​n​k​ ​i​n​ ​W​a​t​e​r
+			 */
+			inkInWater: string;
+			/**
+			 * D​r​e​a​m​s​c​a​p​e
+			 */
+			dreamscape: string;
+			/**
+			 * R​a​i​n​y​ ​W​i​n​d​o​w
+			 */
+			rainyWindow: string;
+			/**
+			 * M​i​r​r​o​r​ ​L​a​k​e
+			 */
+			mirrorLake: string;
+			/**
+			 * O​c​e​a​n​ ​S​u​n​s​e​t
+			 */
+			oceanSunset: string;
+			/**
+			 * F​r​o​z​e​n​ ​W​o​r​l​d
+			 */
+			frozenWorld: string;
+			/**
+			 * M​i​s​t​y​ ​V​o​i​d
+			 */
+			mistyVoid: string;
+			/**
+			 * D​e​e​p​ ​C​a​v​e
+			 */
+			deepCave: string;
+			/**
+			 * F​l​o​a​t​i​n​g​ ​I​s​l​a​n​d​s
+			 */
+			floatingIslands: string;
+			/**
+			 * F​l​o​a​t​i​n​g​ ​P​a​g​e​s
+			 */
+			floatingPages: string;
+			/**
+			 * A​n​c​i​e​n​t​ ​M​a​n​u​s​c​r​i​p​t
+			 */
+			ancientManuscript: string;
+			/**
+			 * B​o​o​k​ ​T​u​n​n​e​l
+			 */
+			bookTunnel: string;
+			/**
+			 * G​o​l​d​e​n​ ​M​a​n​u​s​c​r​i​p​t
+			 */
+			goldenManuscript: string;
+			/**
+			 * P​a​p​e​r​ ​W​o​r​l​d
+			 */
+			paperWorld: string;
+			/**
 			 * G​o​l​d​e​n​ ​H​a​l​l
 			 */
 			goldenHall: string;
@@ -35708,6 +35992,290 @@ export type TranslationFunctions = {
 			 * None
 			 */
 			staticScene: () => LocalizedString;
+			/**
+			 * All
+			 */
+			allScenes: () => LocalizedString;
+			/**
+			 * Architecture
+			 */
+			architectureScenes: () => LocalizedString;
+			/**
+			 * Nature
+			 */
+			natureScenes: () => LocalizedString;
+			/**
+			 * Sky & Space
+			 */
+			skyScenes: () => LocalizedString;
+			/**
+			 * Abstract
+			 */
+			abstractScenes: () => LocalizedString;
+			/**
+			 * Water & Atmosphere
+			 */
+			waterScenes: () => LocalizedString;
+			/**
+			 * Books
+			 */
+			booksScenes: () => LocalizedString;
+			/**
+			 * Palette
+			 */
+			sceneStyle: () => LocalizedString;
+			/**
+			 * Original
+			 */
+			sceneOriginal: () => LocalizedString;
+			/**
+			 * Classic Gold
+			 */
+			classicGold: () => LocalizedString;
+			/**
+			 * Royal Blue
+			 */
+			royalBlue: () => LocalizedString;
+			/**
+			 * Emerald Green
+			 */
+			emeraldGreen: () => LocalizedString;
+			/**
+			 * Rose Gold
+			 */
+			roseGold: () => LocalizedString;
+			/**
+			 * Pure White
+			 */
+			pureWhite: () => LocalizedString;
+			/**
+			 * Midnight Blue
+			 */
+			midnightBlue: () => LocalizedString;
+			/**
+			 * Black & Silver
+			 */
+			blackSilver: () => LocalizedString;
+			/**
+			 * Custom
+			 */
+			sceneCustom: () => LocalizedString;
+			/**
+			 * No matching environments
+			 */
+			noSceneMatch: () => LocalizedString;
+			/**
+			 * White Marble Mosque
+			 */
+			whiteMosque: () => LocalizedString;
+			/**
+			 * Andalusian Palace
+			 */
+			andalusianPalace: () => LocalizedString;
+			/**
+			 * Ottoman Mosque
+			 */
+			ottomanMosque: () => LocalizedString;
+			/**
+			 * Lantern Alley
+			 */
+			lanternAlley: () => LocalizedString;
+			/**
+			 * Royal Courtyard
+			 */
+			royalCourtyard: () => LocalizedString;
+			/**
+			 * Emerald Palace
+			 */
+			emeraldPalace: () => LocalizedString;
+			/**
+			 * Ancient Medina
+			 */
+			ancientMedina: () => LocalizedString;
+			/**
+			 * Moonlight Mosque
+			 */
+			moonlightMosque: () => LocalizedString;
+			/**
+			 * Hanging Chandeliers
+			 */
+			chandeliers: () => LocalizedString;
+			/**
+			 * Mashrabiya
+			 */
+			mashrabiya: () => LocalizedString;
+			/**
+			 * Enchanted Forest
+			 */
+			enchantedForest: () => LocalizedString;
+			/**
+			 * Cherry Blossom
+			 */
+			cherryBlossom: () => LocalizedString;
+			/**
+			 * Bamboo Forest
+			 */
+			bambooForest: () => LocalizedString;
+			/**
+			 * Mountain Valley
+			 */
+			mountainValley: () => LocalizedString;
+			/**
+			 * Golden Wheat
+			 */
+			goldenWheat: () => LocalizedString;
+			/**
+			 * Autumn Woods
+			 */
+			autumnWoods: () => LocalizedString;
+			/**
+			 * Snow Forest
+			 */
+			snowForest: () => LocalizedString;
+			/**
+			 * Palm Oasis
+			 */
+			palmOasis: () => LocalizedString;
+			/**
+			 * Waterfall
+			 */
+			waterfall: () => LocalizedString;
+			/**
+			 * Firefly Garden
+			 */
+			fireflyGarden: () => LocalizedString;
+			/**
+			 * Aurora Borealis
+			 */
+			aurora: () => LocalizedString;
+			/**
+			 * Nebula
+			 */
+			nebula: () => LocalizedString;
+			/**
+			 * Solar Eclipse
+			 */
+			solarEclipse: () => LocalizedString;
+			/**
+			 * Milky Way
+			 */
+			milkyWay: () => LocalizedString;
+			/**
+			 * Meteor Shower
+			 */
+			meteorShower: () => LocalizedString;
+			/**
+			 * Planetary Orbit
+			 */
+			planetaryOrbit: () => LocalizedString;
+			/**
+			 * Sunset Clouds
+			 */
+			sunsetClouds: () => LocalizedString;
+			/**
+			 * Storm Clouds
+			 */
+			stormClouds: () => LocalizedString;
+			/**
+			 * Celestial Ocean
+			 */
+			celestialOcean: () => LocalizedString;
+			/**
+			 * Golden Dust
+			 */
+			goldenDust: () => LocalizedString;
+			/**
+			 * Light Tunnel
+			 */
+			lightTunnel: () => LocalizedString;
+			/**
+			 * Floating Glass
+			 */
+			floatingGlass: () => LocalizedString;
+			/**
+			 * Silk Waves
+			 */
+			silkWaves: () => LocalizedString;
+			/**
+			 * Liquid Gold
+			 */
+			liquidGold: () => LocalizedString;
+			/**
+			 * White Infinity
+			 */
+			whiteInfinity: () => LocalizedString;
+			/**
+			 * Black Marble
+			 */
+			blackMarble: () => LocalizedString;
+			/**
+			 * Geometric Universe
+			 */
+			geometricUniverse: () => LocalizedString;
+			/**
+			 * Light Curtains
+			 */
+			lightCurtains: () => LocalizedString;
+			/**
+			 * Floating Rings
+			 */
+			floatingRings: () => LocalizedString;
+			/**
+			 * Ink in Water
+			 */
+			inkInWater: () => LocalizedString;
+			/**
+			 * Dreamscape
+			 */
+			dreamscape: () => LocalizedString;
+			/**
+			 * Rainy Window
+			 */
+			rainyWindow: () => LocalizedString;
+			/**
+			 * Mirror Lake
+			 */
+			mirrorLake: () => LocalizedString;
+			/**
+			 * Ocean Sunset
+			 */
+			oceanSunset: () => LocalizedString;
+			/**
+			 * Frozen World
+			 */
+			frozenWorld: () => LocalizedString;
+			/**
+			 * Misty Void
+			 */
+			mistyVoid: () => LocalizedString;
+			/**
+			 * Deep Cave
+			 */
+			deepCave: () => LocalizedString;
+			/**
+			 * Floating Islands
+			 */
+			floatingIslands: () => LocalizedString;
+			/**
+			 * Floating Pages
+			 */
+			floatingPages: () => LocalizedString;
+			/**
+			 * Ancient Manuscript
+			 */
+			ancientManuscript: () => LocalizedString;
+			/**
+			 * Book Tunnel
+			 */
+			bookTunnel: () => LocalizedString;
+			/**
+			 * Golden Manuscript
+			 */
+			goldenManuscript: () => LocalizedString;
+			/**
+			 * Paper World
+			 */
+			paperWorld: () => LocalizedString;
 			/**
 			 * Golden Hall
 			 */

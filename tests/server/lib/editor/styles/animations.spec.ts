@@ -5,6 +5,7 @@ import {
 	cameraPreset,
 	environmentDefaults,
 	environments,
+	nativeEnvironment,
 	movements,
 	readCamera,
 	readEnvironment
@@ -1181,6 +1182,9 @@ it('applies a portable camera combination in one history entry and retains locke
 });
 
 it('isolates malformed camera options and keeps all catalogue entries portable', () => {
+	const codes = environments.map((kind) => nativeEnvironment(environmentDefaults(kind)).kind);
+	expect(codes.slice(0, 11)).toEqual([0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+	expect(new Set(codes).size).toBe(environments.length);
 	for (const kind of environments)
 		expect(readEnvironment(environmentDefaults(kind))).toEqual(environmentDefaults(kind));
 	for (const kind of movements) {

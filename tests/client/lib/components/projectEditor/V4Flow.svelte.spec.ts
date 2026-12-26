@@ -492,6 +492,10 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	rows[0].querySelector<HTMLButtonElement>('button:last-child')!.click();
 	await tick();
 	expect(project.content.cameraMotion.map((m) => m.enabled)).toEqual([false, true]);
+	impact.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(project.content.cameraMotion.map((m) => m.enabled)).toEqual([false]);
+	expect(history.undo()).toBe(true);
 	expect(rows[1].classList.contains('chosen')).toBe(true);
 	expect(history.undo()).toBe(true);
 	expect(history.undo()).toBe(true);
@@ -517,9 +521,55 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	hall.click();
 	await tick();
 	expect(env).toMatchObject({ kind: 'goldenHall', mode: 2 });
+	root.querySelector<HTMLButtonElement>('.palettes [title="Royal Blue"]')!.click();
+	await tick();
+	expect(env).toMatchObject({ kind: 'goldenHall', mode: 2, tint: '#4585ff' });
+	hall.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(env).toMatchObject({ kind: 'staticScene', mode: 2 });
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(env.tint).toBe('#4585ff');
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(env.tint).toBe('#ffa342');
+	root.querySelectorAll<HTMLButtonElement>('.library .categories button')[2].click();
+	await tick();
+	expect(root.querySelector('.library [title="Golden Hall"]')).toBeNull();
+	root.querySelector<HTMLButtonElement>('.library [title="Cherry Blossom"]')!.click();
+	await tick();
+	expect(env).toMatchObject({ kind: 'cherryBlossom', mode: 2 });
+	expect(history.undo()).toBe(true);
 	expect(history.undo()).toBe(true);
 	await tick();
 	expect(env).toMatchObject({ kind: 'staticScene', mode: 2 });
+});
+
+it('filters environments and removes the active scene from its checkmark on mobile', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	const styles = project.projectEditorState.stylesEditor;
+	styles.animationTab = 'camera';
+	styles.environmentTab = true;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	container.querySelectorAll<HTMLButtonElement>('.library .categories button')[3].click();
+	await tick();
+	const card = container.querySelector<HTMLButtonElement>('.library [title="Aurora Borealis"]')!;
+	card.click();
+	await tick();
+	expect(project.content.environment.kind).toBe('aurora');
+	card.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(project.content.environment.kind).toBe('staticScene');
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	styles.compactAnimationInspector = true;
+	await tick();
+	expect(container.querySelector('.palettes button[aria-pressed=true]')).toBeTruthy();
 });
 
 it('previews Orbit without writing, applies it and undoes the scene', async () => {

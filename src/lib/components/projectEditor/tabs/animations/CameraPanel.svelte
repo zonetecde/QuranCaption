@@ -98,12 +98,13 @@
 		editDocument(content, 'add camera', () => stack.push(JSON.parse(JSON.stringify(motion))));
 		select(stack.length - 1);
 	}
-	/** @param {number} step Direction or zero to remove. @returns {void} */
-	function move(step: number): void {
-		const to = index + step;
-		if (locked(fx) || !stack[to] || locked(stack[to])) return;
+	/** @param {number} step Direction or zero to remove.
+	 * @param {number} [from] Movement selected in the inspector or on the card. @returns {void} */
+	function move(step: number, from = index): void {
+		const to = from + step;
+		if (!stack[from] || locked(stack[from]) || !stack[to] || locked(stack[to])) return;
 		editDocument(content, 'edit camera', () => {
-			const [item] = stack.splice(index, 1);
+			const [item] = stack.splice(from, 1);
 			if (step) stack.splice(to, 0, item);
 		});
 		select(Math.min(to, stack.length - 1));
@@ -237,6 +238,9 @@
 									camera: { cameraMotion: [stack[existing] ?? motion], append: true }
 								}}
 								selected={existing >= 0}
+								ondeselect={existing >= 0 && !locked(stack[existing])
+									? () => move(0, existing)
+									: undefined}
 								onselect={() => (existing < 0 ? add(motion) : select(existing))}
 							/>
 						</fieldset>

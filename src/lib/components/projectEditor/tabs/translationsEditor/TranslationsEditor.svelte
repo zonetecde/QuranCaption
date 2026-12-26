@@ -185,6 +185,7 @@
 						<button
 							onclick={() => {
 								nav.edition = '';
+								editor.searchQuery = '';
 								nav.filter();
 							}}>{$LL.editor.showAllSubtitles()}</button
 						>
@@ -217,8 +218,12 @@
 				onclick={() => ai()}><Icon name="WandSparkles" size={16} /><span>{aiTitle}</span></button
 			>
 			{#if compact}
-				<button class="side" onclick={() => (panel = 'settings')}
-					><Icon name="Settings2" />{$LL.editor.captionDesk.tools()}</button
+				<button
+					class="side"
+					onclick={() => {
+						tools = true;
+						panel = 'settings';
+					}}><Icon name="Settings2" />{$LL.editor.captionDesk.tools()}</button
 				>
 			{/if}
 		</nav>

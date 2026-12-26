@@ -13570,6 +13570,46 @@ type RootTranslation = {
 	};
 	common: {
 		/**
+		 * C​l​e​a​r​ ​f​i​l​t​e​r​s
+		 */
+		clearFilters: string;
+		/**
+		 * O​u​t​s​i​d​e​ ​f​i​l​t​e​r
+		 */
+		outsideSelection: string;
+		/**
+		 * S​e​l​e​c​t​ ​r​e​s​u​l​t​s
+		 */
+		selectResults: string;
+		/**
+		 * A​c​t​i​v​e​ ​f​i​l​t​e​r​s
+		 */
+		activeFilters: string;
+		/**
+		 * C​u​r​r​e​n​t​ ​p​l​a​y​b​a​c​k​ ​p​o​s​i​t​i​o​n
+		 */
+		playhead: string;
+		/**
+		 * M​o​v​e​ ​u​p
+		 */
+		moveItemUp: string;
+		/**
+		 * M​o​v​e​ ​d​o​w​n
+		 */
+		moveItemDown: string;
+		/**
+		 * R​e​m​o​v​e​ ​f​r​o​m​ ​h​i​s​t​o​r​y
+		 */
+		removeFromHistory: string;
+		/**
+		 * F​o​l​l​o​w​ ​p​l​a​y​b​a​c​k
+		 */
+		followPlayhead: string;
+		/**
+		 * V​i​s​i​b​l​e​ ​r​e​s​u​l​t​s
+		 */
+		shownResults: string;
+		/**
 		 * A​I​ ​A​P​I​ ​e​r​r​o​r​:​ ​{​s​t​a​t​u​s​}
 		 * @param {unknown} status
 		 */
@@ -33699,6 +33739,46 @@ export type TranslationFunctions = {
 		reasoningCost: () => LocalizedString;
 	};
 	common: {
+		/**
+		 * Clear filters
+		 */
+		clearFilters: () => LocalizedString;
+		/**
+		 * Outside filter
+		 */
+		outsideSelection: () => LocalizedString;
+		/**
+		 * Select results
+		 */
+		selectResults: () => LocalizedString;
+		/**
+		 * Active filters
+		 */
+		activeFilters: () => LocalizedString;
+		/**
+		 * Current playback position
+		 */
+		playhead: () => LocalizedString;
+		/**
+		 * Move up
+		 */
+		moveItemUp: () => LocalizedString;
+		/**
+		 * Move down
+		 */
+		moveItemDown: () => LocalizedString;
+		/**
+		 * Remove from history
+		 */
+		removeFromHistory: () => LocalizedString;
+		/**
+		 * Follow playback
+		 */
+		followPlayhead: () => LocalizedString;
+		/**
+		 * Visible results
+		 */
+		shownResults: () => LocalizedString;
 		/**
 		 * AI API error: {status}
 		 */

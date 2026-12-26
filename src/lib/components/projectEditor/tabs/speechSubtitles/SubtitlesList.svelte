@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { panelContext } from '../../panelContext.svelte';
+	import { meetsMinimum, passageKey } from '../passageList';
+	import EmptySearch from '../EmptySearch.svelte';
+	import PassageStatus from '../PassageStatus.svelte';
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -28,17 +32,17 @@
 
 	let searching = $state(false);
 	let searchInput = $state<HTMLInputElement>();
-	let query = $state('');
+	const passageContext = $derived(panelContext(globalState.currentProject!, 'passages'));
 	const progress = $derived(globalState.currentProject!.detail.transcriptionProgress);
 	const filteredClips = $derived.by(() => {
 		const min = globalState.getSubtitlesEditorState.minWordCount;
-		const term = query.trim().toLowerCase();
+		const term = passageKey(passageContext.query.trim());
 		if (!min && !term) return allClips();
 		return allClips().filter((clip) => {
 			if (!(clip instanceof SpeechClip)) return false;
 			const text = clip.text.trim();
 			return (
-				(!min || (text ? text.split(/\s+/).length : 0) > min) && text.toLowerCase().includes(term)
+				meetsMinimum(text ? text.split(/\s+/).length : 0, min) && passageKey(text).includes(term)
 			);
 		});
 	});
@@ -98,7 +102,12 @@
 	function selectClip(clip: Clip): void {
 		const editorState = globalState.getSubtitlesEditorState;
 		if (clip instanceof SpeechClip) {
-			editorState.editSubtitle = editorState.editSubtitle?.id === clip.id ? null : clip;
+			if (editorState.editSubtitle?.id === clip.id) {
+				editorState.editSubtitle = null;
+				onPick?.();
+				return;
+			}
+			editorState.editSubtitle = clip;
 		} else {
 			editorState.editSubtitle = null;
 		}
@@ -124,11 +133,16 @@
 	$effect(() => {
 		const _clipCount = allClips().length;
 		const list = listElement;
-		if (list) list.scrollTop = query || display.compact ? 0 : list.scrollHeight;
+		if (list) list.scrollTop = passageContext.query || display.compact ? 0 : list.scrollHeight;
 	});
 
 	$effect(() => {
-		const transcriptId = currentTranscriptId;
+		if (!passageContext.follow) {
+			lastTranscriptId = 0;
+			return;
+		}
+		const transcriptId =
+			globalState.getSubtitlesEditorState.editSubtitle?.id ?? currentTranscriptId;
 		if (!transcriptId || !globalState.getVideoPreviewState.isPlaying) return;
 		if (transcriptId === lastTranscriptId) return;
 
@@ -138,12 +152,13 @@
 		lastAutoScrollAt = now;
 		lastTranscriptId = transcriptId;
 
-		setTimeout(() => {
+		const timer = setTimeout(() => {
 			const target = listElement?.querySelector(
 				`[data-transcript-id="${transcriptId}"]`
 			) as HTMLElement | null;
 			target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 		}, 0);
+		return () => clearTimeout(timer);
 	});
 	let { onPick }: { onPick?: () => void } = $props();
 </script>
@@ -162,10 +177,10 @@
 				<button
 					class="ms-auto flex size-8 cursor-pointer items-center justify-center rounded text-secondary hover:bg-accent"
 					aria-label={$desk.search()}
-					aria-pressed={searching}
+					aria-expanded={searching || !!passageContext.query}
 					onclick={async () => {
-						searching = !searching;
-						if (!searching) query = '';
+						searching = !searching && !passageContext.query;
+						if (!searching) passageContext.query = '';
 						await tick();
 						searchInput?.focus();
 					}}><Icon name="Search" /></button
@@ -178,14 +193,14 @@
 		<div class="h-1 overflow-hidden rounded-full bg-accent">
 			<div class="h-full bg-accent-primary" style:width={progress + '%'}></div>
 		</div>
-		{#if searching || display.compact}
+		{#if searching || passageContext.query || display.compact}
 			<label class="flex items-center gap-2 rounded-md bg-accent px-2 text-secondary">
 				<Icon name="Search" size={15} />
 				<input
 					type="search"
 					class="h-9 min-w-0 flex-1 text-sm text-primary outline-none"
 					bind:this={searchInput}
-					bind:value={query}
+					bind:value={passageContext.query}
 					placeholder={$desk.search()}
 					aria-label={$desk.search()}
 				/>
@@ -200,9 +215,25 @@
 				min="0"
 			/>
 		</label>
+		{#if !passageContext.follow}<button
+				class="text-xs text-accent-primary"
+				onclick={() => {
+					passageContext.follow = true;
+				}}>{$LL.common.followPlayhead()}</button
+			>{/if}
 	</header>
 
-	<div class="flex-1 overflow-y-auto" bind:this={listElement} onscroll={handleScroll}>
+	<div
+		class="flex-1 overflow-y-auto"
+		bind:this={listElement}
+		onwheel={() => {
+			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
+		}}
+		ontouchmove={() => {
+			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
+		}}
+		onscroll={handleScroll}
+	>
 		{#each visibleClips as clip (clip.id)}
 			{@const isTranscript = clip instanceof SpeechClip}
 			{@const isSelected = globalState.getSubtitlesEditorState.editSubtitle?.id === clip.id}
@@ -212,14 +243,20 @@
 				role="button"
 				tabindex="0"
 				class="cursor-pointer border-b border-color px-4 py-2.5 hover:bg-accent"
-				class:active={isSelected || isCurrent}
+				class:active={isSelected}
+				aria-pressed={isSelected}
+				aria-current={isCurrent ? 'time' : undefined}
 				onclick={() => selectClip(clip)}
 				onkeydown={(event) => {
-					if (event.key === 'Enter' || event.key === ' ') selectClip(clip);
+					if (event.key === 'Enter' || event.key === ' ') {
+						event.preventDefault();
+						selectClip(clip);
+					}
 				}}
 			>
 				<div class="mb-1 flex items-center justify-between gap-2 text-xs">
-					<strong>{isTranscript ? '#' + numbers.get(clip.id) : $LL.editor.predefinedLabel()}</strong
+					<PassageStatus current={isCurrent} /><strong class="me-auto"
+						>{isTranscript ? '#' + numbers.get(clip.id) : $LL.editor.predefinedLabel()}</strong
 					>
 					<bdi dir="ltr" class="text-secondary">{clock(clip.startTime)} – {clock(clip.endTime)}</bdi
 					>
@@ -266,13 +303,22 @@
 						</div>
 					{/if}
 				{/if}
-			</div>
-		{/each}
+			</div>{:else}{#if passageContext.query || globalState.getSubtitlesEditorState.minWordCount}<EmptySearch
+					filters
+					clear={() => {
+						passageContext.query = '';
+						globalState.getSubtitlesEditorState.minWordCount = 0;
+					}}
+				/>{/if}{/each}
 	</div>
 </div>
 
 <style>
+	[data-transcript-id] {
+		border-inline-start: 3px solid transparent;
+	}
 	.active {
+		border-inline-start-color: var(--accent-primary);
 		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
 	}
 	.active strong {

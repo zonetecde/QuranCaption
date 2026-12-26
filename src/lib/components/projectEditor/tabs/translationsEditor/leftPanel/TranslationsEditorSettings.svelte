@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import EmptySearch from '../../EmptySearch.svelte';
 	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -29,10 +31,10 @@
 	<header>
 		<div class="flex items-center gap-2 font-semibold">
 			<span class="text-accent-primary"><Icon name="Subtitles" /></span
-			>{$LL.editor.subtitles()}<small>{nav.filtered.length}</small>{#if compact}<button
-					class="ms-auto"
-					aria-label={$LL.common.close()}
-					onclick={close}><Icon name="X" size={15} /></button
+			>{$LL.editor.subtitles()}<small title={$LL.common.shownResults()}
+				>{nav.filtered.length} / {nav.rows.length}</small
+			>{#if compact}<button class="ms-auto" aria-label={$LL.common.close()} onclick={close}
+					><Icon name="X" size={15} /></button
 				>{/if}
 		</div>
 		<div class="mt-2 flex justify-between text-xs text-secondary">
@@ -58,24 +60,30 @@
 				onclick={() => (advanced = !advanced)}><Icon name="SlidersHorizontal" size={15} /></button
 			>
 		</div>
-		<div class="flex gap-1 flex-wrap">
+		<div use:choiceKeys class="flex gap-1 flex-wrap">
 			<button
-				class:chosen={nav.all && !nav.edition && !editor.searchQuery}
+				class:chosen={nav.all && !nav.edition}
+				aria-pressed={nav.all && !nav.edition}
 				onclick={() => {
 					nav.edition = '';
 					nav.filter();
 					advanced = false;
 				}}>{$LL.common.all()}</button
 			>
-			<button class:chosen={nav.reviewing} onclick={() => nav.filter(nav.pending)}
+			<button
+				class:chosen={nav.reviewing}
+				aria-pressed={nav.reviewing}
+				onclick={() => nav.filter(nav.pending)}
 				><i></i>{$LL.editor.toReview()} {nav.unfinished.size}</button
 			>
 			{#if !nav.speech}<button
 					class:chosen={nav.checking}
+					aria-pressed={nav.checking}
 					title={$labels.issuesHint()}
 					aria-label={$labels.issues()}
 					onclick={() => nav.filter(nav.statuses, 'issues')}
-					><Icon name="Flag" size={14} />{nav.problems.size}</button
+					><span class="material-icons-outlined text-sm!" aria-hidden="true">warning_amber</span
+					>{nav.problems.size}</button
 				>{/if}
 		</div>
 		{#if nav.edition || (!nav.all && !nav.reviewing)}<button
@@ -161,11 +169,22 @@
 			<button class="chosen" onclick={() => (advanced = false)}>{$LL.common.close()}</button>
 		</div>
 	{/if}
+	{#if !nav.filtered.length && (editor.searchQuery || !nav.all || nav.edition)}
+		<EmptySearch
+			filters
+			clear={() => {
+				nav.edition = '';
+				editor.searchQuery = '';
+				nav.filter();
+				advanced = false;
+			}}
+		/>{/if}
 	<Passages {nav} list
 		>{#snippet children(row)}
 			{@const issues = nav.problems.get(row.clip.id)}
 			<button
 				class="entry"
+				aria-pressed={row.clip.id === nav.current?.clip.id}
 				class:chosen={row.clip.id === nav.current?.clip.id}
 				onclick={() => go(row.clip.id)}
 			>
@@ -183,7 +202,9 @@
 										? $LL.editor.aiError()
 										: $labels[kind as 'gap' | 'duplicate' | 'mismatch']()
 								)
-								.join(' ')}><Icon name="Flag" size={12} /></span
+								.join(' ')}
+							><span class="material-icons-outlined text-sm!" aria-hidden="true">warning_amber</span
+							></span
 						>{/if}
 					<span class="ms-auto text-[11px] tabular-nums" dir="ltr"
 						>{clock(row.clip.startTime)} – {clock(row.clip.endTime)}</span

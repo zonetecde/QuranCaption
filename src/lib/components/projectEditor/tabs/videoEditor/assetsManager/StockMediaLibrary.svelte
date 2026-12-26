@@ -425,6 +425,9 @@
 							? 'w-12!'
 							: ''}"
 						title={$LL.common.type()}
+						aria-label={$LL.common.type()}
+						aria-describedby={filterCount ? 'active-stock-filters' : undefined}
+						aria-expanded={filters}
 						aria-pressed={filters}
 						onclick={() => {
 							scrollContainer?.scrollTo(0, 0);
@@ -432,8 +435,11 @@
 						}}
 					>
 						<Icon name="SlidersHorizontal" size={16} />
-						{#if filterCount}
+						{#if filterCount}<span id="active-stock-filters" class="sr-only"
+								>{$LL.common.activeFilters()} {filterCount}</span
+							>
 							<span
+								aria-hidden="true"
 								class="grid size-4 place-items-center rounded-full bg-accent-primary text-[var(--text-on-accent)] text-[10px] font-semibold"
 								>{filterCount}</span
 							>

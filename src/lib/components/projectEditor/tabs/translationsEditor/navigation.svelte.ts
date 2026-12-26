@@ -243,7 +243,6 @@ export function navigation(project: Project) {
 	}
 	/** @param {string[]} list Statuts actifs. @param {Criterion} kind Diagnostic. @returns {void} */
 	function filter(list = statuses, kind: Criterion = ''): void {
-		editor.searchQuery = '';
 		editor.onlyShowOverlappingSubtitles = false;
 		editor.checkOnlyFilters(list);
 		editor.rangeFilter = kind;
@@ -253,12 +252,14 @@ export function navigation(project: Project) {
 	function jump(id: number): void {
 		if (!filtered.some((r) => r.clip.id === id)) {
 			editor.editionFilter = '';
+			editor.searchQuery = '';
 			filter();
 		}
 		select(id);
 	}
 	/** @returns {void} Ouvre la vérification sur le premier passage en attente. */
 	function review(): void {
+		editor.searchQuery = '';
 		filter(pending);
 		editor.focus = true;
 		const first = filtered.find((r) => unfinished.has(r.clip.id));
@@ -394,6 +395,7 @@ export function reviewAfterTrim(
 		nav.edition = edition.name;
 	}
 	if (!nav.unfinished.size) return;
+	nav.editor.searchQuery = '';
 	nav.filter(nav.pending);
 	const first = nav.unfinished.values().next().value;
 	if (first !== undefined) nav.select(first);

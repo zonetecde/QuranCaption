@@ -32,8 +32,9 @@
 			};
 		};
 	});
-	let output = $state(false);
-	let expanded = $state(false);
+	let panel = $state<'range' | 'output' | null>(null);
+	const output = $derived(panel === 'output');
+	const expanded = $derived(panel !== null);
 	const temporal = $derived(choice === 'video' || choice === 'images');
 	let height = $state(0);
 	const landscape = $derived(display.compact && display.orientation === 'landscape');
@@ -44,8 +45,7 @@
 
 	$effect(() => {
 		void choice;
-		expanded = false;
-		output = false;
+		panel = null;
 		if (
 			(isAndroid && choice === 'images') ||
 			(globalState.currentProject?.kind === 'speech' &&
@@ -67,8 +67,7 @@
 	style:--left={grid.left + 'px'}
 	style:--right={grid.right + 'px'}
 	use:androidBackButton={() => {
-		if (temporal && expanded) expanded = false;
-		else if (!temporal && output) output = false;
+		if (display.compact && expanded) panel = null;
 		else document.getElementById('export-mode')?.click();
 	}}
 >
@@ -128,10 +127,9 @@
 	{/if}
 	<div class="panels">
 		<button
-			aria-pressed={!output && (!temporal || expanded)}
+			aria-pressed={temporal ? panel === 'range' : !output}
 			onclick={() => {
-				expanded = output || !expanded;
-				output = false;
+				panel = temporal && panel !== 'range' ? 'range' : null;
 			}}
 			><Icon name={choice === 'thumbnail' ? 'Image' : 'Scissors'} />{choice === 'thumbnail'
 				? $LL.export.thumbnailTemplates()
@@ -139,10 +137,9 @@
 					? $LL.export.desk.range()
 					: $LL.export.contentSelection()}</button
 		><button
-			aria-pressed={output && (!temporal || expanded)}
+			aria-pressed={output}
 			onclick={() => {
-				expanded = !output || !expanded;
-				output = true;
+				panel = temporal && output ? null : 'output';
 			}}
 			><Icon name="SlidersHorizontal" />{choice === 'thumbnail'
 				? $LL.export.thumbnailSummary()
@@ -380,7 +377,7 @@
 		.panels button {
 			flex: 1;
 		}
-		.export-desk :global(aside h2) {
+		.export-desk :global(aside h2:not(:has(button))) {
 			display: none;
 		}
 		.export-desk :global(aside section),

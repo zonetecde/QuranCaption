@@ -1,4 +1,7 @@
 <script lang="ts">
+	import EmptySearch from '../../EmptySearch.svelte';
+	import { panelContext, rememberScroll } from '../../../panelContext.svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { workspaceMedia, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 	import { addToEditorTimeline } from './insertMedia';
@@ -27,9 +30,9 @@
 	let dropping = $state(false);
 	let { openSource }: { openSource: (source: 'recitation' | 'link') => void } = $props();
 	let menu: ReturnType<typeof ContextMenu>;
-	let query = $state('');
+	const context = $derived(panelContext(globalState.currentProject!, 'project-media'));
 	let searching = $state(false);
-	let grid = $state(false);
+
 	const preferences = $derived(globalState.currentProject!.projectEditorState);
 	const speech = $derived(globalState.currentProject?.kind === 'speech');
 	const assets = $derived(globalState.currentProject!.content.assets);
@@ -43,21 +46,28 @@
 		assets.filter(
 			(asset) =>
 				(!preferences.assetFilter || asset.type === preferences.assetFilter) &&
-				asset.fileName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+				asset.fileName.toLocaleLowerCase().includes(context.query.trim().toLocaleLowerCase())
 		)
 	);
 
 	let selectedTimelineContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
-	let selectedAssetIds: number[] = $state([]);
+	const selected = $derived(new Set(context.selected));
+	const matching = $derived(filtered.filter((a) => selected.has(a.id)).length);
+	const allMatching = $derived(filtered.length > 0 && matching === filtered.length);
+	const outside = $derived(selected.size - matching);
+	/** @returns {void} Ajoute ou retire uniquement les médias correspondant au filtre. */
+	function toggleResults(): void {
+		const visible = new Set(filtered.map((a) => a.id));
+		context.selected = allMatching
+			? context.selected.filter((id) => !visible.has(id))
+			: [...new Set([...context.selected, ...visible])];
+	}
 
 	let selectedAssets = $derived(
-		globalState.currentProject!.content.assets.filter((asset) =>
-			selectedAssetIds.includes(asset.id)
-		)
+		globalState.currentProject!.content.assets.filter((asset) => selected.has(asset.id))
 	);
 	let areAllAssetsSelected = $derived(
-		globalState.currentProject!.content.assets.length > 0 &&
-			selectedAssetIds.length === globalState.currentProject!.content.assets.length
+		globalState.currentProject!.content.assets.length > 0 && selectedAssets.length === assets.length
 	);
 	let hasVideoCompatibleSelection = $derived(
 		selectedAssets.some((asset) => asset.type !== AssetType.Audio)
@@ -98,8 +108,8 @@
 
 	$effect(() => {
 		const assetIds = new Set(globalState.currentProject!.content.assets.map((asset) => asset.id));
-		const validSelection = selectedAssetIds.filter((id) => assetIds.has(id));
-		if (validSelection.length !== selectedAssetIds.length) selectedAssetIds = validSelection;
+		const validSelection = context.selected.filter((id) => assetIds.has(id));
+		if (validSelection.length !== context.selected.length) context.selected = validSelection;
 	});
 
 	async function addAssetButtonClick() {
@@ -126,9 +136,9 @@
 	 * @returns {void}
 	 */
 	function toggleAssetSelection(assetId: number): void {
-		selectedAssetIds = selectedAssetIds.includes(assetId)
-			? selectedAssetIds.filter((id) => id !== assetId)
-			: [...selectedAssetIds, assetId];
+		context.selected = context.selected.includes(assetId)
+			? context.selected.filter((id) => id !== assetId)
+			: [...context.selected, assetId];
 	}
 
 	/**
@@ -136,7 +146,7 @@
 	 * @returns {void}
 	 */
 	function toggleAllAssets(): void {
-		selectedAssetIds = areAllAssetsSelected
+		context.selected = areAllAssetsSelected
 			? []
 			: globalState.currentProject!.content.assets.map((asset) => asset.id);
 	}
@@ -167,7 +177,7 @@
 				}
 			}
 			history.commit();
-			selectedAssetIds = [];
+			context.selected = [];
 		} catch (error) {
 			history.cancel();
 			throw error;
@@ -251,21 +261,26 @@
 		<header>
 			<span class="text-accent"><Icon name="FolderOpen" size={18} /></span>
 			<strong class="truncate">{$workspaceMedia.project()}</strong>
-			<small>{assets.length}</small>
+			<small
+				>{filtered.length === assets.length
+					? assets.length
+					: filtered.length + ' / ' + assets.length}</small
+			>
 			<button
 				class="icon-button ms-auto"
 				aria-label={$workspaceMedia.search()}
-				aria-pressed={searching}
+				aria-expanded={searching || !!context.query}
 				onclick={() => {
-					searching = !searching;
-					query = '';
+					searching = !searching && !context.query;
+					context.query = '';
 				}}><Icon name="Search" /></button
 			>
 			<button
 				class="icon-button"
 				aria-label={$workspaceMedia.layout()}
-				aria-pressed={grid}
-				onclick={() => (grid = !grid)}><Icon name={grid ? 'List' : 'LayoutGrid'} /></button
+				aria-pressed={context.grid}
+				onclick={() => (context.grid = !context.grid)}
+				><Icon name={context.grid ? 'List' : 'LayoutGrid'} /></button
 			>
 		</header>
 		<div class="import">
@@ -279,34 +294,41 @@
 			>
 		</div>
 	{/if}
-	{#if searching || display.compact}
+	{#if searching || context.query || display.compact}
 		<div class="flex items-center mt-3 gap-1">
 			<input
 				type="search"
 				class="min-w-0 flex-1"
-				bind:value={query}
+				bind:value={context.query}
 				placeholder={$workspaceMedia.search()}
 			/>
-			{#if display.compact || speech}<button
+			{#if display.compact || speech || filtered.length !== assets.length}<button
 					class="icon-button"
-					title={$LL.common.selectAll()}
-					onclick={toggleAllAssets}><span class="material-icons-outlined">checklist</span></button
+					aria-label={filtered.length === assets.length
+						? allMatching
+							? $LL.common.deselectAll()
+							: $LL.common.selectAll()
+						: $LL.common.selectResults() + ' ' + filtered.length}
+					title={allMatching ? $LL.common.deselectAll() : $LL.common.selectResults()}
+					aria-pressed={allMatching ? true : matching ? 'mixed' : false}
+					disabled={!filtered.length}
+					onclick={toggleResults}><span class="material-icons-outlined">checklist</span></button
 				>{/if}
 		</div>
 	{/if}
-	<nav>
+	<nav use:choiceKeys>
 		{#each filters as [type, label] (type)}<button
 				aria-pressed={type === preferences.assetFilter}
 				onclick={() => (preferences.assetFilter = type)}>{label}</button
 			>{/each}
 	</nav>
-	<div class="files" class:tiles={grid && filtered.length > 0}>
+	<div class="files" use:rememberScroll={context} class:tiles={context.grid && filtered.length > 0}>
 		{#each filtered as asset (asset.id)}
 			<AssetViewer
 				{asset}
-				{grid}
-				selected={selectedAssetIds.includes(asset.id)}
-				onSelect={() => (selectedAssetIds = [asset.id])}
+				grid={context.grid}
+				selected={selected.has(asset.id)}
+				onSelect={() => (context.selected = [asset.id])}
 				onToggleSelection={() => toggleAssetSelection(asset.id)}
 			/>
 		{:else}
@@ -332,9 +354,13 @@
 						</button>
 					{/if}
 				</div>
-			{:else}<p class="text-center text-sm text-thirdly p-4">
-					{$LL.editor.noStockMediaResults()}
-				</p>{/if}
+			{:else}<EmptySearch
+					filters
+					clear={() => {
+						context.query = '';
+						preferences.assetFilter = '';
+					}}
+				/>{/if}
 		{/each}
 		{#if isMobile && display.compact && filtered.length}
 			<p
@@ -348,10 +374,18 @@
 	{#if display.compact}<button class="device" onclick={addAssetButtonClick}
 			><Icon name="Plus" />{$workspaceMedia.fromDevice()}</button
 		>{/if}
+	{#if outside || (matching && allMatching && !areAllAssetsSelected)}
+		<div class="flex flex-wrap gap-2 px-2 py-1 text-xs items-center" role="status">
+			{#if outside}<span>{$LL.common.outsideSelection()} {outside}</span>{/if}
+			{#if !areAllAssetsSelected}<button class="text-accent-primary" onclick={toggleAllAssets}
+					>{$workspaceMedia.projectFiles()} ({assets.length})</button
+				>{/if}
+		</div>{/if}
 	{#if selectedAssets.length}
 		<div class="flex shrink-0 items-center gap-1 border-t border-color py-2">
 			<button
 				class="btn flex items-center min-w-0 flex-1 gap-1 text-xs p-2"
+				aria-label={$LL.editor.addToTimeline() + ' ' + selectedAssets.length}
 				title={$LL.editor.addToTimeline()}
 				onclick={openSelectedTimelineContextMenu}
 				><span class="material-icons-outlined">add_to_queue</span><span class="truncate"
@@ -364,7 +398,7 @@
 			<button
 				class="icon-button"
 				title={$LL.editor.clearSelection()}
-				onclick={() => (selectedAssetIds = [])}><Icon name="X" /></button
+				onclick={() => (context.selected = [])}><Icon name="X" /></button
 			>
 		</div>
 	{/if}

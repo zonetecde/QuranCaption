@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import { panelContext } from '../../panelContext.svelte';
+	import { meetsMinimum, passageKey } from '../passageList';
+	import EmptySearch from '../EmptySearch.svelte';
+	import PassageStatus from '../PassageStatus.svelte';
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 
 	import {
@@ -82,12 +87,12 @@
 	const pending = $derived(pendingReview());
 	let searching = $state(false);
 	let searchInput: HTMLInputElement | undefined = $state();
-	let query = $state(''),
-		filter = $state(false);
+	const passageContext = $derived(panelContext(globalState.currentProject!, 'passages'));
+	let filter = $state(false);
 	$effect(() => {
 		if (globalState.shared.guidedReviewId !== null) {
 			editor.listMode = 'review';
-			query = '';
+			passageContext.query = '';
 			editor.minWordCount = 0;
 		} else if (!pending.length && editor.listMode === 'review') editor.listMode = 'all';
 	});
@@ -113,7 +118,7 @@
 		globalState.getVideoPreviewState.scrollTimelineToCursor();
 	}
 	const filtered = $derived.by(() => {
-		const q = query.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+		const q = passageKey(passageContext.query.trim());
 		return allClips().filter((c) => {
 			if (!(c instanceof ClipWithTranslation)) return false;
 			if (
@@ -124,19 +129,19 @@
 			if (
 				editor.minWordCount > 0 &&
 				(!(c instanceof SubtitleClip) ||
-					c.endWordIndex - c.startWordIndex + 1 < editor.minWordCount)
+					!meetsMinimum(c.endWordIndex - c.startWordIndex + 1, editor.minWordCount))
 			)
 				return false;
 			return (
 				!q ||
 				(c instanceof SubtitleClip && (c.surah + ':' + c.verse).includes(q)) ||
-				c.text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(q) ||
-				Object.values(c.translations).some((t) => t.text?.toLowerCase().includes(q))
+				passageKey(c.text).includes(q) ||
+				Object.values(c.translations).some((t) => passageKey(t.text ?? '').includes(q))
 			);
 		});
 	});
 	$effect(() => {
-		void query;
+		void passageContext.query;
 		void editor.listMode;
 		void editor.minWordCount;
 		visibleClipCount = SUBTITLE_LIST_PAGE_SIZE;
@@ -199,7 +204,7 @@
 	});
 
 	$effect(() => {
-		if (!active) {
+		if (!active || !passageContext.follow) {
 			lastSubtitleId = null;
 			lastAutoScrollAt = 0;
 			return;
@@ -245,16 +250,20 @@
 		<div class="row heading">
 			<span class="text-accent"><Icon name="Subtitles" size={18} /></span>
 			<strong class="truncate">{$LL.editor.subtitles()}</strong>
-			<small>{allClips().length}</small>
+			<small
+				>{filtered.length === allClips().length
+					? filtered.length
+					: filtered.length + ' / ' + allClips().length}</small
+			>
 			{#if !compact}
 				<button
 					class="icon-button ms-auto"
 					aria-label={$desk.search()}
-					aria-pressed={searching}
+					aria-expanded={searching || !!passageContext.query}
 					onclick={async () => {
-						searching = !searching;
+						searching = !searching && !passageContext.query;
 						if (!searching) filter = false;
-						query = '';
+						passageContext.query = '';
 						await tick();
 						searchInput?.focus();
 					}}><Icon name="Search" /></button
@@ -290,12 +299,12 @@
 			{$LL.editor.captionProgress()}<b class="ms-auto text-accent">{completion}%</b>
 		</div>
 		<progress max="100" value={completion}></progress>
-		{#if searching || compact}
+		{#if searching || passageContext.query || compact}
 			<div class="search row">
 				<Icon name="Search" size={15} /><input
 					type="search"
 					bind:this={searchInput}
-					bind:value={query}
+					bind:value={passageContext.query}
 					placeholder={$desk.search()}
 					aria-label={$desk.search()}
 				/>
@@ -322,7 +331,13 @@
 					/>{$desk.translations()}</label
 				>
 			</div>{/if}
-		<div class="row filters">
+		{#if !filter && editor.minWordCount > 0}<button
+				class="text-accent-primary text-xs"
+				title={$LL.common.clearFilters()}
+				onclick={() => (editor.minWordCount = 0)}
+				>{$LL.editor.minWordsLabel()} ≥ {editor.minWordCount}<Icon name="X" size={13} /></button
+			>{/if}
+		<div class="row filters" use:choiceKeys>
 			<button aria-pressed={editor.listMode === 'all'} onclick={() => (editor.listMode = 'all')}
 				>{$LL.common.all()}</button
 			>
@@ -335,11 +350,27 @@
 			<button
 				aria-pressed={editor.listMode === 'marked'}
 				onclick={() => (editor.listMode = 'marked')}
-				><span class="material-icons-outlined">flag</span>{$desk.marked()}</button
+				><Icon name="Bookmark" size={15} />{$desk.marked()}</button
 			>
 		</div>
+		{#if !passageContext.follow}<button
+				class="text-xs text-accent-primary"
+				onclick={() => {
+					passageContext.follow = true;
+				}}>{$LL.common.followPlayhead()}</button
+			>{/if}
 	</header>
-	<div class="subtitles-list" bind:this={subtitlesListElement} onscroll={handleSubtitlesListScroll}>
+	<div
+		class="subtitles-list"
+		bind:this={subtitlesListElement}
+		onwheel={() => {
+			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
+		}}
+		ontouchmove={() => {
+			if (globalState.getVideoPreviewState.isPlaying) passageContext.follow = false;
+		}}
+		onscroll={handleSubtitlesListScroll}
+	>
 		{#each visibleFilteredClips() as item (item.id)}
 			{@const clip = item as SubtitleClip | PredefinedSubtitleClip}
 			{@const reading = globalState.getVideoStyle
@@ -348,12 +379,13 @@
 			<button
 				class="entry"
 				data-subtitle-id={clip.id}
+				aria-pressed={editor.editSubtitle?.id === clip.id}
 				class:chosen={editor.editSubtitle?.id === clip.id}
-				class:now={currentSubtitleId === clip.id}
+				aria-current={currentSubtitleId === clip.id ? 'time' : undefined}
 				onclick={() => pick(clip)}
 			>
 				<span class="row"
-					><b dir="ltr"
+					><PassageStatus current={currentSubtitleId === clip.id} /><b dir="ltr"
 						>{clip instanceof SubtitleClip
 							? clip.surah + ':' + clip.verse
 							: $LL.editor.predefinedLabel()}</b
@@ -379,8 +411,14 @@
 								dir="auto"
 								class="block text-xs text-secondary">{value.text}</span
 							>{/if}{/each}{/if}
-			</button>
-		{/each}
+			</button>{:else}{#if passageContext.query || editor.minWordCount || editor.listMode !== 'all'}<EmptySearch
+					filters
+					clear={() => {
+						passageContext.query = '';
+						editor.minWordCount = 0;
+						editor.listMode = 'all';
+					}}
+				/>{/if}{/each}
 	</div>
 	{#if pending.length}<footer>
 			<button
@@ -391,7 +429,7 @@
 					)
 						return;
 					editor.listMode = 'review';
-					query = '';
+					passageContext.query = '';
 					editor.minWordCount = 0;
 					startReview();
 					onPick?.();
@@ -558,15 +596,13 @@
 		text-overflow: ellipsis;
 		letter-spacing: normal;
 	}
-	.entry.chosen,
-	.subtitles-list:not(:has(.chosen)) .now {
+	.entry.chosen {
 		background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
 	}
 	.chosen {
 		border-inline-start-color: var(--accent-primary);
 	}
-	.chosen b,
-	.now b {
+	.chosen b {
 		color: var(--accent-primary);
 	}
 	footer {

@@ -162,7 +162,7 @@ export async function editRow(
 			name,
 			value.trim() || language,
 			language,
-			/^(ar|fa|he|ur|arabic|العربية)$/i.test(language) ? 'rtl' : 'ltr',
+			/^(ar|fa|he|ur|urd|urdu|اردو|arabic|العربية)$/i.test(language) ? 'rtl' : 'ltr',
 			'',
 			'',
 			value,

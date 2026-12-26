@@ -361,7 +361,11 @@ it('maps English to French and supports repeated language choices without import
 	const choices = { 'fr.1': '', 'fr.2': 'en.1' };
 	expect(assignments(p, data, { mode: 'matchCustom', choices })).toEqual(choices);
 	expect(assignments(p, data, { mode: 'matchKeep', choices })).toEqual({ 'fr.1': '', 'fr.2': '' });
+	p.content.videoStyle.getStylesOfTarget('fr.2').setStyle('text-direction', true);
 	await applyAppearance(p, data, { mode: 'matchCustom', choices });
+	expect(p.content.videoStyle.getStylesOfTarget('fr.2').getEffectiveValue('text-direction')).toBe(
+		true
+	);
 	expect(p.content.videoStyle.getStylesOfTarget('fr.2').findStyle('font-size')?.value).toBe(56);
 	expect(p.content.projectTranslation.addedTranslationEditions.map((e) => e.name)).toEqual([
 		'fr.1',
@@ -667,6 +671,24 @@ it.each([false, true])('routes batch reference detection using community=%s', as
 		detect.mockRestore();
 		vi.unstubAllGlobals();
 	}
+});
+
+it('adds an Urdu translation in RTL when the batch uses the language name', async () => {
+	const { editRow } = await import('$lib/services/batch/editRow');
+	const { batch, b } = await setup('recitation');
+	const item = batch.projects.find((row) => row.projectId === b)!;
+	await editRow(batch, item, 'emptyEdition', {
+		value: '',
+		edition: '',
+		visible: true,
+		status: 0,
+		settings: globalState.settings!,
+		personalId: 'personal-ur',
+		language: 'Urdu'
+	});
+	const { videoStyle } = (await ProjectService.load(b)).content;
+	const urdu = videoStyle.getStylesOfTarget('personal-ur');
+	expect(urdu.getEffectiveValue('text-direction')).toBe(true);
 });
 
 it('updates the variant source timestamp in the library after a batch rename', async () => {

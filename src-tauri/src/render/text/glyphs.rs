@@ -101,6 +101,19 @@ fn speech_urdu_fallback() {
     }
 }
 
+/// La traduction ourdoue emploie parfois un lām-alif précomposé absent de la fonte.
+#[test]
+fn urdu_lam_alef() {
+    let mut cache = Cache::default();
+    for font in ["Hafs", "Scheherazade New"] {
+        let (_, expected) = cache.shape("والا", font, 400, false, true, 0.).unwrap();
+        for text in ["وا\u{fefb}", "وا\u{fefc}"] {
+            let (_, word) = cache.shape(text, font, 400, false, true, 0.).unwrap();
+            assert!(Arc::ptr_eq(&word, &expected) && !word.paths.is_empty());
+        }
+    }
+}
+
 /// Exerce le façonnage même sur les VM sans périphérique Metal.
 #[cfg(all(test, target_os = "macos"))]
 #[test]
@@ -266,6 +279,14 @@ impl Cache {
                 }
                 if !matches!(missing,'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
                 {
+                    // Décomposer le lām-alif absent sans changer la police ni le texte enregistré.
+                    if matches!(missing, '\u{fefb}' | '\u{fefc}') {
+                        let expanded = text.replace(['\u{fefb}', '\u{fefc}'], "لا");
+                        let (_, word) =
+                            self.shape_madd(&expanded, name, weight, italic, rtl, spacing, madds)?;
+                        self.paths.insert(id, word.clone());
+                        return Ok((id, word));
+                    }
                     // Ne jamais remplacer un code de page coranique par un caractère d'une autre fonte.
                     if rtl
                         && !name.eq_ignore_ascii_case("Hafs")

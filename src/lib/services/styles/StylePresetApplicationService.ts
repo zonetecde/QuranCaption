@@ -242,16 +242,14 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 		arabic: 'arabic',
 		...assignments
 	})) {
-		if (
-			!origin ||
-			(!['global', 'arabic'].includes(destination) &&
-				!projectTranslations.some((e) => e.name === destination))
-		)
-			continue;
+		const edition = projectTranslations.find((e) => e.name === destination);
+		if (!origin || (!['global', 'arabic'].includes(destination) && !edition)) continue;
 		for (const suffix of speech && destination !== 'global' ? ['', '-quran', '-citation'] : ['']) {
 			const row = rows.find((r) => r.target === origin + suffix);
 			if (!row) continue;
 			const values = { ...row.values };
+			// Sans style de destination, initialiser le sens à partir de la traduction.
+			if (edition) values['text-direction'] = edition.direction === 'rtl';
 			if (destination === 'global') {
 				for (const [id, ranges] of Object.entries(values)) {
 					if (!id.endsWith('-time-ranges') || !Array.isArray(ranges)) continue;
@@ -383,6 +381,7 @@ function replaceTargetStyles(
 					locked ||
 					id === 'reciter-name' ||
 					id === 'riwayah' ||
+					id === 'text-direction' ||
 					(keepFont && id === 'font-family') ||
 					(id === 'mushaf-style' && isNonHafsRiwayah(reading)) ||
 					!groups.includes(presetGroup(target, category.id, id));

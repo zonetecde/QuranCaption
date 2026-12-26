@@ -51,7 +51,7 @@ test('offers the same four interface languages on first launch and in settings',
 	loadLocale('ar');
 	const modal = render(FirstLaunchLanguageModal, { confirm: vi.fn() });
 	const choices = modal.container.querySelectorAll('button[aria-pressed]');
-	expect(Array.from(choices, (choice) => choice.lastElementChild?.textContent)).toEqual([
+	expect(Array.from(choices, (choice) => choice.querySelector('bdi')?.textContent)).toEqual([
 		'English',
 		'Français',
 		'العربية',
@@ -59,7 +59,7 @@ test('offers the same four interface languages on first launch and in settings',
 	]);
 	await modal.getByRole('button', { name: 'العربية' }).click();
 	expect(get(locale)).toBe('ar');
-	await modal.getByRole('button', { name: get(LL).common.confirm() }).click();
+	await modal.getByRole('button', { name: get(LL).home.continue() }).click();
 	expect(globalState.settings!.persistentUiState.language).toBe('ar');
 
 	const settings = render(LanguageSwitcher);
@@ -104,14 +104,14 @@ test('blocks Windows until installation succeeds without requiring the optional 
 		.mockResolvedValueOnce([{ ...tool, state: 'installed' }]);
 	const complete = vi.fn();
 	const screen = render(FirstLaunchSetup, { complete });
-	const next = screen.getByRole('button', { name: 'Continue' });
+	const next = screen.getByRole('button', { name: 'Continue', exact: true });
 	await expect.element(next).toBeDisabled();
 	expect(document.body.textContent).not.toContain('yt-dlp');
-	await screen.getByRole('button', { name: 'Install' }).click();
+	await screen.getByRole('button', { name: 'Install', exact: true }).click();
 	await expect.element(screen.getByRole('alert')).toBeVisible();
 	await expect.element(next).toBeDisabled();
 	expect(complete).not.toHaveBeenCalled();
-	await screen.getByRole('button', { name: 'Install' }).click();
+	await screen.getByRole('button', { name: 'Install', exact: true }).click();
 	await next.click();
 	expect(complete).toHaveBeenCalledOnce();
 });
@@ -122,7 +122,7 @@ test('requires a connection on a fresh Android profile without invoking desktop 
 	const complete = vi.fn();
 	const screen = render(FirstLaunchSetup, { complete });
 	await expect.element(screen.getByRole('alert')).toHaveTextContent('Connect to the internet');
-	const next = screen.getByRole('button', { name: 'Continue' });
+	const next = screen.getByRole('button', { name: 'Continue', exact: true });
 	await expect.element(next).toBeDisabled();
 	await screen.getByRole('button', { name: 'Retry' }).click();
 	await next.click();
@@ -137,7 +137,9 @@ test('rechecks both macOS executables and accepts an installed offline profile',
 	const tools = ['ffmpeg', 'ffprobe'].map((name) => ({
 		name,
 		resolved_path: '/app/' + name,
-		version_output: name + ' version 9'
+		version_output: name + ' version 9',
+		error_code: null,
+		attempts: []
 	}));
 	vi.mocked(invoke).mockResolvedValueOnce(tools.slice(0, 1)).mockResolvedValueOnce(tools);
 	const complete = vi.fn();

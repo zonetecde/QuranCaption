@@ -5022,17 +5022,20 @@ it('compact panels distinguish speech playback from selection and include the ex
 it('compact panels restore the paged speech list and reset it for a new filter', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, true);
 	const project = globalState.currentProject!;
+	await page.viewport(1440, 900);
+	await expect.poll(() => !!root.querySelector('.panel-start input[type=number]')).toBe(true);
 	globalState.getSpeechTrack.clips = Array.from(
 		{ length: 95 },
 		(_, i) => new SpeechClip(i * 1000, (i + 1) * 1000, 'Segment ' + i)
 	);
-	await page.viewport(1440, 900);
 	const rows = '[data-transcript-id]';
 	await expect.poll(() => root.querySelectorAll(rows).length).toBe(80);
 	const list = root.querySelector(rows)!.parentElement!;
 	list.scrollTop = list.scrollHeight;
 	list.dispatchEvent(new Event('scroll'));
 	await expect.poll(() => root.querySelectorAll(rows).length).toBe(95);
+	list.scrollTop = list.scrollHeight - list.clientHeight - 60;
+	await new Promise(requestAnimationFrame);
 	const offset = list.scrollTop;
 	expect(offset).toBeGreaterThan(0);
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;

@@ -59,7 +59,7 @@ vi.mock('$lib/render/nativeCaptions', async (importOriginal) => {
 				useRealCaptions.calls++;
 				return nativeCaptions(...args);
 			}
-			return captionLayers.length ? [{ rows: captionLayers.map((id) => ({ id })) }] : [];
+			return captionLayers.length ? [{ rows: captionLayers.map((id) => ({ id, runs: [] })) }] : [];
 		}
 	};
 });
@@ -757,7 +757,7 @@ test('keeps all preview layers and avoids repainting while a preset is rendered 
 				{
 					request: expect.objectContaining({
 						action: 'load',
-						captions: [{ rows: captionLayers.map((id) => ({ id })) }]
+						captions: [{ rows: captionLayers.map((id) => ({ id, runs: [] })) }]
 					})
 				}
 			]);

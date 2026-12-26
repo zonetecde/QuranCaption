@@ -280,11 +280,7 @@ class GlobalState {
 
 	/** @returns {VerseRange} Versets inclus dans la sélection d'export affichée. */
 	get exportVerseRange(): VerseRange {
-		return VerseRange.getVerseRangeFromClips(
-			this.getSubtitleClips,
-			this.getExportState.videoStartTime,
-			this.getExportState.videoEndTime || Infinity
-		);
+		return VerseRange.forVideo(this.getSubtitleClips, this.getExportState);
 	}
 
 	get getSubtitleClips(): SubtitleClip[] {

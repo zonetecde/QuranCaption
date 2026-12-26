@@ -216,6 +216,7 @@
 	let captionData = $derived.by(() => {
 		if (page === undefined) return '';
 		void globalState.getTimelineState.previewRefreshToken;
+		const selection = globalState.getExportState;
 		const captions = nativeCaptions(
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
@@ -223,8 +224,9 @@
 				? [page - 3000, page + PAGE_MS + 3000]
 				: [editingAt - 500, editingAt + 500],
 			{
-				startTime: globalState.getExportState.videoStartTime,
-				endTime: globalState.getExportState.videoEndTime
+				startTime: selection.videoStartTime,
+				endTime: selection.videoEndTime,
+				skipRanges: selection.exportRangeMode === 'time' ? selection.skipRanges : undefined
 			},
 			effectPreview.value,
 			wordEditor(globalState.currentProject!).active,

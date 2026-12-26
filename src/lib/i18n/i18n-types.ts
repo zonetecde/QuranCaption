@@ -1963,6 +1963,148 @@ type RootTranslation = {
 		 * M​e​r​g​e​ ​i​n​t​o​ ​o​n​e​ ​s​u​b​t​i​t​l​e
 		 */
 		mergePermanently: string;
+		textTags: {
+			verse: {
+				/**
+				 * V​e​r​s​e​ ​n​u​m​b​e​r
+				 */
+				label: string;
+				/**
+				 * N​u​m​b​e​r​ ​o​f​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​v​e​r​s​e​.​ ​I​n​ ​a​ ​g​a​p​,​ ​i​t​ ​k​e​e​p​s​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​v​e​r​s​e​ ​o​r​ ​u​s​e​s​ ​t​h​e​ ​f​i​r​s​t​ ​o​n​e​ ​i​f​ ​n​o​n​e​ ​h​a​s​ ​s​t​a​r​t​e​d​.
+				 */
+				help: string;
+			};
+			surah: {
+				/**
+				 * S​u​r​a​h​ ​n​u​m​b​e​r
+				 */
+				label: string;
+				/**
+				 * N​u​m​b​e​r​ ​o​f​ ​t​h​e​ ​s​u​r​a​h​,​ ​f​r​o​m​ ​1​ ​t​o​ ​1​1​4​.
+				 */
+				help: string;
+			};
+			'min-range': {
+				/**
+				 * F​i​r​s​t​ ​v​e​r​s​e
+				 */
+				label: string;
+				/**
+				 * N​u​m​b​e​r​ ​o​f​ ​t​h​e​ ​f​i​r​s​t​ ​v​e​r​s​e​ ​o​f​ ​t​h​i​s​ ​s​u​r​a​h​ ​i​n​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​e​x​p​o​r​t​ ​r​a​n​g​e​.
+				 */
+				help: string;
+			};
+			'max-range': {
+				/**
+				 * L​a​s​t​ ​v​e​r​s​e
+				 */
+				label: string;
+				/**
+				 * N​u​m​b​e​r​ ​o​f​ ​t​h​e​ ​l​a​s​t​ ​v​e​r​s​e​ ​o​f​ ​t​h​i​s​ ​s​u​r​a​h​ ​i​n​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​e​x​p​o​r​t​ ​r​a​n​g​e​.
+				 */
+				help: string;
+			};
+			transliteration: {
+				/**
+				 * S​u​r​a​h​ ​n​a​m​e
+				 */
+				label: string;
+				/**
+				 * S​u​r​a​h​ ​n​a​m​e​ ​i​n​ ​L​a​t​i​n​ ​l​e​t​t​e​r​s​,​ ​f​o​r​ ​e​x​a​m​p​l​e​ ​A​l​-​F​a​t​i​h​a​h​.
+				 */
+				help: string;
+			};
+			translation: {
+				/**
+				 * A​u​t​o​ ​t​r​a​n​s​l​a​t​i​o​n
+				 */
+				label: string;
+				/**
+				 * S​u​r​a​h​ ​n​a​m​e​ ​t​r​a​n​s​l​a​t​e​d​ ​a​c​c​o​r​d​i​n​g​ ​t​o​ ​t​h​e​ ​p​r​o​j​e​c​t​’​s​ ​t​r​a​n​s​l​a​t​i​o​n​s​.​ ​D​e​f​a​u​l​t​s​ ​t​o​ ​E​n​g​l​i​s​h​.
+				 */
+				help: string;
+			};
+			arabic: {
+				/**
+				 * R​e​c​i​t​e​r​ ​i​n​ ​A​r​a​b​i​c
+				 */
+				label: string;
+				/**
+				 * N​a​m​e​ ​o​f​ ​t​h​e​ ​p​r​o​j​e​c​t​’​s​ ​r​e​c​i​t​e​r​ ​i​n​ ​A​r​a​b​i​c​.
+				 */
+				help: string;
+			};
+			reciter: {
+				/**
+				 * R​e​c​i​t​e​r​ ​n​a​m​e
+				 */
+				label: string;
+				/**
+				 * N​a​m​e​ ​o​f​ ​t​h​e​ ​p​r​o​j​e​c​t​’​s​ ​r​e​c​i​t​e​r​ ​i​n​ ​L​a​t​i​n​ ​l​e​t​t​e​r​s​.
+				 */
+				help: string;
+			};
+			speaker: {
+				/**
+				 * S​p​e​a​k​e​r​ ​n​a​m​e
+				 */
+				label: string;
+				/**
+				 * N​a​m​e​ ​o​f​ ​t​h​e​ ​s​p​e​a​k​e​r​ ​i​n​ ​L​a​t​i​n​ ​l​e​t​t​e​r​s​.
+				 */
+				help: string;
+			};
+			speakerArabic: {
+				/**
+				 * S​p​e​a​k​e​r​ ​i​n​ ​A​r​a​b​i​c
+				 */
+				label: string;
+				/**
+				 * N​a​m​e​ ​o​f​ ​t​h​e​ ​s​p​e​a​k​e​r​ ​i​n​ ​A​r​a​b​i​c​.
+				 */
+				help: string;
+			};
+			id: {
+				/**
+				 * C​a​t​a​l​o​g​ ​I​D
+				 */
+				label: string;
+				/**
+				 * N​u​m​b​e​r​ ​a​s​s​i​g​n​e​d​ ​t​o​ ​t​h​i​s​ ​p​e​r​s​o​n​ ​i​n​ ​t​h​e​ ​a​p​p​’​s​ ​c​a​t​a​l​o​g​.
+				 */
+				help: string;
+			};
+			number: {
+				/**
+				 * V​e​r​s​e​ ​n​u​m​b​e​r
+				 */
+				label: string;
+				/**
+				 * N​u​m​b​e​r​ ​o​f​ ​t​h​e​ ​v​e​r​s​e​ ​a​s​s​o​c​i​a​t​e​d​ ​w​i​t​h​ ​t​h​i​s​ ​s​u​b​t​i​t​l​e​.
+				 */
+				help: string;
+			};
+			br: {
+				/**
+				 * L​i​n​e​ ​b​r​e​a​k
+				 */
+				label: string;
+				/**
+				 * S​t​a​r​t​ ​a​ ​n​e​w​ ​l​i​n​e​ ​i​n​ ​t​h​e​ ​d​i​s​p​l​a​y​e​d​ ​t​e​x​t​.
+				 */
+				help: string;
+			};
+			language: {
+				/**
+				 * M​o​r​e​ ​l​a​n​g​u​a​g​e​s
+				 */
+				label: string;
+				/**
+				 * T​r​a​n​s​l​a​t​e​ ​t​h​e​ ​s​u​r​a​h​ ​n​a​m​e​ ​i​n​t​o​ ​t​h​i​s​ ​l​a​n​g​u​a​g​e​,​ ​r​e​g​a​r​d​l​e​s​s​ ​o​f​ ​t​h​e​ ​p​r​o​j​e​c​t​’​s​ ​t​r​a​n​s​l​a​t​i​o​n​s​.
+				 */
+				help: string;
+			};
+		};
 		/**
 		 * S​a​v​e​ ​s​t​y​l​e​s​ ​a​n​d​ ​e​x​p​l​o​r​e​ ​c​o​m​m​u​n​i​t​y​ ​p​r​e​s​e​t​s
 		 */
@@ -22793,6 +22935,148 @@ export type TranslationFunctions = {
 		 * Merge into one subtitle
 		 */
 		mergePermanently: () => LocalizedString;
+		textTags: {
+			verse: {
+				/**
+				 * Verse number
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Number of the current verse. In a gap, it keeps the previous verse or uses the first one if none has started.
+				 */
+				help: () => LocalizedString;
+			};
+			surah: {
+				/**
+				 * Surah number
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Number of the surah, from 1 to 114.
+				 */
+				help: () => LocalizedString;
+			};
+			'min-range': {
+				/**
+				 * First verse
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Number of the first verse of this surah in the current export range.
+				 */
+				help: () => LocalizedString;
+			};
+			'max-range': {
+				/**
+				 * Last verse
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Number of the last verse of this surah in the current export range.
+				 */
+				help: () => LocalizedString;
+			};
+			transliteration: {
+				/**
+				 * Surah name
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Surah name in Latin letters, for example Al-Fatihah.
+				 */
+				help: () => LocalizedString;
+			};
+			translation: {
+				/**
+				 * Auto translation
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Surah name translated according to the project’s translations. Defaults to English.
+				 */
+				help: () => LocalizedString;
+			};
+			arabic: {
+				/**
+				 * Reciter in Arabic
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Name of the project’s reciter in Arabic.
+				 */
+				help: () => LocalizedString;
+			};
+			reciter: {
+				/**
+				 * Reciter name
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Name of the project’s reciter in Latin letters.
+				 */
+				help: () => LocalizedString;
+			};
+			speaker: {
+				/**
+				 * Speaker name
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Name of the speaker in Latin letters.
+				 */
+				help: () => LocalizedString;
+			};
+			speakerArabic: {
+				/**
+				 * Speaker in Arabic
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Name of the speaker in Arabic.
+				 */
+				help: () => LocalizedString;
+			};
+			id: {
+				/**
+				 * Catalog ID
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Number assigned to this person in the app’s catalog.
+				 */
+				help: () => LocalizedString;
+			};
+			number: {
+				/**
+				 * Verse number
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Number of the verse associated with this subtitle.
+				 */
+				help: () => LocalizedString;
+			};
+			br: {
+				/**
+				 * Line break
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Start a new line in the displayed text.
+				 */
+				help: () => LocalizedString;
+			};
+			language: {
+				/**
+				 * More languages
+				 */
+				label: () => LocalizedString;
+				/**
+				 * Translate the surah name into this language, regardless of the project’s translations.
+				 */
+				help: () => LocalizedString;
+			};
+		};
 		/**
 		 * Save styles and explore community presets
 		 */

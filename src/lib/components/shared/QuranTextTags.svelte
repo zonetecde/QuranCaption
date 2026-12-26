@@ -1,5 +1,6 @@
 <script lang="ts">
-	import LL from '$lib/i18n/i18n-svelte';
+	import StyleInfo from '$lib/components/projectEditor/tabs/styleEditor/StyleInfo.svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { QURAN_TEXT_TAGS } from '$lib/services/quran/QuranTextTagResolver.svelte';
 
@@ -13,26 +14,42 @@
 		target?: string;
 	} = $props();
 
+	type TagCopy = { label: () => string; help: () => string };
+	const copy = $derived(($LL.editor as unknown as { textTags: Record<string, TagCopy> }).textTags);
+	const names = $derived(new Intl.DisplayNames([$locale], { type: 'language' }));
 	let expanded = $state(false);
 	const speech = $derived(globalState.currentProject?.kind === 'speech');
+	const person = $derived(format === 'reciter-name-format');
+	// Un même code désigne une valeur différente selon le champ.
+	const labels: Record<string, string> = $derived({
+		arabic: speech ? 'speakerArabic' : 'arabic',
+		verse: format === 'text' ? 'verse' : 'number',
+		number: person ? 'id' : 'number',
+		transliteration: person ? (speech ? 'speaker' : 'reciter') : 'transliteration'
+	});
 	const tags = $derived.by(() => {
 		switch (format) {
 			case 'text':
-				return speech ? ['<arabic>', '<br>'] : QURAN_TEXT_TAGS;
+				return speech ? ['<arabic>', '<br>'] : QURAN_TEXT_TAGS.filter((tag) => tag !== '<number>');
 			case 'surah-name-format':
-				return QURAN_TEXT_TAGS.filter((tag) => tag !== '<verse>' && tag !== '<arabic>');
+				return QURAN_TEXT_TAGS.filter((tag) => !['<verse>', '<arabic>', '<number>'].includes(tag));
 			case 'reciter-name-format':
 				return ['<number>', '<transliteration>', '<arabic>', '<br>'];
 			case 'verse-number-format':
 				if (target === 'global')
-					return ['<surah>', '<verse>', '<number>', '<min-range>', '<max-range>', '<br>'];
+					return ['<surah>', '<verse>', '<min-range>', '<max-range>', '<br>'];
 				return speech ? ['<surah>', '<number>', '<br>'] : ['<number>', '<br>'];
 			default:
 				return [];
 		}
 	});
 	const languages = $derived(
-		tags.filter((tag) => tag.startsWith('<translation-') && tag !== '<translation-en>')
+		tags.filter(
+			(tag) =>
+				tag.startsWith('<translation-') &&
+				tag !== '<translation-en>' &&
+				tag !== '<translation-zh-hant>'
+		)
 	);
 
 	/**
@@ -50,13 +67,32 @@
 </script>
 
 {#snippet shortcut(tag: string)}
-	<button
-		type="button"
-		dir="ltr"
-		aria-label={tag}
-		onmousedown={(e) => e.preventDefault()}
-		onclick={() => insert(tag)}><span>&lt;</span>{tag.slice(1, -1)}<span>&gt;</span></button
-	>
+	{@const code = tag.slice(1, -1)}
+	{@const language = code.startsWith('translation-') ? code.slice(12).replace('_', '-') : ''}
+	{@const key = language ? 'language' : (labels[code] ?? code)}
+	{@const alias =
+		code === 'verse' || (code === 'surah' && format === 'surah-name-format')
+			? ' / <number>'
+			: language === 'zh-hant'
+				? ' / <translation-zh-hant>'
+				: ''}
+	<div class="chip">
+		<StyleInfo description={copy[key].help()} code={tag + alias}>
+			{#snippet children(id)}
+				<button
+					type="button"
+					data-tag={tag}
+					aria-describedby={id}
+					onmousedown={(e) => e.preventDefault()}
+					onclick={() => insert(tag)}
+				>
+					{#if language}<span class="material-icons-outlined" aria-hidden="true">language</span
+						>{/if}
+					{language ? names.of(language === 'zh' ? 'zh-Hans' : language) : copy[key].label()}
+				</button>
+			{/snippet}
+		</StyleInfo>
+	</div>
 {/snippet}
 
 {#if tags.length}
@@ -72,13 +108,12 @@
 				<button
 					type="button"
 					class="languages"
-					title={$LL.common.language()}
-					aria-label={$LL.common.language()}
+					title={copy.language.label()}
+					aria-label={copy.language.label()}
 					aria-expanded={expanded}
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => (expanded = !expanded)}
 				>
-					<span class="material-icons-outlined" aria-hidden="true">language</span>
 					<span class="material-icons-outlined" aria-hidden="true"
 						>{expanded ? 'expand_less' : 'expand_more'}</span
 					>
@@ -111,30 +146,40 @@
 		padding-top: 0.45rem;
 		border-top: 1px solid var(--border-color);
 	}
-	.tags button {
+	.chip,
+	.languages {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.1rem;
-		min-height: 26px;
-		padding: 0.125rem 0.45rem;
-		border-radius: 0.4rem;
 		border: 1px solid var(--border-color);
+		border-radius: 0.45rem;
 		background: var(--bg-accent);
-		color: var(--text-primary);
-		font-size: var(--ui-meta, 12px);
-		line-height: 1.2;
-		font-weight: 500;
 		transition:
 			background 120ms,
 			border-color 120ms;
 	}
+	.chip {
+		padding-inline-end: 0.375rem;
+	}
+	.tags button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-height: 26px;
+		padding: 0.15rem 0.45rem;
+		color: var(--text-primary);
+		font-size: var(--ui-meta, 12px);
+		line-height: 1.2;
+		font-weight: 500;
+	}
+	.chip button {
+		padding-inline-end: 0.3rem;
+	}
 	.tags span {
 		color: var(--accent-primary);
-	}
-	.languages span {
 		font-size: 1rem;
 	}
-	.tags button:is(:hover, :focus-visible, [aria-expanded='true']) {
+	.chip:is(:hover, :focus-within),
+	.languages:is(:hover, :focus-visible, [aria-expanded='true']) {
 		border-color: var(--accent-primary);
 		background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-secondary));
 	}

@@ -1016,6 +1016,29 @@ it('keeps the previous verse in custom text through a gap until the next subtitl
 	}
 });
 
+it('limits range tags to the exported verses even with short neighboring clips', () => {
+	const { project } = target();
+	const { timeline } = project.content;
+	const track = timeline.getRecitationTrack();
+	track.clips = [1, 39, 40, 50, 51, 286].map(
+		(verse, i) => new SubtitleClip(i * 500, i * 500 + 500, 2, verse, 0, 0, '', [], true, true)
+	);
+	const custom = new CustomTextTrack();
+	timeline.tracks.push(custom);
+	const text = custom.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 3000);
+	text.setStyle('text', '<min-range>–<max-range>');
+	const skipRanges = [{ startTime: 500, endTime: 1000 }];
+	for (const { bounds, expected } of [
+		{ bounds: { startTime: 0, endTime: 3000 }, expected: '1–286' },
+		{ bounds: { startTime: 1000, endTime: 2000 }, expected: '40–50' },
+		{ bounds: { startTime: 1100, endTime: 1500 }, expected: '40–40' },
+		{ bounds: { startTime: 500, endTime: 2000, skipRanges }, expected: '40–50' }
+	]) {
+		const frame = nativeCaptions(project, 30, [1200, 1250], bounds)[0];
+		expect(frame.rows.find((row) => row.id === 'custom:' + text.id)?.runs[0].text).toBe(expected);
+	}
+});
+
 it('localizes only the numeric verse overlay tags in editing and saved project rendering', () => {
 	const { project } = target();
 	const { timeline, videoStyle } = project.content;

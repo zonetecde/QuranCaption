@@ -30,6 +30,7 @@
 			)
 			.slice(0, count)
 	);
+	const bounds = $derived(globalState.exportVerseRange);
 	const references = $derived(
 		project.kind === 'speech'
 			? speechReferences(track.clips.filter((c): c is SpeechClip => c instanceof SpeechClip))
@@ -38,7 +39,7 @@
 	/** @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip} clip Occurrence.
 	 * @param {string} layer Calque. @returns {ReturnType<typeof listCaptionRuns>} Fragments avec leurs polices de page. */
 	function listWords(clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip, layer: string) {
-		const runs = listCaptionRuns(project, clip, layer, references);
+		const runs = listCaptionRuns(project, clip, layer, references, bounds);
 		for (const font of new Set(runs.map((run) => run.font))) if (font) QPC.loadEditorPages(font);
 		return runs;
 	}

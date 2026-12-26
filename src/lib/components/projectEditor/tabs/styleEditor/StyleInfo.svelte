@@ -1,5 +1,12 @@
 <script lang="ts">
-	let { description, icon = 'info_outline' }: { description: string; icon?: string } = $props();
+	import type { Snippet } from 'svelte';
+	let {
+		description,
+		icon = 'info_outline',
+		children,
+		code
+	}: { description: string; icon?: string; children?: Snippet<[string]>; code?: string } = $props();
+	const tooltipId = $props.id();
 	let styleTooltip = $state<HTMLSpanElement>();
 	/**
 	 * Affiche la description du style près de son icône d'information.
@@ -35,6 +42,20 @@
 	}
 </script>
 
+{#if children}
+	<span
+		class="inline-flex"
+		onpointerenter={(event) => {
+			if (event.pointerType === 'mouse') showStyleTooltip(event.currentTarget);
+		}}
+		onpointerleave={hideStyleTooltip}
+		onpointerdown={hideStyleTooltip}
+		onfocusin={(event) => showStyleTooltip(event.currentTarget)}
+		onfocusout={hideStyleTooltip}
+	>
+		{@render children(tooltipId)}
+	</span>
+{/if}
 <button
 	type="button"
 	class="style-info-trigger"
@@ -59,8 +80,15 @@
 		aria-hidden="true">{icon}</span
 	>
 </button>
-<span bind:this={styleTooltip} popover="manual" class="style-description-tooltip" role="tooltip">
+<span
+	id={tooltipId}
+	bind:this={styleTooltip}
+	popover="manual"
+	class="style-description-tooltip"
+	role="tooltip"
+>
 	{description}
+	{#if code}<bdi dir="ltr" class="block mt-1 text-accent font-mono">{code}</bdi>{/if}
 </span>
 
 <style>

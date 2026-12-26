@@ -509,13 +509,15 @@ const pilotStyles = new Set<string>([
 /**
  * @param {Project} project Projet ouvert. @param {Subtitle | SpeechClip} clip Occurrence listée.
  * @param {string} id Calque. @param {ReturnType<typeof speechReferences>} [references] Citations de la piste.
+ * @param {VerseRange} [bounds] Versets retenus dans la plage d’export.
  * @returns {Run[]} Texte et cibles de l’aperçu au début du clip, sans calcul de géométrie.
  */
 export function listCaptionRuns(
 	project: Project,
 	clip: Subtitle | SpeechClip,
 	id: string,
-	references?: ReturnType<typeof speechReferences>
+	references?: ReturnType<typeof speechReferences>,
+	bounds = project.detail.verseRange
 ): Run[] {
 	const { videoStyle, timeline } = project.content;
 	if (id === 'verse-number') {
@@ -525,7 +527,7 @@ export function listCaptionRuns(
 			return [];
 		const number = verseRange(project, clip.startTime);
 		if (!number || number.first !== clip) return [];
-		return [numberOverlayRun(number, project.detail.verseRange, global, clip.startTime, true)];
+		return [numberOverlayRun(number, bounds, global, clip.startTime, true)];
 	}
 	if (!videoStyle.doesTargetStyleExist(id)) return [];
 	const target = videoStyle.getStylesOfTarget(id);
@@ -867,7 +869,7 @@ export function nativePilot(
  * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
  * @param {SceneSource['preview']} [preview] Temporary values supplied only by the viewer.
  * @param {boolean} [editWords] Inclure les cibles de l’outil de mise en forme.
- * @param {Interval} [bounds] Plage du montage utilisée pour les références affichées.
+ * @param {Interval & { skipRanges?: Interval[] }} [bounds] Sélection d’export utilisée pour les références affichées.
  * @param {Layer[] | number | 'pilot'} [pilot] Trajectoire autonome, révision du lecteur ou préparation du pilote seul.
  * @returns {object[]} Intervalles et images clés en temps absolu.
  */
@@ -875,7 +877,7 @@ export function nativeCaptions(
 	project: Project,
 	fps = 30,
 	range?: [number, number],
-	bounds?: Interval,
+	bounds?: Interval & { skipRanges?: Interval[] },
 	preview?: SceneSource['preview'],
 	editWords = false,
 	pilot?: Layer[] | number | 'pilot'
@@ -963,10 +965,13 @@ export function nativeCaptions(
 		subtitles,
 		schedule,
 		custom,
-		bounds: VerseRange.getVerseRangeFromClips(
+		bounds: VerseRange.forVideo(
 			subs.filter((c): c is SubtitleClip => c instanceof SubtitleClip),
-			bounds?.startTime ?? 0,
-			bounds?.endTime || Infinity
+			{
+				videoStartTime: bounds?.startTime ?? 0,
+				videoEndTime: bounds?.endTime ?? 0,
+				skipRanges: bounds?.skipRanges
+			}
 		),
 		/** Résout la profondeur du calque dans cette scène.
 		 * @param {string} id Identifiant du calque.

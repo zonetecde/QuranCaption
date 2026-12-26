@@ -1644,59 +1644,57 @@ it('inserts Quran tags at the selected custom text and filters format shortcuts'
 	const field = container.querySelector<HTMLTextAreaElement>('[data-text-content]')!;
 	expect(field.value).toBe('Surah <surah> Verse 7');
 	const group = field.parentElement!.querySelector<HTMLElement>('[role="group"]')!;
-	const verse = [...group.querySelectorAll('button')].find(
-		(button) => button.textContent?.trim() === '<verse>'
-	)!;
+	const verse = group.querySelector<HTMLButtonElement>('[data-tag="<verse>"]')!;
+	expect(verse.textContent?.trim()).toBe('Verse number');
 	field.focus();
 	field.setSelectionRange(field.value.length - 1, field.value.length);
+	await userEvent.hover(verse);
+	expect(group.querySelector('[role="tooltip"]:popover-open')?.textContent).toContain(
+		'previous verse'
+	);
 	await userEvent.click(verse);
+	expect(group.querySelector('[role="tooltip"]:popover-open')).toBeNull();
+	await userEvent.hover(field);
 	expect(field.value).toBe('Surah <surah> Verse <verse>');
 	expect(field.selectionStart).toBe(field.value.length);
 	expect(document.activeElement).toBe(field);
-	expect(group.textContent).not.toContain('<translation-fr>');
-	await page.screenshot({
-		path: '__screenshots__/tags-video.png',
-		element: field.closest('.scroll')!.parentElement!
-	});
+	expect(group.querySelector('[data-tag="<translation-fr>"]')).toBeNull();
 	await userEvent.click(group.querySelector<HTMLButtonElement>('[aria-expanded]')!);
-	await page.screenshot({
-		path: '__screenshots__/tags-languages.png',
-		element: field.closest('.scroll')!.parentElement!
-	});
+	loadLocale('fr');
+	setLocale('fr');
+	await tick();
+	expect(verse.textContent?.trim()).toBe('N° de verset');
+	setLocale('en');
+	await tick();
 	field.setSelectionRange(6, 6);
-	await userEvent.click(
-		[...group.querySelectorAll('button')].find(
-			(button) => button.textContent?.trim() === '<translation-fr>'
-		)!
-	);
+	await userEvent.click(group.querySelector<HTMLButtonElement>('[data-tag="<translation-fr>"]')!);
 	expect(field.value).toBe('Surah <translation-fr><surah> Verse <verse>');
 	expect(field.selectionStart).toBe('Surah <translation-fr>'.length);
-	expect(group.textContent).not.toContain('<translation-fr>');
+	expect(group.querySelector('[data-tag="<translation-fr>"]')).toBeNull();
 	state.currentTab = ProjectEditorTabs.Style;
 	await tick();
 	selectPreviewLayer(project, 'surah-name', 1410);
 	const name = '.dock [data-style="surah-name-format"]';
 	await expect.poll(() => container.querySelector(name + ' [role="group"]')).toBeTruthy();
 	const row = container.querySelector<HTMLElement>(name)!;
-	expect(row.textContent).toContain('<transliteration>');
-	expect(row.textContent).not.toContain('<verse>');
-	row.scrollIntoView({ block: 'center' });
-	await page.screenshot({ path: '__screenshots__/tags-surah.png', element: row });
+	expect(row.querySelector('[data-tag="<transliteration>"]')).toBeTruthy();
+	expect(row.querySelector('[data-tag="<verse>"]')).toBeNull();
 	const format = row.querySelector('input')!;
 	format.select();
-	row.querySelector<HTMLButtonElement>('[aria-label="<surah>"]')!.focus();
+	row.querySelector<HTMLButtonElement>('[data-tag="<surah>"]')!.focus();
 	await userEvent.keyboard('{Enter}');
 	expect(format.value).toBe('<surah>');
 	expect(document.activeElement).toBe(format);
 	selectPreviewLayer(project, 'reciter-name', 1410);
 	const reciter = '.dock [data-style="reciter-name-format"]';
 	await expect.poll(() => container.querySelector(reciter + ' [role="group"]')).toBeTruthy();
-	expect(container.querySelector(reciter)?.textContent).toContain('<arabic>');
-	expect(container.querySelector(reciter)?.textContent).not.toContain('<surah>');
-	await page.screenshot({
-		path: '__screenshots__/tags-reciter.png',
-		element: container.querySelector<HTMLElement>(reciter)!
-	});
+	expect(container.querySelector(reciter + ' [data-tag="<arabic>"]')).toBeTruthy();
+	expect(container.querySelector(reciter + ' [data-tag="<surah>"]')).toBeNull();
+	project.content.videoStyle.getStylesOfTarget('global').setStyle('show-verse-number', true);
+	selectPreviewLayer(project, 'verse-number', 1410);
+	const numbers = '.dock [data-style="verse-number-format"]';
+	await expect.poll(() => container.querySelector(numbers + ' [data-tag="<verse>"]')).toBeTruthy();
+	expect(container.querySelector(numbers + ' [data-tag="<arabic>"]')).toBeNull();
 	const result = ModalManager.inputModal(
 		'Custom Text',
 		'Surah <surah> Verse ',
@@ -1711,8 +1709,7 @@ it('inserts Quran tags at the selected custom text and filters format shortcuts'
 	const input = dialog.querySelector('textarea')!;
 	input.focus();
 	input.setSelectionRange(input.value.length, input.value.length);
-	await userEvent.click(dialog.querySelector<HTMLButtonElement>('[aria-label="<verse>"]')!);
-	await page.screenshot({ path: '__screenshots__/tags-modal.png', element: dialog });
+	await userEvent.click(dialog.querySelector<HTMLButtonElement>('[data-tag="<verse>"]')!);
 	dialog.querySelector<HTMLButtonElement>('.btn-accent')!.click();
 	expect(await result).toBe('Surah <surah> Verse <verse>');
 });

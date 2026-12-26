@@ -142,7 +142,8 @@ export async function prepareRender(
 	const preferences = exportData.preferences;
 	const captions = nativeCaptions(project, fps, undefined, {
 		startTime: exportStart,
-		endTime: imageJob ? timelineSecondsToMs(media.duration) : exportEnd
+		endTime: imageJob ? timelineSecondsToMs(media.duration) : exportEnd,
+		skipRanges: !imageJob && state.exportRangeMode === 'time' ? state.skipRanges : undefined
 	});
 	await resolveWordGuides(captions);
 	// À la dernière milliseconde, le fondu de sortie masquerait le sous-titre du PNG.

@@ -30,7 +30,8 @@ export async function renderPresetPreview(
 	// Une microseconde suffit pour sélectionner le segment même si l'instant tombe sur une coupe.
 	const [caption] = nativeCaptions(project, fps, [timeMs, timeMs + 0.001], {
 		startTime: settings.videoStartTime,
-		endTime: settings.videoEndTime
+		endTime: settings.videoEndTime,
+		skipRanges: settings.exportRangeMode === 'time' ? settings.skipRanges : undefined
 	});
 	await resolveWordGuides([caption]);
 	caption.rows = caption.rows.filter(

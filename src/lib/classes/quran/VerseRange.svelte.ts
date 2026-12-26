@@ -116,9 +116,8 @@ export class VerseRange extends SerializableBase {
 		const part = this.parts.find((p) => p.surah === surahNumber);
 		if (!part) return { verseStart: 1, verseEnd: Quran.getVerseCount(surahNumber) };
 
-		return {
-			verseStart: part.verseStart,
-			verseEnd: part.verseEnd
-		};
+		// Une coupe peut séparer les versets retenus en plusieurs parties pour la même sourate.
+		const last = this.parts.findLast((p) => p.surah === surahNumber)!;
+		return { verseStart: part.verseStart, verseEnd: last.verseEnd };
 	}
 }

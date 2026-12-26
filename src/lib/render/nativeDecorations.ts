@@ -39,7 +39,9 @@ import {
 /** Références de la scène, calculées une fois par page ou par export. */
 export type SceneSource = {
 	editWords?: boolean;
-	preview?: (style: Style, clip?: number) => string | number | boolean | undefined;
+	preview?: ((style: Style, clip?: number) => string | number | boolean | undefined) & {
+		camera?: import('$lib/core/cameraMotion').CameraPreset;
+	};
 	project: Project;
 	subtitles: SubtitleTrack | SpeechTrack;
 	custom: CustomClip[];

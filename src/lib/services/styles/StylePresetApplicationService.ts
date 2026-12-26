@@ -1,3 +1,4 @@
+import { applyCameraPreset } from '$lib/services/styles/OverlayLayerService';
 import { legacyEditionCandidates } from '$lib/classes/translations/Edition';
 import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
 import { editionInfo, presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
@@ -272,6 +273,7 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	const [texts, images] = additions(content, data, options.projectId);
 	importCustomStyleClips(content, texts);
 	importImageClips(content, images);
+	if (data.groups.includes('animations') && data.camera) applyCameraPreset(content, data.camera);
 	if (data.groups.includes('screen') && data.screenEffects) {
 		const order = getOverlayLayerOrder(content);
 		for (const [id, fx] of Object.entries(data.screenEffects)) {

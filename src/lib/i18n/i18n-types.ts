@@ -15812,6 +15812,70 @@ type RootTranslation = {
 		};
 		animationControls: {
 			/**
+			 * D​e​e​p​ ​S​p​a​c​e
+			 */
+			spaceScene: string;
+			/**
+			 * A​b​o​v​e​ ​t​h​e​ ​C​l​o​u​d​s
+			 */
+			cloudScene: string;
+			/**
+			 * C​r​y​s​t​a​l​ ​R​o​o​m
+			 */
+			crystalRoom: string;
+			/**
+			 * U​n​d​e​r​w​a​t​e​r
+			 */
+			underwater: string;
+			/**
+			 * I​n​f​i​n​i​t​e​ ​L​i​b​r​a​r​y
+			 */
+			libraryScene: string;
+			/**
+			 * D​e​s​e​r​t​ ​N​i​g​h​t
+			 */
+			desertNight: string;
+			/**
+			 * I​s​l​a​m​i​c​ ​A​r​c​h​i​t​e​c​t​u​r​e
+			 */
+			courtyard: string;
+			/**
+			 * M​i​n​i​m​a​l​ ​S​t​u​d​i​o
+			 */
+			studioScene: string;
+			/**
+			 * Q​u​i​e​t​ ​R​e​c​i​t​a​t​i​o​n
+			 */
+			quietRecitation: string;
+			/**
+			 * G​o​l​d​e​n​ ​C​a​r​o​u​s​e​l
+			 */
+			goldenCarousel: string;
+			/**
+			 * I​n​t​o​ ​t​h​e​ ​N​i​g​h​t
+			 */
+			intoNight: string;
+			/**
+			 * L​i​v​i​n​g​ ​L​a​n​d​s​c​a​p​e
+			 */
+			livingLandscape: string;
+			/**
+			 * R​e​p​l​a​c​e​ ​u​n​l​o​c​k​e​d​ ​c​a​m​e​r​a​ ​m​o​v​e​m​e​n​t​s
+			 */
+			cameraReplace: string;
+			/**
+			 * R​e​p​l​a​c​e​ ​e​n​v​i​r​o​n​m​e​n​t
+			 */
+			sceneReplace: string;
+			/**
+			 * A​p​p​e​n​d​ ​m​o​v​e​m​e​n​t
+			 */
+			cameraAppend: string;
+			/**
+			 * M​i​s​s​i​n​g​ ​t​r​a​c​k​.​ ​C​h​o​o​s​e​ ​a​ ​r​e​a​d​i​n​g​ ​t​r​a​c​k​.
+			 */
+			sceneFallback: string;
+			/**
 			 * E​n​v​i​r​o​n​m​e​n​t
 			 */
 			environment: string;
@@ -35532,6 +35596,70 @@ export type TranslationFunctions = {
 			mix13: () => LocalizedString;
 		};
 		animationControls: {
+			/**
+			 * Deep Space
+			 */
+			spaceScene: () => LocalizedString;
+			/**
+			 * Above the Clouds
+			 */
+			cloudScene: () => LocalizedString;
+			/**
+			 * Crystal Room
+			 */
+			crystalRoom: () => LocalizedString;
+			/**
+			 * Underwater
+			 */
+			underwater: () => LocalizedString;
+			/**
+			 * Infinite Library
+			 */
+			libraryScene: () => LocalizedString;
+			/**
+			 * Desert Night
+			 */
+			desertNight: () => LocalizedString;
+			/**
+			 * Islamic Architecture
+			 */
+			courtyard: () => LocalizedString;
+			/**
+			 * Minimal Studio
+			 */
+			studioScene: () => LocalizedString;
+			/**
+			 * Quiet Recitation
+			 */
+			quietRecitation: () => LocalizedString;
+			/**
+			 * Golden Carousel
+			 */
+			goldenCarousel: () => LocalizedString;
+			/**
+			 * Into the Night
+			 */
+			intoNight: () => LocalizedString;
+			/**
+			 * Living Landscape
+			 */
+			livingLandscape: () => LocalizedString;
+			/**
+			 * Replace unlocked camera movements
+			 */
+			cameraReplace: () => LocalizedString;
+			/**
+			 * Replace environment
+			 */
+			sceneReplace: () => LocalizedString;
+			/**
+			 * Append movement
+			 */
+			cameraAppend: () => LocalizedString;
+			/**
+			 * Missing track. Choose a reading track.
+			 */
+			sceneFallback: () => LocalizedString;
 			/**
 			 * Environment
 			 */

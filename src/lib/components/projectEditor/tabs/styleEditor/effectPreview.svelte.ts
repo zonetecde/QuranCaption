@@ -1,3 +1,4 @@
+import { cameraPatch } from '$lib/services/styles/OverlayLayerService';
 import { display } from '$lib/runes/display.svelte';
 import { holdTouch } from '../../timeline/timelineDrag';
 import { animationKeys, type Animation } from '$lib/classes/styles/definitions/animations';
@@ -23,6 +24,7 @@ import {
 export const effectPreview = $state<{
 	value?: ((style: Style, clip?: number) => string | number | boolean | undefined) & {
 		screen?: Combination['screen'];
+		camera?: Combination['camera'];
 	};
 }>(import.meta.hot?.data.effectPreview ?? {});
 
@@ -137,7 +139,8 @@ export function previewCombination(scope: EffectScope, combo: Combination, full:
 		previewMotion(target, motion, full)
 	);
 	effectPreview.value = Object.assign(combinePreviews(previews), {
-		screen: combinationScreen(scope, combo, full)
+		screen: combinationScreen(scope, combo, full),
+		camera: combo.camera && cameraPatch(scope.project.content, combo.camera)
 	});
 }
 

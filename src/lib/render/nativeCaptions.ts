@@ -864,24 +864,25 @@ export function nativeCaptions(
 	].sort((a, b) => a - b);
 	let cursor = 0;
 	// Conserve les bornes réelles des clips pour les fondus et le surlignage mot par mot.
-	const env = project.content.environment;
+	const env = source.preview?.camera?.environment ?? project.content.environment;
 	const environment =
 		env.kind !== 'staticScene' || env.mode === 2 ? nativeEnvironment(env) : undefined;
 	// La piste pilote est cumulative, y compris lors d'une recherche hors de la page courante.
 	if (environment) range = undefined;
-	const camera = project.content.cameraMotion.flatMap((fx) =>
-		!fx.enabled
-			? []
-			: screenRanges(fx, source.end, true).map(({ startTime, endTime }) => ({
-					...fx,
-					peak: fx.keys.length ? fx.keys.reduce((n, k) => Math.max(n, k.value), 0) : fx.intensity,
-					pivot_x: fx.pivotX,
-					pivot_y: fx.pivotY,
-					edge_blur: fx.edgeBlur / 100,
-					start: startTime,
-					end: endTime,
-					intensity: fx.keys.length ? fx.keys : fx.intensity
-				}))
+	const camera = (source.preview?.camera?.cameraMotion ?? project.content.cameraMotion).flatMap(
+		(fx) =>
+			!fx.enabled
+				? []
+				: screenRanges(fx, source.end, true).map(({ startTime, endTime }) => ({
+						...fx,
+						peak: fx.keys.length ? fx.keys.reduce((n, k) => Math.max(n, k.value), 0) : fx.intensity,
+						pivot_x: fx.pivotX,
+						pivot_y: fx.pivotY,
+						edge_blur: fx.edgeBlur / 100,
+						start: startTime,
+						end: endTime,
+						intensity: fx.keys.length ? fx.keys : fx.intensity
+					}))
 	);
 	const firstCut = range
 		? Math.max(

@@ -11,9 +11,9 @@
 	import { layerCopy } from '../../videoPreview/layers';
 	import { actionLabel } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
-	import Settings from '$lib/classes/settings/Settings.svelte';
-	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
-	import { transitionLabels } from '$lib/i18n/touchTimeline';
+	import AnimationCard from './AnimationCard.svelte';
+	import { animationScope } from '$lib/editor/styles/animations';
+	import { saveCamera } from './animationUi.svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import TimedRangesControl from '../styleEditor/controls/TimedRangesControl.svelte';
 	import KeyframeMenu from '../styleEditor/KeyframeMenu.svelte';
@@ -22,8 +22,15 @@
 		layer,
 		controls = false,
 		query = '',
+		hover = false,
 		favorites = false
-	}: { layer: string; controls?: boolean; query?: string; favorites?: boolean } = $props();
+	}: {
+		layer: string;
+		controls?: boolean;
+		query?: string;
+		hover?: boolean;
+		favorites?: boolean;
+	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
 	const content = $derived(project.content);
@@ -33,7 +40,7 @@
 		Math.max(1, content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
 	);
 	const stack = $derived(content.cameraMotion);
-	const index = $derived(preferences.cameraIndex);
+	const index = $derived(Math.min(preferences.cameraIndex, stack.length - 1));
 	const fx = $derived(stack[index]);
 	const target = $derived(fx?.target ?? preferences.cameraTarget);
 	const targets = $derived({
@@ -94,12 +101,6 @@
 		const keys = fx.keys.slice();
 		writeKey(keys, local, value);
 		set({ keys });
-	}
-	/** @param {string} id Catalogue key. @returns {void} */
-	function favorite(id: string): void {
-		const list = settings.animationFavorites;
-		settings.animationFavorites = list.includes(id) ? list.filter((v) => v !== id) : [...list, id];
-		void Settings.save();
 	}
 </script>
 
@@ -196,27 +197,34 @@
 				{#if (!favorites || settings.animationFavorites.includes(id)) && $labels[kind]()
 						.toLocaleLowerCase()
 						.includes(query)}
-					<div class="relative">
-						<button
-							class="btn w-full"
-							disabled={preferences.cameraTarget === 'text' && blocked}
-							onclick={() =>
-								add({ ...cameraDefaults(kind, time), target: preferences.cameraTarget, layer })}
-							>{$labels[kind]()}</button
-						>
-						<FavoriteButton
-							floating
-							label={$transitionLabels.favorites()}
-							active={settings.animationFavorites.includes(id)}
-							onclick={() => favorite(id)}
+					{@const motion = {
+						...cameraDefaults(kind, time),
+						target: preferences.cameraTarget,
+						layer
+					}}
+					<fieldset disabled={motion.target === 'text' && blocked} class="min-w-0">
+						<AnimationCard
+							scope={animationScope(project, layer)}
+							family={-1}
+							variant={0}
+							{hover}
+							{id}
+							name={$labels[kind]()}
+							combo={{ animations: {}, look: {}, camera: { cameraMotion: [motion], append: true } }}
+							onselect={() => add(motion)}
 						/>
-					</div>
+					</fieldset>
 				{/if}
 			{/each}
 		</div>
 	{:else if fx}
 		<div class="flex items-center justify-between">
 			<strong>{$labels[fx.kind]()}</strong>
+			<button
+				class="material-icons-outlined"
+				title={$LL.style.savePreset()}
+				onclick={() => saveCamera({ cameraMotion: [fx], append: true })}>bookmark_add</button
+			>
 			<button
 				class="material-icons-outlined"
 				disabled={locked}

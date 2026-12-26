@@ -1,3 +1,4 @@
+import { cameraPreset } from '$lib/core/cameraMotion';
 import { get } from 'svelte/store';
 import { studioPresets } from '$lib/i18n/studioPresets';
 import { exists, mkdir, readFile, writeFile, readDir, remove, rename } from '@tauri-apps/plugin-fs';
@@ -195,6 +196,8 @@ export function prune(data: VideoStyleFileData, omitted = new Set<string>()): Vi
 		checkPresetCss(row, row.target === 'global' ? undefined : collections[i], omitted);
 	}
 	checkPresetCss(data.customClips, undefined, omitted);
+	if (!data.groups.includes('animations')) delete data.camera;
+	else if (data.camera) data.camera = cameraPreset(data.camera);
 	if (!data.groups.includes('screen')) delete data.screenEffects;
 	const ids = new Set([
 		...Object.keys(data.screenEffects ?? {}),

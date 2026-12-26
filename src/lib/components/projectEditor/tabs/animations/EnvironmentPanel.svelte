@@ -6,17 +6,18 @@
 	import { animationLabels as labels } from './animationLabels';
 	import { screenLabels as common, animationUi } from './animationUi.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import Settings from '$lib/classes/settings/Settings.svelte';
-	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
-	import { transitionLabels } from '$lib/i18n/touchTimeline';
+	import AnimationCard from './AnimationCard.svelte';
+	import { animationScope } from '$lib/editor/styles/animations';
+	import { saveCamera } from './animationUi.svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import { inputHistory } from '../../inputHistory';
 
 	let {
 		controls = false,
 		query = '',
+		hover = false,
 		favorites = false
-	}: { controls?: boolean; query?: string; favorites?: boolean } = $props();
+	}: { controls?: boolean; query?: string; hover?: boolean; favorites?: boolean } = $props();
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
 	const content = $derived(project.content);
@@ -46,12 +47,6 @@
 	function set(patch: Partial<Environment>): void {
 		editDocument(content, 'edit environment', () => Object.assign(env, patch));
 	}
-	/** @param {string} id Identifiant stable du décor. @returns {void} */
-	function favorite(id: string): void {
-		const list = settings.animationFavorites;
-		settings.animationFavorites = list.includes(id) ? list.filter((v) => v !== id) : [...list, id];
-		void Settings.save();
-	}
 </script>
 
 <section
@@ -65,29 +60,34 @@
 				{#if (!favorites || settings.animationFavorites.includes(id)) && $labels[kind]()
 						.toLocaleLowerCase()
 						.includes(query)}
-					<div class="relative">
-						<button
-							class="btn w-full"
-							aria-pressed={kind === env.kind}
-							onclick={() => {
-								if (env.kind !== kind)
-									set({
-										...environmentDefaults(kind),
-										mode: kind === 'staticScene' && env.mode === 1 ? 0 : env.mode,
-										parallax: env.parallax,
-										pilot: env.pilot
-									});
-								inspector.open = true;
-								animationUi.inspectorHint++;
-							}}>{$labels[kind]()}</button
-						>
-						<FavoriteButton
-							floating
-							label={$transitionLabels.favorites()}
-							active={settings.animationFavorites.includes(id)}
-							onclick={() => favorite(id)}
-						/>
-					</div>
+					{@const environment =
+						env.kind === kind
+							? env
+							: {
+									...env,
+									...(kind === 'staticScene' ? {} : environmentDefaults(kind)),
+									kind,
+									mode: kind === 'staticScene' && env.mode === 1 ? 0 : env.mode,
+									parallax: env.parallax,
+									pilot: env.pilot,
+									start: env.start,
+									end: env.end
+								}}
+					<AnimationCard
+						scope={animationScope(project, 'arabic')}
+						family={-1}
+						variant={0}
+						{hover}
+						{id}
+						name={$labels[kind]()}
+						selected={env.kind === kind}
+						combo={{ animations: {}, look: {}, camera: { environment } }}
+						onselect={() => {
+							if (env.kind !== kind) set(environment);
+							inspector.open = true;
+							animationUi.inspectorHint++;
+						}}
+					/>
 				{/if}
 			{/each}
 		</div>
@@ -112,6 +112,11 @@
 		<p class="text-secondary mt-3">{$labels.sceneHelp()}</p>
 	{:else}
 		<strong>{$labels[env.kind]()}</strong>
+		{#if env.kind !== 'staticScene' || env.mode === 2}<button
+				class="material-icons-outlined"
+				title={$LL.style.savePreset()}
+				onclick={() => saveCamera({ environment: env })}>bookmark_add</button
+			>{/if}
 		{#if env.kind === 'staticScene'}
 			<label
 				><input

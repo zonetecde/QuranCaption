@@ -1,3 +1,4 @@
+import { readCamera, readEnvironment, type CameraPreset } from '$lib/core/cameraMotion';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import type { Track } from '$lib/classes/timeline/tracks';
 import { TrackType } from '$lib/classes/enums';
@@ -185,4 +186,34 @@ export function moveOverlayLayer(
 		order[Math.max(0, Math.min(order.length - 1, from + direction))],
 		direction > 0
 	);
+}
+/** @param {ProjectContent} content Destination. @param {CameraPreset} preset Réglages portables.
+ * @returns {CameraPreset} Résout les pistes et conserve les mouvements verrouillés. */
+export function cameraPatch(content: ProjectContent, preset: CameraPreset): CameraPreset {
+	const order = getOverlayLayerOrder(content);
+	const result: CameraPreset = {};
+	if (preset.environment) {
+		const env = readEnvironment(preset.environment);
+		if (!order.includes(env.pilot)) env.pilot = 'arabic';
+		result.environment = env;
+	}
+	if (preset.cameraMotion) {
+		const existing = content.cameraMotion.filter(
+			(m) =>
+				preset.append || m.locked || (m.target === 'text' && layerFlags(content, m.layer).locked)
+		);
+		const additions = readCamera(preset.cameraMotion).filter((m) => {
+			if (m.target !== 'text') return true;
+			if (!order.includes(m.layer)) m.layer = 'arabic';
+			return !layerFlags(content, m.layer).locked;
+		});
+		result.cameraMotion = [...existing, ...additions];
+	}
+	return result;
+}
+
+/** @param {ProjectContent} content Destination. @param {CameraPreset} preset Réglages portables.
+ * @returns {void} Réutilise la transaction de l’appelant. */
+export function applyCameraPreset(content: ProjectContent, preset: CameraPreset): void {
+	Object.assign(content, cameraPatch(content, preset));
 }

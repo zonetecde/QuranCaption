@@ -1,3 +1,4 @@
+import { cameraPreset } from '$lib/core/cameraMotion';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import type { Edition } from '../translations/Edition';
 import type { ProjectKind } from '../project/Project';
@@ -63,6 +64,12 @@ export class VideoStylePresetSerializer {
 				(g) =>
 					g !== 'screen' || (projectContent && Object.keys(projectContent.screenEffects).length)
 			),
+			...(projectContent &&
+			(projectContent.cameraMotion.length ||
+				projectContent.environment.kind !== 'staticScene' ||
+				projectContent.environment.mode === 2)
+				? { camera: cameraPreset(projectContent) }
+				: {}),
 			screenEffects: projectContent
 				? JSON.parse(JSON.stringify(projectContent.screenEffects))
 				: undefined,

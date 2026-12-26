@@ -398,7 +398,8 @@ fn hall(eye:vec3f,ray:vec3f)->vec3f {
         let y=abs(p.y);
         let x=abs(fract(p.x/5.+.5)-.5)*5.;
         let cap=.22*exp(-15.*abs(y-2.37))+.17*exp(-11.*abs(y-.15));
-        let arch=length(vec2f(x+.44,max(0.,y-2.48)))-2.57+cap;
+        let arch=select(length(vec2f(x+.44,max(0.,y-2.48)))-2.57,
+        length(vec2f(x+.96,max(0.,y-1.94)))-3.08,u.fx.z==10.)+cap;
         let shaft=y<2.48;
         let edge=select(.005,.05,reflected)+.001*d;
         let mask=smoothstep(-edge,edge,arch);
@@ -408,6 +409,12 @@ fn hall(eye:vec3f,ray:vec3f)->vec3f {
         let relief=select(.03+.06*pow(abs(cos(atan2(y-2.48,x+.44)*37.)),6.),flutes+.46*glint,shaft);
         let bands=select(0.,.36*pow(abs(cos(y*48.)),4.),abs(y-2.38)<.17||y<.32);
         var stone=vec3f(.04,.023,.02)+gold*(relief+bands+rim*.88);
+        if u.fx.z==10. {
+            let tile=abs(fract(vec2f(x+y,x-y)*3.)-.5);
+            let line=1.-smoothstep(.01,.045,abs(max(tile.x,tile.y)-.35));
+            stone=gold*(.18+.28*line)+vec3f(.7,.61,.41)*(rim+.24*bands);
+            if y>3.9 {continue;}
+        }
         let lamp=length(vec2f(x-1.94,y-2.16));
         let glow=.13/(.07+lamp*3.4)+.94*exp(-26.*lamp);
         let chain=(1.-smoothstep(.005,.013,abs(x-1.94)))*step(2.16,y);
@@ -420,6 +427,94 @@ fn hall(eye:vec3f,ray:vec3f)->vec3f {
     return c;
 }
 
+/// Ciel étoilé et nébuleuse lointaine dans la direction du regard.
+fn galaxy(q:vec2f)->vec3f {
+    let n=cloud(q*4.+u.fx.w);
+    let nebula=exp(-6.*abs(q.y-.36*q.x+.21*n-.09));
+    let p=q*114.;
+    let star=step(.963,hash(p))*exp(-58.*dot(fract(p)-.5,fract(p)-.5));
+    return vec3f(.009,.014,.042)+nebula*n*n*mix(vec3f(.3,.18,.65),u.tint.rgb,n)+vec3f(star);
+}
+
+/// Horizon et plans étagés dans un paysage ouvert.
+fn horizon(eye:vec3f,ray:vec3f,desert:bool)->vec3f {
+    let q=ray.xy/ray.z;
+    let sun=length(q-vec2f(.28,.155));
+    var c=select(mix(vec3f(.54,.62,.75),vec3f(.062,.16,.33),smoothstep(-.16,.33,q.y)),galaxy(q)*.6,desert);
+    c+=u.tint.rgb*(.25*exp(-5.*sun)+1.-smoothstep(.032,.034,sun));
+    for(var i=4;i>=0;i--){
+        let d=f32(i);
+        let depth=4.+5.*d;
+        let p=q+vec2f(eye.x,eye.y-.5)/(depth+1.)+vec2f(d*7.,-.03*eye.z/(depth+1.));
+        let n=cloud(vec2f(p.x*3.,d*7.+p.y*2.7));
+        let ridge=q.y+.23-.036*d+u.b.x*.13;
+        if desert {
+            let dune=ridge+.084*sin(p.x*6.+d*23.)+.04*n;
+            let shade=(.075+.05*d+.07*cos(p.x*6.+d*23.))*(.8+.2*n);
+            c=mix(c,u.tint.rgb*shade+vec3f(.035,.025,.048)+.28*u.tint.rgb*exp(-87.*abs(dune)),1.-smoothstep(-.003,0.,dune));
+        } else {
+            let cover=.32*n-ridge-.087;
+            let rim=exp(-22.*abs(cover));
+            c=mix(c,vec3f(.075,.115,.22)+u.tint.rgb*(.23*n+.37*rim+.055*d),smoothstep(-.055,.035,cover));
+        }
+    }
+    return c;
+}
+
+/// Lignes de fuite sur les deux murs latéraux de la bibliothèque.
+fn library(eye:vec3f,ray:vec3f)->vec3f {
+    let side=select(-2.2,2.2,ray.x>0.);
+    let d=min(60.,abs(side-eye.x)/max(.001,abs(ray.x)));
+    let p=eye.yz+ray.yz*d;
+    let unit=fract(p*vec2f(1.7,.32));
+    let grain=hash(floor(p*vec2f(1.7,11.)));
+    let book=fract(p.y*11.);
+    let wood=vec3f(.29,.133,.046);
+    var c=wood*.45;
+    if unit.y>.058 && unit.x>.09 {
+        c=mix(vec3f(.035,.058,.068),wood,grain)*(1.-.67*smoothstep(.86,.95,book));
+        if unit.x>.7+.28*grain {c*=.1;}
+        if abs(unit.x-.23)<.023 {c+=u.tint.rgb*.33;}
+    }
+    let light=exp(-8.*length(vec2f((unit.y-.5)*2.,p.x-2.27)));
+    c+=u.tint.rgb*(light*2.+exp(-28.*unit.y)*.3);
+    if p.x<0. {
+        let tiles=(eye.z-ray.z*eye.y/ray.y)*.55;
+        c=wood*(.34+.1*cos(tiles*6.28))+.018*u.tint.rgb*exp(-abs(ray.x)*7.);
+    }
+    return mix(vec3f(.023,.018,.024),c,exp(-d*(.031+.12*u.b.y)));
+}
+
+/// Prismes translucides à facettes et éclats réfléchis sur le sol.
+fn crystals(eye:vec3f,ray:vec3f)->vec3f {
+    var c=vec3f(.018,.014,.057)+.08*u.tint.rgb;
+    for(var i=6;i>=0;i--){
+        let z=(floor(eye.z/2.5)+1.+f32(i))*2.5;
+        let d=(z-eye.z)/ray.z;
+        let p=eye.xy+ray.xy*d;
+        let y=abs(p.y);
+        let id=floor(p.x/2.5);
+        let n=hash(vec2f(id,z));
+        let x=fract(p.x/2.5)-.5+.13*(n-.5)*y;
+        let shape=max(abs(x)*2.1-.36,y-1.1-2.4*n+abs(x)*4.);
+        let reflection=select(u.b.w*.6,1.,p.y>=0.);
+        let weight=reflection*smoothstep(.25,1.3,d)*exp(-d*.065);
+        let facet=select(.13,.36,x>0.)+exp(-85.*abs(x))*.6;
+        c=mix(c,u.tint.rgb*facet,weight*.6*(1.-smoothstep(-.01,.01,shape)));
+        c+=u.tint.rgb*exp(-42.*abs(shape))*weight;
+    }
+    return c;
+}
+
+/// Courbe continue entre le sol et le mur du cyclorama.
+fn studio(eye:vec3f,ray:vec3f)->vec3f {
+    let q=ray.xy/ray.z+vec2f(.06*eye.x,u.b.x*.14);
+    let shadow=exp(-length(vec2f(q.x*4.,(q.y+.21)*36.)));
+    let c=.38+.25*smoothstep(-.17,.23,q.y)-.17*length(q)+.13*exp(-6.*abs(q.y+.3));
+    return u.tint.rgb*(c-.22*shadow);
+}
+
+
 /// Vue unique de l'environnement avant les effets d'écran et les glyphes.
 fn world(uv:vec2f)->vec3f {
     let a=u.a.x;
@@ -428,9 +523,25 @@ fn world(uv:vec2f)->vec3f {
     let q=(uv-.5)*vec2f(1.,-u.rect.w/u.rect.z)/u.a.w;
     let ray=vec3f(q.x*cos(yaw)+sin(yaw),q.y-.035,cos(yaw)-q.x*sin(yaw));
     var c=vec3f(.004,.006,.014)+u.tint.rgb*.14*exp(-5.*length(q-vec2f(.09,.26)));
-    if u.fx.z==2. {c=hall(eye,ray);}
+    switch i32(u.fx.z) {
+        case 2: {c=hall(eye,ray);}
+        case 3: {c*=.6+u.b.y;}
+        case 4: {c=galaxy(ray.xy+.009*eye.xy);}
+        case 5: {c=horizon(eye,ray,false);}
+        case 6: {c=crystals(eye,ray);}
+        case 7: {
+            let beam=ray.x+.14*ray.y+.015*eye.x;
+            let caustic=cloud(vec2f(beam*14.,u.fx.y*.18+eye.z*.14));
+            c=vec3f(.003,.042,.085)+u.tint.rgb*(.18+.85*caustic*caustic)*exp(3.9*(ray.y-.15));
+        }
+        case 8: {c=library(eye,ray);}
+        case 9: {c=horizon(eye,ray,true);}
+        case 10: {c=hall(eye,ray)+vec3f(.04,.13,.21)*smoothstep(.0,.3,ray.y);}
+        case 11: {c=studio(eye,ray);}
+        default: {}
+    }
     c+=motes(eye,ray)*u.tint.rgb;
-    let veil=.46+.54*smoothstep(.035,.38,length(q*vec2f(.74,1.35)));
+    let veil=.35+.65*smoothstep(.035,.38,length(q*vec2f(.74,1.35)));
     return c*veil*u.tint.a*(1.-.39*dot(uv-.5,uv-.5));
 }
 
@@ -493,7 +604,8 @@ fn cameraSample(p:vec2f,edge:f32,soft:f32,depthBlur:f32,front:bool)->vec4f {
         let screen=1.-(1.-video)*(1.-room);
         if u.fx.x==1. {return vec4f(mix(video,select(room,screen,u.mode.y==1.),u.options.z),1.);}
         let occlusion=smoothstep(.16,.42,max(room.r,max(room.g,room.b)));
-        let atmosphere=video*(.86-.32*occlusion-.12*u.b.y)+room*(.62+.38*occlusion);
+        let center=1.-smoothstep(.1,.45,length((uv-.5)*vec2f(.7,1.3)));
+        let atmosphere=video*(.86-.48*occlusion-.18*u.b.y-.24*center)+room*(.52+.48*occlusion);
         return vec4f(mix(video,atmosphere,u.options.z),1.);
     }
 

@@ -200,17 +200,23 @@
 					alt=""
 					loading="lazy"
 					decoding="async"
-					src={combo?.translation && scope.styles && scope.project.kind === 'recitation'
-						? '/styles/animations/mix-' +
-							variant +
-							(scope.project.content.projectTranslation.addedTranslationEditions.length
-								? '-pair.jpg'
-								: '-ar.jpg')
-						: thumbnailSource(
-								scope.layer,
-								'/styles/animations/' + (combo?.translation ? 'mix-' + variant : id),
-								thumbnail
-							)}
+					src={combo?.camera && !thumbnail
+						? '/styles/animations/thumb-' +
+							(combo.camera.environment?.kind ??
+								combo.camera.cameraMotion?.[0]?.kind ??
+								'staticScene') +
+							'.jpg'
+						: combo?.translation && scope.styles && scope.project.kind === 'recitation'
+							? '/styles/animations/mix-' +
+								variant +
+								(scope.project.content.projectTranslation.addedTranslationEditions.length
+									? '-pair.jpg'
+									: '-ar.jpg')
+							: thumbnailSource(
+									scope.layer,
+									'/styles/animations/' + (combo?.translation ? 'mix-' + variant : id),
+									thumbnail
+								)}
 					style:--rest={family === 11 && typeof variant === 'number' && variant >= 14
 						? '-55%'
 						: family === 0

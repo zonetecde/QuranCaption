@@ -17,6 +17,7 @@
 		combinationTargets,
 		combinationScreen,
 		combinations,
+		cameraCombinations,
 		defaultAnimation,
 		supportsAnimation,
 		variantCount,
@@ -105,6 +106,14 @@
 			thumbnail: combo.thumbnail,
 			personal: true
 		})),
+		...Object.entries(cameraCombinations).map(([k, combo], variant) => ({
+			id: 'camera-' + k,
+			name: $labels[k as keyof typeof cameraCombinations](),
+			combo,
+			variant,
+			thumbnail: undefined,
+			personal: false
+		})),
 		...combinations.map((combo, variant) => ({
 			id: 'scene-' + variant,
 			name: combinationName(variant),
@@ -149,7 +158,11 @@
 			);
 		});
 		if (screen) lines.push($screenLabels.screen() + ' · ' + $screenLabels[screen.kind]());
-		return lines;
+		const camera = chosen.combo.camera;
+		if (camera?.cameraMotion)
+			lines.push(camera.append ? $labels.cameraAppend() : $labels.cameraReplace());
+		if (camera?.environment) lines.push($labels.sceneReplace());
+		return lines.filter(Boolean);
 	});
 	const categories = $derived([
 		$labels.motion(),
@@ -300,9 +313,9 @@
 		</div>
 	{/if}
 	{#if tab === 3 && preferences.environmentTab}
-		<EnvironmentPanel {query} favorites={filters.favorites} />
+		<EnvironmentPanel {query} {hover} favorites={filters.favorites} />
 	{:else if tab === 4}
-		<CameraPanel {layer} {query} favorites={filters.favorites} />
+		<CameraPanel {layer} {query} {hover} favorites={filters.favorites} />
 	{:else if screen}
 		<ScreenLibrary {hover} {query} favorites={filters.favorites} />
 	{:else if available}

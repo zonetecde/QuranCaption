@@ -74,6 +74,7 @@ export type PresetGroup = (typeof presetGroups)[number];
 export type PresetProduct = 'quran-caption-v4' | 'minbar-caption-v4';
 export type PresetTranslation = { name: string; language: string; label: string; rtl: boolean };
 export interface VideoStyleFileData {
+	camera?: import('$lib/core/cameraMotion').CameraPreset;
 	product: PresetProduct;
 	key: string;
 	duration: number;

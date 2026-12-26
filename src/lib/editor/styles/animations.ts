@@ -1,10 +1,16 @@
 import {
+	cameraDefaults,
+	environmentDefaults,
+	cameraPreset,
+	type CameraPreset
+} from '$lib/core/cameraMotion';
+import {
 	screenDefaults,
 	recitationScreenId,
 	type ScreenEffect,
 	type ScreenKind
 } from '$lib/core/screenEffects';
-import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+import { layerFlags, applyCameraPreset } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import { fromStore } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
@@ -62,6 +68,7 @@ export const animationGroups = animationCategories.map((category) =>
 );
 type Values = SavedEffect['values'];
 export type Combination = {
+	camera?: CameraPreset;
 	animations: Partial<Record<number, Animation>>;
 	look: Values;
 	translation?: Combination;
@@ -210,6 +217,36 @@ function crossSlide(
 }
 
 const fade = { variant: 0, duration: 180, easing: 'easeIn' } as const;
+
+export const cameraCombinations: Record<
+	'quietRecitation' | 'goldenCarousel' | 'intoNight' | 'livingLandscape',
+	Combination
+> = {
+	quietRecitation: {
+		...mix({}, {}),
+		camera: {
+			cameraMotion: [
+				{ ...cameraDefaults('handheld'), intensity: 28 },
+				{ ...cameraDefaults('breathing'), intensity: 14 }
+			]
+		}
+	},
+	goldenCarousel: {
+		...mix({ 13: 10 }, {}),
+		camera: {
+			environment: environmentDefaults('goldenHall'),
+			cameraMotion: [{ ...cameraDefaults('handheld'), target: 'composition', intensity: 14 }]
+		}
+	},
+	intoNight: { ...mix({ 13: 1 }, {}), camera: { environment: environmentDefaults('darkness') } },
+	livingLandscape: {
+		...mix({}, {}),
+		camera: {
+			environment: { ...environmentDefaults('staticScene'), mode: 2 },
+			cameraMotion: [{ ...cameraDefaults('drift'), intensity: 28, speed: 45 }]
+		}
+	}
+};
 
 export const combinations: Combination[] = [
 	// Rainfall — a silver stroke beneath the recitation.
@@ -788,6 +825,7 @@ export function applyCombination(scope: EffectScope, combo: Combination, full: b
 				}
 			} else applyPatch(target, combinationPatch(target, motion, full));
 		}
+		if (combo.camera) applyCameraPreset(scope.project.content, combo.camera);
 		const screen = combinationScreen(scope, combo, full);
 		if (screen) scope.project.content.screenEffects[recitationScreenId] = structuredClone(screen);
 	});
@@ -896,5 +934,12 @@ export function saveCombination(scope: EffectScope, name: string): SavedCombinat
 		}
 	}
 	if (!Object.keys(animations).length) return;
-	return { id: crypto.randomUUID(), name, animations, look };
+	const camera = cameraPreset(scope.project.content);
+	return {
+		id: crypto.randomUUID(),
+		name,
+		animations,
+		look,
+		...(Object.keys(camera).length ? { camera } : {})
+	};
 }

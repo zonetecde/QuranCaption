@@ -1,3 +1,7 @@
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { cameraPreset, type CameraPreset } from '$lib/core/cameraMotion';
+import ModalManager from '$lib/components/modals/ModalManager';
+import { get } from 'svelte/store';
 import type { Project } from '$lib/classes/project/Project';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import type { ScreenEffect } from '$lib/core/screenEffects';
@@ -73,4 +77,21 @@ export function inspectScreen(project: Project, id: string): void {
 	screenPreview.preset = undefined;
 	screenPreview.held = undefined;
 	screenPreview.bypass = false;
+}
+
+/** @param {CameraPreset} camera Movement or environment to reuse. @returns {Promise<void>} Save in the existing personal library. */
+export async function saveCamera(camera: CameraPreset): Promise<void> {
+	const project = globalState.currentProject;
+	const preset = cameraPreset(camera);
+	const name = (await ModalManager.inputModal(get(LL).style.presetName(), '', 56))?.trim();
+	if (!name || globalState.currentProject !== project) return;
+	globalState.settings!.animationPresets.push({
+		id: crypto.randomUUID(),
+		name,
+		animations: {},
+		look: {},
+		camera: preset
+	});
+	await Settings.save();
+	browseAnimation(-1);
 }

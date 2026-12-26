@@ -138,7 +138,19 @@ export function readCamera(data: unknown): CameraMotion[] {
 	});
 }
 
-export const environments = ['staticScene', 'goldenHall', 'darkness'] as const;
+export const environments = [
+	'staticScene',
+	'goldenHall',
+	'darkness',
+	'spaceScene',
+	'cloudScene',
+	'crystalRoom',
+	'underwater',
+	'libraryScene',
+	'desertNight',
+	'courtyard',
+	'studioScene'
+] as const;
 export type EnvironmentKind = (typeof environments)[number];
 
 /** @param {EnvironmentKind} kind Mode de fond. @returns {Environment} Réglages en pourcentages. */
@@ -152,18 +164,35 @@ export function environmentDefaults(kind: EnvironmentKind) {
 		panX: 50,
 		panY: 50,
 		zoom: 100,
-		brightness: 80,
+		brightness: 70,
 		blur: 0,
 		edge: 0,
 		edgeBlur: 60,
 		pilot: 'arabic',
-		tint: kind === 'darkness' ? '#9ed0ff' : '#ffa342',
+		tint: [
+			'#bce0ff',
+			'#ffa342',
+			'#9ed0ff',
+			'#85baff',
+			'#ffdbab',
+			'#7cdfec',
+			'#53ddee',
+			'#ffc076',
+			'#f2aa6d',
+			'#57cfc1',
+			'#abb9cf'
+		][environments.indexOf(kind)],
 		follow: 100,
 		depth: 100,
 		light: 100,
 		floor: 50,
 		fog: 44,
-		dust: kind === 'darkness' ? 40 : 12,
+		dust:
+			kind === 'studioScene'
+				? 0
+				: ['darkness', 'spaceScene', 'underwater'].includes(kind)
+					? 32
+					: 12,
 		reflection: 54,
 		seed: 123,
 		start: 0,
@@ -247,4 +276,29 @@ export function nativeEnvironment(e: Environment) {
 		dust: e.dust / 100,
 		reflection: e.reflection / 100
 	};
+}
+
+export type CameraPreset = {
+	cameraMotion?: CameraMotion[];
+	environment?: Environment;
+	append?: boolean;
+};
+
+/** @param {CameraPreset} value Données portables. @returns {CameraPreset} Copie sans références de médias ni réglages non reconnus. */
+export function cameraPreset(value: CameraPreset): CameraPreset {
+	const result: CameraPreset = {};
+	if (value.cameraMotion?.length) {
+		result.append = value.append === true;
+		result.cameraMotion = readCamera(value.cameraMotion).map((m) => ({
+			...m,
+			locked: false,
+			layer: m.layer.startsWith('custom:') ? 'arabic' : m.layer
+		}));
+	}
+	if (
+		value.environment &&
+		(value.environment.kind !== 'staticScene' || value.environment.mode === 2)
+	)
+		result.environment = readEnvironment(value.environment);
+	return result;
 }

@@ -43,6 +43,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
+import { cameraDefaults } from '$lib/core/cameraMotion';
 import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
@@ -313,6 +314,59 @@ it('edits mixed subtitle layers only after Ctrl-click and keeps local targets in
 	expect(getProjectSession(project).history.undo()).toBe(true);
 	expect(english.getEffectiveValue('animation-13', b.id)).toBe('{"variant":0}');
 	expect(arabic.getEffectiveValue('animation-13', a.id)).toBe('{"variant":0}');
+});
+
+it('opens the exact camera movement from the timeline and removes one range at a time', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	state.videoPreview.showLayers = true;
+	globalState.settings!.persistentUiState.projectEditorLayout.animationPanels = 2;
+	const stack = project.content.cameraMotion;
+	stack.push(cameraDefaults('shake'), {
+		...cameraDefaults('shake'),
+		start: 1000,
+		end: 2000,
+		additionalRanges: [{ startTime: 3000, endTime: 4000 }]
+	});
+	const { container } = render(ProjectEditor);
+	container.style.height = 'calc(100vh - 40px)';
+	/** @returns {Promise<HTMLButtonElement[]>} Menu de la première plage visible de Shake. */
+	async function menu(): Promise<HTMLButtonElement[]> {
+		await tick();
+		const clip = [...container.querySelectorAll('[data-timeline-menu] span')].find(
+			(node) => node.textContent?.trim() === 'Shake'
+		)!;
+		clip.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+		await tick();
+		return [...document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')];
+	}
+	const items = await menu();
+	expect(items).toHaveLength(2);
+	expect(items[0].textContent).toContain('Inspector');
+	items[0].click();
+	await tick();
+	await tick();
+	expect(state.currentTab).toBe(ProjectEditorTabs.Animations);
+	expect(state.stylesEditor.animationTab).toBe('cameraMotion');
+	expect(state.stylesEditor.cameraIndex).toBe(1);
+	expect(container.querySelector('.camera .toolbar strong')?.textContent).toContain('2 Shake');
+	stack[1].locked = true;
+	expect((await menu())[1].disabled).toBe(true);
+	stack[1].locked = false;
+	(await menu())[1].click();
+	await tick();
+	expect(stack[1]).toMatchObject({ start: 3000, end: 4000, additionalRanges: [] });
+	(await menu())[1].click();
+	await tick();
+	expect(stack).toHaveLength(1);
+	expect(stack[0].end).toBeNull();
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(project.content.cameraMotion).toHaveLength(2);
 });
 
 it('keeps Camera independent of text 3D and reuses video parallax with or without a room', async () => {

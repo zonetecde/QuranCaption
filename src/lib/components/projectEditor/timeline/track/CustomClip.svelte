@@ -2,7 +2,7 @@
 	import { getContext as readContext } from 'svelte';
 	const view = readContext<() => number>('timeline-zoom');
 	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
-	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { inspector, textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import ClipEnvelope from './ClipEnvelope.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
@@ -18,7 +18,10 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
-	import { flushSync } from 'svelte';
+	import { flushSync, tick } from 'svelte';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { browseAnimation } from '../../tabs/animations/animationUi.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
 		getSnappedTimelineCustomClipTime,
@@ -147,6 +150,25 @@
 		});
 	}
 
+	/** @returns {Promise<void>} Ouvre les réglages de l'exemplaire visé après la restauration des panneaux. */
+	async function inspectCamera(): Promise<void> {
+		const project = globalState.currentProject;
+		const motion = camera;
+		if (!project || !motion) return;
+		const state = project.projectEditorState;
+		state.currentTab = ProjectEditorTabs.Animations;
+		await tick();
+		if (globalState.currentProject !== project || state.currentTab !== ProjectEditorTabs.Animations)
+			return;
+		const index = project.content.cameraMotion.indexOf(motion);
+		if (index < 0) return;
+		browseAnimation(-2);
+		state.stylesEditor.cameraIndex = index;
+		state.stylesEditor.compactAnimationInspector = true;
+		state.videoPreview.showLayers = false;
+		inspector.open = true;
+	}
+
 	const always = $derived(clip instanceof GlobalTimedOverlayTimelineClip && clip.getAlwaysShow());
 	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
@@ -165,13 +187,15 @@
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
-		if (locked || camera) return;
-		selectTimelineClip(track, sourceId, false, true);
-		if (!camera && isAndroid && sourceId === null)
-			textSelection(globalState.currentProject!).layer = layerId;
-		contextTime =
-			(always ? 0 : clip.startTime) +
-			pixelsToTime(e.clientX - e.currentTarget.getBoundingClientRect().left, timelineZoom);
+		if (!camera) {
+			if (locked) return;
+			selectTimelineClip(track, sourceId, false, true);
+			if (isAndroid && sourceId === null)
+				textSelection(globalState.currentProject!).layer = layerId;
+			contextTime =
+				(always ? 0 : clip.startTime) +
+				pixelsToTime(e.clientX - e.currentTarget.getBoundingClientRect().left, timelineZoom);
+		}
 		if (!menuRequested) {
 			menuRequested = true;
 			flushSync();
@@ -261,7 +285,7 @@
 				</div>
 			</Item>
 		{/if}
-		{#if canPasteTimelineAsset(track.type)}
+		{#if !camera && canPasteTimelineAsset(track.type)}
 			<Item shortcut={montage?.PASTE.keys} onclick={() => pasteTimelineAsset(contextTime, track)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_paste</span
@@ -269,7 +293,23 @@
 				</div>
 			</Item>
 		{/if}
-		{#if sourceId === null}
+		{#if camera}
+			<Item onclick={inspectCamera}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}
+				</div>
+			</Item>
+			<Item
+				disabled={locked}
+				onclick={() => {
+					if (!locked && clip instanceof GlobalTimedOverlayTimelineClip) clip.removeCameraRange();
+				}}
+			>
+				<div class="btn-icon">
+					<span class="material-icons-outlined">delete_outline</span>{$LL.common.delete()}
+				</div>
+			</Item>
+		{:else if sourceId === null}
 			<Item onclick={() => clip.setStyle('always-show', !always)}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1"

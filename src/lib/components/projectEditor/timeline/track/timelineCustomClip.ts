@@ -124,6 +124,22 @@ export class GlobalTimedOverlayTimelineClip {
 			: value === true;
 	}
 
+	/** @returns {void} Supprime la plage visée et retire le mouvement à sa dernière apparition. */
+	removeCameraRange(): void {
+		const project = globalState.currentProject;
+		if (!project || !this.camera || this.camera.locked) return;
+		const stack = project.content.cameraMotion;
+		const index = stack.indexOf(this.camera);
+		if (index < 0) return;
+		const ranges = this.getRanges();
+		if (!ranges.splice(this.rangeIndex, 1).length) return;
+		if (ranges.length) return this.setRanges(ranges);
+		ProjectHistoryManager.track('edit camera', () => stack.splice(index, 1));
+		const styles = project.projectEditorState.stylesEditor;
+		if (styles.cameraIndex > index || styles.cameraIndex >= stack.length)
+			styles.cameraIndex = Math.min(styles.cameraIndex - 1, stack.length - 1);
+	}
+
 	/** @param {number} startTime Nouvelle origine. @param {number} duration Longueur conservée en ms.
 	 * @returns {void} Déplace les deux bornes ensemble même au-delà de la fin précédente. */
 	moveCamera(startTime: number, duration: number): void {

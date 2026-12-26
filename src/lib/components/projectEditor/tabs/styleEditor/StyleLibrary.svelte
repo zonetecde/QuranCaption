@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { rememberScroll } from '../../panelContext.svelte';
 	import { panelContext } from '../../panelContext.svelte';
-	import { cardPreview } from '../cardPreview';
+	import { createCardPreview } from '../cardPreview';
+	const cardPreview = createCardPreview();
 	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
-	import { tick } from 'svelte';
+	import { focusLibraryItem } from '../animations/animationUi.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { display } from '$lib/runes/display.svelte';
 	import WordInspector from './WordInspector.svelte';
@@ -47,9 +48,6 @@
 	const tab = $derived(preferences.libraryTab);
 	const scope = $derived(effectScope(project, layer));
 	const groups = $derived(availableEffects(scope));
-
-	const shared = $derived(panelContext(project, 'library-preview'));
-	const hover = $derived(shared.hover);
 
 	let toggleControl = $state<ReturnType<typeof StyleControl>>();
 	let list = $state<HTMLDivElement>();
@@ -123,17 +121,28 @@
 		effectPreview.value = undefined;
 	}
 
+	/** @param {EffectGroup} group Chosen family. @param {boolean} inspect Open controls on touch.
+	 * @returns {void} Use the same inspector for the card and its settings shortcut. */
+	function focusEffect(group: EffectGroup, inspect: boolean): void {
+		preferences.effectCategory = group.category;
+		preferences.currentPanel = 'effect';
+		preferences.searchQuery = '';
+		preferences.scrollPosition = 0;
+		inspector.effectKey = undefined;
+		focusLibraryItem(project, inspect);
+	}
+
 	/** @returns {void} Disable the current style without replacing its values. */
 	function disableEffect(): void {
 		clear();
 		toggleControl?.applyValue(false);
+		filters.inspectorHint = 0;
 	}
 
 	$effect(() => {
 		void layer;
 		void scope.styles?.target;
 		void scope.clips.join(',');
-		void hover;
 		void tab;
 		void filters.query;
 		return clear;
@@ -187,7 +196,6 @@
 		{layer}
 		tab={tabs.indexOf(tab)}
 		onselect={(i) => (preferences.libraryTab = tabs[i])}
-		bind:hover={shared.hover}
 		showSearch={tab === 'effects' && !!groups.length}
 		bind:search={filters.query}
 	/>
@@ -241,6 +249,10 @@
 					{@const { group, visible, active, current, original } = chosen}
 					{@const customSelected = !chosen.disabled && !active && !!current}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
+					{@const actions = {
+						inspect: () => focusEffect(group, true),
+						remove: toggle ? disableEffect : undefined
+					}}
 					{@const target = scope.styles?.target}
 					{@const focus =
 						preferences.effectCategory === group.category ? inspector.effectKey : undefined}
@@ -279,11 +291,10 @@
 							<div class="cards" class:many={visible.length > 3}>
 								<button
 									type="button"
-									class="card none"
+									class="card none library-choice"
 									title={$LL.common.none()}
 									aria-pressed={chosen.disabled}
 									use:cardPreview={{
-										hover: false,
 										show: () => previewEffect(scope, group, { [group.toggle]: false }),
 										clear
 									}}
@@ -298,30 +309,24 @@
 									<div class="relative">
 										<button
 											type="button"
-											class="card"
+											class="card library-choice"
 											title={item.name}
 											aria-pressed={selected}
 											use:cardPreview={{
-												hover,
+												actions: selected ? actions : undefined,
 												show: () => previewEffect(scope, group, item.values),
-												clear
-											}}
-											onclick={() => {
-												clear();
-												if (selected) {
-													list
-														?.querySelector('.style-control-list')
-														?.scrollIntoView({ block: 'nearest' });
-													return;
+												clear,
+												apply: () => {
+													applyEffect(
+														scope,
+														group,
+														item.values,
+														item.id,
+														false,
+														!active && (!chosen.disabled || !!original) ? chosen.items : undefined
+													);
+													focusEffect(group, false);
 												}
-												applyEffect(
-													scope,
-													group,
-													item.values,
-													item.id,
-													false,
-													!active && (!chosen.disabled || !!original) ? chosen.items : undefined
-												);
 											}}
 										>
 											<img
@@ -330,8 +335,8 @@
 												src={thumbnailSource(layer, '/styles/effects/' + item.id, saved?.thumbnail)}
 											/><span class="block truncate px-1 py-1">{item.name}</span>
 										</button>
-										{#if selected && toggle}
-											<DeselectButton name={item.name} onclick={disableEffect} />
+										{#if selected && actions.remove}
+											<DeselectButton name={item.name} onclick={actions.remove} />
 										{/if}
 										{#if saved}
 											<div class="manage">
@@ -373,63 +378,54 @@
 								<div class="relative">
 									<button
 										type="button"
-										class="card custom"
+										class="card custom library-choice"
 										aria-pressed={customSelected}
 										use:cardPreview={{
-											hover: false,
+											actions: customSelected ? actions : undefined,
 											show: () => previewCustom(scope, group, chosen.canRecall && !!active),
-											clear
-										}}
-										onclick={() => {
-											clear();
-											if (customSelected) {
-												list
-													?.querySelector('.style-control-list')
-													?.scrollIntoView({ block: 'nearest' });
-												return;
+											clear,
+											apply: () => {
+												if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
+												else if (chosen.disabled) toggleControl?.applyValue(true);
+												focusEffect(group, true);
 											}
-											if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
-											else {
-												if (chosen.disabled) toggleControl?.applyValue(true);
-												if (!display.compact)
-													list
-														?.querySelector<HTMLElement>(
-															'.style-control-list input,.style-control-list select'
-														)
-														?.focus();
-											}
-											if (display.compact)
-												void tick().then(() =>
-													list
-														?.querySelector('.style-control-list')
-														?.scrollIntoView({ block: 'start' })
-												);
 										}}
 										><span class="sample material-icons-outlined">tune</span><span
 											class="block truncate px-1 py-1">{$LL.common.custom()}</span
 										></button
 									>
-									{#if customSelected && toggle}
-										<DeselectButton name={$LL.common.custom()} onclick={disableEffect} />
+									{#if customSelected && actions.remove}
+										<DeselectButton name={$LL.common.custom()} onclick={actions.remove} />
 									{/if}
 								</div>
 							</div>
 							{#if display.compact}<p class="text-center text-xs text-secondary py-2">
 									{$copy.holdPreview()}
 								</p>{/if}
-							{#if !chosen.disabled || (focus && focus !== group.toggle)}<div
-									class="flex items-center gap-2 py-2"
-								>
-									<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
-									{#if !active && original}<button
-											type="button"
-											class="icon material-icons-outlined"
-											title={$copy.restore() + ' · ' + original.name}
-											onclick={() => applyEffect(scope, group, original.values, original.id, true)}
-											>restart_alt</button
-										>{/if}
-								</div>
-								<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
+							{#if !chosen.disabled || (focus && focus !== group.toggle)}
+								{@const inline =
+									preferences.currentPanel !== 'effect' ||
+									focus ||
+									(!display.compact && inspector.open === false)}
+								{#if inline || (!active && original)}<div class="flex items-center gap-2 py-2">
+										<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
+										{#if !active && original}<button
+												type="button"
+												class="icon material-icons-outlined"
+												title={$copy.restore() + ' ' + original.name}
+												onclick={() =>
+													applyEffect(scope, group, original.values, original.id, true)}
+												>restart_alt</button
+											>{/if}
+									</div>
+								{/if}
+								{#if inline}
+									<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
+								{:else if display.compact}
+									<button type="button" class="btn w-full" onclick={() => focusEffect(group, true)}>
+										{$copy.controls()} <span class="material-icons-outlined">arrow_forward</span>
+									</button>
+								{/if}
 							{/if}
 						{/if}
 						<AnimationQuick {scope} category={group.category} />
@@ -578,18 +574,8 @@
 		background: var(--bg-primary);
 		font-size: 12px;
 	}
-	@media (hover: hover) {
-		.card:hover {
-			border-color: var(--accent-primary);
-		}
-	}
-	.card[aria-pressed='true'] {
-		border-color: var(--accent-primary);
-	}
 	.card[aria-pressed='true'] {
 		background: var(--bg-accent);
-		color: var(--accent-primary);
-		box-shadow: inset 0 0 0 1px var(--accent-primary);
 	}
 	.sample {
 		display: grid;

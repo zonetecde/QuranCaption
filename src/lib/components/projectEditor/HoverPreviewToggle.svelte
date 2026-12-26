@@ -1,6 +1,7 @@
 <script lang="ts">
-	let { label, enabled, onclick }: { label: string; enabled: boolean; onclick: () => void } =
-		$props();
+	import { libraryPreview, toggleLibraryPreview } from './tabs/cardPreview';
+	let { label }: { label: string } = $props();
+	const enabled = $derived(libraryPreview().hover);
 </script>
 
 <button
@@ -9,9 +10,9 @@
 	title={label}
 	aria-label={label}
 	aria-pressed={enabled}
-	{onclick}
+	onclick={toggleLibraryPreview}
 >
 	<span class="material-icons-outlined text-[18px]!" aria-hidden="true"
-		>{enabled ? 'play_circle' : 'pause_circle'}</span
+		>{enabled ? 'visibility' : 'visibility_off'}</span
 	>
 </button>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { focusLibraryItem } from '../animations/animationUi.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
@@ -27,9 +27,9 @@
 		if (display.compact) {
 			state.selectedSubtitles = [];
 			state.scrollPosition = 0;
-			state.compactStyleInspector = true;
 		}
 		selectPreviewLayer(project, id, project.projectEditorState.timeline.cursorPosition);
+		focusLibraryItem(project, true);
 	}
 </script>
 
@@ -43,7 +43,7 @@
 			data-category={item.id}
 			class:selected={layer === item.id}
 			onchange={({ target }) => {
-				if (!isAndroid && target instanceof HTMLInputElement && target.checked)
+				if (!display.compact && target instanceof HTMLInputElement && target.checked)
 					selectElement(item.id);
 			}}
 		>
@@ -110,7 +110,11 @@
 		border: 1px solid var(--border-color);
 		overflow: hidden;
 	}
-	.element:hover,
+	@media (hover: hover) {
+		.element:not(.selected):hover {
+			border-color: var(--text-secondary);
+		}
+	}
 	.selected {
 		border-color: var(--accent-primary);
 	}

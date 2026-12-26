@@ -1092,14 +1092,20 @@ it('captures inherited word colors only for full personal looks', () => {
 	expect(getAnimation(destination, 11)?.appearance?.color).toBe('#553322');
 });
 
-it('keeps the original 3D Parallax and omits absent camera data in legacy scenes', () => {
+it('defaults to video parallax and keeps the background mode independent of 3D text Parallax', () => {
 	const scope = target();
 	const c = scope.project.content;
 	expect(c.cameraMotion).toEqual([]);
-	expect(c.environment.kind).toBe('staticScene');
+	expect(c.environment).toMatchObject({ kind: 'staticScene', mode: 2 });
 	const frame = nativeCaptions(scope.project, 30)[0];
 	expect(frame).not.toHaveProperty('camera_motion');
-	expect(frame).not.toHaveProperty('environment');
+	expect(frame.environment).toMatchObject({ kind: 0, mode: 2, parallax: 0.6 });
+	for (const mode of [0, 1]) {
+		c.environment.mode = mode;
+		const restored = decodeProject(encodeProject(scope.project));
+		expect(restored.content.environment.mode).toBe(mode);
+		expect(nativeCaptions(restored, 30)[0]).not.toHaveProperty('environment');
+	}
 	applyAnimation(scope, 13, { variant: 12 });
 	const impact = cameraDefaults('impact', 5000);
 	impact.keys = [
@@ -1155,13 +1161,64 @@ it('plays the existing 3D reading track only while previewing an environment', (
 	).toBe(false);
 });
 
+it('pairs each 3D reading scene with a quiet translation and preserves manual camera moves', async () => {
+	const { effectPreview, previewCombination } = await import(
+		'$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte'
+	);
+	const scope = target();
+	const { project } = scope;
+	const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+	project.content.cameraMotion.push(cameraDefaults('pan'));
+	const before = encodeProject(project).content;
+	for (const combo of Object.values(cameraCombinations)) {
+		const text = combo.animations[13]!;
+		const environment = combo.camera!.environment!;
+		expect(validAnimation('animation-13', JSON.stringify(text))).toBe(true);
+		expect(validScreen(combo.screen!)).toBe(true);
+		previewCombination(scope, combo, true);
+		expect(effectPreview.value?.camera?.environment).toEqual(environment);
+		expect(encodeProject(project).content).toEqual(before);
+		effectPreview.value = undefined;
+		applyCombination(scope, combo, true);
+		const copy = decodeProject(encodeProject(project));
+		expect(copy.content.cameraMotion).toEqual([cameraDefaults('pan')]);
+		expect(copy.content.environment).toEqual(environment);
+		expect(getAnimation(animationScope(copy, 'arabic'), 13)).toEqual(text);
+		expect(getAnimation(animationScope(copy, edition), 0)).toEqual(
+			combo.translation!.animations[0]
+		);
+		expect(getAnimation(animationScope(copy, edition), 13)).toBeFalsy();
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(encodeProject(project).content).toEqual(before);
+	}
+});
+
+it('removes only the preceding 3D preset accents when switching reading scenes', () => {
+	const scope = target();
+	applyCombination(scope, cameraCombinations.petalDrift, true);
+	expect(getAnimation(scope, 11)).toBeDefined();
+	applyCombination(scope, cameraCombinations.starAtlas, true);
+	expect(getAnimation(scope, 11)).toBeUndefined();
+	expect(getAnimation(scope, 4)).toBeDefined();
+	applyCombination(scope, cameraCombinations.polarVeil, true);
+	expect(getAnimation(scope, 4)).toBeUndefined();
+});
+
 it('applies a portable camera combination in one history entry and retains locked movements', () => {
 	const scope = target();
 	const c = scope.project.content;
 	const { history } = getProjectSession(scope.project);
 	c.cameraMotion.push({ ...cameraDefaults('pan'), locked: true });
-	applyCombination(scope, cameraCombinations.goldenCarousel, true);
-	expect(c.environment.kind).toBe('goldenHall');
+	const scene = cameraCombinations.amberArcade;
+	applyCombination(
+		scope,
+		{
+			...scene,
+			camera: { ...scene.camera, cameraMotion: [cameraDefaults('handheld')] }
+		},
+		true
+	);
+	expect(c.environment.kind).toBe('andalusianPalace');
 	expect(c.cameraMotion.map((m) => m.kind)).toEqual(['pan', 'handheld']);
 	expect(getAnimation(scope, 13)?.variant).toBe(10);
 	expect(history.undo()).toBe(true);
@@ -1175,7 +1232,7 @@ it('applies a portable camera combination in one history entry and retains locke
 		{ animations: {}, look: {}, camera: JSON.parse(JSON.stringify(preset.camera)) },
 		true
 	);
-	expect(other.project.content.environment.kind).toBe('goldenHall');
+	expect(other.project.content.environment.kind).toBe('andalusianPalace');
 	expect(other.project.content.cameraMotion.map((m) => m.kind)).toEqual(['pan', 'handheld']);
 	expect(other.project.content.cameraMotion[0].locked).toBe(false);
 	expect(c.cameraMotion[0].locked).toBe(true);
@@ -1304,7 +1361,7 @@ it('keeps a custom camera target and rejects partial presets until all targets a
 	expect(cameraPatch(c, preset)).toEqual({});
 	const other = target();
 	other.project.content.cameraMotion.push(cameraDefaults('pan'));
-	const combo = { ...cameraCombinations.goldenCarousel, camera: preset };
+	const combo = { ...cameraCombinations.amberArcade, camera: preset };
 	applyCombination(other, combo, true);
 	expect(getAnimation(other, 13)).toBeFalsy();
 	expect(other.project.content.cameraMotion.map((m) => m.kind)).toEqual(['pan']);

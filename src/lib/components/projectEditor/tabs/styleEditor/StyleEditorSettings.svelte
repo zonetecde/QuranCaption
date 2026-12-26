@@ -13,7 +13,15 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import EmptySearch from '../EmptySearch.svelte';
 	import EffectResults from './EffectResults.svelte';
-	import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
+	import EffectControls from './EffectControls.svelte';
+	import StyleControl from './Style.svelte';
+	import {
+		availableEffects,
+		effectDisabled,
+		effectGroups,
+		effectScope,
+		property
+	} from '$lib/editor/styles/styleEffects';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -109,6 +117,22 @@
 			? effectResults(effectScope(project, layer), styleSearchQuery(), $LL)
 			: []
 	);
+	const selectedEffect = $derived.by(() => {
+		const state = project.projectEditorState.stylesEditor;
+		if (
+			!studio ||
+			libraryQuery ||
+			!layer ||
+			layer === 'global' ||
+			state.libraryTab !== 'effects' ||
+			!state.effectCategory ||
+			state.effectCategory === 'word-by-word-highlight'
+		)
+			return;
+		const scope = effectScope(project, layer);
+		const group = availableEffects(scope).find((item) => item.category === state.effectCategory);
+		if (group) return { scope, group };
+	});
 	const stylePanels = $derived(() => getStylePanels());
 	const inspectorResults = $derived.by(() => {
 		const query = libraryQuery;
@@ -273,6 +297,13 @@
 			});
 		if (!overlay && !custom && project.kind !== 'speech' && currentStyleTarget() === 'global')
 			availablePanels.push({ id: 'misc', icon: 'more_horiz', label: 'misc', categoryIds: [] });
+		if (selectedEffect)
+			availablePanels.push({
+				id: 'effect',
+				icon: selectedEffect.group.icon,
+				label: 'effects',
+				categoryIds: []
+			});
 		return availablePanels;
 	}
 
@@ -335,6 +366,7 @@
 	function getPanelLabel(panel: StylePanel): string {
 		if (studio) {
 			if (panel.id === 'essentials') return $studioLabels.textTab();
+			if (panel.id === 'effect') return $LL.style.screens.effects();
 			if (panel.id === 'layout') return $studioLabels.layoutTab();
 			if (panel.id === 'quran') return $studioLabels.quranTab();
 		}
@@ -361,6 +393,7 @@
 	 * @returns {void}
 	 */
 	function selectPanel(panelId: string): void {
+		if (globalState.getStylesState.currentPanel === panelId && !styleSearchQuery()) return;
 		globalState.getStylesState.currentPanel = panelId;
 		globalState.getStylesState.searchQuery = '';
 		stylesContainer?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -956,7 +989,30 @@
 							class="style-panel-content"
 							aria-label={getPanelLabel(panel)}
 						>
-							{#if panel.id === 'misc'}
+							{#if panel.id === 'effect' && selectedEffect}
+								{@const { scope, group } = selectedEffect}
+								{@const toggle = group.toggle && property(scope, group.toggle)}
+								{@const disabled = effectDisabled(scope, group)}
+								<div class="px-3" inert={!!layerFlags(project.content, scope.layer).locked}>
+									<div class="flex items-center gap-2 py-2">
+										<strong class="grow"
+											>{group.category === 'effects'
+												? $studioLabels.filters()
+												: getStyleName(group.category, $LL)}</strong
+										>
+										{#if toggle}
+											<StyleControl
+												style={toggle}
+												target={scope.styles?.target}
+												headerControl
+												disabled={false}
+												applyValueSimple={(v) => (toggle.value = v)}
+											/>
+										{/if}
+									</div>
+									{#if !disabled}<EffectControls {scope} {group} {disabled} />{/if}
+								</div>
+							{:else if panel.id === 'misc'}
 								<div class="flex items-center justify-between gap-3">
 									<div class="min-w-0">
 										<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>

@@ -85,7 +85,7 @@ export default {
 		restore: 'Restore original preset',
 		active: 'Active effects',
 		hoverPreview: 'Preview on hover',
-		holdPreview: 'Press and hold a card to preview it.',
+		holdPreview: 'Hold a card to preview it or open options for an applied effect.',
 		library: 'Library',
 		effects: 'Effects',
 		appearance: 'Appearance',

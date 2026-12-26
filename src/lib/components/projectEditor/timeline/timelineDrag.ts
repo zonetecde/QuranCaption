@@ -173,6 +173,8 @@ export function holdTouch(
 	const timer = setTimeout(() => {
 		if (!button.isConnected) return session.abort();
 		shown = show(session.signal);
+		// Intercepter le clic avant que le menu tactile ne monte ses écouteurs.
+		if (shown) suppressTimelineClick(session.signal);
 	}, delay);
 	session.signal.onabort = () => clearTimeout(timer);
 	window.addEventListener(
@@ -186,7 +188,6 @@ export function holdTouch(
 	window.addEventListener(
 		'pointerup',
 		() => {
-			if (shown) suppressTimelineClick();
 			session.abort();
 		},
 		options
@@ -199,9 +200,10 @@ export function holdTouch(
 }
 
 /** Ignore le clic de compatibilité après édition, jusqu'à la prochaine interaction.
+ * @param {AbortSignal} [hold] Attend la fin du maintien avant de démarrer le délai de sécurité.
  * @returns {void}
  */
-export function suppressTimelineClick(): void {
+export function suppressTimelineClick(hold?: AbortSignal): void {
 	const controller = new AbortController();
 	const options = { capture: true, signal: controller.signal };
 	window.addEventListener(
@@ -215,7 +217,9 @@ export function suppressTimelineClick(): void {
 		options
 	);
 	window.addEventListener('pointerdown', () => controller.abort(), options);
-	setTimeout(() => controller.abort(), 500);
+	if (hold)
+		hold.addEventListener('abort', () => setTimeout(() => controller.abort(), 500), { once: true });
+	else setTimeout(() => controller.abort(), 500);
 }
 
 /** Conserve le défilement natif jusqu’à l’appui long, puis réserve le geste au glissement.

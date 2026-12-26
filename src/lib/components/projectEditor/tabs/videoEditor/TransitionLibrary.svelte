@@ -7,7 +7,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
-	import { onDestroy } from 'svelte';
+	import { createCardPreview, isCardTap } from '../cardPreview';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
@@ -40,8 +40,7 @@
 	 * @returns {boolean} Un appui au doigt ou au clavier, un double clic à la souris sur PC.
 	 */
 	function shouldInsert(event: MouseEvent): boolean {
-		const tap = display.compact || (event instanceof PointerEvent && event.pointerType === 'touch');
-		return event.detail === 0 || event.detail === (tap ? 1 : 2);
+		return event.detail === 0 || event.detail === (isCardTap(event) ? 1 : 2);
 	}
 
 	const templates = $derived<TextTemplate[]>([
@@ -59,7 +58,7 @@
 		panelContext(globalState.currentProject!, texts ? 'text-templates' : 'transitions')
 	);
 
-	const preview = $derived(panelContext(globalState.currentProject!, 'library-preview'));
+	const cardPreview = createCardPreview();
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let menuItem = $state<TransitionItem>();
 	const settings = $derived(globalState.settings!.transitionSettings);
@@ -77,22 +76,12 @@
 		filtered.filter((item) => !item.name && transitionCatalog[item.effect].kind === 'audio')
 	);
 	const presets = $derived(filtered.filter((item) => !!item.name));
-	onDestroy(() => {
-		transitionUi.hover = undefined;
-	});
 
 	/** @param {MouseEvent} event Trigger position. @param {TransitionItem} item Effect under the pointer. @returns {void} */
 	function openMenu(event: MouseEvent, item: TransitionItem): void {
 		transitionUi.hover = undefined;
 		menuItem = item;
 		menu?.show(event);
-	}
-
-	/** @param {PointerEvent} event Pointer over the effect row. @param {TransitionItem} item Auditioned effect. @returns {void} */
-	function scrub(event: PointerEvent, item: TransitionItem): void {
-		if (!preview.hover || event.pointerType === 'touch' || event.buttons) return;
-		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-		if (rect.width > 0) previewTransition(item, (event.clientX - rect.left) / rect.width);
 	}
 
 	/** @param {TransitionItem} item User-created preset. @returns {Promise<void>} */
@@ -132,8 +121,10 @@
 				data-transition-effect={item.effect}
 				oncontextmenu={(event) => openMenu(event, item)}
 				onpointerdown={(event) => beginTransitionDrag(event, item)}
-				onpointermove={(event) => scrub(event, item)}
-				onpointerleave={() => (transitionUi.hover = undefined)}
+				use:cardPreview={{
+					scrub: (position) => previewTransition(item, position),
+					clear: () => (transitionUi.hover = undefined)
+				}}
 				onclick={(event) => {
 					if (shouldInsert(event)) addTransitionAtCursor(item);
 				}}
@@ -186,14 +177,7 @@
 		</div>
 		{#if !texts}
 			<div class="flex items-center gap-1">
-				<HoverPreviewToggle
-					label={$labels.hoverPreview()}
-					enabled={preview.hover}
-					onclick={() => {
-						preview.hover = !preview.hover;
-						transitionUi.hover = undefined;
-					}}
-				/>
+				<HoverPreviewToggle label={$labels.hoverPreview()} />
 				<FavoriteButton
 					label={$labels.favorites()}
 					active={memory.favorites}

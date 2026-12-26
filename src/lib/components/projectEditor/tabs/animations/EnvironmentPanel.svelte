@@ -11,9 +11,8 @@
 		sceneCapabilities,
 		type Environment
 	} from '$lib/core/cameraMotion';
-	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { animationLabels as labels } from './animationLabels';
-	import { screenLabels as common, animationUi } from './animationUi.svelte';
+	import { screenLabels as common, focusLibraryItem, animationFilters } from './animationUi.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import AnimationCard from './AnimationCard.svelte';
 	import { animationScope } from '$lib/editor/styles/animations';
@@ -24,13 +23,11 @@
 	let {
 		controls = false,
 		query = '',
-		hover = false,
 		favorites = false,
 		clear
 	}: {
 		controls?: boolean;
 		query?: string;
-		hover?: boolean;
 		clear?: () => void;
 		favorites?: boolean;
 	} = $props();
@@ -50,7 +47,8 @@
 		'waterScenes',
 		'booksScenes'
 	] as const;
-	let category = $state<(typeof categories)[number]>('allScenes');
+	const memory = $derived(panelContext(project, 'environment-library'));
+	const category = $derived(memory.criteria ?? 'allScenes');
 	const choices = $derived(
 		environments.filter(
 			(kind) =>
@@ -155,24 +153,14 @@
 </script>
 
 {#snippet backgroundMode()}
-	{#if env.kind === 'staticScene'}
-		<label
-			><input
-				type="checkbox"
-				checked={env.mode === 2}
-				onchange={(e) => set({ mode: e.currentTarget.checked ? 2 : 0 })}
-			/>{$labels.mediaParallax()}</label
+	<label
+		>{$labels.backgroundMode()}
+		<select value={env.mode} onchange={(e) => set({ mode: +e.currentTarget.value })}>
+			<option value={0}>{$labels.replaceBackground()}</option><option value={1}
+				>{$labels.sceneOverlay()}</option
+			><option value={2}>{$labels.videoBackground()}</option></select
 		>
-	{:else}
-		<label
-			>{$labels.backgroundMode()}
-			<select value={env.mode} onchange={(e) => set({ mode: +e.currentTarget.value })}>
-				<option value={0}>{$labels.replaceBackground()}</option><option value={1}
-					>{$labels.sceneOverlay()}</option
-				><option value={2}>{$labels.videoBackground()}</option></select
-			>
-		</label>
-	{/if}
+	</label>
 {/snippet}
 
 {#if !controls}
@@ -192,7 +180,8 @@
 				class="rounded-md shrink-0 px-3 py-2"
 				aria-pressed={category === group}
 				onclick={(e) => {
-					category = group;
+					if (category === group) return;
+					memory.criteria = group;
 					panel?.scrollTo(0, 0);
 					e.currentTarget.scrollIntoView({
 						block: 'nearest',
@@ -236,11 +225,11 @@
 								ambientStrength: env.ambientStrength,
 								ambientSpeed: env.ambientSpeed,
 								brightness:
-									env.kind === 'staticScene' && env.mode === 0
+									env.kind === 'staticScene' && env.mode !== 2
 										? environmentDefaults(kind).brightness
 										: env.brightness,
 								kind,
-								mode: kind === 'staticScene' && env.mode === 1 ? 0 : env.mode,
+								mode: env.mode,
 								parallax: env.parallax,
 								pilot: env.pilot,
 								start: env.start,
@@ -250,18 +239,20 @@
 					{scope}
 					family={-1}
 					variant={kind === 'staticScene' ? 'cut' : 0}
-					{hover}
 					{id}
 					name={$labels[kind]()}
 					selected={env.kind === kind}
 					ondeselect={kind !== 'staticScene'
-						? () => set({ kind: 'staticScene', mode: env.mode === 2 ? 2 : 0 })
+						? () => {
+								set({ kind: 'staticScene' });
+								animationFilters(project).inspectorHint = 0;
+							}
 						: undefined}
 					combo={{ animations: {}, look: {}, camera: { environment } }}
 					onselect={() => {
-						if (env.kind !== kind) set(environment);
-						inspector.open = true;
-						animationUi.inspectorHint++;
+						const current = env.kind === kind;
+						if (!current) set(environment);
+						focusLibraryItem(project, current);
 					}}
 				/>
 			{:else}
@@ -270,7 +261,7 @@
 							filters
 							message={$labels.noSceneMatch()}
 							clear={() => {
-								category = 'allScenes';
+								memory.criteria = 'allScenes';
 								clear?.();
 							}}
 						/>
@@ -403,7 +394,9 @@
 			<button class="btn w-full my-2" onclick={() => set(environmentDefaults(env.kind))}
 				>{$common.reset()}</button
 			>
-			<button class="btn w-full" onclick={() => set(environmentDefaults('staticScene'))}
+			<button
+				class="btn w-full"
+				onclick={() => set({ ...environmentDefaults('staticScene'), mode: 0 })}
 				>{$labels.restoreVideo()}</button
 			>
 		{/if}
@@ -422,8 +415,16 @@
 			width: 100%;
 		}
 	}
+	.categories + section {
+		padding-top: 0;
+	}
 	.categories {
 		scrollbar-width: thin;
+	}
+	@media (hover: hover) {
+		.categories:not(:hover):not(:has(:focus-visible)) {
+			scrollbar-color: color-mix(in srgb, var(--text-secondary) 14%, transparent) transparent;
+		}
 	}
 	.categories button,
 	.palettes button {

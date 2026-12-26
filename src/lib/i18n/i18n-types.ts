@@ -15897,21 +15897,65 @@ type RootTranslation = {
 			 */
 			studioScene: string;
 			/**
-			 * Q​u​i​e​t​ ​R​e​c​i​t​a​t​i​o​n
+			 * A​m​b​e​r​ ​A​r​c​a​d​e
 			 */
-			quietRecitation: string;
+			amberArcade: string;
 			/**
-			 * G​o​l​d​e​n​ ​C​a​r​o​u​s​e​l
+			 * S​t​a​r​ ​A​t​l​a​s
 			 */
-			goldenCarousel: string;
+			starAtlas: string;
 			/**
-			 * I​n​t​o​ ​t​h​e​ ​N​i​g​h​t
+			 * P​e​t​a​l​ ​D​r​i​f​t
 			 */
-			intoNight: string;
+			petalDrift: string;
 			/**
-			 * L​i​v​i​n​g​ ​L​a​n​d​s​c​a​p​e
+			 * G​i​l​d​e​d​ ​P​a​g​e​s
 			 */
-			livingLandscape: string;
+			gildedPages: string;
+			/**
+			 * T​i​d​a​l​ ​L​i​g​h​t
+			 */
+			tidalLight: string;
+			/**
+			 * L​a​n​t​e​r​n​ ​W​a​l​k
+			 */
+			lanternWalk: string;
+			/**
+			 * P​o​l​a​r​ ​V​e​i​l
+			 */
+			polarVeil: string;
+			/**
+			 * E​m​e​r​a​l​d​ ​V​a​u​l​t
+			 */
+			emeraldVault: string;
+			/**
+			 * Q​u​i​e​t​ ​G​r​o​v​e
+			 */
+			quietGrove: string;
+			/**
+			 * D​a​w​n​ ​O​r​b​i​t
+			 */
+			dawnOrbit: string;
+			/**
+			 * B​l​u​e​ ​I​n​f​i​n​i​t​y
+			 */
+			blueInfinity: string;
+			/**
+			 * S​o​l​a​r​ ​C​r​o​w​n
+			 */
+			solarCrown: string;
+			/**
+			 * O​r​b​i​t​a​l​ ​W​a​l​t​z
+			 */
+			orbitalWaltz: string;
+			/**
+			 * S​t​a​r​ ​R​i​v​e​r
+			 */
+			starRiver: string;
+			/**
+			 * D​i​s​t​a​n​t​ ​T​h​u​n​d​e​r
+			 */
+			distantThunder: string;
 			/**
 			 * R​e​p​l​a​c​e​ ​u​n​l​o​c​k​e​d​ ​c​a​m​e​r​a​ ​m​o​v​e​m​e​n​t​s
 			 */
@@ -16249,7 +16293,7 @@ type RootTranslation = {
 			 */
 			sceneLight: string;
 			/**
-			 * 3​D​ ​t​e​x​t​ ​d​r​i​v​e​s​ ​t​h​e​ ​v​i​e​w​.​ ​W​i​t​h​ ​n​o​ ​s​c​e​n​e​ ​y​o​u​ ​c​a​n​ ​e​n​a​b​l​e​ ​p​a​r​a​l​l​a​x​ ​o​n​ ​y​o​u​r​ ​m​e​d​i​a​ ​a​l​o​n​e​.
+			 * 3​D​ ​t​e​x​t​ ​d​r​i​v​e​s​ ​t​h​e​ ​v​i​e​w​.​ ​U​s​e​ ​V​i​d​e​o​ ​a​s​ ​B​a​c​k​g​r​o​u​n​d​ ​a​p​p​l​i​e​s​ ​p​a​r​a​l​l​a​x​ ​e​v​e​n​ ​w​i​t​h​o​u​t​ ​a​ ​s​c​e​n​e​.
 			 */
 			sceneHelp: string;
 			/**
@@ -17833,7 +17877,7 @@ type RootTranslation = {
 			 */
 			hoverPreview: string;
 			/**
-			 * P​r​e​s​s​ ​a​n​d​ ​h​o​l​d​ ​a​ ​c​a​r​d​ ​t​o​ ​p​r​e​v​i​e​w​ ​i​t​.
+			 * H​o​l​d​ ​a​ ​c​a​r​d​ ​t​o​ ​p​r​e​v​i​e​w​ ​i​t​ ​o​r​ ​o​p​e​n​ ​o​p​t​i​o​n​s​ ​f​o​r​ ​a​n​ ​a​p​p​l​i​e​d​ ​e​f​f​e​c​t​.
 			 */
 			holdPreview: string;
 			/**
@@ -36062,21 +36106,65 @@ export type TranslationFunctions = {
 			 */
 			studioScene: () => LocalizedString;
 			/**
-			 * Quiet Recitation
+			 * Amber Arcade
 			 */
-			quietRecitation: () => LocalizedString;
+			amberArcade: () => LocalizedString;
 			/**
-			 * Golden Carousel
+			 * Star Atlas
 			 */
-			goldenCarousel: () => LocalizedString;
+			starAtlas: () => LocalizedString;
 			/**
-			 * Into the Night
+			 * Petal Drift
 			 */
-			intoNight: () => LocalizedString;
+			petalDrift: () => LocalizedString;
 			/**
-			 * Living Landscape
+			 * Gilded Pages
 			 */
-			livingLandscape: () => LocalizedString;
+			gildedPages: () => LocalizedString;
+			/**
+			 * Tidal Light
+			 */
+			tidalLight: () => LocalizedString;
+			/**
+			 * Lantern Walk
+			 */
+			lanternWalk: () => LocalizedString;
+			/**
+			 * Polar Veil
+			 */
+			polarVeil: () => LocalizedString;
+			/**
+			 * Emerald Vault
+			 */
+			emeraldVault: () => LocalizedString;
+			/**
+			 * Quiet Grove
+			 */
+			quietGrove: () => LocalizedString;
+			/**
+			 * Dawn Orbit
+			 */
+			dawnOrbit: () => LocalizedString;
+			/**
+			 * Blue Infinity
+			 */
+			blueInfinity: () => LocalizedString;
+			/**
+			 * Solar Crown
+			 */
+			solarCrown: () => LocalizedString;
+			/**
+			 * Orbital Waltz
+			 */
+			orbitalWaltz: () => LocalizedString;
+			/**
+			 * Star River
+			 */
+			starRiver: () => LocalizedString;
+			/**
+			 * Distant Thunder
+			 */
+			distantThunder: () => LocalizedString;
 			/**
 			 * Replace unlocked camera movements
 			 */
@@ -36414,7 +36502,7 @@ export type TranslationFunctions = {
 			 */
 			sceneLight: () => LocalizedString;
 			/**
-			 * 3D text drives the view. With no scene you can enable parallax on your media alone.
+			 * 3D text drives the view. Use Video as Background applies parallax even without a scene.
 			 */
 			sceneHelp: () => LocalizedString;
 			/**
@@ -37998,7 +38086,7 @@ export type TranslationFunctions = {
 			 */
 			hoverPreview: () => LocalizedString;
 			/**
-			 * Press and hold a card to preview it.
+			 * Hold a card to preview it or open options for an applied effect.
 			 */
 			holdPreview: () => LocalizedString;
 			/**

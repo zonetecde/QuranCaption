@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { setCardMenu, type CardActions } from '../cardPreview';
 	import { panelContext } from '../../panelContext.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
@@ -25,7 +26,7 @@
 	import EnvironmentPanel from '../animations/EnvironmentPanel.svelte';
 	import CameraPanel from '../animations/CameraPanel.svelte';
 	import ScreenInspector from '../animations/ScreenInspector.svelte';
-	import { animationUi } from '../animations/animationUi.svelte';
+	import { animationFilters } from '../animations/animationUi.svelte';
 	import AnimationLibrary from '../animations/AnimationLibrary.svelte';
 	import AnimationInspector from '../animations/AnimationInspector.svelte';
 	import StyleLibrary from './StyleLibrary.svelte';
@@ -82,7 +83,17 @@
 	const timelineKey = $derived(animations ? 'compactAnimationTimeline' : 'compactStyleTimeline');
 	const timelineOpen = $derived(styles[timelineKey]);
 	let panelMenu: ReturnType<typeof ContextMenu> | undefined = $state();
+	let cardMenu: ReturnType<typeof ContextMenu>;
+	let actions = $state.raw<CardActions>();
+	setCardMenu((event, next) => {
+		actions = next;
+		cardMenu.show(event);
+	});
 	const panelOpen = $derived(controls && !timelineOpen);
+	const library = $derived(
+		project && (animations ? animationFilters(project) : panelContext(project, 'style-effects'))
+	);
+	const hint = $derived((animations || styles.libraryTab === 'effects') && library?.inspectorHint);
 	const composition = $derived(!animations && layer === 'global');
 	const panelLabels = $derived({
 		inspector: $touchTimeline.inspector(),
@@ -102,6 +113,7 @@
 		if (!project) return;
 		styles[timelineKey] = false;
 		styles[inspectorKey] = true;
+		if (library) library.inspectorHint = 0;
 		project.projectEditorState.videoPreview.showLayers = panel === 'layers';
 		if (panel !== 'layers' && composition !== (panel === 'composition')) toggleComposition();
 	}
@@ -207,6 +219,19 @@
 		]);
 	});
 </script>
+
+<ContextMenu bind:this={cardMenu}>
+	{#if actions}
+		<Item disabled={!actions.remove} onclick={actions.remove}>
+			<span class="material-icons-outlined" aria-hidden="true">remove_circle_outline</span>
+			{$LL.common.remove()}
+		</Item>
+		<Item onclick={actions.inspect}>
+			<Icon name="SlidersHorizontal" />
+			{$touchTimeline.inspector()}
+		</Item>
+	{/if}
+</ContextMenu>
 
 {#snippet properties(mobile: boolean)}
 	<InspectorDock external={mobile}>
@@ -343,8 +368,8 @@
 						onclick={(e) => (panelOpen ? panelMenu?.show(e) : openPanel('inspector'))}
 					>
 						{panelLabels[panelOpen ? mobilePanel : 'inspector']}
-						{#if animations && !controls && !timelineOpen && animationUi.inspectorHint}
-							{#key animationUi.inspectorHint}
+						{#if !controls && !timelineOpen && hint}
+							{#key hint}
 								<span
 									aria-hidden="true"
 									class="relative size-2 rounded-full bg-[var(--accent-primary)]"

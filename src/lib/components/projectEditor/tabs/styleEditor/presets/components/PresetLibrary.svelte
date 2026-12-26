@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { panelContext } from '../../../../panelContext.svelte';
+	import { libraryPreview } from '../../../cardPreview';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import HoverPreviewToggle from '../../../../HoverPreviewToggle.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -40,7 +40,7 @@
 	let { onBack }: { onBack: () => void } = $props();
 	const project = globalState.currentProject!;
 	const ui = globalState.presetLibrary;
-	const preview = panelContext(project, 'library-preview');
+	const preview = libraryPreview();
 	const product = presetProduct(project.kind);
 	const local = $derived(
 		(globalState.settings?.savedVideoStylePresets ?? []).filter((p) => p.data.product === product)
@@ -199,11 +199,7 @@
 <div class="library-panel" use:androidBackButton={back}>
 	<div class="catalog" {hidden} inert={ui.publishMode}>
 		<header>
-			<HoverPreviewToggle
-				label={$copy.preview()}
-				enabled={preview.hover}
-				onclick={() => (preview.hover = !preview.hover)}
-			/>
+			<HoverPreviewToggle label={$copy.preview()} />
 			<button class="pill" onclick={() => create('save')}
 				><span class="material-icons-outlined">save</span>{$copy.local()}</button
 			>

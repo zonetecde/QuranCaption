@@ -24,7 +24,10 @@ import {
 	closePublishForm,
 	openPublishForm
 } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/publishActions';
-import { publishCommunityPreset } from '$lib/services/styles/StylePresetLibraryService';
+import {
+	listCommunityPresets,
+	publishCommunityPreset
+} from '$lib/services/styles/StylePresetLibraryService';
 import { prepareRenderResources } from '$lib/services/export/prepareRender';
 
 vi.mock('@tauri-apps/api/core', async (original) => ({
@@ -187,6 +190,55 @@ test.each(['en', 'fr', 'id', 'ar'] as const)(
 		await tick();
 		expect(state.preview).toBeUndefined();
 		expect(container.querySelector('.cover')).toBe(button);
+	}
+);
+
+test.each([true, false])(
+	'reuses a community download when activating a hovered card (pending %s)',
+	async (pending) => {
+		const project = await setup();
+		const data = project.content.videoStyle.exportStylesData(new Set());
+		vi.mocked(listCommunityPresets).mockResolvedValueOnce({
+			nextCursor: null,
+			items: [
+				{
+					id: 'dawn',
+					name: 'Dawn',
+					product: data.product,
+					authorName: 'Author',
+					description: '',
+					tags: [],
+					orientation: 'portrait',
+					resolution: { width: 720, height: 1280 },
+					previewUrl: '',
+					downloadCount: 0,
+					likeCount: 0,
+					createdAt: '',
+					updatedAt: ''
+				}
+			]
+		});
+		const response = Promise.withResolvers<Response>();
+		const requests = vi.spyOn(window, 'fetch').mockImplementation(() => response.promise);
+		state.mine = false;
+		const { container } = render(PresetLibrary, { onBack: () => {} });
+		await expect.poll(() => !!container.querySelector('.cover')).toBe(true);
+		const button = container.querySelector<HTMLButtonElement>('.cover')!;
+		button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await expect.poll(() => requests.mock.calls.length).toBe(1);
+		if (!pending) {
+			response.resolve(Response.json(data));
+			await expect.poll(() => state.previewMode).toBe('hover');
+		}
+		for (const type of ['pointerdown', 'pointerup'])
+			button.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse', isPrimary: true }));
+		button.click();
+		if (pending) {
+			expect(requests.mock.calls[0][1]?.signal?.aborted).toBe(false);
+			response.resolve(Response.json(data));
+		}
+		await expect.poll(() => state.previewMode).toBe('apply');
+		expect(requests).toHaveBeenCalledTimes(1);
 	}
 );
 

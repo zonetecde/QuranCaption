@@ -27,6 +27,9 @@
 
 	const nav = navigation(globalState.currentProject!);
 	const editor = nav.editor;
+	// Un filtre de révision épuisé ne doit pas masquer les passages à la réouverture.
+	if (nav.reviewing && !nav.unfinished.size && !nav.edition && !editor.searchQuery.trim())
+		nav.filter();
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const grid = $derived(workspaceWidths(layout, display.width));
 	let previousTop = 0;

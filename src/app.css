@@ -1506,6 +1506,21 @@ input[aria-invalid='true'] {
 :is(.theme-emerald-forest, .theme-desert-gold, .theme-ethereal-glass) {
 	--text-on-accent: #0c1016;
 }
+/* Vignettes de Style et Animations. La sélection reste visible au survol. */
+@media (hover: hover) {
+	button.library-choice:enabled:not([aria-pressed='true']):hover {
+		border-color: var(--text-secondary);
+		color: var(--text-primary);
+	}
+}
+button.library-choice[aria-pressed='true'] {
+	border-color: var(--accent-primary);
+	color: var(--accent-primary);
+}
+button.library-choice[aria-pressed='true']:not(.none) {
+	box-shadow: 0 0 0 1px var(--accent-primary);
+}
+
 /* Navigation commune aux bibliothèques et aux inspecteurs. */
 .panel-tabs > button[aria-pressed] {
 	border-block-end: 2px solid transparent;

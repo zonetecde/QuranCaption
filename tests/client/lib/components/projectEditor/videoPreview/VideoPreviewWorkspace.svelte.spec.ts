@@ -1,5 +1,6 @@
 import 'material-icons/iconfont/material-icons.css';
 import { tick } from 'svelte';
+import { transitionUi } from '$lib/components/projectEditor/timeline/timelineTransitions.svelte';
 import {
 	inspector,
 	selectTimelineClip
@@ -873,6 +874,20 @@ test('drops a transition at a cut, keeps the clips in place and undoes the chang
 		container.style.cssText = 'width:100%;height:90vh';
 		const item = container.querySelector<HTMLElement>('[data-transition-effect="cross-dissolve"]');
 		expect(item).not.toBeNull();
+		const rect = item!.getBoundingClientRect();
+		for (const position of [0.25, 0.75]) {
+			const previous = transitionUi.hover?.time;
+			item!.dispatchEvent(
+				new PointerEvent('pointermove', {
+					pointerType: 'mouse',
+					clientX: rect.left + rect.width * position
+				})
+			);
+			expect(transitionUi.hover?.time).toBeGreaterThan(previous ?? -1);
+		}
+		item!.dispatchEvent(new PointerEvent('pointerleave'));
+		expect(transitionUi.hover).toBeUndefined();
+		expect(track.transitions).toHaveLength(0);
 		const clip = container.querySelector('[data-edit-clip="' + incoming.id + '"]')!;
 		const point = clip.getBoundingClientRect();
 		item!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));

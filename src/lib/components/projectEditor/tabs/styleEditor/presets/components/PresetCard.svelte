@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { panelContext } from '../../../../panelContext.svelte';
-	import { cardPreview } from '../../../cardPreview';
+	import { createCardPreview } from '../../../cardPreview';
 
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { display } from '$lib/runes/display.svelte';
@@ -21,7 +20,7 @@
 		manage: (item: Card, event: MouseEvent) => void;
 	} = $props();
 	const ui = globalState.presetLibrary;
-	const preview = panelContext(globalState.currentProject!, 'library-preview');
+	const cardPreview = createCardPreview();
 
 	let holding = $state(false);
 
@@ -62,15 +61,18 @@
 		class:holding
 		aria-label={item.name}
 		use:cardPreview={{
-			hover: preview.hover,
-			disabled: !preview.hover || ui.publishMode,
+			disabled: ui.publishMode,
+			preserveOnClick: true,
 			show: () => {
 				holding = true;
 				choose(item, true);
 			},
 			clear: stop
 		}}
-		onclick={() => choose(item, false)}
+		onclick={() => {
+			choose(item, false);
+			stop();
+		}}
 	>
 		{#if image}<img src={image} alt="" draggable="false" loading="lazy" />{:else}<span
 				class="material-icons-outlined">palette</span

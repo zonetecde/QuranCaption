@@ -271,7 +271,7 @@ export function sceneCapabilities(kind: EnvironmentKind) {
 export function environmentDefaults(kind: EnvironmentKind) {
 	return {
 		kind,
-		mode: 0,
+		mode: kind === 'staticScene' ? 2 : 0,
 		blend: 0,
 		opacity: 85,
 		parallax: 60,
@@ -355,7 +355,7 @@ export function readEnvironment(value: unknown): Environment {
 	e.blend = Math.min(1, Math.round(e.blend));
 	e.edge = Math.min(5, Math.round(e.edge));
 	e.zoom = Math.max(100, e.zoom);
-	if (e.kind === 'staticScene' && e.mode === 1) e.mode = 0;
+	if (!environments.includes(input.kind)) e.mode = 0;
 	if (typeof input.pilot === 'string' && !/[\\/]/.test(input.pilot)) e.pilot = input.pilot;
 	if (typeof input.tint === 'string' && /^#[0-9a-f]{6}$/i.test(input.tint)) e.tint = input.tint;
 	if (input.end !== null && Number.isFinite(input.end) && input.end > e.start) e.end = input.end;

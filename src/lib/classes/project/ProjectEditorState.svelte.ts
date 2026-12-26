@@ -275,13 +275,13 @@ export class TranslationsEditorState extends SerializableBase {
 		'to review': true,
 		'ai error': true,
 		error: true,
-		'ai trimmed': false,
-		'automatically trimmed': false,
-		community: false,
-		fetched: false,
-		reviewed: false,
-		'completed by default': false,
-		undefined: false
+		'ai trimmed': true,
+		'automatically trimmed': true,
+		community: true,
+		fetched: true,
+		reviewed: true,
+		'completed by default': true,
+		undefined: true
 	});
 
 	searchQuery: string = $state('');

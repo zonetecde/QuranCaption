@@ -16,12 +16,8 @@
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 
-	const AUTO_SCROLL_THROTTLE_MS = 250;
-
 	let listElement: HTMLDivElement | null = $state(null);
 	let referenceRenderVersion = $state(0);
-	let lastTranscriptId = 0;
-	let lastAutoScrollAt = 0;
 	let currentTranscriptId: number | null = $state(null);
 
 	const allClips = $derived(() => {
@@ -116,30 +112,9 @@
 		currentTranscriptId = current?.id ?? null;
 	});
 
-	$effect(() => {
-		if (!passageContext.follow) {
-			lastTranscriptId = 0;
-			return;
-		}
-		const transcriptId =
-			globalState.getSubtitlesEditorState.editSubtitle?.id ?? currentTranscriptId;
-		if (!transcriptId || !globalState.getVideoPreviewState.isPlaying) return;
-		if (transcriptId === lastTranscriptId) return;
-
-		untrack(() => pages.include(transcriptId));
-		const now = Date.now();
-		if (now - lastAutoScrollAt < AUTO_SCROLL_THROTTLE_MS) return;
-		lastAutoScrollAt = now;
-		lastTranscriptId = transcriptId;
-
-		const timer = setTimeout(() => {
-			const target = listElement?.querySelector(
-				`[data-transcript-id="${transcriptId}"]`
-			) as HTMLElement | null;
-			target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-		}, 0);
-		return () => clearTimeout(timer);
-	});
+	$effect(() =>
+		pages.center(globalState.getVideoPreviewState.isPlaying ? currentTranscriptId : null)
+	);
 	let { onPick }: { onPick?: () => void } = $props();
 </script>
 

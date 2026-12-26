@@ -1,3 +1,5 @@
+import { untrack } from 'svelte';
+
 /** État temporaire propre au projet, hors historique et sérialisation. */
 const panels = new WeakMap<object, Map<string, PanelContext>>();
 type PanelContext = {
@@ -7,6 +9,7 @@ type PanelContext = {
 	grid: boolean;
 	scroll: number;
 	criteria?: string;
+	inspectorHint: number;
 	limit?: number;
 	selected: number[];
 	follow: boolean;
@@ -28,6 +31,7 @@ export function panelContext(owner: object, key: string): PanelContext {
 		favorites: false,
 		grid: false,
 		scroll: 0,
+		inspectorHint: 0,
 		selected: [],
 		follow: true
 	});
@@ -40,7 +44,7 @@ export function panelContext(owner: object, key: string): PanelContext {
  * @param {() => HTMLElement | null} container Liste montée.
  * @param {() => string} filters Critères de la liste.
  * @param {() => boolean} [fromEnd] Position de départ du discours sur ordinateur.
- * @returns {{readonly limit: number, include: (id:number)=>void, more: (event:Event)=>void}} Fenêtre paginée commune.
+ * @returns {{readonly limit: number, center: (id:number|null)=>void|(()=>void), more: (event:Event)=>void}} Fenêtre paginée commune.
  */
 export function passageWindow(
 	memory: () => PanelContext,
@@ -50,12 +54,15 @@ export function passageWindow(
 	fromEnd?: () => boolean
 ) {
 	const page = 80;
+	let last: number | null = null;
+	let centeredAt = 0;
 	$effect(() => {
 		const state = memory();
 		const node = container();
 		const criteria = filters();
 		if (!node || state.criteria === criteria) return;
 		const initial = state.criteria === undefined;
+		last = null;
 		state.criteria = criteria;
 		state.limit = page;
 		state.scroll = initial && fromEnd?.() ? node.scrollHeight : 0;
@@ -66,12 +73,39 @@ export function passageWindow(
 		get limit() {
 			return memory().limit ?? page;
 		},
-		/** @param {number} id Passage à atteindre. @returns {void} */
-		include(id: number) {
-			const rows = results();
-			const index = rows.findIndex((clip) => clip.id === id);
-			const state = memory();
-			if (index >= (state.limit ?? page)) state.limit = Math.min(rows.length, index + page);
+		/** @param {number|null} id Passage en lecture, ou sélection à l’arrêt.
+		 * @returns {void|(()=>void)} Annule le centrage si le curseur avance ou si le suivi s’arrête. */
+		center(id: number | null) {
+			const node = container();
+			if (!memory().follow || !node || id === null) {
+				last = null;
+				centeredAt = 0;
+				return;
+			}
+			if (last === id) return;
+			untrack(() => {
+				const rows = results();
+				const index = rows.findIndex((clip) => clip.id === id);
+				const state = memory();
+				if (index >= (state.limit ?? page)) state.limit = Math.min(rows.length, index + page);
+			});
+			const timer = setTimeout(
+				() => {
+					const target = node.querySelector<HTMLElement>(
+						`[data-subtitle-id="${id}"],[data-transcript-id="${id}"]`
+					);
+					if (!target) return;
+					last = id;
+					centeredAt = Date.now();
+					const distance = target.offsetTop - node.scrollTop - node.clientHeight / 2;
+					target.scrollIntoView({
+						block: 'center',
+						behavior: Math.abs(distance) < 500 ? 'smooth' : 'instant'
+					});
+				},
+				Math.max(0, 250 - (Date.now() - centeredAt))
+			);
+			return () => clearTimeout(timer);
 		},
 		/** @param {Event} event Défilement à proximité de la fin de liste. @returns {void} */
 		more(event: Event) {

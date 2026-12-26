@@ -9,10 +9,14 @@
 	import { cameraDefaults, movements, type CameraMotion } from '$lib/core/cameraMotion';
 	import { sampleCurve, writeKey } from '$lib/core/keyframes';
 	import { screenRanges, screenTiming } from '$lib/services/styles/TimedOverlayRanges';
-	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { animationLabels as labels } from './animationLabels';
-	import { screenLabels as common, browseAnimation, saveCamera } from './animationUi.svelte';
-	import { display } from '$lib/runes/display.svelte';
+	import {
+		screenLabels as common,
+		browseAnimation,
+		animationFilters,
+		focusLibraryItem,
+		saveCamera
+	} from './animationUi.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import { layerCopy } from '../../videoPreview/layers';
@@ -25,14 +29,12 @@
 		layer,
 		controls = false,
 		query = '',
-		hover = false,
 		favorites = false,
 		clear
 	}: {
 		layer: string;
 		controls?: boolean;
 		query?: string;
-		hover?: boolean;
 		clear?: () => void;
 		favorites?: boolean;
 	} = $props();
@@ -80,14 +82,19 @@
 		} as ScrollIntoViewOptions);
 	});
 
-	/** @param {number} i Stack index. @returns {void} Keep controls accessible on touch. */
-	function select(i: number): void {
+	/** @param {number} i Stack index. @param {boolean} [inspect] Reveal an existing motion.
+	 * @returns {void} Target the exact instance without navigating on insertion. */
+	function select(i: number, inspect = controls): void {
 		preferences.cameraIndex = i;
-		if (i >= 0) {
-			inspector.open = true;
-			project.projectEditorState.videoPreview.showLayers = false;
-			if (display.compact) preferences.compactAnimationInspector = true;
-		}
+		if (i >= 0) focusLibraryItem(project, inspect);
+	}
+
+	/** @param {CameraMotion['kind']} kind Movement type. @returns {number} Matching instance on the chosen target. */
+	function motionIndex(kind: CameraMotion['kind']): number {
+		/** @param {CameraMotion} item Movement. @returns {boolean} Same destination and type. */
+		const matches = (item: CameraMotion) =>
+			item.kind === kind && item.target === target && (target !== 'text' || item.layer === layer);
+		return fx && matches(fx) ? index : stack.findIndex(matches);
 	}
 	/** @param {Partial<CameraMotion>} patch Settings for one movement.
 	 * @param {CameraMotion} [item] Row to update without changing selection. @returns {void} */
@@ -109,7 +116,11 @@
 			const [item] = stack.splice(from, 1);
 			if (step) stack.splice(to, 0, item);
 		});
-		select(Math.min(to, stack.length - 1));
+		if (controls) select(Math.min(to, stack.length - 1));
+		else {
+			preferences.cameraIndex = Math.min(index > from ? index - 1 : index, stack.length - 1);
+			animationFilters(project).inspectorHint = 0;
+		}
 	}
 	/** @param {number} [value] New intensity or removal. @returns {void} */
 	function key(value?: number): void {
@@ -198,7 +209,7 @@
 							.includes(query)) as kind (kind)}
 					{@const id = 'motion:' + kind}
 
-					{@const existing = fx?.kind === kind ? index : stack.findIndex((m) => m.kind === kind)}
+					{@const existing = motionIndex(kind)}
 					{@const motion = {
 						...cameraDefaults(kind, time),
 						target: preferences.cameraTarget,
@@ -209,7 +220,6 @@
 							scope={animationScope(project, layer)}
 							family={-1}
 							variant={0}
-							{hover}
 							{id}
 							name={$labels[kind]()}
 							combo={{
@@ -218,10 +228,11 @@
 								camera: { cameraMotion: [stack[existing] ?? motion], append: true }
 							}}
 							selected={existing >= 0}
+							muted={existing >= 0 && !stack[existing].enabled}
 							ondeselect={existing >= 0 && !locked(stack[existing])
 								? () => move(0, existing)
 								: undefined}
-							onselect={() => (existing < 0 ? add(motion) : select(existing))}
+							onselect={() => (existing < 0 ? add(motion) : select(existing, true))}
 						/>
 					</fieldset>{:else}{#if clear}<div class="col-span-full">
 							<EmptySearch filters {clear} />

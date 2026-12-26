@@ -20,7 +20,6 @@
 		tab,
 		onselect,
 		disabled = false,
-		hover = $bindable(),
 		showSearch,
 		search = $bindable(),
 		favorites = $bindable()
@@ -31,7 +30,6 @@
 		tab: number;
 		onselect: (index: number) => void;
 		disabled?: boolean;
-		hover: boolean;
 		showSearch: boolean;
 		search: string;
 		favorites?: boolean;
@@ -58,11 +56,7 @@
 			>
 		{/if}
 		{#if animations || tab === 1}
-			<HoverPreviewToggle
-				label={$studioLabels.hoverPreview()}
-				enabled={hover}
-				onclick={() => (hover = !hover)}
-			/>
+			<HoverPreviewToggle label={$studioLabels.hoverPreview()} />
 		{/if}
 	</header>
 	{#if inspector.open === false && !screen}<TextScope {layer} />{/if}{/if}

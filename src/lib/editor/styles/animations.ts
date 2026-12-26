@@ -1,5 +1,5 @@
 import {
-	cameraDefaults,
+	type Environment,
 	environmentDefaults,
 	cameraPreset,
 	type CameraPreset
@@ -222,34 +222,343 @@ function crossSlide(
 
 const fade = { variant: 0, duration: 180, easing: 'easeIn' } as const;
 
-export const cameraCombinations: Record<
-	'quietRecitation' | 'goldenCarousel' | 'intoNight' | 'livingLandscape',
-	Combination
-> = {
-	quietRecitation: {
-		...mix({}, {}),
-		camera: {
-			cameraMotion: [
-				{ ...cameraDefaults('handheld'), intensity: 28 },
-				{ ...cameraDefaults('breathing'), intensity: 14 }
-			]
-		}
-	},
-	goldenCarousel: {
-		...mix({ 13: 10 }, {}),
-		camera: {
-			environment: environmentDefaults('goldenHall'),
-			cameraMotion: [{ ...cameraDefaults('handheld'), target: 'composition', intensity: 14 }]
-		}
-	},
-	intoNight: { ...mix({ 13: 1 }, {}), camera: { environment: environmentDefaults('darkness') } },
-	livingLandscape: {
-		...mix({}, {}),
-		camera: {
-			environment: { ...environmentDefaults('staticScene'), mode: 2 },
-			cameraMotion: [{ ...cameraDefaults('drift'), intensity: 28, speed: 45 }]
-		}
-	}
+/** @param {Environment} environment Lighting and parallax of the reading track.
+ * @param {number} variant Native 3D text layout.
+ * @param {CameraSettings} camera Word travel and perspective.
+ * @param {Combination} layers Paired lettering and screen atmosphere.
+ * @returns {Combination} A reading scene that leaves manual camera movements intact. */
+function readingScene(
+	environment: Environment,
+	variant: number,
+	camera: CameraSettings,
+	layers: Combination
+): Combination {
+	return {
+		...layers,
+		animations: { ...layers.animations, 13: { variant, camera } },
+		camera: { environment }
+	};
+}
+
+export const cameraCombinations = {
+	amberArcade: readingScene(
+		{ ...environmentDefaults('andalusianPalace'), light: 84, reflection: 36, dust: 5 },
+		10,
+		{ angle: 23, radius: 104, travel: 760, strength: 72, opacity: 42, warmth: 7 },
+		scene(
+			'dust',
+			26,
+			42,
+			mix(
+				{ 0: enter(25, 360), 1: fade, 4: 7 },
+				{ 'text-glow-color': '#ffd08a', 'text-glow-blur': 11 }
+			),
+			mix({ 0: enter(0, 420), 1: fade, 8: 2 }, { 'text-shadow-color': '#21120b', 'text-shadow': 6 })
+		)
+	),
+	starAtlas: readingScene(
+		{ ...environmentDefaults('nebula'), tint: '#a692ff', light: 76, follow: 86, dust: 10, fog: 48 },
+		6,
+		{ gap: 44, spread: 31, depth: 44, seed: 8, travel: 720, opacity: 48, blur: 0.8 },
+		scene(
+			'stars',
+			32,
+			38,
+			mix(
+				{ 0: enter(24, 360, 0.45), 1: fade, 4: 3 },
+				{ 'text-glow-color': '#a7c7ff', 'text-glow-blur': 14 }
+			),
+			mix(
+				{ 0: enter(18, 430), 1: fade, 8: 2 },
+				{ 'text-shadow-color': '#160e37', 'text-shadow': 5 }
+			)
+		)
+	),
+	petalDrift: readingScene(
+		{ ...environmentDefaults('cherryBlossom'), light: 82, follow: 62, fog: 58, dust: 4 },
+		3,
+		{ gap: 49, spread: 14, float: 2, rise: 6, strength: 68, drift: 2, opacity: 44, travel: 820 },
+		scene(
+			'bokeh',
+			14,
+			29,
+			mix({ 0: enter(0, 390), 1: fade, 11: 1 }, { 'wbw-color': '#ffd0de' }),
+			mix(
+				{ 0: enter(3, 380, 0.09), 1: fade, 8: 1 },
+				{ 'text-shadow-color': '#30172c', 'text-shadow': 5 }
+			)
+		)
+	),
+	gildedPages: readingScene(
+		{ ...environmentDefaults('floatingPages'), light: 58, follow: 72, depth: 78, dust: 8 },
+		9,
+		{
+			rhythm: 3,
+			count: 2,
+			gap: 68,
+			angle: 17,
+			travel: 850,
+			opacity: 24,
+			warmth: 8,
+			previous: 1,
+			following: 1
+		},
+		scene(
+			'grain',
+			12,
+			35,
+			mix(
+				{ 0: enter(0, 280), 1: fade, 4: 1 },
+				{ 'text-glow-color': '#ffc676', 'text-glow-blur': 7 }
+			),
+			mix(
+				{ 0: enter(31, 460), 1: fade, 8: 2 },
+				{ 'text-shadow-color': '#201108', 'text-shadow': 6 }
+			)
+		)
+	),
+	tidalLight: readingScene(
+		{
+			...environmentDefaults('underwater'),
+			tint: '#43d8e6',
+			dust: 25,
+			depth: 118,
+			follow: 66,
+			ambient: 2,
+			ambientStrength: 22
+		},
+		11,
+		{ rhythm: 1, gap: 44, rise: 5, bend: 14, depth: 28, travel: 800, strength: 68 },
+		scene(
+			'rays',
+			17,
+			26,
+			mix(
+				{ 0: enter(24, 460, 0.38), 1: fade, 4: 4 },
+				{ 'text-glow-color': '#6defff', 'text-glow-blur': 12 }
+			),
+			mix({ 0: enter(0, 480), 1: fade, 8: 0 }, { 'text-shadow-color': '#072135', 'text-shadow': 6 })
+		)
+	),
+	lanternWalk: readingScene(
+		{ ...environmentDefaults('lanternAlley'), reflection: 52, fog: 26, dust: 4, follow: 88 },
+		7,
+		{ points: 7, gap: 42, rise: 5, bend: 22, travel: 690, previous: 1, opacity: 39, warmth: 9 },
+		scene(
+			'embers',
+			14,
+			30,
+			mix(
+				{ 0: enter(25, 340), 1: fade, 4: 0 },
+				{ 'text-glow-color': '#ffad5c', 'text-glow-blur': 12 }
+			),
+			mix(
+				{ 0: enter(3, 380, 0.08), 1: fade, 8: 2 },
+				{ 'text-shadow-color': '#200d04', 'text-shadow': 6 }
+			)
+		)
+	),
+	polarVeil: readingScene(
+		{ ...environmentDefaults('celestialOcean'), reflection: 68, dust: 3, follow: 60 },
+		13,
+		{
+			radius: 104,
+			angle: 24,
+			rise: 4,
+			bend: 40,
+			strength: 65,
+			travel: 920,
+			opacity: 48,
+			blur: 0.9
+		},
+		scene(
+			'aurora',
+			19,
+			26,
+			mix({ 0: enter(0, 420), 1: fade, 11: 2 }, { 'wbw-color': '#a5ffed' }),
+			mix(
+				{ 0: enter(18, 440), 1: fade, 8: 2 },
+				{ 'text-shadow-color': '#081436', 'text-shadow': 5 }
+			)
+		)
+	),
+	emeraldVault: readingScene(
+		{
+			...environmentDefaults('emeraldPalace'),
+			light: 82,
+			depth: 82,
+			fog: 34,
+			reflection: 40,
+			dust: 9
+		},
+		1,
+		{
+			depth: 30,
+			offset: 23,
+			vanish: 18,
+			rise: 4,
+			previous: 1,
+			opacity: 36,
+			strength: 65,
+			travel: 780
+		},
+		scene(
+			'fog',
+			15,
+			25,
+			mix(
+				{ 0: enter(24, 320, 0.4), 1: fade, 4: 7 },
+				{ 'text-glow-color': '#97ffe0', 'text-glow-blur': 9 }
+			),
+			mix({ 0: enter(0, 320), 1: fade, 8: 1 }, { 'text-shadow-color': '#03241e', 'text-shadow': 5 })
+		)
+	),
+	quietGrove: readingScene(
+		{ ...environmentDefaults('enchantedForest'), follow: 68, fog: 42, light: 88, dust: 4 },
+		12,
+		{ gap: 56, rise: 4, depth: 30, travel: 860, drift: 1, strength: 70, opacity: 44 },
+		scene(
+			'fireflies',
+			34,
+			41,
+			mix({ 0: enter(0, 400), 1: fade, 11: 7 }, { 'wbw-color': '#ffe596' }),
+			mix(
+				{ 0: enter(3, 420, 0.06), 1: fade, 8: 2 },
+				{ 'text-shadow-color': '#0a2216', 'text-shadow': 6 }
+			)
+		)
+	),
+	dawnOrbit: readingScene(
+		{ ...environmentDefaults('sunsetClouds'), light: 68, follow: 55, floor: 42, dust: 5 },
+		0,
+		{
+			positions: 16,
+			angle: 24,
+			radius: 108,
+			rise: 5,
+			strength: 72,
+			travel: 900,
+			opacity: 48,
+			warmth: 5
+		},
+		scene(
+			'leak',
+			15,
+			22,
+			mix(
+				{ 0: enter(25, 420), 1: fade, 4: 1 },
+				{ 'text-glow-color': '#ffcb9c', 'text-glow-blur': 9 }
+			),
+			mix({ 0: enter(0, 430), 1: fade, 8: 2 }, { 'text-shadow-color': '#311628', 'text-shadow': 6 })
+		)
+	),
+	blueInfinity: readingScene(
+		{ ...environmentDefaults('spaceScene'), ambient: 2, ambientStrength: 24, dust: 18, follow: 78 },
+		1,
+		{ rhythm: 1, depth: 32, vanish: 6, offset: 10, rise: 2, travel: 940, strength: 54, drift: 1 },
+		scene(
+			'meteors',
+			24,
+			46,
+			mix(
+				{ 0: enter(24, 480, 0.4), 1: fade, 4: 1 },
+				{ 'text-glow-color': '#80caff', 'text-glow-blur': 14 }
+			),
+			mix({ 0: enter(0, 520), 1: fade, 8: 2 }, { 'text-shadow-color': '#07132b', 'text-shadow': 6 })
+		)
+	),
+	solarCrown: readingScene(
+		{
+			...environmentDefaults('solarEclipse'),
+			light: 84,
+			ambient: 2,
+			ambientStrength: 14,
+			follow: 42,
+			dust: 4
+		},
+		14,
+		{ rhythm: 1, gap: 28, depth: 24, strength: 48, travel: 840, drift: 1, warmth: 7 },
+		scene(
+			'embers',
+			12,
+			26,
+			mix(
+				{ 0: enter(25, 460), 1: fade, 4: 5 },
+				{ 'text-glow-color': '#ffc573', 'text-glow-blur': 10 }
+			),
+			mix({ 0: enter(0, 420), 1: fade, 8: 1 }, { 'text-shadow-color': '#271008', 'text-shadow': 6 })
+		)
+	),
+	orbitalWaltz: readingScene(
+		{ ...environmentDefaults('planetaryOrbit'), follow: 68, dust: 8, light: 74 },
+		0,
+		{
+			rhythm: 2,
+			positions: 16,
+			angle: 22,
+			radius: 110,
+			rise: 3,
+			travel: 740,
+			strength: 70,
+			opacity: 38,
+			previous: 1,
+			following: 1
+		},
+		scene(
+			'grain',
+			9,
+			34,
+			mix(
+				{ 0: enter(0, 300), 1: fade, 4: 7 },
+				{ 'text-glow-color': '#ffc698', 'text-glow-blur': 12 }
+			),
+			mix({ 0: enter(0, 410), 1: fade, 8: 2 }, { 'text-shadow-color': '#1a101a', 'text-shadow': 5 })
+		)
+	),
+	starRiver: readingScene(
+		{
+			...environmentDefaults('milkyWay'),
+			light: 72,
+			ambient: 2,
+			ambientStrength: 26,
+			dust: 5,
+			follow: 64
+		},
+		13,
+		{ rhythm: 1, radius: 112, angle: 18, rise: 3, bend: 22, travel: 1050, strength: 56, drift: 2 },
+		scene(
+			'stars',
+			24,
+			28,
+			mix(
+				{ 0: enter(18, 430), 1: fade, 4: 3 },
+				{ 'text-glow-color': '#ccb6ff', 'text-glow-blur': 11 }
+			),
+			mix({ 0: enter(0, 490), 1: fade, 8: 2 }, { 'text-shadow-color': '#17102e', 'text-shadow': 6 })
+		)
+	),
+	distantThunder: readingScene(
+		{
+			...environmentDefaults('stormClouds'),
+			ambient: 2,
+			ambientStrength: 34,
+			follow: 56,
+			dust: 0,
+			light: 80
+		},
+		7,
+		{ rhythm: 1, gap: 34, points: 8, bend: 12, rise: 4, travel: 980, strength: 52, drift: 1 },
+		scene(
+			'rain',
+			29,
+			64,
+			mix(
+				{ 0: enter(3, 440, 0.08), 1: fade, 8: 2 },
+				{ 'text-shadow-color': '#050c20', 'text-shadow': 8 }
+			),
+			mix({ 0: enter(0, 450), 1: fade, 8: 1 }, { 'text-shadow-color': '#060d21', 'text-shadow': 6 })
+		)
+	)
 };
 
 export const combinations: Combination[] = [
@@ -719,7 +1028,12 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 	// Remove only unchanged effects from the preceding full scene, never a user's custom stack.
 	const active = scope.project.content.screenEffects[recitationScreenId];
 	if (active && combinationScreen(scope, combo, full)) {
-		const previous = combinations.find((item) => item.screen?.kind === active.kind);
+		const previous =
+			Object.values(cameraCombinations).find(
+				(item) =>
+					item.screen?.kind === active.kind &&
+					item.camera?.environment?.kind === scope.project.content.environment.kind
+			) ?? combinations.find((item) => item.screen?.kind === active.kind);
 		const layer = scope.layer === 'arabic' ? previous : previous?.translation;
 		if (layer) {
 			const rtl = scope.layer === 'arabic' || !!scope.styles?.getEffectiveValue('text-direction');

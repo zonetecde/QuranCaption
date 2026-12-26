@@ -22,6 +22,9 @@
 		cursor: pointer;
 		z-index: 1;
 	}
+	:global([inert]) .deselect {
+		display: none;
+	}
 	span {
 		width: 18px;
 		height: 18px;

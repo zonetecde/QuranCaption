@@ -1,7 +1,8 @@
 <script lang="ts">
 	import EmptySearch from '../EmptySearch.svelte';
-	import { animationFilters } from './animationUi.svelte';
-	import { rememberScroll, panelContext } from '../../panelContext.svelte';
+	import { animationFilters, focusLibraryItem } from './animationUi.svelte';
+	import { rememberScroll } from '../../panelContext.svelte';
+	import { libraryPreview } from '../cardPreview';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
@@ -12,7 +13,6 @@
 	} from '$lib/services/styles/OverlayLayerService';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import {
 		animationScope,
 		animationGroups,
@@ -91,8 +91,7 @@
 		tab === 3 ? 13 : tab === 0 ? -1 : tab === 1 ? timing : (effectFamily ?? 3)
 	);
 	const available = $derived(supportsAnimation(scope, tab === 3 ? 13 : 0));
-	const shared = $derived(panelContext(scope.project, 'library-preview'));
-	const hover = $derived(shared.hover);
+	const hover = $derived(libraryPreview().hover);
 	const full = $derived(preferences.applyAnimationAppearance);
 	let selected = $state<string>();
 	let confirmation = $state<HTMLDialogElement>();
@@ -243,9 +242,8 @@
 	function apply(combo: Combination): void {
 		effectPreview.value = undefined;
 		applyCombination(scope, combo, full);
-		if (display.compact) ui.inspectorHint++;
+		focusLibraryItem(scope.project, false);
 		selected = undefined;
-		inspector.open = true;
 		ui.variant = -1;
 		const family = Object.keys(combo.animations).find((k) => supportsAnimation(scope, +k));
 		if (family !== undefined) ui.focused = Number(family);
@@ -265,10 +263,6 @@
 		settings.animationFavorites = settings.animationFavorites.filter((i) => i !== id);
 		await Settings.save();
 	}
-	$effect(() => {
-		void globalState.currentProject;
-		ui.inspectorHint = 0;
-	});
 	$effect(() => {
 		void scope;
 		void hover;
@@ -306,7 +300,6 @@
 		animations
 		{tab}
 		{screen}
-		bind:hover={shared.hover}
 		onselect={(i) =>
 			browseAnimation(
 				i === 4 ? -2 : i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3),
@@ -344,11 +337,11 @@
 		</div>
 	{/if}
 	{#if tab === 3 && preferences.environmentTab}
-		<EnvironmentPanel clear={clearFilters} {query} {hover} favorites={filters.favorites} />
+		<EnvironmentPanel clear={clearFilters} {query} favorites={filters.favorites} />
 	{:else if tab === 4}
-		<CameraPanel clear={clearFilters} {layer} {query} {hover} favorites={filters.favorites} />
+		<CameraPanel clear={clearFilters} {layer} {query} favorites={filters.favorites} />
 	{:else if screen}
-		<ScreenLibrary clear={clearFilters} {hover} {query} favorites={filters.favorites} />
+		<ScreenLibrary clear={clearFilters} {query} favorites={filters.favorites} />
 	{:else if available}
 		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>
 			{#if family >= 0 && family < 3 && motion && motion.enabled !== false}
@@ -359,8 +352,12 @@
 			{#if family >= 0 && family < 3}
 				<div use:choiceKeys class="timing flex gap-1 mx-2 mt-2">
 					{#each [0, 2, 1] as id (id)}
-						<button type="button" aria-pressed={family === id} onclick={() => browseAnimation(id)}
-							>{$familyNames[id]}</button
+						<button
+							type="button"
+							aria-pressed={family === id}
+							onclick={() => {
+								if (family !== id) browseAnimation(id);
+							}}>{$familyNames[id]}</button
 						>
 					{/each}
 				</div>
@@ -405,7 +402,7 @@
 					<strong class="grow"
 						>{scene === null
 							? $LL.style.mixedValue()
-							: scene && scene.enabled !== false
+							: scene
 								? animationName(13, scene.variant)
 								: $labels.cameraNone()}</strong
 					>
@@ -456,7 +453,6 @@
 									<AnimationCard
 										{scope}
 										family={-1}
-										{hover}
 										{...item}
 										{full}
 										selected={selected === item.id}
@@ -477,7 +473,7 @@
 						{:else}<h4>{group.title}</h4>{/if}
 						<div class="cards" class:mixes={family === 13}>
 							{#each group.variants as variant (group.family + '-' + variant)}
-								<AnimationCard {scope} family={group.family} {variant} {hover} />
+								<AnimationCard {scope} family={group.family} {variant} />
 							{/each}
 						</div>
 					{:else}<EmptySearch filters clear={clearFilters} />{/each}

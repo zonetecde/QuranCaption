@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
-	import { cardPreview } from '../cardPreview';
+	import { createCardPreview } from '../cardPreview';
+	const cardPreview = createCardPreview();
 	import { toggleAnimationFavorite } from './animationUi.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -19,18 +20,15 @@
 	} from '$lib/core/screenEffects';
 	import { addScreens, deselectScreen, screenChoice } from '$lib/editor/styles/screenEffects';
 	import {
-		animationUi,
+		animationFilters,
+		focusLibraryItem,
 		inspectScreen,
 		screenPreview,
 		screenLabels as labels
 	} from './animationUi.svelte';
 
-	let {
-		clear,
-		hover,
-		query,
-		favorites
-	}: { clear: () => void; hover: boolean; query: string; favorites: boolean } = $props();
+	let { clear, query, favorites }: { clear: () => void; query: string; favorites: boolean } =
+		$props();
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
 	const selected = $derived(project.projectEditorState.stylesEditor.screenId);
@@ -82,17 +80,17 @@
 	}
 	$effect(() => {
 		void project;
-		void hover;
 		void query;
 		void favorites;
 		return stop;
 	});
 	/** @param {string} id Screen layer to customize. @returns {void} Keep the library visible on mobile. */
 	function select(id: string): void {
-		if (!display.compact) return inspectScreen(project, id);
+		if (!display.compact || project.content.layerFlags[id]?.locked)
+			return inspectScreen(project, id);
 		stop();
 		project.projectEditorState.stylesEditor.screenId = id;
-		animationUi.inspectorHint++;
+		focusLibraryItem(project, false);
 	}
 	/** @param {ScreenEffect[]} effects Ordered preset layers. @returns {Promise<void>} */
 	async function applyPreset(effects: ScreenEffect[]): Promise<void> {
@@ -105,7 +103,8 @@
 	function removeScreen(id: string): void {
 		stop();
 		deselectScreen(project.content, id);
-		if (display.compact && id === selected && !effects[id]) animationUi.inspectorHint = 0;
+		if (display.compact && id === selected && !effects[id])
+			animationFilters(project).inspectorHint = 0;
 	}
 	/** @param {number} index Personal preset. @returns {Promise<void>} */
 	async function remove(index: number): Promise<void> {
@@ -123,9 +122,8 @@
 {#snippet presetCard(name: string, effects: ScreenEffect[])}
 	<button
 		type="button"
-		class="tile"
+		class="tile library-choice"
 		use:cardPreview={{
-			hover,
 			show: () => (screenPreview.preset = effects),
 			clear: () => (screenPreview.preset = undefined)
 		}}
@@ -156,7 +154,8 @@
 			<button
 				aria-pressed={selected === id}
 				class:muted={project.content.layerFlags[id]?.hidden}
-				onclick={() => select(id)}>{$labels[effects[id].kind]()}</button
+				onclick={() => (selected === id ? inspectScreen(project, id) : select(id))}
+				>{$labels[effects[id].kind]()}</button
 			>
 		{/each}
 	</div>
@@ -173,35 +172,43 @@
 				{#each kinds as k (k)}
 					{@const used =
 						effects[selected]?.kind === k ? selected : active.find((id) => effects[id].kind === k)}
+					{@const actions = used
+						? {
+								inspect: () => inspectScreen(project, used),
+								remove: project.content.layerFlags[used]?.locked
+									? undefined
+									: () => removeScreen(used)
+							}
+						: undefined}
 					<div class="relative effect-card">
 						<button
 							type="button"
-							class="tile"
+							class="tile library-choice"
 							data-screen={k}
 							class:used={!!used}
+							class:muted={!!used && !!project.content.layerFlags[used]?.hidden}
 							aria-label={used ? $labels[k]() + ' ' + $LL.common.enabled() : $labels[k]()}
 							aria-pressed={effects[selected]?.kind === k}
 							use:cardPreview={{
-								hover: hover && !used,
+								apply: () =>
+									select(used || addScreens(project.content, [screenChoice(project.content, k)])),
+								actions,
 								show: (held) => {
-									if (held) screenPreview.held = used || screenChoice(project.content, k);
-									else screenPreview.effect = screenChoice(project.content, k);
+									const effect = used || screenChoice(project.content, k);
+									if (held) screenPreview.held = effect;
+									else screenPreview.effect = effect;
 								},
 								clear: () => {
 									screenPreview.effect = undefined;
 									screenPreview.held = undefined;
 								}
 							}}
-							onclick={() => {
-								if (used) inspectScreen(project, used);
-								else select(addScreens(project.content, [screenChoice(project.content, k)]));
-							}}
 						>
 							<img loading="lazy" src={'/styles/screens/' + k + '.jpg'} alt="" />
 							<span>{$labels[k]()}</span></button
 						>
-						{#if used}
-							<DeselectButton name={$labels[k]()} onclick={() => removeScreen(used)} />
+						{#if actions?.remove}
+							<DeselectButton name={$labels[k]()} onclick={actions.remove} />
 						{/if}
 						<FavoriteButton
 							floating
@@ -311,18 +318,8 @@
 	.material-icons-outlined {
 		font-size: 16px;
 	}
-	@media (hover: hover) {
-		.tile:hover {
-			border-color: var(--accent-primary);
-			color: var(--accent-primary);
-		}
-	}
-	.tile[aria-pressed='true'],
 	.active button[aria-pressed='true'] {
 		border-color: var(--accent-primary);
 		color: var(--accent-primary);
-	}
-	.tile[aria-pressed='true'] {
-		box-shadow: 0 0 0 1px var(--accent-primary);
 	}
 </style>

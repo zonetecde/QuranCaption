@@ -455,10 +455,10 @@
 	}
 	.studio .style-panel-tabs {
 		display: flex;
-		gap: 6px;
+		gap: 3px;
 	}
 	.studio .style-panel-tab {
-		flex: 1;
+		flex: 1 1 auto;
 		min-width: 0;
 		display: block;
 		text-align: center;

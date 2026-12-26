@@ -90,7 +90,12 @@
 										disabled={locked}
 										aria-pressed={editor.selected.includes(key)}
 										onclick={(e) => {
-											if (e.detail === 0) wordGesture(project, [key], e.ctrlKey || e.metaKey);
+											if (e.detail === 0)
+												wordGesture(
+													project,
+													[key],
+													editor.multiple || e.ctrlKey || e.metaKey || e.shiftKey
+												);
 										}}
 									>
 										<span

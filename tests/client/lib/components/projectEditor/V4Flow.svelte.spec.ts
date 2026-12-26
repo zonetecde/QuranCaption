@@ -392,7 +392,7 @@ it('selects and deletes timed animations in their own lane', async () => {
 		await userEvent.keyboard('{Delete}');
 	}
 	expect(content.screenEffects['screen:test']).toBeUndefined();
-	expect(content.environment.kind).toBe('staticScene');
+	expect(content.environment).toMatchObject({ kind: 'staticScene', mode: 0 });
 	expect(content.cameraMotion).toHaveLength(0);
 	expect(container.querySelector('[data-kind="Animations"]')).toBeNull();
 });
@@ -510,7 +510,13 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	await tick();
 	const env = project.content.environment;
 	expect(env.kind).toBe('staticScene');
-	expect(root.querySelector('.library section select')).toBeNull();
+	const mode = root.querySelector<HTMLSelectElement>('.library section select')!;
+	expect(mode.selectedOptions[0].textContent).toBe('Use Video as Background');
+	expect(root.querySelector('.library section input[type=checkbox]')).toBeNull();
+	mode.selectedIndex = 0;
+	mode.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(env.mode).toBe(0);
 	const none = root.querySelector('.library [title="None"]')!;
 	expect(none.querySelector('.strip')?.textContent).toBe('block');
 	expect(none.querySelector('img')).toBeNull();
@@ -520,7 +526,8 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	expect(root.textContent).toContain('Moving Fog');
 	root.querySelector<HTMLButtonElement>('.library [title="None"]')!.click();
 	await tick();
-	root.querySelector<HTMLInputElement>('.library section input[type=checkbox]')!.click();
+	mode.selectedIndex = 2;
+	mode.dispatchEvent(new Event('change', { bubbles: true }));
 	await tick();
 	expect(env.mode).toBe(2);
 	const hall = root.querySelector<HTMLButtonElement>('.library [title="Golden Hall"]')!;
@@ -570,12 +577,28 @@ it('filters environments and removes the active scene from its checkmark on mobi
 	container.querySelectorAll<HTMLButtonElement>('.library .categories button')[3].click();
 	await tick();
 	const card = container.querySelector<HTMLButtonElement>('.library [title="Aurora Borealis"]')!;
+	const top = card.getBoundingClientRect().top;
+	const mode = container.querySelector<HTMLSelectElement>('.library section select')!;
+	expect(mode.selectedIndex).toBe(2);
+	mode.selectedIndex = 1;
+	mode.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
 	card.click();
 	await tick();
-	expect(project.content.environment.kind).toBe('aurora');
-	card.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	expect(project.content.environment).toMatchObject({ kind: 'aurora', mode: 1 });
+	expect(card.getBoundingClientRect().top).toBe(top);
+	const revision = getProjectSession(project).history.mutation;
+	await inspectHeldCard(card);
+	expect(styles.compactAnimationInspector).toBe(true);
+	expect(getProjectSession(project).history.mutation).toBe(revision);
+	await pressPanel(container, '.style-tools .mode');
+	expect(container.querySelectorAll('.library .categories button')[3].ariaPressed).toBe('true');
+	container
+		.querySelector<HTMLButtonElement>('.library [title="Aurora Borealis"]')!
+		.parentElement!.querySelector<HTMLButtonElement>('.deselect')!
+		.click();
 	await tick();
-	expect(project.content.environment.kind).toBe('staticScene');
+	expect(project.content.environment).toMatchObject({ kind: 'staticScene', mode: 1 });
 	expect(getProjectSession(project).history.undo()).toBe(true);
 	styles.compactAnimationInspector = true;
 	await tick();
@@ -819,6 +842,14 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		const cards = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 		const current = Array.from(cards).find((card) => card.ariaPressed === 'true')!;
 		expect(current.ariaPressed).toBe('true');
+		const slot = scope.styles!.findStyle(family ? 'animation-1' : 'animation-0')!;
+		const applied = JSON.stringify(getAnimation(scope, family));
+		const mutation = history.mutation;
+		current.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await expect.poll(() => effectPreview.value?.(slot)).toBe(applied);
+		current.dispatchEvent(new PointerEvent('pointerleave'));
+		expect(effectPreview.value).toBeUndefined();
+		expect(history.mutation).toBe(mutation);
 		current.click();
 		await tick();
 		expect(current.ariaPressed).toBe('true');
@@ -1295,8 +1326,7 @@ it('adds a loop only where missing and toggles it across mixed clips in one undo
 	const { container } = render(AnimationCard, {
 		scope: { ...scope, clips },
 		family: 2,
-		variant: 1,
-		hover: false
+		variant: 1
 	});
 	const card = container.querySelector<HTMLButtonElement>('.sample')!;
 	card.click();
@@ -3026,6 +3056,44 @@ it('only exposes manual background ranges in Custom Timing on mobile', async () 
 	expect(timing.value).toBe('always-visible');
 });
 
+it('shares desktop hover between style choices and animations without editing the project', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	state.stylesEditor.effectCategory = 'background';
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	const enabled = project.content.videoStyle
+		.getStylesOfTarget('arabic')
+		.findStyle('background-enable')!;
+	const before = getProjectSession(project).history.mutation;
+	const none = container.querySelector<HTMLButtonElement>('.library .card.none')!;
+	const custom = container.querySelector<HTMLButtonElement>('.library .card.custom')!;
+	await userEvent.hover(none);
+	await expect.poll(() => effectPreview.value?.(enabled)).toBe(false);
+	await userEvent.hover(custom);
+	await expect.poll(() => effectPreview.value?.(enabled)).toBe(true);
+	none.dispatchEvent(new FocusEvent('blur'));
+	expect(effectPreview.value?.(enabled)).toBe(true);
+	await pressPanel(container, '.library header button[aria-pressed]');
+	expect(effectPreview.value).toBeUndefined();
+
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	const eye = container.querySelector<HTMLButtonElement>('.library header button[aria-pressed]')!;
+	expect(eye.ariaPressed).toBe('false');
+	await userEvent.hover(container.querySelector<HTMLButtonElement>('.library .sample:not(.none)')!);
+	await new Promise((resolve) => setTimeout(resolve, 180));
+	expect(effectPreview.value).toBeUndefined();
+	expect(getProjectSession(project).history.mutation).toBe(before);
+});
+
 it('previews mobile cards only while held and consumes the release click', async () => {
 	await page.viewport(390, 844);
 	await prepareEditor();
@@ -3576,9 +3644,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	first.translations[fr].manuallyEdited = true;
 	const initial = neighbor.toJSON();
 
-	expect(
-		Object.keys(state.translationsEditor.filters).filter((s) => state.translationsEditor.filters[s])
-	).toEqual(['to review', 'ai error', 'error']);
+	expect(Object.values(state.translationsEditor.filters).every(Boolean)).toBe(true);
 	const editor = render(ProjectEditor);
 	const root = editor.container;
 	root.style.height = '100dvh';
@@ -3596,6 +3662,10 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	button('.translation-desk > .rail.right').click();
 	await tick();
 	expect(root.querySelectorAll('.translation-desk > aside')).toHaveLength(2);
+	expect(root.querySelector('.list .search button.chosen')).toBeNull();
+	expect(root.querySelector('.list .entry')).toBeTruthy();
+	button('.list header [aria-pressed]', 1).click();
+	await tick();
 	button('.review-notice button').click();
 	await tick();
 	expect(Object.values(state.translationsEditor.filters).every(Boolean)).toBe(true);
@@ -4781,11 +4851,11 @@ it.each([1440, 390])(
 		}
 		const button = root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!;
 		if (width === 1440) {
-			button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+			await userEvent.hover(button);
 			await tick();
-			await expect.poll(() => screenPreview.effect?.kind).toBe('glass');
+			await expect.poll(() => screenPreview.effect).toMatchObject({ kind: 'glass' });
 			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
-			button.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+			await userEvent.hover(root.querySelector<HTMLElement>('.library header')!);
 			await tick();
 			expect(screenPreview.effect).toBeUndefined();
 		} else {
@@ -4808,13 +4878,18 @@ it.each([1440, 390])(
 				'true'
 			);
 			await tick();
-			root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!.click();
-			await tick();
+			await inspectHeldCard(root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!);
 			expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
 		}
 		expect(!!root.querySelector('.screen-inspector .trash')).toBe(width === 390);
 		const id = globalState.overlayOrder.at(-1)!;
 		expect(project.content.screenEffects[id].kind).toBe('glass');
+		if (width === 1440) {
+			await userEvent.hover(button);
+			await expect.poll(() => screenPreview.effect).toBe(id);
+			await userEvent.hover(root.querySelector<HTMLElement>('.library header')!);
+			expect(screenPreview.effect).toBeUndefined();
+		}
 		root.querySelector<HTMLInputElement>('.screen-inspector fieldset input')!.click();
 		await tick();
 		expect(project.content.screenEffects[id].protect).toBe(true);
@@ -4894,12 +4969,33 @@ it.each([1440, 390])(
 			button.click();
 			await tick();
 			expect(project.content.screenEffects[id].kind).toBe('glass');
+			project.content.layerFlags[id] = { locked: true, hidden: false };
+			await tick();
+			expect(button.parentElement!.querySelector('.deselect')).toBeNull();
+			project.content.layerFlags[id].locked = false;
+			await tick();
 			button.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
 			await tick();
 			expect(project.content.screenEffects[id]).toBeUndefined();
 		}
 	}
 );
+/** @param {HTMLElement} card Effet appliqué. @returns {Promise<void>} Ouvre ses réglages via le menu tactile. */
+async function inspectHeldCard(card: HTMLElement): Promise<void> {
+	const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 7 };
+	card.dispatchEvent(new PointerEvent('pointerdown', touch));
+	const options = '.context-menu [role=menuitem]';
+	await expect.poll(() => document.querySelectorAll(options).length).toBe(2);
+	card.dispatchEvent(new PointerEvent('pointerup', touch));
+	card.dispatchEvent(new PointerEvent('click', { ...touch, detail: 1 }));
+	await tick();
+	const items = document.querySelectorAll<HTMLButtonElement>(options);
+	expect(items).toHaveLength(2);
+	expect(items[1].textContent).toContain('Inspector');
+	items[1].click();
+	await tick();
+}
+
 /** @param {ProjectEditorTabs} tab Espace initial. @param {boolean} speech Ouvrir un projet de discours. @returns {Promise<HTMLElement>} Éditeur en mode compact. */
 async function openPanelFixture(tab: ProjectEditorTabs, speech = false): Promise<HTMLElement> {
 	await page.viewport(390, 844);
@@ -4927,6 +5023,76 @@ async function pressPanel(root: HTMLElement, selector: string, index = 0): Promi
 	button.click();
 	await tick();
 }
+
+it.each([false, true])(
+	'follows playback without changing the editing selection (speech %s)',
+	async (speech) => {
+		const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, speech);
+		await page.viewport(1440, 900);
+		const project = globalState.currentProject!;
+		if (speech)
+			globalState.getSpeechTrack.clips = [
+				new SpeechClip(0, 2000, 'First'),
+				new SpeechClip(2000, 4000, 'Next')
+			];
+		const [first, next] = speech ? globalState.getSpeechClips : globalState.getSubtitleClips;
+		const state = project.projectEditorState;
+		const target = `[data-${speech ? 'transcript' : 'subtitle'}-id="${next.id}"]`;
+		await expect.poll(() => !!root.querySelector(target)).toBe(true);
+		const center = vi.spyOn(root.querySelector<HTMLElement>(target)!, 'scrollIntoView');
+		state.subtitlesEditor.editSubtitle = first;
+		state.timeline.cursorPosition = next.startTime + 10;
+		state.videoPreview.isPlaying = true;
+		await expect.poll(() => center.mock.calls.length).toBeGreaterThan(0);
+		expect(state.subtitlesEditor.editSubtitle?.id).toBe(first.id);
+		state.videoPreview.isPlaying = false;
+	}
+);
+
+it.each([false, true])(
+	'opens Style effect settings on reselection without reapplying (speech %s)',
+	async (speech) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Style, speech);
+		await pressPanel(root, '.library nav button', 1);
+		await pressPanel(root, '[data-family="background"]');
+		const card = '.library .card:not(.none):not(.custom)';
+		await pressPanel(root, card);
+		const history = getProjectSession(globalState.currentProject!).history;
+		const revision = history.mutation;
+		await inspectHeldCard(root.querySelector<HTMLElement>(card)!);
+		expect(root.querySelector('.dock [data-effect-property="background-color"]')).toBeTruthy();
+		expect(history.mutation).toBe(revision);
+	}
+);
+
+it('matches a camera card by target before selecting an existing motion', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Animations);
+	const project = globalState.currentProject!;
+	await pressPanel(root, '.library nav button', 4);
+	const card = '.library .sample';
+	await pressPanel(root, card);
+	const target = root.querySelector<HTMLSelectElement>('.library select')!;
+	target.value = 'composition';
+	target.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(root.querySelector(card)?.ariaPressed).toBe('false');
+	await pressPanel(root, card);
+	expect(project.content.cameraMotion.map((m) => m.target)).toEqual(['background', 'composition']);
+	await inspectHeldCard(root.querySelector<HTMLElement>(card)!);
+	expect(root.querySelector<HTMLSelectElement>('.dock select')?.value).toBe('composition');
+	expect(project.content.cameraMotion).toHaveLength(2);
+});
+
+it('shows source passages without review controls before adding a translation', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor);
+	const project = globalState.currentProject!;
+	project.content.projectTranslation.addedTranslationEditions = [];
+	project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+	await tick();
+	await pressPanel(root, 'main nav button.side');
+	expect(root.querySelector('.list .entry')).toBeTruthy();
+	expect(root.querySelector('.list progress, .list .search button, .list footer')).toBeNull();
+});
 
 it.each(['video', 'images'] as const)(
 	'compact panels restore the preview after closing %s output',
@@ -5099,6 +5265,10 @@ it('compact panels cancel touch previews and reopen a screen effect without a se
 	expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
 	await pressPanel(root, '[data-screen]');
 	await pressPanel(root, '[data-screen]');
+	expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	await tick();
+	await inspectHeldCard(first);
 	expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
 	expect(root.querySelector('.screen-inspector')).toBeTruthy();
 	const history = getProjectSession(project).history;

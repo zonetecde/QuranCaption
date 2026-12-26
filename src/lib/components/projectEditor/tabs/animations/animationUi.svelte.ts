@@ -22,7 +22,6 @@ export function toggleAnimationFavorite(id: string): void {
 }
 const defaults = {
 	focused: -1,
-	inspectorHint: 0,
 	variant: -1
 };
 // Keep the library and inspector on the same reactive object across partial hot reloads.
@@ -78,7 +77,7 @@ export function browseAnimation(family: number, restore = false): void {
 
 export const screenLabels = derived(LL, ({ style }) => style.screens);
 export const screenPreview = $state<{
-	effect?: ScreenEffect;
+	effect?: ScreenEffect | string;
 	preset?: ScreenEffect[];
 	held?: ScreenEffect | string;
 	bypass: boolean;
@@ -89,6 +88,28 @@ if (import.meta.hot) {
 	import.meta.hot.data.screenPreview = screenPreview;
 }
 
+/**
+ * @param {Project} project Project owning the selected effect.
+ * @param {boolean} inspect Whether the user picked an existing effect.
+ * @returns {void} Keep the compact library open on insertion and reveal controls on reselection.
+ */
+export function focusLibraryItem(project: Project, inspect: boolean): void {
+	const state = project.projectEditorState;
+	const style = state.currentTab === ProjectEditorTabs.Style;
+	const context = style ? panelContext(project, 'style-effects') : animationFilters(project);
+	if (display.compact && !inspect) {
+		context.inspectorHint++;
+		return;
+	}
+	if (display.compact) {
+		state.stylesEditor[style ? 'compactStyleInspector' : 'compactAnimationInspector'] = true;
+		state.stylesEditor[style ? 'compactStyleTimeline' : 'compactAnimationTimeline'] = false;
+	}
+	context.inspectorHint = 0;
+	state.videoPreview.showLayers = false;
+	inspector.open = true;
+}
+
 /** @param {Project} project Owning project. @param {string} id Screen layer. @returns {void} Keep the previous text target intact. */
 export function inspectScreen(project: Project, id: string): void {
 	const state = project.projectEditorState;
@@ -96,10 +117,7 @@ export function inspectScreen(project: Project, id: string): void {
 	state.stylesEditor.animationTab = 'animation';
 	state.stylesEditor.screenMode = true;
 	state.stylesEditor.screenId = id;
-	state.stylesEditor.compactAnimationInspector = true;
-	state.stylesEditor.compactAnimationTimeline = false;
-	state.videoPreview.showLayers = false;
-	inspector.open = true;
+	focusLibraryItem(project, true);
 	screenPreview.effect = undefined;
 	screenPreview.preset = undefined;
 	screenPreview.held = undefined;

@@ -183,7 +183,7 @@ export function navigation(project: Project) {
 		function include(row: Row): boolean {
 			const { clip, reference } = row;
 			if (speech && clip.id === pinned) return true;
-			if (overlap && !context.has(clip.id)) return false;
+			if (editions.length && overlap && !context.has(clip.id)) return false;
 
 			const sourceMatch =
 				!search ||
@@ -197,7 +197,7 @@ export function navigation(project: Project) {
 									part.reference.surah + ':' + part.reference.verse === search
 							))
 					: reference.includes(search) || clip.text.toLowerCase().includes(search));
-			if (!editions.length) return sourceMatch && !kind;
+			if (!editions.length) return sourceMatch;
 			return editions.some((e) => {
 				const t = clip.translations[e.name];
 				if (!t || !filters[status(clip, e)] || !matches(row, e, kind)) return false;

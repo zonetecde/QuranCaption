@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { cardPreview } from '../cardPreview';
+	import { createCardPreview } from '../cardPreview';
+	const cardPreview = createCardPreview();
 	import { toggleAnimationFavorite } from './animationUi.svelte';
 	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import {
 		cameraScene,
 		animationName,
@@ -34,17 +34,17 @@
 		previewCombination
 	} from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels } from './animationLabels';
-	import { animationUi } from './animationUi.svelte';
+	import { animationUi, animationFilters, focusLibraryItem } from './animationUi.svelte';
 	let {
 		scope,
 		family,
 		variant,
-		hover,
 		quick = false,
 		combo,
 		full = false,
 		name,
 		selected = false,
+		muted = false,
 		onselect,
 		ondeselect,
 		id = family + '-' + variant,
@@ -53,12 +53,12 @@
 		scope: EffectScope;
 		family: number;
 		variant: number | 'cut';
-		hover: boolean;
 		quick?: boolean;
 		combo?: Combination;
 		full?: boolean;
 		name?: string;
 		selected?: boolean;
+		muted?: boolean;
 		onselect?: () => void;
 		ondeselect?: () => void;
 		id?: string;
@@ -66,6 +66,7 @@
 	} = $props();
 	const settings = $derived(globalState.settings!);
 	const favorite = $derived(settings.animationFavorites.includes(id));
+	const strip = $derived(combo?.translation && !combo.camera ? 'mix-' + variant : id);
 	const revealStyles = $derived(family === 11 && variant === 11);
 	const title = $derived(
 		name ??
@@ -86,22 +87,28 @@
 		targets.map((target) => animationList(target === scope ? active : getAnimation(target, family)))
 	);
 	const matches = $derived(
-		choices.map((items) =>
-			items.some(
-				(item) =>
-					animationVariant(family, item) === variant && (family !== 13 || item.enabled !== false)
-			)
-		)
+		choices.map((items) => items.some((item) => animationVariant(family, item) === variant))
 	);
 	const current = $derived(
 		combo ? selected : remove ? choices.every((items) => !items.length) : matches.every(Boolean)
+	);
+	const applied = $derived(
+		current && variant !== 'cut' && !quick && (!combo || !!ondeselect || id.startsWith('motion:'))
+	);
+	const actions = $derived(
+		applied
+			? {
+					inspect: () => select(),
+					remove: !combo || ondeselect ? () => select(true) : undefined
+				}
+			: undefined
 	);
 	const candidates = $derived(
 		choices.map((items, i) => {
 			if (remove) return undefined;
 			const next = defaultAnimation(family, variant);
 			if (family === 13) return cameraScene(items[0], next.variant);
-			if (family < 2) return next;
+			if (family < 2) return applied ? items[0] : next;
 			return animationStack(matches[i] ? items : [...items, next]);
 		})
 	);
@@ -116,7 +123,6 @@
 
 	$effect(() => {
 		void scope;
-		void hover;
 		void full;
 		return clear;
 	});
@@ -143,12 +149,11 @@
 		if (current && !deselect && !remove && !quick) {
 			animationUi.focused = family;
 			animationUi.variant = typeof variant === 'number' ? variant : -1;
-			scope.project.projectEditorState.stylesEditor.compactAnimationInspector = true;
-			inspector.open = true;
+			focusLibraryItem(scope.project, true);
 			return;
 		}
 		if (remove) {
-			if (!quick) animationUi.inspectorHint = 0;
+			if (!quick) animationFilters(scope.project).inspectorHint = 0;
 			if (!current || (family === 13 && scope.clips.length)) applyAnimation(scope, family);
 			return;
 		}
@@ -164,11 +169,10 @@
 			}
 		});
 		if (!quick) {
-			if (deselect || variant === 'cut') animationUi.inspectorHint = 0;
-			else if (present.includes(false)) animationUi.inspectorHint++;
+			if (deselect || variant === 'cut') animationFilters(scope.project).inspectorHint = 0;
+			else if (present.includes(false)) focusLibraryItem(scope.project, false);
 			animationUi.focused = family;
 			animationUi.variant = !deselect && typeof variant === 'number' ? variant : -1;
-			inspector.open = true;
 		}
 	}
 </script>
@@ -176,15 +180,24 @@
 <div class="tile effect-card" class:quick class:revealStyles>
 	<button
 		type="button"
-		class="sample"
+		class="sample library-choice"
+		class:muted={muted ||
+			(current &&
+				!combo &&
+				choices.some((items) =>
+					items.some((item) => animationVariant(family, item) === variant && item.enabled === false)
+				))}
 		class:none={variant === 'cut'}
 		class:movement={id.startsWith('motion:') && !ondeselect}
 		{title}
 		aria-label={revealStyles || variant === 'cut' ? title : undefined}
 		aria-pressed={current}
-		onclick={() => select()}
-		use:cardPreview={{ hover, show: preview, clear }}
-		onblur={clear}
+		use:cardPreview={{
+			show: preview,
+			clear,
+			apply: select,
+			actions
+		}}
 	>
 		{#if variant === 'cut'}
 			<span class="strip material-icons-outlined" aria-hidden="true">block</span>
@@ -194,23 +207,19 @@
 					alt=""
 					loading="lazy"
 					decoding="async"
-					src={combo?.camera && !thumbnail
+					src={combo?.camera && !combo.translation && !thumbnail
 						? '/styles/animations/thumb-' +
 							(combo.camera.environment?.kind ??
 								combo.camera.cameraMotion?.[0]?.kind ??
 								'staticScene') +
 							'.jpg'
 						: combo?.translation && scope.styles && scope.project.kind === 'recitation'
-							? '/styles/animations/mix-' +
-								variant +
+							? '/styles/animations/' +
+								strip +
 								(scope.project.content.projectTranslation.addedTranslationEditions.length
 									? '-pair.jpg'
 									: '-ar.jpg')
-							: thumbnailSource(
-									scope.layer,
-									'/styles/animations/' + (combo?.translation ? 'mix-' + variant : id),
-									thumbnail
-								)}
+							: thumbnailSource(scope.layer, '/styles/animations/' + strip, thumbnail)}
 					style:--rest={family === 11 && typeof variant === 'number' && variant >= 14
 						? '-55%'
 						: family === 0
@@ -219,7 +228,9 @@
 								? '-70%'
 								: family === 11
 									? '-45%'
-									: '-35%'}
+									: combo?.camera && combo.translation
+										? '-50%'
+										: '-35%'}
 				/></span
 			>
 		{/if}
@@ -232,8 +243,8 @@
 			<span>{title}</span>&nbsp;<StyleInfo description={$wordLabels.manual()} />
 		</div>
 	{/if}
-	{#if current && (!combo || ondeselect) && variant !== 'cut'}
-		<DeselectButton name={title} onclick={() => select(true)} />
+	{#if actions?.remove}
+		<DeselectButton name={title} onclick={actions.remove} />
 	{/if}
 	{#if !quick}<FavoriteButton
 			floating
@@ -288,6 +299,9 @@
 	.revealStyles :global(.style-info-trigger) {
 		vertical-align: middle;
 		pointer-events: auto;
+	}
+	.muted .strip {
+		opacity: 0.5;
 	}
 	.quick .sample {
 		font-size: 11px;
@@ -345,18 +359,10 @@
 		.sample:hover img {
 			animation: roll 1.65s steps(20, end) infinite;
 		}
-		.sample:hover,
-		.revealStyles .sample:hover + .caption {
-			border-color: var(--accent-primary);
-			color: var(--accent-primary);
+		.revealStyles .sample:not([aria-pressed='true']):hover + .caption {
+			border-color: var(--text-secondary);
+			color: var(--text-primary);
 		}
-	}
-	.sample[aria-pressed='true'] {
-		border-color: var(--accent-primary);
-		color: var(--accent-primary);
-	}
-	.sample:not(.none)[aria-pressed='true'] {
-		box-shadow: 0 0 0 1px var(--accent-primary);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.sample:is(:hover, :active, :focus-visible) img {

@@ -153,7 +153,7 @@ export class GlobalTimedOverlayTimelineClip {
 		if (ranges.length) return this.setRanges(ranges);
 		if ('pilot' in fx) {
 			ProjectHistoryManager.track('edit environment', () => {
-				content.environment = environmentDefaults('staticScene');
+				content.environment = { ...environmentDefaults('staticScene'), mode: 0 };
 			});
 			return;
 		}

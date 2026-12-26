@@ -13,8 +13,14 @@ try {
 				p.url().startsWith('http://tauri.localhost/')
 		);
 	const images = await page.evaluate(async (presetsOnly) => {
-		const { animationCategories, defaultAnimation, combinations, variantCount, orientCombination } =
-			await import('/src/lib/editor/styles/animations.ts');
+		const {
+			animationCategories,
+			defaultAnimation,
+			combinations,
+			cameraCombinations,
+			variantCount,
+			orientCombination
+		} = await import('/src/lib/editor/styles/animations.ts');
 		const { effectGroups } = await import('/src/lib/editor/styles/styleEffects.ts');
 		const { renderThumbnail } = await import(
 			'/src/lib/components/projectEditor/tabs/styleEditor/effectThumbnail.ts'
@@ -120,6 +126,7 @@ try {
 			}
 		{
 			const { invoke } = window.__TAURI_INTERNALS__;
+			const { nativeEnvironment } = await import('/src/lib/core/cameraMotion.ts');
 			const { screenCatalogue } = await import('/src/lib/core/screenEffects.ts');
 			const { subtitleEchoLayers } = await import('/src/lib/render/subtitleEcho.ts');
 			/** @param {object} combo Authored layer. @param {boolean} arabic Lead script.
@@ -168,7 +175,12 @@ try {
 					ranges: [[0, 2000]]
 				};
 			}
-			for (const [i, combo] of combinations.entries()) {
+			const presets = [
+				...combinations.map((combo, i) => ['mix-' + i, combo]),
+				...Object.entries(cameraCombinations).map(([key, combo]) => ['camera-' + key, combo])
+			];
+			for (const [id, combo] of presets) {
+				const environment = combo.camera && nativeEnvironment(combo.camera.environment);
 				const fx = combo.screen,
 					def = screenCatalogue[fx.kind];
 				const knobs = Array(8).fill(0);
@@ -196,23 +208,35 @@ try {
 					const rows = [
 						{
 							id: 'global',
-							styles: { 'overlay-enable': 1, 'overlay-color': '#142438', 'overlay-opacity': 1 }
+							styles: {
+								'overlay-enable': environment ? 0 : 1,
+								'overlay-color': '#142438',
+								'overlay-opacity': 1
+							}
 						}
 					];
 					const lead = row(combo, !!suffix, suffix === '-pair');
+					if (environment) lead.styles['font-size'] = suffix ? (suffix === '-pair' ? 54 : 60) : 32;
 					rows.push(...subtitleEchoLayers(lead), lead);
 					if (suffix === '-pair') rows.push(row(combo.translation, false, true));
 					const jpeg = await invoke('render_preset_preview', {
 						media: { duration: 2, videos: [], audios: [], screen },
 						timeMs: 800,
 						frameTimes: frames.map((t) => t * 2 + 40),
-						caption: { start: 0, end: 2000, size: [420, 252], output: [160, 96], rows }
+						caption: {
+							start: 0,
+							end: 2000,
+							size: [420, 252],
+							output: [160, 96],
+							rows,
+							environment: environment && { ...environment, pilot: lead.id }
+						}
 					});
 					const bytes = new Uint8Array(jpeg);
 					let binary = '';
 					for (let j = 0; j < bytes.length; j += 32768)
 						binary += String.fromCharCode(...bytes.subarray(j, j + 32768));
-					images['mix-' + i + suffix] = 'data:image/jpeg;base64,' + btoa(binary);
+					images[id + suffix] = 'data:image/jpeg;base64,' + btoa(binary);
 				}
 			}
 		}

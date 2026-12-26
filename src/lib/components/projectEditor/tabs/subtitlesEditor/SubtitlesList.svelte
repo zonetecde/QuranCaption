@@ -32,12 +32,8 @@
 		onAddWords?: () => Promise<void> | undefined;
 	} = $props();
 
-	const SUBTITLE_AUTO_SCROLL_THROTTLE_MS = 250;
-
 	// div contenant tout les sous-titres
 	let subtitlesListElement: HTMLDivElement | null = $state(null);
-	let lastSubtitleId: number | null = null;
-	let lastAutoScrollAt = 0;
 	let currentSubtitleId: number | null = $state(null);
 
 	let allClips = $derived(() => {
@@ -168,46 +164,15 @@
 		}
 	});
 
-	$effect(() => {
-		if (!active || !passageContext.follow) {
-			lastSubtitleId = null;
-			lastAutoScrollAt = 0;
-			return;
-		}
-		// scroll sur le sous-titre actuellement en train d'être joué
-		const subtitleId = editor.editSubtitle?.id ?? currentSubtitleId;
-		if (subtitleId === null) {
-			return;
-		}
-		if (subtitleId === lastSubtitleId) {
-			return;
-		}
-		// La pagination ne doit pas annuler le centrage demandé à l'ouverture.
-		untrack(() => pages.include(subtitleId));
-		const delay = Math.max(0, SUBTITLE_AUTO_SCROLL_THROTTLE_MS - (Date.now() - lastAutoScrollAt));
-
-		const listElement = subtitlesListElement;
-		if (!listElement) return;
-
-		const timer = setTimeout(() => {
-			const target = listElement.querySelector(
-				`[data-subtitle-id="${subtitleId}"]`
-			) as HTMLElement | null;
-			if (!target) return;
-			lastAutoScrollAt = Date.now();
-			lastSubtitleId = subtitleId;
-
-			// si le scroll est petit, alors smooth, sinon instant
-			const targetTop = target.offsetTop;
-			const listScrollTop = listElement.scrollTop;
-			const listHeight = listElement.clientHeight;
-			const targetCenter = targetTop - listScrollTop - listHeight / 2;
-			const scrollDistance = Math.abs(targetCenter);
-			const behavior = scrollDistance < 500 ? 'smooth' : 'instant';
-			target.scrollIntoView({ block: 'center', behavior });
-		}, delay);
-		return () => clearTimeout(timer);
-	});
+	$effect(() =>
+		pages.center(
+			!active
+				? null
+				: globalState.getVideoPreviewState.isPlaying
+					? currentSubtitleId
+					: (editor.editSubtitle?.id ?? currentSubtitleId)
+		)
+	);
 </script>
 
 <div class="caption-list">

@@ -23,24 +23,27 @@
 	const criteria = $derived<Criterion[]>(
 		nav.speech ? ['manual'] : ['manual', 'split', 'partial', 'gap', 'duplicate', 'issues']
 	);
+	const hasEditions = $derived(nav.scope.length > 0);
+	const filtered = $derived(hasEditions && (!nav.all || !!nav.edition));
 	const done = $derived(nav.rows.filter(nav.isComplete).length);
 	onDestroy(() => clearTimeout(timer));
 </script>
 
 <div class="list">
 	<header>
-		<div class="flex items-center gap-2 font-semibold">
+		<div class="heading flex items-center gap-2 font-semibold">
 			<span class="text-accent-primary"><Icon name="Subtitles" /></span
 			>{$LL.editor.subtitles()}<small title={$LL.common.shownResults()}
-				>{nav.filtered.length} / {nav.rows.length}</small
+				>{nav.filtered.length}{#if nav.filtered.length !== nav.rows.length}
+					/ {nav.rows.length}{/if}</small
 			>{#if compact}<button class="ms-auto" aria-label={$LL.common.close()} onclick={close}
 					><Icon name="X" size={15} /></button
 				>{/if}
 		</div>
-		<div class="mt-2 flex justify-between text-xs text-secondary">
-			{$labels.progress()}<b class="text-accent-primary" dir="ltr">{done} / {nav.rows.length}</b>
-		</div>
-		<progress value={done} max={nav.rows.length || 1}></progress>
+		{#if hasEditions}<div class="mt-2 flex justify-between text-xs text-secondary">
+				{$labels.progress()}<b class="text-accent-primary" dir="ltr">{done} / {nav.rows.length}</b>
+			</div>
+			<progress value={done} max={nav.rows.length || 1}></progress>{/if}
 		<div class="search">
 			<Icon name="Search" size={16} /><input
 				type="search"
@@ -53,61 +56,62 @@
 					timer = setTimeout(nav.sync, 250);
 				}}
 			/>
-			<button
-				aria-label={$LL.editor.translationFilters()}
-				aria-expanded={advanced}
-				class:chosen={advanced || !nav.all || !!nav.edition}
-				onclick={() => (advanced = !advanced)}><Icon name="SlidersHorizontal" size={15} /></button
-			>
-		</div>
-		<div use:choiceKeys class="flex gap-1 flex-wrap">
-			<button
-				class:chosen={nav.all && !nav.edition}
-				aria-pressed={nav.all && !nav.edition}
-				onclick={() => {
-					nav.edition = '';
-					nav.filter();
-					advanced = false;
-				}}>{$LL.common.all()}</button
-			>
-			<button
-				class:chosen={nav.reviewing}
-				aria-pressed={nav.reviewing}
-				onclick={() => nav.filter(nav.pending)}
-				><i></i>{$LL.editor.toReview()} {nav.unfinished.size}</button
-			>
-			{#if !nav.speech}<button
-					class:chosen={nav.checking}
-					aria-pressed={nav.checking}
-					title={$labels.issuesHint()}
-					aria-label={$labels.issues()}
-					onclick={() => nav.filter(nav.statuses, 'issues')}
-					><span class="material-icons-outlined text-sm!" aria-hidden="true">warning_amber</span
-					><bdi>{nav.problems.size}</bdi></button
+			{#if hasEditions}<button
+					aria-label={$LL.editor.translationFilters()}
+					aria-expanded={advanced}
+					class:chosen={advanced || filtered}
+					onclick={() => (advanced = !advanced)}><Icon name="SlidersHorizontal" size={15} /></button
 				>{/if}
 		</div>
-		{#if nav.edition || (!nav.all && !nav.reviewing)}<button
-				class="text-xs text-accent-primary max-w-full"
-				onclick={() => (advanced = !advanced)}
-				><span class="truncate"
-					>{[
-						nav.edition ? nav.scope[0].language + ' ' + (nav.scope[0].author || nav.edition) : '',
-						nav.criterion
-							? nav.criterion === 'partial'
-								? $LL.editor.showPartialVerses()
-								: $labels[nav.criterion]()
-							: '',
-						editor.onlyShowOverlappingSubtitles ? $labels.arabicOverlap() : '',
-						...visibleStatuses
-							.filter((s) => editor.filters[s] && !nav.all && !nav.checking && !nav.criterion)
-							.map((s) => $statuses[s])
-					]
-						.filter(Boolean)
-						.join(' ')}</span
-				></button
-			>{/if}
+		{#if hasEditions}<div use:choiceKeys class="flex gap-1 flex-wrap">
+				<button
+					class:chosen={nav.all && !nav.edition}
+					aria-pressed={nav.all && !nav.edition}
+					onclick={() => {
+						nav.edition = '';
+						nav.filter();
+						advanced = false;
+					}}>{$LL.common.all()}</button
+				>
+				<button
+					class:chosen={nav.reviewing}
+					aria-pressed={nav.reviewing}
+					onclick={() => nav.filter(nav.pending)}
+					><i></i>{$LL.editor.toReview()} {nav.unfinished.size}</button
+				>
+				{#if !nav.speech}<button
+						class:chosen={nav.checking}
+						aria-pressed={nav.checking}
+						title={$labels.issuesHint()}
+						aria-label={$labels.issues()}
+						onclick={() => nav.filter(nav.statuses, 'issues')}
+						><span class="material-icons-outlined text-sm!" aria-hidden="true">warning_amber</span
+						><bdi>{nav.problems.size}</bdi></button
+					>{/if}
+			</div>
+			{#if nav.edition || (!nav.all && !nav.reviewing)}<button
+					class="text-xs text-accent-primary max-w-full"
+					onclick={() => (advanced = !advanced)}
+					><span class="truncate"
+						>{[
+							nav.edition ? nav.scope[0].language + ' ' + (nav.scope[0].author || nav.edition) : '',
+							nav.criterion
+								? nav.criterion === 'partial'
+									? $LL.editor.showPartialVerses()
+									: $labels[nav.criterion]()
+								: '',
+							editor.onlyShowOverlappingSubtitles ? $labels.arabicOverlap() : '',
+							...visibleStatuses
+								.filter((s) => editor.filters[s] && !nav.all && !nav.checking && !nav.criterion)
+								.map((s) => $statuses[s])
+						]
+							.filter(Boolean)
+							.join(' ')}</span
+					></button
+				>{/if}
+		{/if}
 	</header>
-	{#if advanced}
+	{#if hasEditions && advanced}
 		<div class="advanced">
 			<div class="relative mb-2">
 				<select
@@ -169,7 +173,7 @@
 			<button class="chosen" onclick={() => (advanced = false)}>{$LL.common.close()}</button>
 		</div>
 	{/if}
-	{#if !nav.filtered.length && (editor.searchQuery || !nav.all || nav.edition)}
+	{#if !nav.filtered.length && (editor.searchQuery.trim() || filtered)}
 		<EmptySearch
 			filters
 			clear={() => {
@@ -221,16 +225,16 @@
 			</button>
 		{/snippet}</Passages
 	>
-	<footer>
-		<button
-			class="chosen w-full"
-			disabled={!nav.unfinished.size}
-			onclick={() => {
-				nav.review();
-				close();
-			}}><Icon name="ListChecks" />{$labels.review()}</button
-		>
-	</footer>
+	{#if hasEditions}<footer>
+			<button
+				class="chosen w-full"
+				disabled={!nav.unfinished.size}
+				onclick={() => {
+					nav.review();
+					close();
+				}}><Icon name="ListChecks" />{$labels.review()}</button
+			>
+		</footer>{/if}
 </div>
 
 <style>
@@ -238,14 +242,23 @@
 		height: 100%;
 		display: flex;
 		flex-direction: column;
-		background: var(--bg-primary);
+		background: var(--bg-secondary);
+		color: var(--text-primary);
 		font-size: 13px;
 	}
 	header,
 	footer,
 	.advanced {
-		padding: 10px 14px;
+		padding: 10px var(--panel-pad, 14px);
 		border-bottom: 1px solid var(--border-color);
+	}
+	header {
+		padding-top: 0;
+	}
+	.heading {
+		height: 52px;
+		font-size: 15px;
+		letter-spacing: -0.35px;
 	}
 	footer {
 		border-top: 1px solid var(--border-color);
@@ -253,6 +266,8 @@
 	small {
 		padding: 1px 6px;
 		background: var(--bg-accent);
+		color: var(--text-thirdly);
+		font-size: 12px;
 		border-radius: 5px;
 	}
 	button,
@@ -270,7 +285,7 @@
 		border-radius: 6px;
 		transition: background 0.15s;
 	}
-	button:hover {
+	button:enabled:hover:not(.chosen) {
 		background: var(--bg-accent);
 	}
 	button:disabled {
@@ -285,7 +300,7 @@
 		display: block;
 		width: 100%;
 		height: 4px;
-		margin: 9px 0 15px;
+		margin: 8px 0 10px;
 	}
 	progress::-webkit-progress-bar {
 		background: var(--border-color);
@@ -297,9 +312,9 @@
 	}
 	.search,
 	select {
-		background: var(--bg-secondary);
+		background: var(--bg-primary);
 		border: 1px solid var(--border-color);
-		border-radius: 8px;
+		border-radius: 7px;
 		padding: 3px 6px;
 		padding-inline-start: 10px;
 		margin-bottom: 8px;
@@ -311,6 +326,9 @@
 		margin-bottom: 0;
 		appearance: none;
 		padding-inline-end: 30px;
+	}
+	.search:last-child {
+		margin-bottom: 0;
 	}
 	.search:focus-within {
 		border-color: var(--accent-primary);

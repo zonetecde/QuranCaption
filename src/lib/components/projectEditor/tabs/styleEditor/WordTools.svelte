@@ -11,11 +11,11 @@
 	const styles = project.projectEditorState.stylesEditor;
 	const tools = ['select', 'brush', 'eraser'] as const;
 	const views = ['video', 'list'] as const;
-	let multiple = $state(false);
 	let gesture: { pointer: number; keys: Set<string>; add: boolean } | undefined;
 	editor.active = true;
 	onDestroy(() => {
 		editor.active = false;
+		editor.multiple = false;
 		editor.selected = [];
 	});
 
@@ -34,7 +34,7 @@
 		gesture = {
 			pointer: e.pointerId,
 			keys: new Set([key]),
-			add: (multiple && editor.tool === 'select') || e.ctrlKey || e.metaKey || e.shiftKey
+			add: (editor.multiple && editor.tool === 'select') || e.ctrlKey || e.metaKey || e.shiftKey
 		};
 	}
 	/** @param {PointerEvent} e Trajet. @returns {void} */
@@ -78,7 +78,7 @@
 					editor.tool = tool;
 					if (tool !== 'select') {
 						editor.selected = [];
-						multiple = false;
+						editor.multiple = false;
 					}
 				}}
 			>
@@ -93,8 +93,8 @@
 				class="multiple"
 				title={$touchTimeline.multipleSelection()}
 				aria-label={$touchTimeline.multipleSelection()}
-				aria-pressed={multiple}
-				onclick={() => (multiple = !multiple)}
+				aria-pressed={editor.multiple}
+				onclick={() => (editor.multiple = !editor.multiple)}
 				><span class="material-icons-outlined" aria-hidden="true">checklist</span
 				>{#if editor.selected.length}<bdi>{editor.selected.length}</bdi>{/if}</button
 			>

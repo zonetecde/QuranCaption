@@ -4425,6 +4425,7 @@ dependencies = [
  "flate2",
  "font-kit",
  "futures-util",
+ "icu_normalizer",
  "image",
  "jni",
  "keyring",

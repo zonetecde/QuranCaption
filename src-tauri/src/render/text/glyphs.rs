@@ -1,5 +1,6 @@
 //! Façonnage Rustybuzz, extraction des contours et rasterisation des masques de glyphes.
 use super::{fonts, key, Cache, Shaped, Tile, Upload, SIDE};
+use icu_normalizer::ComposingNormalizer;
 use rustybuzz::{
     ttf_parser::{GlyphId, OutlineBuilder},
     UnicodeBuffer,
@@ -101,17 +102,50 @@ fn speech_urdu_fallback() {
     }
 }
 
-/// La traduction ourdoue emploie parfois un lām-alif précomposé absent de la fonte.
+/// Le mot ourdou de 45:22 et les formes de présentation A et B doivent rester lisibles.
 #[test]
-fn urdu_lam_alef() {
+fn urdu_presentation_forms() {
     let mut cache = Cache::default();
     for font in ["Hafs", "Scheherazade New"] {
-        let (_, expected) = cache.shape("والا", font, 400, false, true, 0.).unwrap();
-        for text in ["وا\u{fefb}", "وا\u{fefc}"] {
+        for (text, plain) in [
+            ("وا\u{fefb}", "والا"),
+            ("وا\u{fefc}", "والا"),
+            ("\u{fec7}لم", "ظلم"),
+            ("\u{fb8e}\u{fefb}", "کلا"),
+            ("\u{fef7}", "لأ"),
+        ] {
+            let (_, expected) = cache.shape(plain, font, 400, false, true, 0.).unwrap();
             let (_, word) = cache.shape(text, font, 400, false, true, 0.).unwrap();
-            assert!(Arc::ptr_eq(&word, &expected) && !word.paths.is_empty());
+            assert!(
+                Arc::ptr_eq(&word, &expected) && !word.paths.is_empty(),
+                "{font} {text}"
+            );
         }
     }
+}
+
+/// Vérifie les deux blocs Unicode et préserve les ligatures déjà couvertes dans un mot mixte.
+#[test]
+fn arabic_presentation_coverage() {
+    let mut cache = Cache::default();
+    for name in ["Hafs", "Scheherazade New"] {
+        let font = fonts::load(name, 400, false).unwrap();
+        let face = font.face();
+        for c in ('\u{fb50}'..='\u{fdff}').chain('\u{fe70}'..='\u{fefc}') {
+            let text = c.to_string();
+            let plain = ComposingNormalizer::new_nfkc().normalize(&text);
+            if plain == text || face.glyph_index(c).is_some() {
+                assert_eq!(expand_arabic_forms(&text, &face), None);
+            } else {
+                cache.shape(&text, name, 400, false, true, 0.).unwrap();
+            }
+        }
+    }
+    let font = fonts::load("Scheherazade New", 400, false).unwrap();
+    assert_eq!(
+        expand_arabic_forms("ﷺ \u{fec7}لم ²", &font.face()).as_deref(),
+        Some("ﷺ ظلم ²")
+    );
 }
 
 /// Exerce le façonnage même sur les VM sans périphérique Metal.
@@ -168,6 +202,33 @@ impl Shaped {
             paths: vec![(path, None)],
         }
     }
+}
+
+/// Décompose uniquement les formes arabes absentes dont la fonte sait tracer les caractères de base.
+fn expand_arabic_forms(text: &str, face: &rustybuzz::Face<'_>) -> Option<String> {
+    let mut expanded = String::new();
+    let mut start = 0;
+    for (at, c) in text.char_indices() {
+        if !matches!(c, '\u{fb50}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}')
+            || face.glyph_index(c).is_some()
+        {
+            continue;
+        }
+        let end = at + c.len_utf8();
+        let form = &text[at..end];
+        let plain = ComposingNormalizer::new_nfkc().normalize(form);
+        if plain == form || !plain.chars().all(|ch| face.glyph_index(ch).is_some()) {
+            continue;
+        }
+        expanded.push_str(&text[start..at]);
+        expanded.push_str(&plain);
+        start = end;
+    }
+    if start == 0 {
+        return None;
+    }
+    expanded.push_str(&text[start..]);
+    Some(expanded)
 }
 
 impl Cache {
@@ -279,9 +340,7 @@ impl Cache {
                 }
                 if !matches!(missing,'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
                 {
-                    // Décomposer le lām-alif absent sans changer la police ni le texte enregistré.
-                    if matches!(missing, '\u{fefb}' | '\u{fefc}') {
-                        let expanded = text.replace(['\u{fefb}', '\u{fefc}'], "لا");
+                    if let Some(expanded) = expand_arabic_forms(text, &face) {
                         let (_, word) =
                             self.shape_madd(&expanded, name, weight, italic, rtl, spacing, madds)?;
                         self.paths.insert(id, word.clone());

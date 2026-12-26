@@ -19,6 +19,7 @@ cc = "1"
 tauri-build = { version = "2.3.0", features = [] }
 
 [dependencies]
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 unicode-bidi = "0.3.18"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }

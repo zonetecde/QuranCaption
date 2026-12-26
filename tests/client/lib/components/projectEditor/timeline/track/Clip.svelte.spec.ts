@@ -861,7 +861,8 @@ it('previews the next subtitle start without creating an explicit marker', async
 	await tick();
 	const flag = container.querySelector<HTMLButtonElement>('.subtitle-start')!;
 	const header = container.querySelector<HTMLElement>('.ruler-header-spacer')!;
-	expect(parseFloat(flag.style.left)).toBeCloseTo(header.offsetWidth);
+	// offsetWidth arrondit la largeur fractionnaire du repère de la règle.
+	expect(Math.abs(parseFloat(flag.style.left) - header.offsetWidth)).toBeLessThanOrEqual(0.5);
 	track.clips = [
 		new SubtitleClip(0, 1000, 1, 1, 0, 1, 'First', [], false, false),
 		new SubtitleClip(3000, 4000, 1, 2, 0, 1, 'Next', [], false, false)

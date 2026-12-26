@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { panelContext } from '../../../../panelContext.svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import HoverPreviewToggle from '../../../../HoverPreviewToggle.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -37,6 +40,7 @@
 	let { onBack }: { onBack: () => void } = $props();
 	const project = globalState.currentProject!;
 	const ui = globalState.presetLibrary;
+	const preview = panelContext(project, 'library-preview');
 	const product = presetProduct(project.kind);
 	const local = $derived(
 		(globalState.settings?.savedVideoStylePresets ?? []).filter((p) => p.data.product === product)
@@ -195,15 +199,11 @@
 <div class="library-panel" use:androidBackButton={back}>
 	<div class="catalog" {hidden} inert={ui.publishMode}>
 		<header>
-			<button
-				aria-label={$copy.preview()}
-				title={$copy.preview()}
-				aria-pressed={ui.autoPreview !== false}
-				onclick={() => (ui.autoPreview = ui.autoPreview === false)}
-				><span class="material-icons-outlined"
-					>{ui.autoPreview === false ? 'visibility_off' : 'visibility'}</span
-				></button
-			>
+			<HoverPreviewToggle
+				label={$copy.preview()}
+				enabled={preview.hover}
+				onclick={() => (preview.hover = !preview.hover)}
+			/>
 			<button class="pill" onclick={() => create('save')}
 				><span class="material-icons-outlined">save</span>{$copy.local()}</button
 			>
@@ -222,14 +222,15 @@
 				}}><span class="material-icons-outlined">more_horiz</span></button
 			>
 		</header>
-		<nav>
-			<button class:active={!ui.mine} onclick={() => (ui.mine = false)}>{$copy.community()}</button
-			><button class:active={ui.mine} onclick={() => (ui.mine = true)}>{$copy.mine()}</button>
+		<nav class="panel-tabs" use:choiceKeys>
+			<button aria-pressed={!ui.mine} class:active={!ui.mine} onclick={() => (ui.mine = false)}
+				>{$copy.community()}</button
+			><button aria-pressed={!!ui.mine} class:active={ui.mine} onclick={() => (ui.mine = true)}
+				>{$copy.mine()}</button
+			>
 		</nav>
 		<div class="scroll">
-			<PresetFilters
-				showHint={isAndroid && display.compact && ui.autoPreview !== false && !ui.publishMode}
-			/>
+			<PresetFilters showHint={isAndroid && display.compact && preview.hover && !ui.publishMode} />
 			{#if !ui.mine && (offline || ui.communityError)}
 				<div class="message">
 					{offline ? $copy.offline() : $LL.style.communitySectionError()}<button
@@ -259,7 +260,7 @@
 						>{/if}
 				{/if}{/if}
 		</div>
-		{#if ui.autoPreview !== false && !(isAndroid && display.compact)}<footer>
+		{#if preview.hover && !(isAndroid && display.compact)}<footer>
 				{display.compact ? $copy.hold() : $copy.hover()}
 			</footer>{/if}
 		{#if tools}

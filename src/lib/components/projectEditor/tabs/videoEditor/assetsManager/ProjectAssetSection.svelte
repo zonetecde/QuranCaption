@@ -55,6 +55,15 @@
 	const matching = $derived(filtered.filter((a) => selected.has(a.id)).length);
 	const allMatching = $derived(filtered.length > 0 && matching === filtered.length);
 	const outside = $derived(selected.size - matching);
+	const resultAction = $derived(
+		filtered.length === assets.length
+			? allMatching
+				? $LL.common.deselectAll()
+				: $LL.common.selectAll()
+			: (allMatching ? $LL.common.deselectResults() : $LL.common.selectResults()) +
+					' ' +
+					filtered.length
+	);
 	/** @returns {void} Ajoute ou retire uniquement les médias correspondant au filtre. */
 	function toggleResults(): void {
 		const visible = new Set(filtered.map((a) => a.id));
@@ -313,16 +322,13 @@
 				type="search"
 				class="min-w-0 flex-1"
 				bind:value={context.query}
+				aria-label={$workspaceMedia.search()}
 				placeholder={$workspaceMedia.search()}
 			/>
 			{#if display.compact || speech || filtered.length !== assets.length}<button
 					class="icon-button"
-					aria-label={filtered.length === assets.length
-						? allMatching
-							? $LL.common.deselectAll()
-							: $LL.common.selectAll()
-						: $LL.common.selectResults() + ' ' + filtered.length}
-					title={allMatching ? $LL.common.deselectAll() : $LL.common.selectResults()}
+					aria-label={resultAction}
+					title={resultAction}
 					aria-pressed={allMatching ? true : matching ? 'mixed' : false}
 					disabled={!filtered.length}
 					onclick={toggleResults}><span class="material-icons-outlined">checklist</span></button
@@ -568,6 +574,11 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		align-content: start;
+	}
+	@media (any-pointer: coarse) {
+		nav {
+			min-height: 50px;
+		}
 	}
 	@media (width<64rem) {
 		nav {

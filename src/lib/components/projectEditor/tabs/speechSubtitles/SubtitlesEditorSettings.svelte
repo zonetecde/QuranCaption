@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import InspectorTabs from '../InspectorTabs.svelte';
 	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -49,7 +50,7 @@
 	{#if editor.showTools}
 		<section class="space-y-3 border-b border-color p-4">
 			<h3 class="font-semibold">{$LL.editor.playbackSpeed()}</h3>
-			<div class="flex flex-wrap gap-1">
+			<div use:choiceKeys class="flex flex-wrap gap-1">
 				{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as speed}
 					<button
 						class="min-h-9 flex-1 cursor-pointer rounded-md bg-accent px-2 text-xs aria-pressed:bg-accent-primary aria-pressed:text-black"
@@ -75,6 +76,7 @@
 		{#each steps as step, i}
 			<button
 				class="flex min-h-16 w-full cursor-pointer items-center gap-3 border-b border-color px-4 py-3 text-start font-semibold hover:bg-accent disabled:cursor-default disabled:opacity-50"
+				aria-label={step.title}
 				aria-current={i === next ? 'step' : undefined}
 				disabled={i > 0 && !hasSpeech}
 				onclick={() => {
@@ -84,6 +86,7 @@
 			>
 				<span
 					class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-xs text-secondary"
+					aria-hidden="true"
 					class:current={i === next}
 				>
 					{#if step.done}<span class="text-accent"><Icon name="Check" size={16} /></span>{:else}{i +

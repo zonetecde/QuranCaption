@@ -16,7 +16,10 @@ const service = vi.hoisted(() => {
 	};
 });
 vi.mock('$lib/services/app/VersionService.svelte', () => ({ VersionService: service }));
-vi.mock('$lib/platform/capabilities', () => ({ isAndroid: false }));
+vi.mock('$lib/platform/capabilities', async (original) => ({
+	...(await original<typeof import('$lib/platform/capabilities')>()),
+	isAndroid: false
+}));
 afterEach(() => cleanup());
 
 test('opens the actual offer and keeps installation pinned while browsing older notes', async () => {

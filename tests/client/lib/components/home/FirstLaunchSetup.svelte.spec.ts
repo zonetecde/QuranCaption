@@ -14,18 +14,27 @@ import FirstLaunchSetup from '$lib/components/home/FirstLaunchSetup.svelte';
 import '../../../../../src/app.css';
 
 const platform = vi.hoisted(() => ({ mediaTools: 'managed' }));
-vi.mock('$lib/platform/capabilities', () => ({ capabilities: platform }));
+vi.mock('$lib/platform/capabilities', async (original) => ({
+	...(await original<typeof import('$lib/platform/capabilities')>()),
+	capabilities: platform
+}));
 vi.mock('$lib/runes/globalState.svelte', () => ({
 	globalState: { settings: { persistentUiState: { hasSelectedLanguage: true } } }
 }));
 vi.mock('$lib/classes/settings/Settings.svelte', () => ({ default: { save: vi.fn() } }));
 vi.mock('$lib/services/styles/FontProvider', () => ({ default: { loadLayout: vi.fn() } }));
-vi.mock('$lib/services/translations/translationCatalog.svelte', () => ({
+vi.mock('$lib/services/app/AnalyticsService', () => ({ AnalyticsService: { track: vi.fn() } }));
+vi.mock('$lib/services/translations/translationCatalog.svelte', async (original) => ({
+	...(await original<typeof import('$lib/services/translations/translationCatalog.svelte')>()),
 	library: { catalogs: {}, installed: {}, progress: {} },
 	localLibrary: vi.fn(),
 	syncLibrary: vi.fn()
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
+vi.mock('@tauri-apps/api/core', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/core')>()),
+	invoke: vi.fn(),
+	Channel: class {}
+}));
 
 beforeEach(() => {
 	loadLocale('en');

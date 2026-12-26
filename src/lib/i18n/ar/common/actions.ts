@@ -1,6 +1,7 @@
 export default {
 	clearFilters: 'مسح عوامل التصفية',
 	outsideSelection: 'خارج التصفية',
+	deselectResults: 'إلغاء تحديد النتائج',
 	selectResults: 'تحديد النتائج',
 	activeFilters: 'عوامل التصفية النشطة',
 	playhead: 'موضع التشغيل الحالي',

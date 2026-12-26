@@ -362,38 +362,37 @@ test('discards a rearrangement preview when preferences change and keeps failed 
 	expect(close).not.toHaveBeenCalled();
 });
 
-test('shows the rearrangement entry only after subtitles exist', async () => {
+test('enables the guided speech steps only after subtitles exist and marks the next step', async () => {
 	const transcribe = vi.spyOn(ModalManager, 'speechToTextModal').mockResolvedValue(undefined);
 	const open = vi.spyOn(ModalManager, 'rearrangeSubtitlesModal').mockResolvedValue(undefined);
 	const detect = vi.spyOn(ModalManager, 'detectReferencesModal').mockResolvedValue(undefined);
 	const correct = vi.spyOn(ModalManager, 'correctTranscriptionModal').mockResolvedValue(undefined);
-	const component = render(SubtitlesEditorSettings);
+	const component = render(SubtitlesEditorSettings, { onPick: vi.fn() });
 	const transcriptionEntry = component.getByRole('button', {
 		name: 'Automatic transcription',
 		exact: true
 	});
-	await expect.element(transcriptionEntry).toHaveClass('bg-accent-primary');
+	await expect.element(transcriptionEntry).toHaveAttribute('aria-current', 'step');
 	const entry = component.getByRole('button', { name: 'Rearrange subtitles by meaning' });
-	await expect.element(entry).not.toBeInTheDocument();
+	await expect.element(entry).toBeDisabled();
 	const referenceEntry = component.getByRole('button', { name: 'Detect quotes and Quran verses' });
-	await expect.element(referenceEntry).not.toBeInTheDocument();
+	await expect.element(referenceEntry).toBeDisabled();
 	const correctionEntry = component.getByRole('button', { name: 'Correct transcription errors' });
-	await expect.element(correctionEntry).not.toBeInTheDocument();
+	await expect.element(correctionEntry).toBeDisabled();
 	globalState.getSpeechTrack.clips.push(new SpeechClip(0, 1000, 'A passage'));
 	await expect.element(entry).toBeVisible();
-	await expect.element(transcriptionEntry).toHaveClass('btn');
-	expect(component.container.querySelectorAll('div[aria-hidden="true"]')).toHaveLength(3);
-	await expect.element(correctionEntry).toHaveClass('bg-accent-primary');
-	await expect.element(entry).toHaveClass('bg-accent-primary');
-	await expect.element(referenceEntry).toHaveClass('bg-accent-primary');
+	await expect.element(transcriptionEntry).not.toHaveAttribute('aria-current');
+	await expect.element(correctionEntry).toHaveAttribute('aria-current', 'step');
+	for (const action of [correctionEntry, entry, referenceEntry])
+		await expect.element(action).toBeEnabled();
 	globalState.getSpeechTrack.completedAiSteps = {
 		correction: true,
 		rearrangement: true,
 		references: true
 	};
-	await expect.element(correctionEntry).toHaveClass('btn');
-	await expect.element(entry).toHaveClass('btn');
-	await expect.element(referenceEntry).toHaveClass('btn');
+	await expect.poll(() => component.container.querySelector('[aria-current=step]')).toBeNull();
+	for (const action of [correctionEntry, entry, referenceEntry])
+		await expect.element(action).toBeEnabled();
 	await transcriptionEntry.click();
 	expect(transcribe).toHaveBeenCalledOnce();
 	await correctionEntry.click();

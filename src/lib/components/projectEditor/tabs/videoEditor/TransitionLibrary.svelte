@@ -51,7 +51,7 @@
 		panelContext(globalState.currentProject!, texts ? 'text-templates' : 'transitions')
 	);
 
-	let hover = $state(true);
+	const preview = $derived(panelContext(globalState.currentProject!, 'library-preview'));
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let menuItem = $state<TransitionItem>();
 	const settings = $derived(globalState.settings!.transitionSettings);
@@ -82,7 +82,7 @@
 
 	/** @param {PointerEvent} event Pointer over the effect row. @param {TransitionItem} item Auditioned effect. @returns {void} */
 	function scrub(event: PointerEvent, item: TransitionItem): void {
-		if (!hover || event.pointerType === 'touch' || event.buttons) return;
+		if (!preview.hover || event.pointerType === 'touch' || event.buttons) return;
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		if (rect.width > 0) previewTransition(item, (event.clientX - rect.left) / rect.width);
 	}
@@ -174,9 +174,9 @@
 			<div class="flex items-center gap-1">
 				<HoverPreviewToggle
 					label={$labels.hoverPreview()}
-					enabled={hover}
+					enabled={preview.hover}
 					onclick={() => {
-						hover = !hover;
+						preview.hover = !preview.hover;
 						transitionUi.hover = undefined;
 					}}
 				/>

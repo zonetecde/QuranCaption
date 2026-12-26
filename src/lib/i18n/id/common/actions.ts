@@ -1,6 +1,7 @@
 export default {
 	clearFilters: 'Hapus filter',
 	outsideSelection: 'Di luar filter',
+	deselectResults: 'Batalkan pilihan hasil',
 	selectResults: 'Pilih hasil',
 	activeFilters: 'Filter aktif',
 	playhead: 'Posisi pemutaran',

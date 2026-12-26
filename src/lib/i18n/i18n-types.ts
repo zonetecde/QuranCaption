@@ -13582,6 +13582,10 @@ type RootTranslation = {
 		 */
 		outsideSelection: string;
 		/**
+		 * D​e​s​e​l​e​c​t​ ​r​e​s​u​l​t​s
+		 */
+		deselectResults: string;
+		/**
 		 * S​e​l​e​c​t​ ​r​e​s​u​l​t​s
 		 */
 		selectResults: string;
@@ -33751,6 +33755,10 @@ export type TranslationFunctions = {
 		 * Outside filter
 		 */
 		outsideSelection: () => LocalizedString;
+		/**
+		 * Deselect results
+		 */
+		deselectResults: () => LocalizedString;
 		/**
 		 * Select results
 		 */

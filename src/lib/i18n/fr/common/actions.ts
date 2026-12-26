@@ -1,6 +1,7 @@
 export default {
 	clearFilters: 'Effacer les filtres',
 	outsideSelection: 'Hors filtre',
+	deselectResults: 'Désélectionner les résultats',
 	selectResults: 'Sélectionner les résultats',
 	activeFilters: 'Filtres actifs',
 	playhead: 'Position de lecture',

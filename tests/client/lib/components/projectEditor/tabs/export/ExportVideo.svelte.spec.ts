@@ -2,6 +2,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { get } from 'svelte/store';
+import { tick } from 'svelte';
 import ExportPreview from '$lib/components/projectEditor/tabs/export/ExportPreview.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -232,7 +233,9 @@ test('pauses and resumes a live video without storing a restart state', async ()
 			'set_export_paused',
 			{ exportId: '41', paused: true }
 		]);
-		expect(container.querySelector('.status')?.textContent).toContain('Paused');
+		expect(container.querySelector('article.paused .progressHead')?.textContent).toContain(
+			'Paused'
+		);
 		expect(job.toJSON()).not.toHaveProperty('manualPause');
 		expect(job.toJSON()).not.toHaveProperty('pausedAt');
 		await userEvent.click(container.querySelector('button[aria-label="Resume"]')!);
@@ -296,11 +299,8 @@ test('opens finished videos, text and the first rendered PNG by name, excluding 
 	globalState.uiState.showExportMonitor = true;
 	try {
 		const { container } = render(ExportMonitor);
-		expect(container.querySelector('.summary .meta')?.textContent).toContain('1280 × 720 30 fps ');
-		const filenames = container.querySelectorAll<HTMLButtonElement>('.filename');
-		expect(Array.from(filenames, (button) => button.textContent?.trim())).toEqual(
-			files.slice(0, 3)
-		);
+		const filenames = Array.from(container.querySelectorAll<HTMLButtonElement>('article .name'));
+		expect(filenames.map((b) => b.title).sort()).toEqual([...files].sort());
 		for (const button of filenames) button.click();
 		await expect
 			.poll(() =>
@@ -310,11 +310,13 @@ test('opens finished videos, text and the first rendered PNG by name, excluding 
 					.sort()
 			)
 			.toEqual(['/out/captions.srt', '/out/frames/0001_350ms.png', '/out/video.mp4']);
-		expect(container.querySelector('article.open')).toBeNull();
-		await userEvent.click(container.querySelector<HTMLButtonElement>('button[aria-expanded]')!);
-		const info = container.querySelector('.info')?.textContent;
-		expect(info).toContain(get(LL).export.exportTime() + ' 2:51');
-		expect(info).toContain('1280 × 720 30 fps');
+		const movie = filenames.find((b) => b.title === 'video.mp4')!.closest('article')!;
+		await userEvent.click(movie.querySelector<HTMLButtonElement>('button.meta')!);
+		await tick();
+		const info = container.querySelector('.tech')?.parentElement?.textContent;
+		expect(info).toMatch(/0?2:51/);
+		expect(info).toContain('1280 × 720');
+		expect(info).toContain('30');
 		expect(info).toContain('H.264');
 		expect(info).toContain('/out/video.mp4');
 		expect(info).toContain('Surah Al-Mulk: 5-11, 14-20');

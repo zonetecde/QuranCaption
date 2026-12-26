@@ -49,9 +49,10 @@ vi.mock(
 const captionLayers = vi.hoisted(() => [] as string[]);
 const useRealCaptions = vi.hoisted(() => ({ enabled: false, calls: 0 }));
 vi.mock('$lib/render/nativeCaptions', async (importOriginal) => {
-	const { nativeCaptions, resolveWordGuides } =
+	const { nativeCaptions, resolveWordGuides, nativePilot } =
 		await importOriginal<typeof import('$lib/render/nativeCaptions')>();
 	return {
+		nativePilot,
 		resolveWordGuides,
 		nativeCaptions: (...args: Parameters<typeof nativeCaptions>) => {
 			if (useRealCaptions.enabled) {

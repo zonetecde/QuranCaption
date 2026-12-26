@@ -357,7 +357,7 @@
 				>
 			{/if}
 			{#if family >= 0 && family < 3}
-				<div class="timing flex gap-1 mx-2 mt-2">
+				<div use:choiceKeys class="timing flex gap-1 mx-2 mt-2">
 					{#each [0, 2, 1] as id (id)}
 						<button type="button" aria-pressed={family === id} onclick={() => browseAnimation(id)}
 							>{$familyNames[id]}</button
@@ -382,6 +382,7 @@
 				</p>{/if}
 			{#if family === -1}
 				<div
+					use:choiceKeys
 					class="mode mx-3 mt-2 flex gap-1 rounded-md bg-primary p-[3px] text-xs"
 					role="group"
 					aria-label={$LL.common.apply()}

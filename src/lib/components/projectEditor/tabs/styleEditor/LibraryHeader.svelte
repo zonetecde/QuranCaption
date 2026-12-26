@@ -133,6 +133,12 @@
 	nav.animations button:nth-child(2) {
 		text-wrap: balance;
 	}
+	@media (any-pointer: coarse) {
+		nav.panel-tabs.animations button {
+			min-width: 44px;
+			flex-shrink: 0;
+		}
+	}
 	@container (width < 340px) {
 		nav.animations button:nth-child(2) {
 			flex-grow: 1.2;

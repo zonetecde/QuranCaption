@@ -204,7 +204,7 @@ describe('WordsSelector', () => {
 		});
 		const hafs = await verseForReading(1, 1, 'Hafs');
 		expect(prefetch).toHaveBeenCalledOnce();
-		expect(readingFont('Hafs')).toBe('Hafs');
+		expect(readingFont('Hafs')).toBe('var(--ui-hafs, Hafs)');
 		expect(hafs).toHaveLength(4);
 		expect(hafs[0].word).toBe('P0 ۛ');
 	});

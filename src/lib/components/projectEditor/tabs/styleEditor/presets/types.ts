@@ -20,7 +20,6 @@ export type PresetLibraryState = {
 	previewLabel?: string;
 	previewHint?: string;
 	previewMode?: 'hover' | 'apply';
-	autoPreview?: boolean;
 	mine?: boolean;
 
 	// Navigation communauté

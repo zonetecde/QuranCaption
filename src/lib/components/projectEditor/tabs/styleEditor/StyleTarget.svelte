@@ -156,7 +156,7 @@
 		class="target flex min-w-0 items-center gap-2 px-3 text-start"
 		class:flex-1={fullWidth}
 		style:width={fullWidth ? '100%' : '46%'}
-		aria-label={$LL.editor.chooseTarget() + ' · ' + label}
+		aria-label={$LL.editor.chooseTarget() + ' ' + label}
 		aria-haspopup="menu"
 		aria-expanded="false"
 		title={label}

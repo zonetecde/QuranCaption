@@ -1,6 +1,7 @@
 export default {
 	clearFilters: 'Clear filters',
 	outsideSelection: 'Outside filter',
+	deselectResults: 'Deselect results',
 	selectResults: 'Select results',
 	activeFilters: 'Active filters',
 	playhead: 'Current playback position',

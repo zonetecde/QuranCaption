@@ -302,6 +302,8 @@
 				transitionEdits: true,
 				sceneEdits: true,
 				documentEdits: !!owner,
+				largeEdits: !!owner,
+				removeEdition: !!resources && members.length <= 1,
 				linkedRegroup: !!owner,
 				sceneNames: owner ? sceneNames : undefined,
 				animationNames: owner
@@ -473,6 +475,8 @@
 				return $LL.editor.splitVisualMergeHere();
 			case 'duplicate':
 				return $LL.style.screens.duplicate();
+			case 'remove':
+				return $LL.batch.removeEdition();
 			case 'add':
 				return $LL.translations.addTranslation();
 			case 'preset':
@@ -569,7 +573,10 @@
 			if (owner !== project || !current?.messages.includes(entry) || entry.state !== 'available')
 				return;
 			if (
-				(!entry.diffs && proposal.changes.some((c) => c.key === 'patch' || c.key === 'regroup')) ||
+				(!entry.diffs &&
+					proposal.changes.some(
+						(c) => c.key === 'patch' || c.key === 'regroup' || c.key === 'remove'
+					)) ||
 				(entry.diffs && JSON.stringify(entry.diffs) !== JSON.stringify(plan.diffs))
 			) {
 				entry.diffs = plan.diffs;

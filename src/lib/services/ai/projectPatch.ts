@@ -52,7 +52,7 @@ function patchDocument(file: PatchDocument, changes: Change[]): PatchField[] {
 	}
 	const fields = new Map<string, PatchField>();
 	const reserved = ['__proto__', 'prototype', 'constructor', '__className'];
-	let budget = 2000;
+	let budget = 6000;
 	for (const { target, key, value, scope, time } of changes) {
 		const item = targets.get(target);
 		if (

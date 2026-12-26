@@ -20,6 +20,8 @@ import { validTrackTransition, type TrackTransition } from '$lib/core/transition
 import { planTransition } from '$lib/editor/timeline/transitionPlan';
 import { setTransition, removeTransition } from '$lib/editor/timeline/timelineTransitions';
 import { projectTask } from '$lib/services/providers/projectTask';
+import { writable } from '$lib/editor/session/taskLocks';
+import { recipients } from '$lib/services/batch/collective.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import type { StyleName, StyleOverrideValue } from '$lib/classes/styles/types';
 import {
@@ -282,7 +284,7 @@ export async function prepareEditor(
 		proposal.changes.length !== 1 ||
 		time !== undefined ||
 		(scope !== undefined && scope !== 'project') ||
-		!['add', 'preset'].includes(key) ||
+		!['add', 'preset', 'remove'].includes(key) ||
 		!record(value) ||
 		Object.keys(value).some((k) => !['edition', 'preset', 'source'].includes(k)) ||
 		typeof value.edition !== 'string'
@@ -301,6 +303,34 @@ export async function prepareEditor(
 	)
 		throw invalid;
 	const current = projectTask(project);
+	if (key === 'remove') {
+		if (
+			preset !== undefined ||
+			source !== undefined ||
+			proposal.batch ||
+			proposal.selection?.length ||
+			recipients(project).length > 1 ||
+			!writable(project, name, false, true)
+		)
+			throw invalid;
+		return {
+			diffs: [{ target: name, key, before: edition.language, after: null }],
+			/** @returns {void} Utilise la suppression native et son historique pour cette seule édition. */
+			apply(): undefined {
+				if (
+					!current() ||
+					recipients(project).length > 1 ||
+					layerFlags(project.content, name).locked ||
+					!writable(project, name, false, true) ||
+					!pt.addedTranslationEditions.includes(edition)
+				)
+					throw invalid;
+				pt.removeTranslation(project, edition);
+				if (pt.addedTranslationEditions.includes(edition)) throw invalid;
+				projectChanged(project, 'clips');
+			}
+		};
+	}
 	const styles = adding
 		? await videoStyle.prepareStylesForEdition(edition)
 		: videoStyle.styles.find((t) => t.target === name);

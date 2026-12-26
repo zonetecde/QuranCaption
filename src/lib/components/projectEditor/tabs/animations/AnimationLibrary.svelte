@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import {
@@ -310,7 +311,7 @@
 		bind:favorites={filters.favorites}
 	/>
 	{#if tab === 3}
-		<div class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
+		<div use:choiceKeys class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
 			{#each [false, true] as value}
 				<button
 					type="button"
@@ -325,7 +326,7 @@
 			{/each}
 		</div>
 	{:else if tab === 2}
-		<div class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
+		<div use:choiceKeys class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
 			{#each [false, true] as value}
 				<button
 					type="button"

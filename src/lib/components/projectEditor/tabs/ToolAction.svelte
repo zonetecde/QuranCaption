@@ -9,15 +9,21 @@
 	}: { icon: string; title: string; hint: string; run: () => void; disabled?: boolean } = $props();
 </script>
 
-<button class="action" onclick={run} {disabled}>
+<button class="action" class:danger={icon === 'Trash2'} onclick={run} {disabled}>
 	<span class="icon"><Icon name={icon} size={19} /></span>
 	<span
 		>{title}{#if hint}<small>{hint}</small>{/if}</span
 	>
-	<span class="ms-auto rtl-mirror text-secondary"><Icon name="ChevronRight" size={14} /></span>
+	{#if icon !== 'Trash2' && icon !== 'Play'}<span class="ms-auto rtl-mirror text-secondary"
+			><Icon name="ChevronRight" size={14} /></span
+		>{/if}
 </button>
 
 <style>
+	.action.danger,
+	.action.danger .icon {
+		color: var(--danger-color, #e36a67);
+	}
 	button {
 		display: flex;
 		align-items: center;

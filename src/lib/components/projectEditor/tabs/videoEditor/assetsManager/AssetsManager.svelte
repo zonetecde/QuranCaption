@@ -67,7 +67,7 @@
 
 <div class="media-dock">
 	{#if !compact || !inspecting}
-		<nav use:choiceKeys class:mobile={isAndroid && compact}>
+		<nav class="panel-tabs" use:choiceKeys class:mobile={isAndroid && compact}>
 			{#if context}
 				{#if editable}
 					<button

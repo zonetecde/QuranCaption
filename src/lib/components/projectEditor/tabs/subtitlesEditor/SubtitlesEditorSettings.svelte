@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorTabs from '../InspectorTabs.svelte';
 	import { removeAllSubtitles } from '../../timeline/timelineActions';
 	import ToolAction from '../ToolAction.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -107,26 +108,20 @@
 	{@render action('Start', $desk.introTitle(), $desk.introHint(), intro)}
 {/snippet}
 <div class="inspector">
-	<nav>
-		<button class:chosen={!tools} onclick={() => (tools = false)}
-			><Icon name="SlidersHorizontal" />{$desk.inspector()}</button
-		><button
-			class:chosen={tools}
-			onclick={() => {
-				if (tools) editor.tool = null;
-				tools = true;
-			}}><Icon name="Settings2" />{$desk.tools()}</button
-		>
-
-		{#if compact}<button class="close" aria-label={$LL.common.close()} onclick={onDone}
-				><Icon name="X" /></button
-			>{/if}
-	</nav>
+	<InspectorTabs
+		bind:tools
+		{compact}
+		close={onDone}
+		label={$desk.inspector()}
+		openTools={() => {
+			if (tools) editor.tool = null;
+		}}
+	/>
 	{#key tools && editor.tool}
 		<div class="body">
 			{#if tools && editor.tool}
 				<section>
-					<button class="back" onclick={() => (editor.tool = null)}
+					<button data-panel-back class="back" onclick={() => (editor.tool = null)}
 						><span class="rtl-mirror"><Icon name="ChevronLeft" /></span>{$desk.tools()}</button
 					>
 					{#if editor.tool === 'wbw'}
@@ -359,20 +354,13 @@
 		font-size: 13px;
 		color: var(--text-primary);
 	}
-	nav,
 	.row,
 	button {
 		display: flex;
 		align-items: center;
 		gap: 7px;
 	}
-	nav {
-		flex: none;
-		padding: 0 10px;
-		border-bottom: 1px solid var(--border-color);
-		height: 48px;
-		gap: 0;
-	}
+
 	button {
 		cursor: pointer;
 		justify-content: center;
@@ -387,24 +375,7 @@
 	button:disabled {
 		opacity: 0.42;
 	}
-	nav button {
-		font-size: 14px;
-		flex: 1;
-		height: 100%;
-		font-weight: 550;
-		border-bottom: 2px solid transparent;
-		border-radius: 0;
-	}
-	@media (width>=64rem) {
-		nav {
-			height: 44px;
-			padding-inline: 0;
-		}
-	}
-	nav .close {
-		flex: 0;
-	}
-	.chosen,
+
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 		border-color: currentColor;

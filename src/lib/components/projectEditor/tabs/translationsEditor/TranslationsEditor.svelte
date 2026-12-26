@@ -9,7 +9,7 @@
 	import AddTranslationModal from './modal/AddTranslationModal.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { display } from '$lib/runes/display.svelte';
-	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { panelSheet } from '../../panelSheet';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import List from './leftPanel/TranslationsEditorSettings.svelte';
 	import Inspector from './rightPanel/Inspector.svelte';
@@ -107,14 +107,6 @@
 	}
 </script>
 
-<svelte:window
-	onkeydown={(e) => {
-		if (e.key === 'Escape') {
-			panel = null;
-			choosing = false;
-		}
-	}}
-/>
 {#snippet list()}<List {nav} {go} {close} />{/snippet}
 {#snippet inspector()}<Inspector
 		{canCenter}
@@ -277,12 +269,13 @@
 	{/if}
 	{#if compact && panel}
 		<div class="modal-wrapper" class:subtitle-list={isAndroid && panel === 'list'}>
-			<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={close}></button>
+			<button tabindex="-1" class="absolute inset-0" aria-label={$LL.common.close()} onclick={close}
+			></button>
 			<div
 				class="drawer"
 				role="dialog"
 				aria-label={panel === 'list' ? $LL.editor.subtitles() : $LL.editor.translations()}
-				use:modalSheet={close}
+				use:panelSheet={close}
 			>
 				<div class="handle"></div>
 				{#if panel === 'list'}{@render list()}{:else}{@render inspector()}{/if}
@@ -292,6 +285,7 @@
 	{#if choosing}
 		<div class="modal-wrapper bg-black/40">
 			<button
+				tabindex="-1"
 				class="absolute inset-0"
 				aria-label={$LL.common.close()}
 				onclick={() => (choosing = false)}
@@ -300,7 +294,7 @@
 				class="modal-surface choose"
 				role="dialog"
 				aria-label={$labels.choose()}
-				use:modalSheet={() => (choosing = false)}
+				use:panelSheet={() => (choosing = false)}
 			>
 				<div class="-mx-5 -mt-5 mb-2">
 					<ModalHeader

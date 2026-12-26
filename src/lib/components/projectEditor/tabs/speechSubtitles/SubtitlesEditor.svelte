@@ -12,7 +12,7 @@
 	import WordTimings from '../subtitlesEditor/WordTimings.svelte';
 	import SubtitlesWorkspace from './SubtitlesWorkspace.svelte';
 	import { PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT } from '$lib/constants/projectEditor';
-	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { panelSheet } from '../../panelSheet';
 	import Transport from '../subtitlesEditor/SubtitleTransport.svelte';
 	import { desk } from '../subtitlesEditor/desk';
 	import { display } from '$lib/runes/display.svelte';
@@ -59,6 +59,7 @@
 	<WordTimings {list} />
 {:else}
 	<div
+		inert={!!panel}
 		class:timeline-layout={!compact}
 		class:compact
 		class:landscape
@@ -154,13 +155,17 @@
 	</div>
 	{#if compact && panel}
 		<div class="modal-wrapper">
-			<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={closePanel}
+			<button
+				tabindex="-1"
+				class="absolute inset-0"
+				aria-label={$LL.common.close()}
+				onclick={closePanel}
 			></button>
 			<div
 				class="drawer relative flex flex-col overflow-hidden bg-secondary"
 				role="dialog"
 				aria-label={panel === 'list' ? $LL.editor.subtitles() : $desk.inspector()}
-				use:modalSheet={closePanel}
+				use:panelSheet={closePanel}
 			>
 				<div class="handle h-[18px] shrink-0 touch-none" aria-hidden="true"></div>
 				{#if panel === 'list'}{@render list()}{:else}{@render settings()}{/if}

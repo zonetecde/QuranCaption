@@ -24,7 +24,16 @@
 		aria-label={label}
 		class="h-9 w-full rounded-lg border border-color bg-primary py-1.5 pe-8 ps-9! text-[13px] focus:ring-1 focus:ring-white/20"
 		bind:value={query}
-		{onkeydown}
+		onkeydown={(event) => {
+			if (event.isComposing) return;
+			if (event.key === 'Escape' && query) {
+				event.preventDefault();
+				event.stopPropagation();
+				query = '';
+				return;
+			}
+			onkeydown?.(event);
+		}}
 	/>
 	{#if query}
 		<button

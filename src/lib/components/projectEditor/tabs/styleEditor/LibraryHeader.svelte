@@ -65,18 +65,14 @@
 		{/if}
 	</header>
 	{#if inspector.open === false && !screen}<TextScope {layer} />{/if}{/if}
-<nav use:choiceKeys class:animations class="mx-2 flex rounded-md bg-primary p-1 gap-1">
+<nav use:choiceKeys class:animations class="panel-tabs mx-2 flex rounded-md bg-primary p-1 gap-1">
 	{#each titles as title, i (i)}
 		<button
 			type="button"
 			disabled={disabled && i === 2}
 			aria-pressed={tab === i}
-			onclick={(e) => {
-				if (display.compact) {
-					e.currentTarget.closest('.library')?.scrollTo(0, 0);
-					search = '';
-				}
-				onselect(i);
+			onclick={() => {
+				if (i !== tab) onselect(i);
 			}}>{title}</button
 		>
 	{/each}
@@ -167,11 +163,7 @@
 			flex-grow: 1.2;
 		}
 	}
-	button:not(:disabled):hover,
-	button[aria-pressed='true'] {
-		background: var(--bg-accent);
-		color: var(--accent-primary);
-	}
+
 	input.style-search {
 		min-height: 38px;
 	}

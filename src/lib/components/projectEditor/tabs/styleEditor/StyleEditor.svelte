@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
 	import TimelineRow from '../../TimelineRow.svelte';
 	import PublishForm from './presets/components/PublishForm.svelte';
@@ -304,7 +305,10 @@
 				<VideoPreview showControls={!(compact && words && styles[listKey])} />
 			</div>
 			{#if compact}
-				<nav class="style-tools flex items-center bg-secondary text-primary border-y border-color">
+				<nav
+					use:choiceKeys
+					class="style-tools panel-tabs flex items-center bg-secondary text-primary border-y border-color"
+				>
 					<button
 						type="button"
 						class="mode"
@@ -367,7 +371,13 @@
 					{/if}
 				</nav>
 				{#if panelOpen}
-					<ContextMenu bind:this={panelMenu}>
+					<span
+						aria-hidden="true"
+						use:androidBackButton={() => {
+							if (mobilePanel !== 'inspector') openPanel('inspector');
+							else styles[inspectorKey] = false;
+						}}
+					></span><ContextMenu bind:this={panelMenu}>
 						{#each ['inspector', 'composition', 'layers'] as const as panel}
 							{#if panel !== 'composition' || !animations}
 								<Item onclick={() => openPanel(panel)}>

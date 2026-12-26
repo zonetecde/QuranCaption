@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorTabs from '../InspectorTabs.svelte';
 	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -9,7 +10,7 @@
 	import SegmentsToReview from './SegmentsToReview.svelte';
 
 	let { onPick }: { onPick: () => void } = $props();
-	let tools = $state(false);
+
 	const editor = $derived(globalState.getSubtitlesEditorState);
 	const hasSpeech = $derived(globalState.getSpeechClips.length > 0);
 	const completed = $derived(globalState.getSpeechTrack.completedAiSteps);
@@ -38,19 +39,14 @@
 	const next = $derived(steps.findIndex((step) => !step.done));
 </script>
 
-<nav class="flex h-12 shrink-0 border-b border-color text-sm font-semibold text-secondary">
-	<button class:chosen={!tools} onclick={() => (tools = false)}
-		><Icon name="SlidersHorizontal" />{$desk.inspector()}</button
-	>
-	<button class:chosen={tools} onclick={() => (tools = true)}
-		><Icon name="Settings2" />{$desk.tools()}</button
-	>
-	{#if display.compact}<button class="max-w-11" aria-label={$LL.common.close()} onclick={onPick}
-			><Icon name="X" /></button
-		>{/if}
-</nav>
+<InspectorTabs
+	bind:tools={editor.showTools}
+	compact={display.compact}
+	close={onPick}
+	label={$desk.inspector()}
+/>
 <div class="min-h-0 overflow-y-auto text-sm text-primary">
-	{#if tools}
+	{#if editor.showTools}
 		<section class="space-y-3 border-b border-color p-4">
 			<h3 class="font-semibold">{$LL.editor.playbackSpeed()}</h3>
 			<div class="flex flex-wrap gap-1">
@@ -101,19 +97,6 @@
 </div>
 
 <style>
-	nav button {
-		display: flex;
-		flex: 1;
-		align-items: center;
-		justify-content: center;
-		gap: 7px;
-		border-bottom: 2px solid transparent;
-		cursor: pointer;
-	}
-	.chosen {
-		color: var(--accent-primary);
-		border-color: currentColor;
-	}
 	.current {
 		background: var(--accent-primary);
 		color: black;

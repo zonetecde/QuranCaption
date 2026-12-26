@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorTabs from '../../InspectorTabs.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/translations/WbwTranslationService';
 	import { display } from '$lib/runes/display.svelte';
@@ -36,26 +37,19 @@
 </script>
 
 <div class="inspector">
-	<nav>
-		<button class:chosen={!tools} onclick={() => (tools = false)}
-			><Icon name="Languages" />{$labels.editions()}</button
-		>
-		<button
-			class:chosen={tools}
-			onclick={() => {
-				tools = true;
-				fetchOnly = false;
-			}}><Icon name="Settings2" />{$desk.tools()}</button
-		>
-		{#if display.compact}<button class="close" aria-label={$LL.common.close()} onclick={close}
-				><Icon name="X" size={15} /></button
-			>{/if}
-	</nav>
+	<InspectorTabs
+		bind:tools
+		compact={display.compact}
+		{close}
+		label={$labels.editions()}
+		icon="Languages"
+		openTools={() => (fetchOnly = false)}
+	/>
 	{#key tools}
 		<div class="body">
 			{#if !tools || fetchOnly}
 				<section>
-					{#if tools}<button class="back" onclick={() => (fetchOnly = false)}
+					{#if tools}<button data-panel-back class="back" onclick={() => (fetchOnly = false)}
 							><Icon name="ChevronLeft" />{$desk.tools()}</button
 						>{/if}
 					<strong class="flex justify-between"
@@ -222,19 +216,12 @@
 		font-size: 13px;
 		color: var(--text-primary);
 	}
-	nav,
 	button {
 		display: flex;
 		align-items: center;
 		gap: 7px;
 	}
-	nav {
-		flex: none;
-		padding: 0 4px;
-		border-bottom: 1px solid var(--border-color);
-		height: 49px;
-		gap: 0;
-	}
+
 	button {
 		cursor: pointer;
 		justify-content: center;
@@ -249,21 +236,7 @@
 	button:disabled {
 		opacity: 0.42;
 	}
-	nav button {
-		font-size: 13px;
-		flex: 1;
-		height: 100%;
-		font-weight: 550;
-		border-bottom: 2px solid transparent;
-		border-radius: 0;
-	}
-	nav .close {
-		flex: 0;
-	}
-	.chosen {
-		color: var(--accent-primary);
-		border-color: currentColor;
-	}
+
 	.body {
 		overflow-y: auto;
 		flex: 1;

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { panelContext, rememberScroll } from '../panelContext.svelte';
+	import EmptySearch from '../tabs/EmptySearch.svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { screenRanges } from '$lib/services/styles/TimedOverlayRanges';
 	import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 	import { screenLabels, inspectScreen } from '../tabs/animations/animationUi.svelte';
@@ -47,7 +50,7 @@
 		arabic: 'subtitles'
 	};
 	const preview = $derived(project.projectEditorState.videoPreview);
-	let search = $state('');
+	const memory = $derived(panelContext(project, 'layers'));
 	let list: HTMLDivElement;
 	let menu: ReturnType<typeof ContextMenu>;
 	let context = $state('');
@@ -123,14 +126,14 @@
 		rows.filter(
 			(r) =>
 				(preview.layersNow ? visible : used).has(r.id) &&
-				r.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+				r.label.toLocaleLowerCase().includes(memory.query.trim().toLocaleLowerCase())
 		)
 	);
 	$effect(() => {
 		const state = selection;
 		const id = state.reveal;
 		if (!id) return;
-		search = '';
+		memory.query = '';
 		preview.layersNow = false;
 		state.reveal = undefined;
 		tick().then(() =>
@@ -229,7 +232,7 @@
 		<label
 			><span class="material-icons-outlined">search</span><input
 				type="search"
-				bind:value={search}
+				bind:value={memory.query}
 				placeholder={$LL.common.search()}
 				aria-label={$LL.common.search()}
 			/></label
@@ -241,11 +244,12 @@
 				><span class="material-icons-outlined">close</span></button
 			>{/if}
 	</header>
-	<div class="modes">
+	<div class="modes" use:choiceKeys>
 		<button
 			type="button"
 			aria-pressed={!preview.layersNow}
-			onclick={() => (preview.layersNow = false)}>{$layerCopy.layersAll()} · {used.size}</button
+			onclick={() => (preview.layersNow = false)}
+			>{$layerCopy.layersAll()} <span>{used.size}</span></button
 		>
 		<button
 			type="button"
@@ -255,6 +259,7 @@
 	</div>
 	<div
 		class="stack"
+		use:rememberScroll={memory}
 		role="listbox"
 		data-shortcut-surface
 		aria-label={$layerCopy.layersAll()}
@@ -305,7 +310,7 @@
 				<button
 					type="button"
 					title={shortcutTitle(hide, keys?.LAYER_HIDE.keys)}
-					aria-label={hide}
+					aria-label={hide + ' ' + label}
 					onclick={() => runLayerAction(project, id, 'LAYER_HIDE')}
 					><span class="material-icons-outlined"
 						>{flags.hidden ? 'visibility_off' : 'visibility'}</span
@@ -314,7 +319,7 @@
 				<button
 					type="button"
 					title={shortcutTitle(lock, keys?.LAYER_LOCK.keys)}
-					aria-label={lock}
+					aria-label={lock + ' ' + label}
 					class:muted={flags.inheritedLock}
 					class:locked={flags.locked && !flags.inheritedLock}
 					onclick={() => runLayerAction(project, id, 'LAYER_LOCK')}
@@ -324,12 +329,19 @@
 				<button
 					type="button"
 					title={$layerCopy.layerMenu()}
-					aria-label={$layerCopy.layerMenu()}
+					aria-label={$layerCopy.layerMenu() + ' ' + label}
 					onclick={(e) => actions(e, id)}
 					><span class="material-icons-outlined">more_horiz</span></button
 				>
 			</div>
-		{:else}<p>{$layerCopy.layersEmpty()}</p>{/each}
+		{:else}{#if memory.query || preview.layersNow}<EmptySearch
+					filters
+					message={$layerCopy.layersEmpty()}
+					clear={() => {
+						memory.query = '';
+						preview.layersNow = false;
+					}}
+				/>{:else}<p>{$layerCopy.layersEmpty()}</p>{/if}{/each}
 	</div>
 	<footer><span class="material-icons-outlined">info</span>{$layerCopy.layerHint()}</footer>
 	<ContextMenu bind:this={menu}>
@@ -463,6 +475,19 @@
 		padding: 0 2px;
 		content-visibility: auto;
 		contain-intrinsic-size: auto 39px;
+	}
+	@media (any-pointer: coarse) {
+		.row {
+			min-height: 44px;
+		}
+		.row button:not(.name),
+		header button {
+			width: 44px;
+			height: 44px;
+		}
+		.modes button {
+			min-height: 44px;
+		}
 	}
 	.row:hover {
 		background: var(--bg-accent);

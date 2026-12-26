@@ -26,7 +26,7 @@
 
 <div class="dock" class:mobile>
 	{#if !external}<div class="inspector-tabs flex items-center bg-secondary">
-			<nav class:style use:choiceKeys>
+			<nav class="panel-tabs" class:style use:choiceKeys>
 				<button
 					type="button"
 					aria-pressed={!preview.showLayers && !composition}

@@ -17,9 +17,13 @@
 	flex: 1;
 	color: var(--text-secondary);
 }
-.media-sources button:is(:hover, [aria-pressed='true']) {
+.media-sources button:hover {
 	background: var(--bg-accent);
-	color: var(--text-primary);
+}
+.media-sources button[aria-pressed='true'] {
+	background: var(--active-surface);
+	color: var(--accent-primary);
+	box-shadow: inset 0 -2px var(--accent-primary);
 }
 @container (width<300px) {
 	.media-sources button {

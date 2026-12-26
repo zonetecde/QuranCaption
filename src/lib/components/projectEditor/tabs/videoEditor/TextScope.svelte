@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import {
 		isSubtitleLayer,
 		selectedTextLayers,
@@ -19,7 +20,7 @@
 </script>
 
 {#if layer.startsWith('custom:')}
-	<div class="scope">
+	<div class="scope" use:choiceKeys>
 		<button
 			type="button"
 			aria-pressed={!selection.localText}
@@ -32,7 +33,7 @@
 		>
 	</div>
 {:else if subtitle}
-	<div class="scope">
+	<div class="scope" use:choiceKeys>
 		<button type="button" aria-pressed={!clipIds.length} onclick={() => (selection.local = false)}
 			>{$copy.global()}</button
 		>

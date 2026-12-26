@@ -238,7 +238,6 @@
 			bind:query
 			label={$labels.search()}
 			onkeydown={(e) => {
-				if (e.key === 'Escape') query = '';
 				if (e.key === 'Enter' && results.length) void reveal(results[0]);
 			}}
 		/>

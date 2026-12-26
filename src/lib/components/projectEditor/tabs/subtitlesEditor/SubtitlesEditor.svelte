@@ -34,7 +34,7 @@
 		!compact && !globalState.settings!.persistentUiState.subtitlesPlaybackControlsCollapsed
 	);
 
-	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { panelSheet } from '../../panelSheet';
 	import Transport from './SubtitleTransport.svelte';
 	import { desk } from './desk';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -219,6 +219,7 @@
 	<WordTimings {list} />
 {:else}
 	<div
+		inert={!!panel}
 		class:timeline-layout={!compact}
 		class="desk flex flex-col w-full h-full min-h-0 overflow-hidden"
 		class:compact
@@ -315,7 +316,11 @@
 	</div>
 	{#if compact && panel}
 		<div class="modal-wrapper">
-			<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={closePanel}
+			<button
+				tabindex="-1"
+				class="absolute inset-0"
+				aria-label={$LL.common.close()}
+				onclick={closePanel}
 			></button>
 			<div
 				class="drawer"
@@ -325,7 +330,7 @@
 					: editor.showTools
 						? $desk.tools()
 						: $desk.inspector()}
-				use:modalSheet={closePanel}
+				use:panelSheet={closePanel}
 			>
 				<div class="handle" aria-hidden="true"></div>
 				{#if panel === 'list'}{@render list()}{:else}{@render settings()}{/if}

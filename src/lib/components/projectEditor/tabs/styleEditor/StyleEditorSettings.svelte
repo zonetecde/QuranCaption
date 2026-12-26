@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import RecitersManager from '$lib/classes/quran/Reciter';
 	import SpeakersManager from '$lib/classes/project/Speaker';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -980,7 +981,11 @@
 								{/if}
 							{:else}
 								{#if panel.categoryNavigation && styleSearchQuery() === ''}
-									<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
+									<div
+										use:choiceKeys
+										class="style-category-tabs panel-tabs"
+										aria-label={getPanelLabel(panel)}
+									>
 										{#each getPanelCategories(panel) as category (category.id)}
 											{@const categoryLabel = getStyleName(
 												styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),

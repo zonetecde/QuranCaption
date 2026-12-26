@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import InspectorSearch from '../InspectorSearch.svelte';
 	import StyleTarget from './StyleTarget.svelte';
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
@@ -299,7 +300,7 @@
 	{/if}
 
 	{#if !globalState.getStylesState.searchQuery.trim() && (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
-		<div class="style-panel-tabs" aria-label={$LL.style.styleEditor()}>
+		<div use:choiceKeys class="style-panel-tabs panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
 					type="button"
@@ -470,7 +471,9 @@
 		border-radius: 0;
 		color: var(--text-secondary);
 	}
-	.studio .style-panel-tab:hover,
+	.studio .style-panel-tab:enabled:hover:not(.style-panel-tab-active) {
+		background: var(--bg-accent);
+	}
 	.studio .style-panel-tab-active {
 		color: var(--accent-primary);
 		border-color: currentColor;

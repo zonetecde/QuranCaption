@@ -167,6 +167,7 @@
 					>{$LL.home.library.people()}</button
 				>{/if}
 			<button
+				aria-current={selection.kind === item.kind ? 'page' : undefined}
 				class:active={selection.kind === item.kind}
 				onclick={() => onSelectionChange({ kind: item.kind })}
 				><span class="material-icons-outlined">{item.icon}</span>{item.name}{#if !compact}<small
@@ -227,8 +228,11 @@
 		cursor: pointer;
 		font-weight: 500;
 	}
-	button:hover,
+	button:hover {
+		background: var(--bg-accent);
+	}
 	.active {
+		border-inline-start: 3px solid var(--accent-primary);
 		background: var(--bg-accent);
 		color: var(--accent-primary);
 	}

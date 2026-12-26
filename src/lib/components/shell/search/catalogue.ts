@@ -70,6 +70,24 @@ const icons: Record<Area, string> = {
 	[Tabs.Export]: 'file_upload'
 };
 
+/** Réutilise les branches que typesafe-i18n recrée à chaque accès, le temps d'un catalogue.
+ * @param {T} labels Branche de la langue courante.
+ * @returns {T} Même interface avec les fonctions de traduction partagées. */
+function sharedLabels<T extends object>(labels: T): T {
+	const cache = new Map<PropertyKey, unknown>();
+	return new Proxy(labels, {
+		/** @param {T} target Branche courante. @param {PropertyKey} key Clé de traduction.
+		 * @returns {unknown} Valeur ou branche mémorisée. */
+		get(target, key) {
+			if (!cache.has(key)) {
+				const value = Reflect.get(target, key);
+				cache.set(key, typeof value === 'function' ? sharedLabels(value) : value);
+			}
+			return cache.get(key);
+		}
+	});
+}
+
 /** @param {TranslationFunctions} ll Langue des résultats. @param {boolean} compact Disposition compacte.
  * @param {boolean} speech Projet de transcription. @returns {Destination[]} Commandes de navigation sans action d’édition. */
 export function catalogue(
@@ -77,6 +95,7 @@ export function catalogue(
 	compact: boolean,
 	speech: boolean
 ): Destination[] {
+	ll = sharedLabels(ll);
 	const entries: Destination[] = [];
 	const copy = featureSearchLabels(ll);
 	const e = ll.editor,

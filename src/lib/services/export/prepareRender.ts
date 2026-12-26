@@ -1,4 +1,4 @@
-import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
+import { prepareCalligraphy } from '$lib/render/calligraphy';
 import { videoEncoding } from './videoEncoding';
 import {
 	frameRate,
@@ -42,8 +42,6 @@ export async function prepareRenderResources(
 	project: Project,
 	signal?: AbortSignal
 ): Promise<void> {
-	if (needsCalligraphy(project.content.videoStyle.styles, project.detail.reciterCalligraphy))
-		await installResource('calligraphy');
 	const speech = project.kind === 'speech';
 	const subtitles = project.content.timeline.getSubtitleTrack();
 	if (speech) {
@@ -170,6 +168,15 @@ export async function prepareRender(
 				)
 			: null;
 	if (images && !images.length) throw new Error(get(LL).editor.noSubtitlesInTimeline());
+	if (
+		prepareCalligraphy(
+			captions,
+			images
+				? [...images].sort((a, b) => a - b).map((time) => ({ start: time, end: time + 0.001 }))
+				: exportRanges
+		)
+	)
+		await installResource('calligraphy');
 
 	const { width, height } = outputDimensions(project);
 	const output = {

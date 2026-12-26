@@ -146,6 +146,7 @@ impl Sample {
 #[derive(Default)]
 pub(super) struct Motion {
     slots: Vec<Option<Arc<Animation>>>,
+    madd_starts: Vec<f64>,
     hover: Option<HoverClock>,
 }
 
@@ -198,6 +199,12 @@ impl Row {
                             .map(|(end, a)| a.madd_window(end, &self.ranges));
                     }
                     previous = run.madds.iter().map(|m| m.2).reduce(f64::max);
+                }
+                if stretch.is_some_and(|a| a.madd_end == MaddEnd::Next) {
+                    // Les jonctions suivent l’ordre des lettres, pas forcément l’ordre temporel.
+                    let starts = &mut self.motion.madd_starts;
+                    starts.extend(self.runs.iter().flat_map(|r| r.madds.iter().map(|m| m.1)));
+                    starts.sort_unstable_by(f64::total_cmp);
                 }
             }
             if !anim
@@ -527,14 +534,11 @@ impl State<'_> {
         let release_at = match a.madd_end {
             MaddEnd::Keep => f64::INFINITY,
             MaddEnd::Shrink => end + fade,
-            // Les intervalles sous le seuil ont déjà été retirés dans prepare_motion.
-            MaddEnd::Next => self
-                .r
-                .runs
-                .iter()
-                .flat_map(|run| &run.madds)
-                .filter_map(|&(_, t, _)| (t > start && t >= end).then_some(t))
-                .fold(f64::INFINITY, f64::min),
+            MaddEnd::Next => {
+                let starts = &self.r.motion.madd_starts;
+                let next = starts.partition_point(|&t| t < end);
+                starts.get(next).copied().unwrap_or(f64::INFINITY)
+            }
         };
         let release =
             unit((self.time - release_at) / a.madd_return.unwrap_or(420.).clamp(20., 3000.));

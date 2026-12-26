@@ -547,6 +547,10 @@
 		if (!owner || !proposal || entry.state !== 'available' || !current?.messages.includes(entry))
 			return;
 		if (loading) return;
+		if (action === 'compare' && preview?.id === entry.id) {
+			preview = undefined;
+			return;
+		}
 		loading = entry.id;
 		tip = '';
 		try {
@@ -588,22 +592,21 @@
 				}
 				preview = undefined;
 			} else {
-				if (preview?.id === entry.id) {
-					preview = undefined;
-					return;
-				}
 				const valid = projectTask(owner);
-				const scene = owner.clone();
-				getProjectSession(scene);
-				if (plan.diffs.length)
-					await (
-						await prepareEditor(
-							scene,
-							proposal,
-							globalState.settings?.savedVideoStylePresets ?? [],
-							scene.projectEditorState.export
-						)
-					).apply();
+				const documentCopy = 'previewCopy' in plan;
+				const scene = documentCopy ? plan.previewCopy() : owner.clone();
+				if (!documentCopy) {
+					getProjectSession(scene);
+					if (plan.diffs.length)
+						await (
+							await prepareEditor(
+								scene,
+								proposal,
+								globalState.settings?.savedVideoStylePresets ?? [],
+								scene.projectEditorState.export
+							)
+						).apply();
+				}
 				const track = scene.content.timeline.getSubtitleTrack();
 				const moment =
 					presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition;

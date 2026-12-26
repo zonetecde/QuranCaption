@@ -89,11 +89,17 @@
 		}
 		if (!source) return { range: [0, 0] };
 		const clock = subtitleTiming(source, ayahs, merged);
-		// Reuse the projected alignments, including merged clips and translated word ranges.
+		// Only the alignments are needed here. Skip the full 3D camera path.
 		const times = slots.some((s) => s.animation?.sync === 'word')
-			? (nativeCaptions(project, 30, [source.startTime, source.startTime + 0.001])[0]?.rows.find(
-					(row) => row.id === layer
-				)?.times ?? [])
+			? (nativeCaptions(
+					project,
+					30,
+					[source.startTime, source.startTime + 0.001],
+					undefined,
+					undefined,
+					false,
+					[]
+				)[0]?.rows.find((row) => row.id === layer)?.times ?? [])
 			: undefined;
 		return { ...clock, times, clipId: merged?.firstClip.id ?? source.id };
 	});

@@ -904,6 +904,12 @@ export function nativeCaptions(
 				c instanceof SpeechClip || c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
 		)
 		.sort((a, b) => a.startTime - b.startTime);
+	// Réutiliser le curseur pour les numéros uniquement si les indices et les intervalles coïncident.
+	const ordered =
+		!pilotOnly &&
+		project.kind !== 'speech' &&
+		subs.length === subtitles.clips.length &&
+		subs.every((c, i) => c === subtitles.clips[i] && (!i || subs[i - 1].endTime <= c.startTime));
 	const custom = pilotOnly
 		? []
 		: timeline.tracks
@@ -1079,6 +1085,7 @@ export function nativeCaptions(
 		while (cursor + 1 < subs.length && subs[cursor + 1].startTime <= start) cursor++;
 		const bg = subs[cursor];
 		const active = bg && start >= bg.startTime && start < bg.endTime ? bg : undefined;
+		if (ordered) source.verseIndex = active ? cursor : -1;
 		startTime = start;
 		endTime = end;
 		const rows = layers(source, start, active, bg, targets, size, pilotOnly);

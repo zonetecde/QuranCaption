@@ -7,7 +7,6 @@ import {
 	readThumbnail,
 	deleteThumbnail
 } from '$lib/services/project/projectThumbnail';
-import { WaveformService } from '$lib/services/media/WaveformService.svelte';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import { Status } from '$lib/classes/project/Status';
 import WordInspector from '$lib/components/projectEditor/tabs/styleEditor/WordInspector.svelte';
@@ -3112,8 +3111,7 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	await userEvent.keyboard('{ArrowRight}');
 	expect(state.timeline.cursorPosition).toBe(2000);
 	await userEvent.keyboard('{ArrowLeft}');
-	expect(state.timeline.cursorPosition).toBe(1);
-	state.timeline.cursorPosition = 0;
+	expect(state.timeline.cursorPosition).toBe(0);
 	await userEvent.keyboard('s');
 	expect(container.querySelector('.subtitle-start')).toBeTruthy();
 	expect(container.querySelector('.welcome')).toBeNull();
@@ -4440,7 +4438,9 @@ it.each([390, 1440])(
 	}
 );
 
-it('coalesces home previews, skips metadata and preserves the last image on failure', async () => {
+it('coalesces home previews, skips metadata and preserves the last image on failure', async ({
+	onTestFinished
+}) => {
 	await prepareEditor();
 	const project = await ProjectService.createEmptyProject({
 		name: 'Portrait',
@@ -4456,15 +4456,28 @@ it('coalesces home previews, skips metadata and preserves the last image on fail
 	const video = project.content.timeline.getMediaTrack(TrackType.Video);
 	video.clips = [new AssetClip(0, 6000, asset.id)];
 	const ipc = vi.mocked(invoke);
-	ipc.mockClear();
-	ipc.mockResolvedValueOnce(new Uint8Array([255, 216, 255, 217]).buffer);
+	// Les tâches d’un éditeur précédent peuvent encore terminer leur rendu.
+	const originalInvoke = ipc.getMockImplementation();
+	const renderThumbnail = vi.fn().mockResolvedValue(new Uint8Array([255, 216, 255, 217]).buffer);
+	ipc.mockImplementation((command, args, options) => {
+		if (command !== 'render_preset_preview')
+			return originalInvoke?.(command, args, options) ?? Promise.resolve();
+		return (args as { timeMs?: number })?.timeMs === 3000
+			? renderThumbnail(command, args)
+			: Promise.resolve(new ArrayBuffer(0));
+	});
+	onTestFinished(() => {
+		if (originalInvoke) ipc.mockImplementation(originalInvoke);
+		else ipc.mockReset();
+	});
 	for (let i = 0; i < 20; i++) scheduleThumbnail(project);
 	scheduleThumbnail(project, true);
-	await vi.waitFor(async () =>
-		expect((await readThumbnail(id))?.jpeg).toContain('data:image/jpeg')
+	await vi.waitFor(
+		async () => expect((await readThumbnail(id))?.jpeg).toContain('data:image/jpeg'),
+		{ timeout: 3000 }
 	);
-	expect(ipc).toHaveBeenCalledOnce();
-	expect(ipc).toHaveBeenCalledWith(
+	expect(renderThumbnail).toHaveBeenCalledOnce();
+	expect(renderThumbnail).toHaveBeenCalledWith(
 		'render_preset_preview',
 		expect.objectContaining({
 			timeMs: 3000,
@@ -4476,21 +4489,26 @@ it('coalesces home previews, skips metadata and preserves the last image on fail
 	project.detail.name = 'Renamed';
 	scheduleThumbnail(project, true);
 	await new Promise((resolve) => setTimeout(resolve, 80));
-	expect(ipc).toHaveBeenCalledOnce();
+	expect(renderThumbnail).toHaveBeenCalledOnce();
 	asset.filePath = '/test/missing.jpg';
-	ipc.mockRejectedValueOnce(new Error('Missing media'));
+	renderThumbnail.mockRejectedValueOnce(new Error('Missing media'));
 	scheduleThumbnail(project, true);
-	await vi.waitFor(() => expect(ipc).toHaveBeenCalledTimes(2));
+	await vi.waitFor(() => expect(renderThumbnail).toHaveBeenCalledTimes(2));
 	expect(await readThumbnail(id)).toEqual(original);
 	video.clips = [];
 	asset.type = AssetType.Audio;
 	project.content.timeline.getMediaTrack(TrackType.Audio).clips = [
 		new AssetClip(0, 6000, asset.id)
 	];
-	vi.spyOn(WaveformService, 'cachedPeaks').mockReturnValue([0, 0.5, 1]);
+	// Les montages audio utilisent aussi le compositeur, pour inclure leurs titres.
 	scheduleThumbnail(project, true);
-	await vi.waitFor(async () => expect((await readThumbnail(id))?.peaks).toHaveLength(96));
-	expect(ipc).toHaveBeenCalledTimes(2);
+	await vi.waitFor(async () => expect((await readThumbnail(id))?.key).not.toBe(original?.key));
+	expect((await readThumbnail(id))?.jpeg).toContain('data:image/jpeg');
+	expect(renderThumbnail).toHaveBeenCalledTimes(3);
+	expect(renderThumbnail).toHaveBeenLastCalledWith(
+		'render_preset_preview',
+		expect.objectContaining({ media: expect.objectContaining({ videos: [], audios: [] }) })
+	);
 	await deleteThumbnail(id);
 	expect(await readThumbnail(id)).toBeUndefined();
 });
@@ -4971,7 +4989,11 @@ it('keeps the end handle under the pointer during a drag in fit mode', async () 
 	} finally {
 		await drag('mouseReleased', -300);
 	}
-	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(width);
+	// Le cadrage automatique conserve toute la durée du montage au relâchement.
+	await tick();
+	await new Promise(requestAnimationFrame);
+	expect(rail.offsetWidth).toBe(width);
+	expect(Math.abs(edgeX() - (x - 300))).toBeLessThan(8);
 	opts.videoStartTime = 1000;
 	opts.skipRanges = [{ startTime: 3000, endTime: 5000 }];
 	await tick();

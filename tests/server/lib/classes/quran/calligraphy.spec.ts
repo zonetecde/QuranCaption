@@ -8,8 +8,40 @@ import {
 	verseMarkerFont
 } from '$lib/classes/quran/calligraphy';
 import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
+import { prepareCalligraphy } from '$lib/render/calligraphy';
 
 describe('calligraphy', () => {
+	it('only requests projected fonts in the exported intervals', () => {
+		const pack = {
+			id: 'reciter-name:arabic',
+			z: 0,
+			styles: {},
+			runs: [{ text: String.fromCharCode(0xe001), font: 'qc-elgharib' }]
+		};
+		const captions = [
+			{ start: 0, end: 100, rows: [] },
+			{ start: 100, end: 200, rows: [pack] },
+			{ start: 200, end: 300, rows: [{ ...pack, styles: { 'show-subtitles': 0 } }] }
+		];
+		const title = { ...pack, ranges: [[60000, 60100]] };
+		const page = { start: 0, end: 90000, rows: [title] };
+		expect(prepareCalligraphy([page], [{ start: 60300, end: 60400 }])).toBe(true);
+		expect(prepareCalligraphy([page], [{ start: 0, end: 10000 }])).toBe(false);
+		expect(page.rows).toHaveLength(0);
+		const next = { ...pack, id: 'arabic', subtitle: true, styles: { 'animation-13': '{}' } };
+		expect(
+			prepareCalligraphy([{ start: 100, end: 200, rows: [next] }], [{ start: 99, end: 100 }])
+		).toBe(true);
+		expect(prepareCalligraphy(captions)).toBe(true);
+		expect(prepareCalligraphy(captions, [{ start: 120, end: 150 }])).toBe(true);
+		expect(
+			prepareCalligraphy(captions, [
+				{ start: 0, end: 100 },
+				{ start: 200, end: 300 }
+			])
+		).toBe(false);
+	});
+
 	it('retains existing titles and uses a single distinct glyph for every new title', () => {
 		expect(surahCalligraphy(undefined, 1)).toEqual({ font: 'Surahs', text: '001' });
 		expect(surahCalligraphy('Calligraphy 2', 7)).toEqual({ font: 'Surahs2', text: '007' });

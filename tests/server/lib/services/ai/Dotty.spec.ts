@@ -21,6 +21,7 @@ import { setLocale } from '$lib/i18n/i18n-svelte';
 import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
 import * as catalog from '$lib/services/translations/translationCatalog.svelte';
 import { prepare, targets, prepareEditor, translationResources } from '$lib/services/ai/assistant';
+import { prepareDocument } from '$lib/services/ai/documentEdits';
 import {
 	loadCustomStyleCategoryDefinition,
 	loadCompositeStyleDefinitions,
@@ -112,7 +113,7 @@ it('previews grouped words and structured edits without mutating, applies to sta
 			]
 		}
 	];
-	const plan = prepare(p, { summary: 'group', changes });
+	const plan = prepareDocument(p, changes);
 	expect(plan.diffs[0]).toMatchObject({
 		key: 'wordLinks',
 		after: clip.text.split(' ').slice(0, 3).join(' ') + ' | ' + clip.text.split(' ')[3]
@@ -124,6 +125,16 @@ it('previews grouped words and structured edits without mutating, applies to sta
 	});
 	expect(clip.wordLinks).toBeUndefined();
 	expect(timeline.markers).toHaveLength(0);
+	const scene = plan.previewCopy();
+	const copied = scene.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	expect(copied.id).toBe(clip.id);
+	expect(copied.bookmarked).toBe(true);
+	expect(copied.wordLinks).toEqual([1, 2]);
+	expect(scene.content.timeline.markers).toEqual([{ time: 1000, name: 'Cue' }]);
+	copied.wordLinks!.push(3);
+	expect(clip.wordLinks).toBeUndefined();
+	expect(clip.bookmarked).toBe(false);
+	expect(timeline.markers).toHaveLength(0);
 	await plan.apply();
 	expect(clip.wordLinks).toEqual([1, 2]);
 	expect(clip.bookmarked).toBe(true);
@@ -132,6 +143,7 @@ it('previews grouped words and structured edits without mutating, applies to sta
 	expect(clip.wordLinks).toBeUndefined();
 	expect(clip.bookmarked).toBe(false);
 	expect(timeline.markers).toHaveLength(0);
+	expect(() => plan.previewCopy()).toThrow('stale');
 });
 it('previews links and a recut together, keeps local links and undoes the entire proposal', async () => {
 	const p = await alignedProject();
@@ -140,11 +152,16 @@ it('previews links and a recut together, keeps local links and undoes the entire
 	const target = 'clip:' + id;
 	const cut = { target, key: 'regroup', value: { ids: [id], ends: [1, 3] } };
 	const links = { target, key: 'patch', value: [{ op: 'add', path: '/wordLinks', value: [1, 3] }] };
-	const plan = prepare(p, { summary: 'both', changes: [cut, links] });
+	const plan = prepareDocument(p, [cut, links]);
 	expect(plan.diffs.map((d) => d.key)).toContain('wordLinks');
 	expect(plan.diffs.map((d) => d.key)).toContain('regroup');
 	expect(track.clips).toHaveLength(1);
 	expect((track.clips[0] as SubtitleClip).wordLinks).toBeUndefined();
+	const scene = plan.previewCopy();
+	expect(
+		scene.content.timeline.getRecitationTrack().clips.map((c) => (c as SubtitleClip).wordLinks)
+	).toEqual([[1], [1]]);
+	expect(track.clips).toHaveLength(1);
 	await plan.apply();
 	expect(track.clips.map((c) => (c as SubtitleClip).wordLinks)).toEqual([[1], [1]]);
 	expect(getProjectSession(p).history.undo()).toBe(true);

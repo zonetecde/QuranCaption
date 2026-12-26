@@ -285,6 +285,7 @@ impl PaintRow<'_, '_> {
             let mut shift = (total * 0.5).min(right).max(total - left);
             let mut remaining = 0.;
             let mut previous = None;
+            let mut pending = stretches.as_slice();
             // Les mots arabes sont rangés dans l'ordre de lecture, de droite à gauche.
             for (i, word) in line.words.iter_mut().enumerate() {
                 shift -= word.width - original.words[i].width;
@@ -293,9 +294,10 @@ impl PaintRow<'_, '_> {
                     tile.remaining = remaining;
                 }
                 // Partir de la dernière jonction pour limiter chaque révélation au fragment suivant.
-                for &(_, letter, length, reveal, space, cut) in
-                    stretches.iter().rev().filter(|m| m.0 == i)
-                {
+                let count = pending.iter().take_while(|m| m.0 == i).count();
+                let (current, rest) = pending.split_at(count);
+                pending = rest;
+                for &(_, letter, length, reveal, space, cut) in current.iter().rev() {
                     let growth = length * scale;
                     let rest = (space - length) * scale;
                     shift -= growth;

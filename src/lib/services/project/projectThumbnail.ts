@@ -1,4 +1,4 @@
-import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
+import { prepareCalligraphy } from '$lib/render/calligraphy';
 import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 import { invoke } from '@tauri-apps/api/core';
 import { readTextFile, exists, remove } from '@tauri-apps/plugin-fs';
@@ -155,10 +155,10 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 			}
 		}
 	}
-	if (needsCalligraphy(project.content.videoStyle.styles, project.detail.reciterCalligraphy))
-		await installResource('calligraphy');
 	const [caption] = nativeCaptions(project, fps, [timeMs, timeMs + 0.001]);
 	if (!caption || (!shots.length && !caption.rows.length)) return;
+	if (prepareCalligraphy([caption], [{ start: timeMs, end: timeMs + 0.001 }]))
+		await installResource('calligraphy');
 	await resolveWordGuides([caption]);
 	// Fige le texte à sa taille et à son opacité de repos, même si les deux fondus se chevauchent.
 	for (const row of caption.rows) {

@@ -1240,7 +1240,25 @@ it('reopens the time selection and sends both intervals and fractional fps to th
 	expect(state.rangeInitialized).toBe(true);
 	const { prepareRender } = await import('$lib/services/export/prepareRender');
 	const captions = await import('$lib/render/nativeCaptions');
-	vi.spyOn(captions, 'nativeCaptions').mockReturnValue([]);
+	const resources = await import('$lib/services/translations/translationCatalog.svelte');
+	const installPack = vi.spyOn(resources, 'installResource').mockResolvedValue(undefined);
+	const gallery: ReturnType<typeof captions.nativeCaptions>[number] = {
+		start: 4000,
+		end: 5000,
+		size: [1920, 1080],
+		output: [1920, 1080],
+		fps: 30000,
+		fpsDenominator: 1001,
+		rows: [
+			{
+				id: 'reciter-name:arabic',
+				z: 0,
+				styles: {},
+				runs: [{ text: String.fromCharCode(0xe001), font: 'qc-elgharib' }]
+			}
+		]
+	};
+	const native = vi.spyOn(captions, 'nativeCaptions').mockReturnValue([gallery]);
 	const { output, totalDuration } = await prepareRender(
 		restored,
 		{ ...state, exportKind: ExportKind.Video } as unknown as Exportation,
@@ -1259,6 +1277,15 @@ it('reopens the time selection and sends both intervals and fractional fps to th
 		]
 	});
 	expect(totalDuration).toBe(5000);
+	expect(installPack).not.toHaveBeenCalled();
+
+	native.mockReturnValue([{ ...gallery, start: 5000, end: 6000 }]);
+	await prepareRender(
+		restored,
+		{ ...state, exportKind: ExportKind.Video } as unknown as Exportation,
+		'range.mp4'
+	);
+	expect(installPack).toHaveBeenCalledExactlyOnceWith('calligraphy');
 });
 
 it('limits multilingual preview generation to the page and keeps all cues for the file', async () => {

@@ -73,6 +73,35 @@ export function maddKey(c: SubtitleClip, digest: string): string {
 	]);
 }
 
+// Une seule analyse en mémoire. Les repères du montage peuvent changer sans modifier le mix.
+let lastAnalysis: { digest: string; occurrences: Map<string, Word[]> } | undefined;
+
+/** Indexe les occurrences en temps absolu, y compris les reprises sans voyelle longue.
+ * @param {ReturnType<typeof recitationPlan>} plan Mix audio d’origine.
+ * @param {AbortSignal} signal Annulation native.
+ * @returns {Promise<Map<string, Word[]>>} Occurrences par référence Hafs.
+ */
+async function detectOccurrences(plan: ReturnType<typeof recitationPlan>, signal: AbortSignal) {
+	const { segments } = await invokeSegmentation<{
+		segments: { time_from: number; words: Word[] }[];
+	}>('segment_quran_audio_local', signal, { plan, madd: true });
+	const occurrences = new Map<string, Word[]>();
+	for (const { time_from, words } of segments) {
+		for (const { location, word, start, end, vowels } of words) {
+			const list = occurrences.get(location) ?? [];
+			list.push({
+				location,
+				word,
+				start: (time_from + start) * 1000,
+				end: (time_from + end) * 1000,
+				vowels
+			});
+			occurrences.set(location, list);
+		}
+	}
+	return occurrences;
+}
+
 /** @param {Project} project Document réservé par la pastille.
  * @param {AbortSignal} signal Annulation native.
  * @returns {Promise<number>} Nombre de prolongations associées, ou -1 si la cible a changé.
@@ -82,39 +111,32 @@ export async function calculateMadd(project: Project, signal: AbortSignal): Prom
 	const valid = projectTask(project, true);
 	const plan = recitationPlan(project);
 	const digest = await mixDigest(plan.audios);
+	if (signal.aborted || !valid() || track.isLocked()) return -1;
 	const clips = track.clips.filter((c): c is SubtitleClip => c instanceof SubtitleClip);
-	if (!valid() || track.isLocked()) return -1;
-	if (clips.some((c) => c.madd?.key !== maddKey(c, digest))) {
-		const { segments } = await invokeSegmentation<{
-			segments: { time_from: number; words: Word[] }[];
-		}>('segment_quran_audio_local', signal, { plan, madd: true });
-		const occurrences = new Map<string, Word[]>();
-		for (const segment of segments) {
-			for (const w of segment.words) {
-				const list = occurrences.get(w.location) ?? [];
-				list.push({
-					...w,
-					start: (segment.time_from + w.start) * 1000,
-					end: (segment.time_from + w.end) * 1000
-				});
-				occurrences.set(w.location, list);
-			}
+	const changes = new Map<SubtitleClip, NonNullable<SubtitleClip['madd']>>();
+	for (const clip of clips) {
+		const key = maddKey(clip, digest);
+		if (clip.madd?.key !== key) changes.set(clip, { key, intervals: [] });
+	}
+	if (changes.size) {
+		let analysis = lastAnalysis;
+		if (analysis?.digest !== digest) {
+			const occurrences = await detectOccurrences(plan, signal);
+			if (signal.aborted) return -1;
+			lastAnalysis = analysis = { digest, occurrences };
 		}
-		const changes = new Map<SubtitleClip, Madd[]>();
-		for (const clip of clips) {
-			if (clip.madd?.key === maddKey(clip, digest)) continue;
-			const intervals: Madd[] = [];
-			const { surah, verse, startTime, endTime } = clip;
+		if (!valid() || track.isLocked()) return -1;
+		for (const [clip, { intervals }] of changes) {
+			const { surah, verse, startTime, endTime, alignmentMetadata: meta } = clip;
 			for (let word = clip.startWordIndex; word <= clip.endWordIndex; word++) {
 				const location = [surah, verse, word + 1].join(':');
-				const meta = clip.alignmentMetadata;
 				const timing = meta?.words.find((w) => w.location === location);
 				const from = meta && timing ? (meta.timeFrom + timing.start) * 1000 : startTime;
 				const to = meta && timing ? (meta.timeFrom + timing.end) * 1000 : endTime;
 				// À chaque reprise, conserver l’occurrence qui recouvre le mieux le repère corrigé.
 				let best = 0;
 				let match: Word | undefined;
-				for (const w of occurrences.get(location) ?? []) {
+				for (const w of analysis.occurrences.get(location) ?? []) {
 					const overlap = Math.min(w.end, to, endTime) - Math.max(w.start, from, startTime);
 					if (overlap > best) {
 						match = w;
@@ -130,16 +152,11 @@ export async function calculateMadd(project: Project, signal: AbortSignal): Prom
 				if (i < 0) intervals.push({ ...saved });
 				else intervals[i] = { ...saved };
 			}
-			changes.set(
-				clip,
-				intervals.sort((a, b) => a.start - b.start)
-			);
+			intervals.sort((a, b) => a.start - b.start);
 		}
-		if (!valid() || signal.aborted || track.isLocked()) return -1;
 		applyTask(project, () =>
 			getProjectSession(project).history.track('Madd Stretch', () => {
-				for (const [clip, intervals] of changes)
-					clip.madd = { key: maddKey(clip, digest), intervals };
+				for (const [clip, madd] of changes) clip.madd = madd;
 			})
 		);
 		projectChanged(project, 'clips');

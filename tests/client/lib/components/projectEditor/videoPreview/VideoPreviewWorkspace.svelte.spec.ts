@@ -35,6 +35,8 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import VideoPreviewWorkspace from '$lib/components/projectEditor/videoPreview/VideoPreviewWorkspace.svelte';
+import RecitersManager, { Reciter } from '$lib/classes/quran/Reciter';
+import { loadingPreviews } from '$lib/services/project/projectThumbnail';
 
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => vi.fn(), emit: vi.fn() }));
 vi.mock('@tauri-apps/api/webview', () => ({
@@ -46,6 +48,12 @@ vi.mock(
 		default: (await import('../../../../stubs/EmptyComponent.svelte')).default
 	})
 );
+
+const installPack = vi.hoisted(() => vi.fn<() => Promise<void>>());
+vi.mock('$lib/services/translations/translationCatalog.svelte', async (original) => ({
+	...(await original<typeof import('$lib/services/translations/translationCatalog.svelte')>()),
+	installResource: installPack
+}));
 
 const captionLayers = vi.hoisted(() => [] as string[]);
 const useRealCaptions = vi.hoisted(() => ({ enabled: false, calls: 0 }));
@@ -114,6 +122,7 @@ beforeEach(() => {
 	loadLocale('en');
 	setLocale('en');
 	globalState.settings = new Settings();
+	installPack.mockReset().mockResolvedValue(undefined);
 	vi.mocked(invoke)
 		.mockClear()
 		.mockResolvedValue({ duration: 2, time: 0, playing: false, error: '' });
@@ -168,6 +177,7 @@ test('only shows the notice in Style and disables anti-collision without dismiss
 });
 
 test('opens the actual media in the native renderer and releases it on unmount', async () => {
+	const previews = loadingPreviews.size;
 	createProject();
 	const component = render(VideoPreviewWorkspace, { showControls: false });
 	await expect
@@ -183,10 +193,123 @@ test('opens the actual media in the native renderer and releases it on unmount',
 				})
 			}
 		]);
+	expect(loadingPreviews.size).toBe(previews + 1);
 	component.unmount();
+	expect(loadingPreviews.size).toBe(previews);
 	await expect
 		.poll(() => vi.mocked(invoke).mock.calls)
 		.toContainEqual(['native_preview', { request: { action: 'stop' } }]);
+});
+
+test('ignores hidden calligraphy and releases preview priority when a visible pack fails', async () => {
+	useRealCaptions.enabled = true;
+	installPack.mockRejectedValueOnce(Error('offline'));
+	const project = createProject();
+	project.detail.reciterCalligraphy = 1042;
+	const originalReciters = RecitersManager.reciters;
+	RecitersManager.reciters = [
+		new Reciter({
+			arabic: 'القارئ',
+			latin: project.detail.reciter,
+			number: 1,
+			calligraphies: [1042]
+		})
+	];
+	const arabic = new Style({ id: 'reciter-show-arabic', value: false, valueType: 'boolean' });
+	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	styles.categories[0].styles.push(
+		new Style({ id: 'show-reciter-name', value: true, valueType: 'boolean' }),
+		new Style({ id: 'reciter-name-always-show', value: true, valueType: 'boolean' }),
+		new Style({ id: 'reciter-name-format', value: '<transliteration>' }),
+		new Style({ id: 'reciter-show-latin', value: true, valueType: 'boolean' }),
+		new Style({
+			id: 'reciter-opacity',
+			value: 0,
+			keyframes: [
+				{ time: 0, value: 0 },
+				{ time: 2000, value: 0.75 }
+			]
+		}),
+		arabic
+	);
+	let viewRevision = 0;
+	let presented = 0;
+	vi.mocked(invoke).mockImplementation(async (_, args) => {
+		const request = (
+			args as { request?: { action: string; revision?: number; viewRevision?: number } }
+		)?.request;
+		if (request?.viewRevision) viewRevision = request.viewRevision;
+		if (request?.revision) presented = request.revision;
+		return {
+			error: '',
+			duration: 2,
+			time: 0,
+			playing: false,
+			viewRevision,
+			presented,
+			presentation: presented,
+			sampleUs: 0,
+			geometryId: 1,
+			geometry: { width: 1080, height: 1920, layers: [] }
+		} as never;
+	});
+	try {
+		const { container } = render(VideoPreviewWorkspace, { showControls: false });
+		await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
+		await expect.poll(() => loadingPreviews.size).toBe(0);
+		expect(installPack).not.toHaveBeenCalled();
+		arabic.value = true;
+		await expect
+			.poll(() => container.querySelector('output button')?.textContent?.trim())
+			.toBe('Retry');
+		expect(installPack).toHaveBeenCalledExactlyOnceWith('calligraphy');
+		expect(loadingPreviews.size).toBe(0);
+		expect(previewRequests().some((r) => r.action === 'paint')).toBe(false);
+		const polls = previewRequests().filter((r) => r.action === 'status').length;
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		expect(previewRequests().filter((r) => r.action === 'status').length - polls).toBeLessThan(3);
+		container.querySelector<HTMLButtonElement>('output button')!.click();
+		await expect
+			.poll(() => previewRequests().findLast((r) => r.action === 'paint'))
+			.toMatchObject({
+				captions: expect.arrayContaining([
+					expect.objectContaining({
+						start: 0,
+						rows: expect.arrayContaining([
+							expect.objectContaining({
+								id: 'reciter-name:arabic',
+								runs: [expect.objectContaining({ font: 'qc-elgharib' })],
+								styles: expect.objectContaining({ 'group-opacity': 0 }),
+								curves: expect.objectContaining({
+									'group-opacity': [
+										[0, 0],
+										[2000, 0.75]
+									]
+								})
+							})
+						])
+					})
+				])
+			});
+		expect(container.querySelector('output button')).toBeNull();
+		// An install refreshes the native surface before its promise resolves.
+		arabic.value = false;
+		window.dispatchEvent(new Event('qc-surface'));
+		await expect.poll(() => previewRequests().filter((r) => r.action === 'load')).toHaveLength(2);
+		installPack.mockImplementationOnce(async () => {
+			window.dispatchEvent(new Event('qc-surface'));
+		});
+		arabic.value = true;
+		globalState.getVideoPreviewState.playRange(200, 500);
+		globalState.getVideoPreviewState.playRange(400, 900);
+		await expect
+			.poll(() => previewRequests().findLast((r) => r.action === 'seek'))
+			.toMatchObject({ time: 0.4, auditionEnd: 0.9 });
+		expect(previewRequests().filter((r) => r.action === 'seek')).toHaveLength(1);
+		expect(previewRequests().findLast((r) => r.action === 'load')).toMatchObject({ time: 0.4 });
+	} finally {
+		RecitersManager.reciters = originalReciters;
+	}
 });
 
 test('keeps progress until the matching frame and retries a rejected scene', async () => {

@@ -1,4 +1,4 @@
-import { surahCalligraphy } from '$lib/classes/quran/calligraphy';
+import { calligraphyFonts, surahCalligraphy } from '$lib/classes/quran/calligraphy';
 import { continuesVerse } from '$lib/core/quran';
 import { getClipIndexById } from '$lib/classes/timeline/tracks/Track.svelte';
 import { animationKeys } from '$lib/classes/styles/definitions/animations';
@@ -39,6 +39,7 @@ import {
 
 /** Références de la scène, calculées une fois par page ou par export. */
 export type SceneSource = {
+	verseIndex?: number;
 	editWords?: boolean;
 	preview?: ((style: Style, clip?: number) => string | number | boolean | undefined) & {
 		camera?: import('$lib/core/cameraMotion').CameraPreset;
@@ -158,17 +159,18 @@ export function numberOverlayRun(
  * Regroupe les parties contiguës du même verset.
  * @param {Project} project Projet affiché.
  * @param {number} time Temps absolu en millisecondes.
+ * @param {number} [index] Indice déjà résolu sur une piste ordonnée sans chevauchement, ou -1 dans un silence.
  * @returns {{surah:number,verse:number|string,ranges:number[][],first:SubtitleClip} | undefined} Numéro et plage du fondu.
  */
-export function verseRange(project: Project, time: number) {
+export function verseRange(project: Project, time: number, index?: number) {
 	const track = project.content.timeline.getSubtitleTrack();
 	const clips = track.clips;
-	const anchor = track.getCurrentClip(time);
+	const anchor = index === undefined ? track.getCurrentClip(time) : clips[index];
 	if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return;
 	const verse = getDisplayedVerseNumber(anchor, time, project.content.videoStyle);
 	if (verse === '') return;
 	let first = anchor;
-	const pivot = getClipIndexById(track, anchor.id);
+	const pivot = index ?? getClipIndexById(track, anchor.id);
 	const ranges = [[anchor.startTime, anchor.endTime]];
 	for (const direction of [-1, 1]) {
 		for (let i = pivot + direction; clips[i]; i += direction) {
@@ -343,7 +345,9 @@ export function nativeDecorations(
 			kind === 'surah' ? surahCalligraphy(value('surah-calligraphy-style'), surah) : selected;
 		const microphone = kind === 'reciter' && value('show-microphone');
 		const onLabel = !!text.trim() && !!visible(`${kind}-show-latin`);
-		if (glyph) {
+		const showArabic = visible(`${kind}-show-arabic`);
+		// Le libellé latin réserve une hauteur fixe, même sans façonner le glyphe caché.
+		if (glyph && ((show && showArabic) || !calligraphyFonts.includes(font))) {
 			const arabic: Layer = {
 				curves: label.curves ? { ...label.curves } : undefined,
 				id: id + ':arabic',
@@ -363,7 +367,7 @@ export function nativeDecorations(
 					width: 100,
 					'text-color': value(`${kind}-arabic-color`),
 					opacity: value(`${kind}-arabic-opacity`),
-					'group-opacity': opacity * visible(`${kind}-show-arabic`)
+					'group-opacity': opacity * showArabic
 				}
 			};
 			// Les effets et la composition restent communs, la typographie latine ne s'applique pas au glyphe.
@@ -390,7 +394,7 @@ export function nativeDecorations(
 				global.findStyle(`${kind}-opacity`),
 				undefined,
 				'group-opacity',
-				show * visible(`${kind}-show-arabic`)
+				show * showArabic
 			);
 			rows.push(arabic);
 		}
@@ -425,7 +429,7 @@ export function nativeDecorations(
 	const showNumber = visible('show-verse-number');
 	const number =
 		showNumber || global.findStyle('show-verse-number')?.keyframes.length
-			? verseRange(project, time)
+			? verseRange(project, time, source.verseIndex)
 			: undefined;
 	if (number) {
 		const id = 'verse-number';

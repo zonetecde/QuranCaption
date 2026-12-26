@@ -10,7 +10,7 @@ import {
 import { readCamera, readEnvironment } from '$lib/core/cameraMotion';
 import { validScreen, type ScreenEffect } from '$lib/core/screenEffects';
 import { cameraConflicts } from '$lib/services/styles/OverlayLayerService';
-import { readProjectFile } from '$lib/core/document';
+import { readProjectFile, type ProjectFile } from '$lib/core/document';
 import { encodeProject } from '$lib/editor/session/projectFile';
 import { writable } from '$lib/editor/session/taskLocks';
 import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
@@ -199,17 +199,45 @@ function prepareSegments(
 }
 
 /** @param {Project} project Projet ouvert ou aperçu. @param {Change[]} changes Patchs adressés par identifiants.
- * @returns {{diffs:Difference[],apply:()=>void}} Plan éphémère, recalculé avant chaque décision. */
+ * @returns {{diffs:Difference[],apply:()=>void,previewCopy:()=>Project}} Plan éphémère pour la révision courante. */
 export function prepareDocument(project: Project, changes: Change[]) {
 	if (!admissible(changes, 0)) throw Error('changes');
+	const file = encodeProject(project);
+	const validated = documentChanges(file, JSON.parse(JSON.stringify(changes)), true);
+	if (validated.fields.length) readProjectFile(file, project.kind);
+	const plan = bindDocumentEdits(project, file, validated);
+	return {
+		diffs: plan.diffs,
+		apply: plan.apply,
+		/** @returns {Project} Rejoue les changements validés sur une copie de la même révision. */
+		previewCopy() {
+			if (!plan.current()) throw Error('stale');
+			const scene = project.clone();
+			if (plan.diffs.length) {
+				// Les valeurs mutables de l’aperçu ne sont jamais partagées avec le plan du projet.
+				bindDocumentEdits(scene, file, {
+					fields: structuredClone(validated.fields),
+					ranges: validated.ranges
+				}).apply();
+			}
+			return scene;
+		}
+	};
+}
+
+/** @param {Project} project Instance qui recevra les écritures. @param {ProjectFile} file Copie JSON validée.
+ * @param {ReturnType<typeof documentChanges>} validated Champs et plages déjà validés.
+ * @returns {{diffs:Difference[],apply:()=>void,current:()=>boolean}} Plan lié aux instances de ce projet. */
+function bindDocumentEdits(
+	project: Project,
+	file: ProjectFile,
+	{ fields, ranges }: ReturnType<typeof documentChanges>
+) {
 	const current = projectTask(project);
 	const { timeline, videoStyle, projectTranslation } = project.content;
 	const diffs: Difference[] = [];
 	const edits: Array<() => void> = [];
-	const file = encodeProject(project);
-	const { fields, ranges } = documentChanges(file, JSON.parse(JSON.stringify(changes)), true);
 	if (fields.length) {
-		readProjectFile(file, project.kind);
 		const subtitles = timeline.getSubtitleTrack().clips;
 		const byId = new Map(
 			timeline.tracks.flatMap((track) =>
@@ -407,6 +435,7 @@ export function prepareDocument(project: Project, changes: Change[]) {
 	if (ranges.length) prepareSegments(project, ranges, diffs, edits);
 	return {
 		diffs,
+		current,
 		/** @returns {void} Annule toute la transaction si le document final est invalide. */
 		apply() {
 			if (!current()) throw Error('stale');

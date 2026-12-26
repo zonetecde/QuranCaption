@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-	import { needsCalligraphy } from '$lib/classes/quran/calligraphy';
+	import { prepareCalligraphy } from '$lib/render/calligraphy';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -125,45 +125,37 @@
 		lastPresentation = state.presentation;
 	}
 	let error = $state('');
-	let calligraphy = $state<'ready' | 'loading' | 'failed'>('ready');
-	let attempt = $state(0);
-	const previewProject = $derived(globalState.presetLibrary.preview ?? globalState.currentProject);
-	const usesPack = $derived(
-		needsCalligraphy(
-			previewProject?.content.videoStyle.styles ?? [],
-			previewProject?.detail.reciterCalligraphy
-		)
-	);
-	$effect(() => {
-		void attempt;
-		if (!usesPack) {
-			calligraphy = 'ready';
-			return;
-		}
-		let active = true;
+	let calligraphy = $state<'idle' | 'ready' | 'loading' | 'failed'>('idle');
+	let afterPack: { action: 'seek' | 'pause-at' | 'play'; time: number; extra: object } | undefined;
+
+	/** @returns {Promise<void>} Prépare la police commune à toutes les pages du lecteur. */
+	async function loadCalligraphy(): Promise<void> {
+		if (calligraphy === 'loading') return;
 		calligraphy = 'loading';
-		untrack(() => (ios ? QPCFontProvider.loadCalligraphy() : installResource('calligraphy'))).then(
-			() => {
-				if (active) calligraphy = 'ready';
-			},
-			() => {
-				if (active) calligraphy = 'failed';
-			}
-		);
-		return () => {
-			active = false;
-		};
-	});
+		try {
+			await (ios ? QPCFontProvider.loadCalligraphy() : installResource('calligraphy'));
+			calligraphy = 'ready';
+		} catch {
+			afterPack = undefined;
+			calligraphy = 'failed';
+		}
+	}
 	let mounted = false;
 	let restoreViewportAt: number | undefined;
 	let ready = $state(false);
 	let loading = $state(false);
 	let starting = $state(false);
 	$effect(() => {
-		if (error || (!loading && !starting)) return;
-		loadingPreviews.add(marker);
+		if (
+			error ||
+			(packBlocked && calligraphy === 'failed') ||
+			(!loading && !starting && !packBlocked)
+		)
+			return;
+		const priorityMarker = marker;
+		loadingPreviews.add(priorityMarker);
 		return () => {
-			loadingPreviews.delete(marker);
+			loadingPreviews.delete(priorityMarker);
 		};
 	});
 	let revision = 0;
@@ -213,16 +205,16 @@
 		const rows = project && nativePilot(project, effectPreview.value);
 		return rows ? { rows, id: ++nextRevision } : undefined;
 	});
-	let captionData = $derived.by(() => {
-		if (page === undefined) return '';
+	const captionScene = $derived.by(() => {
+		if (page === undefined) return;
 		void globalState.getTimelineState.previewRefreshToken;
 		const selection = globalState.getExportState;
+		const start = editingAt === undefined ? page - 3000 : editingAt - 500;
+		const end = editingAt === undefined ? page + PAGE_MS + 3000 : editingAt + 500;
 		const captions = nativeCaptions(
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
-			editingAt === undefined
-				? [page - 3000, page + PAGE_MS + 3000]
-				: [editingAt - 500, editingAt + 500],
+			[start, end],
 			{
 				startTime: selection.videoStartTime,
 				endTime: selection.videoEndTime,
@@ -247,7 +239,14 @@
 			const global = active?.rows.find((row) => row.id === 'global');
 			if (global) global.styles['preview-drag'] = { target, offsets };
 		}
-		return JSON.stringify(captions);
+		const usesPack = prepareCalligraphy(captions, [{ start, end }]);
+		return { data: JSON.stringify(captions), usesPack };
+	});
+	const captionData = $derived(captionScene?.data ?? '');
+	const packBlocked = $derived(!!captionScene?.usesPack && calligraphy !== 'ready');
+
+	$effect(() => {
+		if (packBlocked && calligraphy === 'idle') untrack(() => void loadCalligraphy());
 	});
 	const sceneMedia = $derived.by(() => {
 		const media = nativeMedia(
@@ -292,7 +291,7 @@
 	 * @returns {void}
 	 */
 	function syncScene(now: number): void {
-		if (!mounted || sceneBusy || calligraphy !== 'ready') return;
+		if (!mounted || sceneBusy) return;
 		const { media, sources, composition } = sceneMedia;
 		const first = submittedSources === '';
 		if (sources !== unstableSources) {
@@ -308,11 +307,35 @@
 		}
 		const playAt = playAfterHover;
 		const scrub = hoverTime !== undefined && auditionEnd === undefined && playAt === undefined;
-		const cursor = playAt ?? hoverTime ?? globalState.getTimelineState.cursorPosition;
+		const cursor =
+			playAt ??
+			(afterPack && timelineSecondsToMs(afterPack.time)) ??
+			hoverTime ??
+			(queuedSeek === undefined
+				? globalState.getTimelineState.cursorPosition
+				: timelineSecondsToMs(queuedSeek));
+		const reload = sources !== submittedSources;
+		const reposition =
+			playAt !== undefined ||
+			hoverTime !== submittedHoverTime ||
+			auditionEnd !== submittedAuditionEnd;
+		// Les transitions peuvent modifier le placement des médias et nécessiter un décodage.
+		if (reload && !first && playAt === undefined && now - lastSourceChange < MEDIA_SETTLE_MS)
+			return;
+		if (reload || reposition) {
+			editingAt = undefined;
+			page = Math.floor(cursor / PAGE_MS) * PAGE_MS;
+		}
+		if (packBlocked) return;
+		// L’installation recrée la surface. Attendre la nouvelle scène avant de reprendre l’audition.
+		if (!reload && afterPack) {
+			const { action, time, extra } = afterPack;
+			afterPack = undefined;
+			void positionPlayer(action, time, extra);
+			return;
+		}
 		let update: Promise<void>;
-		if (sources !== submittedSources) {
-			// Les transitions peuvent modifier le placement des médias et nécessiter un décodage.
-			if (!first && playAt === undefined && now - lastSourceChange < MEDIA_SETTLE_MS) return;
+		if (reload) {
 			submittedSources = sources;
 			submittedComposition = composition;
 			submittedHoverTime = hoverTime;
@@ -323,11 +346,7 @@
 				auditionEnd,
 				scrub
 			});
-		} else if (
-			playAt !== undefined ||
-			hoverTime !== submittedHoverTime ||
-			auditionEnd !== submittedAuditionEnd
-		) {
+		} else if (reposition) {
 			submittedHoverTime = hoverTime;
 			submittedAuditionEnd = auditionEnd;
 			update = positionPlayer('seek', timelineMsToSeconds(cursor), { auditionEnd, scrub });
@@ -348,6 +367,7 @@
 					dragStartRevision = revision;
 				}
 			}
+			if (packBlocked) return;
 			const snapshot = captionData;
 			const captions = snapshot && snapshot !== submitted ? JSON.parse(snapshot) : undefined;
 			const appearance = composition !== submittedComposition ? JSON.parse(composition) : undefined;
@@ -394,6 +414,11 @@
 		revision = ++nextRevision;
 		dragStartRevision = revision;
 		current = false;
+		if (action !== 'load') afterPack = undefined;
+		if (packBlocked) {
+			if (action !== 'load' && calligraphy !== 'failed') afterPack = { action, time, extra };
+			return Promise.resolve();
+		}
 		const captions = captionData === submitted ? undefined : JSON.parse(captionData);
 		submitted = captionData;
 		return send(action, { ...extra, time, revision, captions });
@@ -426,6 +451,7 @@
 		const timeline = globalState.getTimelineState;
 		const position = timeline.movePreviewTo;
 		if (position === undefined || !mounted) return;
+		afterPack = undefined;
 		queuedSeek = timelineMsToSeconds(position);
 		// Une lecture peut ensuite éloigner le curseur sans modifier la dernière destination.
 		timeline.movePreviewTo = undefined;
@@ -437,13 +463,17 @@
 	 * @returns {void}
 	 */
 	function flushSeek(): void {
-		if (queuedSeek === undefined || seekBusy || !mounted || sceneBusy) return;
+		if (queuedSeek === undefined || seekBusy || !mounted || sceneBusy || !submittedSources) return;
 		const time = queuedSeek;
-		queuedSeek = undefined;
 		if (presetMode && hover) {
+			queuedSeek = undefined;
 			seeking = false;
 			return;
 		}
+		editingAt = undefined;
+		page = Math.floor(timelineSecondsToMs(time) / PAGE_MS) * PAGE_MS;
+		if (packBlocked) return;
+		queuedSeek = undefined;
 		seekBusy = true;
 		loading = true;
 		void positionPlayer('seek', time, { scrub: true }).finally(() => {
@@ -568,6 +598,7 @@
 		transitionUi.hover = undefined;
 		queuedSeek = undefined;
 		seeking = false;
+		afterPack = undefined;
 		playAfterHover = position;
 		globalState.getVideoPreviewState.isPlaying = true;
 		return true;
@@ -604,7 +635,12 @@
 
 	/** Bascule la lecture depuis la barre V3. @returns {void} */
 	export function toggle(): void {
-		if (!mounted || restoreBeforePlaying(globalState.getTimelineState.cursorPosition)) return;
+		if (!mounted || !submittedSources) return;
+		if (packBlocked) {
+			if (status?.playing) void send('toggle');
+			return;
+		}
+		if (restoreBeforePlaying(globalState.getTimelineState.cursorPosition)) return;
 		if (seeking) {
 			queuedSeek = undefined;
 			seeking = false;
@@ -678,6 +714,7 @@
 				if (mounted) {
 					generation++;
 					sentPilot = undefined;
+					afterPack = undefined;
 					queuedSeek = undefined;
 					seeking = false;
 					page = undefined;
@@ -768,8 +805,11 @@
 					screenPreview.preset ||
 					screenPreview.effect);
 			const interval =
-				starting || status?.playing || drawingHover || (!current && !error) ? 28 : 500;
-			const dragging = (previewDrag || editingAt !== undefined) && status?.presented !== revision;
+				(!packBlocked && (starting || drawingHover || (!current && !error))) || status?.playing
+					? 28
+					: 500;
+			const dragging =
+				!packBlocked && (previewDrag || editingAt !== undefined) && status?.presented !== revision;
 			if (mounted && viewRevision && !busy && (dragging || now - lastPoll >= interval)) {
 				busy = true;
 				lastPoll = now;
@@ -781,11 +821,14 @@
 		}
 		/** Recharge l'aperçu après recréation de la surface ou installation des outils. @returns {void} */
 		function surfaceChanged(): void {
-			if (usesPack) attempt++;
+			if (calligraphy !== 'loading') {
+				calligraphy = 'idle';
+				afterPack = undefined;
+				queuedSeek = undefined;
+				seeking = false;
+			}
 			generation++;
 			sentPilot = undefined;
-			queuedSeek = undefined;
-			seeking = false;
 			mounted = false;
 			ready = false;
 			revision = 0;
@@ -838,10 +881,10 @@
 	class:ready={ready && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
 	hidden
 ></span>
-{#if calligraphy === 'failed'}
+{#if packBlocked && calligraphy === 'failed'}
 	<output>
 		{$LL.settings.resources.failure()}
-		<button class="pointer-events-auto ms-2 underline" onclick={() => attempt++}
+		<button class="pointer-events-auto ms-2 underline" onclick={loadCalligraphy}
 			>{$previewLabels.retry()}</button
 		>
 	</output>
@@ -852,7 +895,7 @@
 			>{$previewLabels.retry()}</button
 		>
 	</output>
-{:else if loading || starting}
+{:else if loading || starting || packBlocked}
 	{@const label = ready ? $previewLabels.updating() : $previewLabels[phase]()}
 	<div
 		class="pointer-events-none absolute inset-0 z-50 grid place-items-center"

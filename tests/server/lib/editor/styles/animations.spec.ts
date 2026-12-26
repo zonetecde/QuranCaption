@@ -208,7 +208,7 @@ it('matches both vowels of 1:7:9 and clips them to the subtitle', () => {
 	]);
 });
 
-it('keeps edited cloud timings and reuses the saved local vowels after reopening', async () => {
+it('reuses Madd analysis after local edits, keeps manual timings and detects changes to the mix', async () => {
 	const scope = target();
 	const clip = scope.project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
 	clip.wbwTimestampsManuallyEdited = true;
@@ -221,7 +221,15 @@ it('keeps edited cloud timings and reuses the saved local vowels after reopening
 		segments: [
 			{
 				time_from: meta.timeFrom,
-				words: [{ ...w, word: 'ٱلرَّحِيمِ', vowels: [['ۦ', start, start + 0.6]] }]
+				words: [
+					{
+						...w,
+						end: w.start + 0.6,
+						word: 'ٱلرَّحِيمِ',
+						vowels: [['ۦ', start, start + 0.6]]
+					},
+					{ ...w, start: w.start + 0.6, word: 'ٱلرَّحِيمِ' }
+				]
 			}
 		]
 	});
@@ -245,18 +253,26 @@ it('keeps edited cloud timings and reuses the saved local vowels after reopening
 			[5, Math.round(start * 1000), Math.min(clip.endTime, Math.round(start * 1000) + 600)]
 		]);
 		const saved = copy.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
-		// Moving a word without trimming its clip can change the matching occurrence.
-		saved.alignmentMetadata!.words[3].end += 0.01;
+		// Shift the word to the repetition without a long vowel, within the same clip.
+		saved.alignmentMetadata!.words[3].start = w.start + 0.61;
+		expect(await calculateMadd(copy, signal)).toBe(0);
+		expect(invoke).toHaveBeenCalledTimes(1);
+		saved.alignmentMetadata!.words[3].start = w.start;
 		expect(await calculateMadd(copy, signal)).toBe(1);
-		expect(invoke).toHaveBeenCalledTimes(2);
-		expect(await calculateMadd(copy, signal)).toBe(1);
-		expect(invoke).toHaveBeenCalledTimes(2);
+		expect(invoke).toHaveBeenCalledTimes(1);
 		const interval = saved.madd!.intervals[0];
 		interval.start += 25;
 		interval.manual = true;
 		const corrected = interval.start;
 		saved.setStartTime(saved.startTime + 10);
 		expect(await calculateMadd(copy, signal)).toBe(1);
+		expect(saved.madd!.intervals[0].start).toBe(corrected - 10);
+		expect(invoke).toHaveBeenCalledTimes(1);
+
+		const audio = copy.content.timeline.tracks.find((track) => track.type === 'Audio')!.clips[0];
+		audio.setStartTime(audio.startTime + 10);
+		expect(await calculateMadd(copy, signal)).toBe(1);
+		expect(invoke).toHaveBeenCalledTimes(2);
 		expect(saved.madd!.intervals[0].start).toBe(corrected - 10);
 	} finally {
 		invoke.mockRestore();
@@ -1066,6 +1082,38 @@ it('localizes only the numeric verse overlay tags in editing and saved project r
 	expect(frame.rows.find((row) => row.id === 'verse-number')?.runs[0].text).toBe(expected);
 });
 
+it('reuses the active verse across cuts and falls back on overlapping or reordered tracks', () => {
+	const { project } = target();
+	const track = project.content.timeline.getRecitationTrack();
+	const [first, second] = track.clips.filter((clip) => clip instanceof SubtitleClip);
+	track.clips = [first, second];
+	first.startTime = 0;
+	first.endTime = 1000;
+	second.startTime = 1200;
+	second.endTime = 2000;
+	first.verse = 1;
+	second.verse = 2;
+	const global = project.content.videoStyle.getStylesOfTarget('global');
+	global.setStyle('show-verse-number', true);
+	global.setStyle('verse-number-format', '<number>');
+	const lookup = vi.spyOn(track, 'getCurrentClip');
+	/** @returns {(string | undefined)[]} Verse labels at the tested cuts. */
+	const numbers = () =>
+		nativeCaptions(project)
+			.filter(({ start }) => [0, 1000, 1200, 2000].includes(start))
+			.map(({ rows }) => rows.find((row) => row.id === 'verse-number')?.runs[0].text);
+	expect(numbers()).toEqual(['1', undefined, '2', undefined]);
+	expect(lookup).not.toHaveBeenCalled();
+	first.endTime = 2200;
+	expect(numbers()).toEqual(['1', '2', '1']);
+	expect(lookup).toHaveBeenCalled();
+	lookup.mockClear();
+	track.clips = [second, first];
+	expect(numbers()).toEqual(['1', '2', '1']);
+	expect(lookup).toHaveBeenCalled();
+	lookup.mockRestore();
+});
+
 it('prefixes a translation according to its own first word even across Arabic fragments', () => {
 	const { project } = target();
 	const { timeline, videoStyle, projectTranslation } = project.content;
@@ -1548,6 +1596,9 @@ it('keeps pilot groups across pages and serializes ambient settings for the nati
 	expect(pilot.length).toBeGreaterThan(1);
 	expect(page.length).toBeLessThan(full.length);
 	expect(page[0].camera_path).toBe(pilot);
+	const inspector = nativeCaptions(project, 30, [1000, 1100], undefined, undefined, false, []);
+	expect(inspector[0].rows).toEqual(page[0].rows);
+	expect(inspector[0].camera_path).toEqual([]);
 	const next = nativeCaptions(project, 30, [4000, 5000], undefined, undefined, false, 42);
 	expect(next[0].camera_path_id).toBe(42);
 	expect(next[0].camera_path).toBeUndefined();

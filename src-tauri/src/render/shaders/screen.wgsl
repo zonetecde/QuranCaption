@@ -38,20 +38,34 @@ struct Halo { @builtin(position) pos:vec4f, @location(0) local:vec2f, @location(
     return i.visible*(1.-smoothstep(6.,12.+u.options.z,d));
 }
 
-/// Hachage entier stable sur les différents backends.
-fn hash(p:vec2f)->f32 {
+/// Clé entière stable de la cellule sur les différents backends.
+fn cellKey(p:vec2f)->u32 {
     let k=bitcast<vec2u>(vec2i(floor(p)));
-    var h=k.x*1597334677u+k.y*3812015801u+u32(u.fx.w)*1013904223u;
+    return k.x*1597334677u+k.y*3812015801u+u32(u.fx.w)*1013904223u;
+}
+
+/// Mélange la clé commune aux échantillons de bruit.
+fn cellValue(key:u32)->f32 {
+    var h=key;
     h=(h^(h>>16u))*2246822519u;
     h=(h^(h>>13u))*3266489917u;
     return f32(h^(h>>16u))/4294967296.;
+}
+
+/// Hachage des coordonnées d'une cellule.
+fn hash(p:vec2f)->f32 {
+    return cellValue(cellKey(p));
 }
 
 /// Bruit de valeur interpolé, continu même aux frontières des cellules.
 fn noise(p:vec2f)->f32 {
     let f=fract(p);
     let s=f*f*(3.-2.*f);
-    return mix(mix(hash(p),hash(p+vec2f(1,0)),s.x),mix(hash(p+vec2f(0,1)),hash(p+1.),s.x),s.y);
+    // Les trois cellules voisines partagent le même calcul de grille et de graine.
+    let top=cellKey(p);
+    let bottom=top+3812015801u;
+    return mix(mix(cellValue(top),cellValue(top+1597334677u),s.x),
+               mix(cellValue(bottom),cellValue(bottom+1597334677u),s.x),s.y);
 }
 
 /// Quatre octaves désaxées pour les volumes de brume et de lumière.
@@ -94,6 +108,8 @@ fn water(p:vec2f, t:f32, moving:bool)->vec4f {
     let f=fract(grid)-.5;
     let age=fract(.19*t+hash(id+71.));
     let life=select(smoothstep(0.,.16,age)*(1.-smoothstep(.76,1.,age)),1.,moving);
+    let visible=step(hash(id+31.),a.x*1.23)*life*select(1.,1.-smoothstep(.76,.99,abs(f.y)*2.),moving);
+    if visible==0. {return vec4f(0.);}
     var d=f-(vec2f(hash(id+7.),hash(id+15.))-.5)*.54;
     var trail=0.;
     let radius=(.046+.161*key*key)*(.35+.65*life);
@@ -111,7 +127,6 @@ fn water(p:vec2f, t:f32, moving:bool)->vec4f {
     }
     n.y*=select(.96,.81,moving);
     n.x*=1.+b.y*(.19*n.y+.055*sin(n.y*7.+key*8.));
-    let visible=step(hash(id+31.),a.x*1.23)*life*select(1.,1.-smoothstep(.76,.99,abs(f.y)*2.),moving);
     let wet=(1.-smoothstep(.82,1.,length(n)))*visible;
     return vec4f(clamp(n,vec2f(-1.),vec2f(1.))*wet,wet,trail*visible);
 }

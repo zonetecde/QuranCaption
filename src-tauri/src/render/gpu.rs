@@ -1376,7 +1376,7 @@ fn preview_geometry_matches_export() {
             .prepare(vec![serde_json::from_value(isolated).unwrap()])
             .unwrap();
         let mut anchor = None;
-        for time in [100., 410., 550., 750., 880., 630.] {
+        for time in [100., 410., 550., 619., 620., 630., 750., 920., 880., 620.] {
             let frame = preview
                 .frame(&atlas, time, 0., Some(&mut geometry), upload())
                 .unwrap();
@@ -1391,7 +1391,8 @@ fn preview_geometry_matches_export() {
                 .collect();
             assert!(!glyphs.is_empty());
             assert_eq!(glyphs.iter().any(|q| q[3][0] == 0.), time == 100.);
-            assert_eq!(glyphs.iter().any(|q| q[3][1] == 0.), time > 750.);
+            // Le fondu de 300 ms doit finir 80 ms avant la coupe à 1 000 ms.
+            assert_eq!(glyphs.iter().any(|q| q[3][1] == 0.), time > 620.);
             let layers = serde_json::to_value(&geometry).unwrap();
             assert_eq!(layers["layers"][0]["frame"][2], 608.);
             if time == 550. {

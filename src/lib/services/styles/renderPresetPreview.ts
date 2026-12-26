@@ -1,4 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
+import { prepareCalligraphy } from '$lib/render/calligraphy';
+import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { playbackFps } from '$lib/core/time';
 import { nativeMedia } from '$lib/render/nativeProject';
@@ -37,6 +39,8 @@ export async function renderPresetPreview(
 	caption.rows = caption.rows.filter(
 		({ id }) => !id.startsWith('custom:') || included.has(Number(id.slice(7)))
 	);
+	if (prepareCalligraphy([caption], [{ start: timeMs, end: timeMs + 0.001 }]))
+		await installResource('calligraphy');
 	if (landscape) {
 		const [w, h] = caption.output;
 		const scale = 512 / Math.max(w, h);

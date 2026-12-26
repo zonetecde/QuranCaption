@@ -21,6 +21,7 @@ export function cardPreview(node: HTMLButtonElement, options: Preview) {
 	function stop(): void {
 		clearTimeout(timer);
 		window.removeEventListener('blur', stop);
+		window.removeEventListener('orientationchange', stop);
 		const clear = active;
 		active = undefined;
 		clear?.();
@@ -54,6 +55,7 @@ export function cardPreview(node: HTMLButtonElement, options: Preview) {
 			return;
 		stop();
 		window.addEventListener('blur', stop, { once: true });
+		window.addEventListener('orientationchange', stop, { once: true });
 		timer = setTimeout(() => show(false), 110);
 	}
 	/** @param {PointerEvent} event Premier contact. @returns {void} */

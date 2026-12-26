@@ -85,7 +85,8 @@ it.each([
 						[1, 2, 825, 1425, 1],
 						[1, 3, 1425, 2386, 1],
 						[1, 4, 2386, 3200, 1],
-						[2, 1, 3369, 3866, 1]
+						[2, 1, 3369, 3866, 1],
+						...[3, 4, 5, 6, 7].map((verse) => [verse, 1, verse * 2000, verse * 2000 + 800, 1])
 					]
 				})
 			)
@@ -127,23 +128,25 @@ it.each([
 		);
 		const [, payload, options] = vi.mocked(applyPreloadSegmentsToProject).mock.calls[0];
 		expect(options).toMatchObject({ audioClipId: 3500, timeOffsetMs: 0, audioTrackId: 7 });
-		expect(payload).toMatchObject({
-			segments: [
-				{ ref_from: '1:1:1', ref_to: '1:1:4', time_from: 0.169, time_to: 3.2 },
-				{
-					ref_from: '1:2:1',
-					time_from: 3.369,
-					words: [{ location: '1:2:1', start: 0, end: 0.497 }]
-				}
-			]
-		});
+		const { segments } = payload as { segments: unknown[] };
+		expect(segments).toHaveLength(7);
+		expect(segments.slice(0, 2)).toMatchObject([
+			{ ref_from: '1:1:1', ref_to: '1:1:4', time_from: 0.169, time_to: 3.2 },
+			{
+				ref_from: '1:2:1',
+				time_from: 3.369,
+				words: [{ location: '1:2:1', start: 0, end: 0.497 }]
+			}
+		]);
 	} else {
 		expect(applyPreloadSegmentsToProject).not.toHaveBeenCalled();
 		expect(metadata.recitationSubtitles).toBeUndefined();
 		expect(fetch).toHaveBeenCalledTimes(1);
 	}
 	expect(downloadFileWithProgress).toHaveBeenCalledWith(
-		'https://listen2quraan.pages.dev/audio/' + route + '/yasser-al-dosari/001',
+		'https://listen2quraan.pages.dev/audio/' +
+			(route === 'flac' ? 'flac/' : '') +
+			'yasser-al-dosari/001',
 		'listen2quran-yasser-al-dosari/001.' + ext,
 		expect.any(Function)
 	);

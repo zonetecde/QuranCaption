@@ -1724,9 +1724,9 @@ it('restores the selected layer after leaving Composition without duplicating it
 	await rerender({ studio: true, textLayer: 'ayah-container' });
 	toggleComposition();
 	await rerender({ studio: true, textLayer: 'global' });
-	const select = header.querySelector('select')!;
-	select.value = 'arabic';
-	select.dispatchEvent(new Event('change', { bubbles: true }));
+	header.querySelector<HTMLButtonElement>('.target')!.click();
+	await tick();
+	document.querySelector<HTMLElement>('.context-menu [role=menuitem]')!.click();
 	expect(textSelection(project).layer).toBe('arabic');
 });
 

@@ -8,6 +8,8 @@ type PanelContext = {
 	scroll: number;
 	selected: number[];
 	follow: boolean;
+	collapsed?: boolean;
+	sizes?: number[];
 };
 /** @param {object} owner Projet ou état de l’éditeur. @param {string} key Vue. @returns {PanelContext} Contexte de la vue. */
 export function panelContext(owner: object, key: string): PanelContext {
@@ -42,15 +44,21 @@ export function rememberScroll(node: HTMLElement, context: PanelContext) {
 		});
 	}
 	restore();
+	/** @returns {void} Enregistre la position avant que le DOM soit masqué ou retiré. */
+	function remember(): void {
+		if (!frame && node.isConnected && node.clientHeight) context.scroll = node.scrollTop;
+	}
+	node.addEventListener('scroll', remember, { passive: true });
 	return {
 		update(next: PanelContext) {
 			if (next === context) return;
-			if (!frame) context.scroll = node.scrollTop;
+			remember();
 			context = next;
 			restore();
 		},
 		destroy() {
-			if (!frame) context.scroll = node.scrollTop;
+			node.removeEventListener('scroll', remember);
+			remember();
 			cancelAnimationFrame(frame);
 		}
 	};

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext } from '../../panelContext.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
@@ -35,10 +36,12 @@
 	let barHidden = $state(false);
 	let showReviewNotice = $derived(nav.reviewing);
 	const autoHide = $derived(!editor.focus && !!nav.current && nav.visible.length > 0);
+	const reading = panelContext(nav.project, 'translation-reading');
+	reading.sizes ??= display.compact ? [-1, -1] : [0, 0];
+	let sizes = $state(reading.sizes);
 	let adding = $state<number | null>(null),
 		choosing = $state(false),
-		tools = $state(false),
-		sizes = $state(display.compact ? [-1, -1] : [0, 0]);
+		tools = $state(false);
 	let panel = $state<'list' | 'settings' | null>(null);
 	const compact = $derived(display.compact);
 	const aiTitle = $derived(nav.speech ? $LL.translations.translateVideoWithAi() : $labels.trim());

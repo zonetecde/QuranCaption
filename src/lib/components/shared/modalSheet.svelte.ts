@@ -109,6 +109,8 @@ export function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): 
 	panel.addEventListener('pointermove', moveDrag);
 	panel.addEventListener('pointerup', endDrag);
 	panel.addEventListener('pointercancel', cancelDrag);
+	panel.addEventListener('lostpointercapture', cancelDrag);
+	window.addEventListener('orientationchange', cancelDrag);
 	wrapper.addEventListener('pointerdown', closeFromBackdrop);
 
 	return () => {
@@ -116,6 +118,8 @@ export function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): 
 		panel.removeEventListener('pointermove', moveDrag);
 		panel.removeEventListener('pointerup', endDrag);
 		panel.removeEventListener('pointercancel', cancelDrag);
+		panel.removeEventListener('lostpointercapture', cancelDrag);
+		window.removeEventListener('orientationchange', cancelDrag);
 		wrapper.removeEventListener('pointerdown', closeFromBackdrop);
 		grip.remove();
 		panel.classList.remove('compact-sheet-panel', 'is-dragging');

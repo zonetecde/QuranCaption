@@ -1,4 +1,15 @@
+<script module lang="ts">
+	type SourceFilters = {
+		orientation: string;
+		duration: string;
+		resolution: number;
+		type: 'all' | 'photo' | 'video';
+	};
+	const sourcesByProject = new WeakMap<object, Map<string, SourceFilters>>();
+</script>
+
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import './mediaSources.css';
 	import { buildApiUrl } from '$lib/services/styles/StylePresetLibraryService';
 	import { importAsset } from './importAsset';
@@ -69,9 +80,30 @@
 	const cacheLifetime = 5 * 60 * 1000;
 	const cacheLimit = 100;
 	const pageCache = new Map<string, { expiresAt: number; response: SearchResponse }>();
+	const savedFilters = $derived.by(() => {
+		const owner = preferences ?? lib;
+		let map = sourcesByProject.get(owner);
+		if (!map) {
+			map = new Map<string, SourceFilters>();
+			sourcesByProject.set(owner, map);
+		}
+		return map;
+	});
 	let orientation = $state('all');
 	let duration = $state('all');
 	let resolution = $state(0);
+	/** @param {StockMediaSource} key Fournisseur à afficher. @returns {void} Restaure les critères de cette source. */
+	function restoreSource(key: StockMediaSource): void {
+		const previous = savedFilters.get(key);
+		if (!previous) return;
+		({ orientation, duration, resolution } = previous);
+		lib.mediaType = previous.type;
+	}
+	/** @returns {void} Conserve les filtres locaux au projet sans retenir les médias. */
+	function rememberSource(): void {
+		savedFilters.set(provider, { orientation, duration, resolution, type: lib.mediaType });
+	}
+	untrack(() => restoreSource(provider));
 	const filterCount = $derived(
 		[
 			lib.mediaType !== 'all',
@@ -273,6 +305,8 @@
 
 	function setSource(source: StockMediaSource) {
 		if (provider === source) return;
+		rememberSource();
+		restoreSource(source);
 		if (preferences) preferences.stockSource = source;
 		else lib.source = source;
 		doSearch();
@@ -376,6 +410,7 @@
 	}
 
 	onDestroy(() => {
+		rememberSource();
 		cancelSearch();
 		lib.hasMore = false;
 		globalState.stockMediaLibrary.results = [];
@@ -400,10 +435,12 @@
 			style:transform={`translateY(max(-100%, -${headerOffset}px))`}
 			onfocusin={() => (headerOffset = 0)}
 		>
-			<div class="media-sources">
+			<div class="media-sources" use:choiceKeys>
 				{#each sources as source (source)}
 					<button aria-pressed={provider === source} onclick={() => setSource(source)}>
-						<b class={source}>{source === 'pinterest' ? '℗' : source === 'pexels' ? 'P' : 'px'}</b>
+						<b class={source} aria-hidden="true"
+							>{source === 'pinterest' ? '℗' : source === 'pexels' ? 'P' : 'px'}</b
+						>
 						{$LL.editor[`${source}Source`]()}
 					</button>
 				{/each}
@@ -548,11 +585,17 @@
 		{/if}
 		<!-- Message d'erreur -->
 		{#if !saved && lib.error}
-			<div class="rounded-lg border border-red-400/35 bg-red-500/10 px-3 py-3 text-sm text-red-100">
+			<div
+				role="alert"
+				class="rounded-lg border border-red-400/35 bg-red-500/10 px-3 py-3 text-sm text-red-100"
+			>
 				<div class="flex items-start gap-2">
 					<span class="material-icons-outlined text-base">error</span>
 					<div class="min-w-0 flex-1">
-						<p class="font-medium">{$LL.editor.stockMediaError()}</p>
+						<p class="font-medium">
+							{$LL.editor[`${provider}Source`]()}
+							{$LL.editor.stockMediaError()}
+						</p>
 						<p class="mt-0.5 text-xs text-red-100/80">{lib.error}</p>
 					</div>
 					<button class="btn px-2 py-1 text-xs" type="button" onclick={loadMore}>

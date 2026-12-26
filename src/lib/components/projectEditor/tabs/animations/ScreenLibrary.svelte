@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import { cardPreview } from '../cardPreview';
 	import { toggleAnimationFavorite } from './animationUi.svelte';
@@ -160,7 +161,10 @@
 		{/each}
 	</div>
 {/if}
-<div class="screens min-h-0 overflow-y-auto p-3 flex-1">
+<div
+	use:rememberScroll={panelContext(project, 'screen-library')}
+	class="screens min-h-0 overflow-y-auto p-3 flex-1"
+>
 	{#each groups as group}
 		{@const kinds = choices.filter((k) => screenCatalogue[k].category === group)}
 		{#if kinds.length}
@@ -175,6 +179,7 @@
 							class="tile"
 							data-screen={k}
 							class:used={!!used}
+							aria-label={used ? $labels[k]() + ' ' + $LL.common.enabled() : $labels[k]()}
 							aria-pressed={effects[selected]?.kind === k}
 							use:cardPreview={{
 								hover: hover && !used,
@@ -312,7 +317,6 @@
 			color: var(--accent-primary);
 		}
 	}
-	.tile.used,
 	.tile[aria-pressed='true'],
 	.active button[aria-pressed='true'] {
 		border-color: var(--accent-primary);

@@ -530,11 +530,14 @@ describe('speech transcript composer', () => {
 		const { root, history, ll } = await mountComposer(width);
 		await page.getByRole('textbox').fill('Opening ');
 		if (width < 1024) {
-			await page.getByRole('button', { name: ll.settings.settings(), exact: true }).click();
+			await page.getByRole('button', { name: 'Inspector', exact: true }).click();
 			await expect
 				.element(page.getByRole('button', { name: /Automatic transcription/ }))
 				.toBeVisible();
-			await page.getByRole('button', { name: /arrow_back/ }).click();
+			await page
+				.getByRole('dialog')
+				.getByRole('button', { name: ll.common.close(), exact: true })
+				.click();
 			await page.viewport(844, 390);
 			await page.viewport(390, 800);
 			await expect.element(page.getByRole('textbox')).toHaveValue('Opening ');
@@ -575,12 +578,10 @@ describe('speech transcript composer', () => {
 		await tick();
 		expect(afterRedo()).toBe(true);
 		if (width < 1024) {
-			await page
-				.getByRole('button', { name: ll.editor.videoPreview() + ' · ' + ll.editor.subtitles() })
-				.click();
+			await page.getByRole('button', { name: ll.editor.subtitles(), exact: true }).click();
 		}
 
-		root.querySelector<HTMLButtonElement>('[data-transcript-id]')!.click();
+		document.querySelector<HTMLButtonElement>('[data-transcript-id]')!.click();
 		await tick();
 		await page.getByRole('textbox').first().fill('New start ');
 		expect(clip.text).toContain('New start');

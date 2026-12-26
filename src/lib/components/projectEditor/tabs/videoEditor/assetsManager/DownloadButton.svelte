@@ -41,7 +41,13 @@
 	const indeterminate = $derived(busy && percent === null);
 </script>
 
-<button class="download-btn btn-accent" type="button" {onclick} {disabled} aria-busy={busy}>
+<button
+	class="download-btn btn-accent"
+	type="button"
+	{onclick}
+	disabled={disabled || busy}
+	aria-busy={busy}
+>
 	{#if busy && percent !== null}
 		<span class="download-btn__fill" style="width: {percent}%"></span>
 	{:else if indeterminate}
@@ -50,13 +56,13 @@
 
 	<span class="download-btn__content">
 		{#if busy}
-			<span class="material-icons download-btn__spinner">sync</span>
+			<span class="material-icons download-btn__spinner" aria-hidden="true">sync</span>
 			<span class="download-btn__label">{busyLabel}</span>
 			{#if readout}
 				<span class="download-btn__readout">{readout}</span>
 			{/if}
 		{:else}
-			<span class="material-icons text-lg">download</span>
+			<span class="material-icons text-lg" aria-hidden="true">download</span>
 			<span class="download-btn__label">{idleLabel}</span>
 		{/if}
 	</span>

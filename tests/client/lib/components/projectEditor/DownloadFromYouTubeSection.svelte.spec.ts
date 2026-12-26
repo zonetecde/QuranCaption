@@ -9,7 +9,17 @@ const mocks = vi.hoisted(() => ({
 	sections: {}
 }));
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
+vi.mock('@tauri-apps/api/core', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/core')>()),
+	invoke: mocks.invoke
+}));
+vi.mock('$lib/components/projectEditor/tabs/videoEditor/assetsManager/importAsset', () => ({
+	importAsset: mocks.addAsset
+}));
+vi.mock('$lib/components/modals/ModalManager', () => ({
+	default: { mediaDependenciesSettings: vi.fn() }
+}));
+vi.mock('$lib/editor/session/projectSession', () => ({ editorSignal: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
 vi.mock('$lib/services/project/ProjectService', () => ({
 	ProjectService: { getAssetFolderForProject: mocks.getAssetFolderForProject }
@@ -81,6 +91,7 @@ describe('DownloadFromYouTubeSection', () => {
 			expect.objectContaining({ options })
 		);
 		expect(mocks.addAsset).toHaveBeenCalledWith(
+			expect.objectContaining({ addAsset: mocks.addAsset }),
 			'C:/project/assets/clip.mp3',
 			'https://example.com/video',
 			'youtube',

@@ -66,14 +66,16 @@
 	let selectedAssets = $derived(
 		globalState.currentProject!.content.assets.filter((asset) => selected.has(asset.id))
 	);
+	const available = $derived(selectedAssets.filter((asset) => asset.exists));
+	let adding = $state(false);
 	let areAllAssetsSelected = $derived(
 		globalState.currentProject!.content.assets.length > 0 && selectedAssets.length === assets.length
 	);
 	let hasVideoCompatibleSelection = $derived(
-		selectedAssets.some((asset) => asset.type !== AssetType.Audio)
+		available.some((asset) => asset.type !== AssetType.Audio)
 	);
 	let hasAudioCompatibleSelection = $derived(
-		selectedAssets.some((asset) => asset.type !== AssetType.Image)
+		available.some((asset) => asset.type !== AssetType.Image)
 	);
 	let emptyCopy = $derived(
 		$LL.editor as unknown as {
@@ -235,16 +237,27 @@
 	 */
 	async function addSelectedAssets(video: boolean, audio: boolean): Promise<void> {
 		const project = globalState.currentProject;
-		if (!project) return;
-		const items = [];
-		for (const asset of [...selectedAssets]) {
-			const asVideo = video && asset.type !== AssetType.Audio;
-			const asAudio = audio && asset.type !== AssetType.Image;
-			if ((asVideo || asAudio) && (await isAssetReady(asset)))
-				items.push({ asset, asVideo, asAudio });
+		if (!project || adding) return;
+		const valid = projectTask(project);
+		adding = true;
+		try {
+			const items = [];
+			for (const asset of [...available]) {
+				const asVideo = video && asset.type !== AssetType.Audio;
+				const asAudio = audio && asset.type !== AssetType.Image;
+				if ((asVideo || asAudio) && (await isAssetReady(asset)))
+					items.push({ asset, asVideo, asAudio });
+			}
+			if (
+				!valid() ||
+				!items.length ||
+				items.some(({ asset }) => !project.content.assets.includes(asset))
+			)
+				return;
+			await addToEditorTimeline(project, items);
+		} finally {
+			adding = false;
 		}
-		if (items.some(({ asset }) => !project.content.assets.includes(asset))) return;
-		await addToEditorTimeline(project, items);
 	}
 </script>
 
@@ -382,10 +395,19 @@
 				>{/if}
 		</div>{/if}
 	{#if selectedAssets.length}
+		{#if available.length !== selectedAssets.length}<p
+				role="status"
+				class="text-xs text-secondary py-1"
+			>
+				{$LL.editor.fileNotFoundOnDiskLabel()}
+				{selectedAssets.length - available.length}
+			</p>{/if}
 		<div class="flex shrink-0 items-center gap-1 border-t border-color py-2">
 			<button
 				class="btn flex items-center min-w-0 flex-1 gap-1 text-xs p-2"
-				aria-label={$LL.editor.addToTimeline() + ' ' + selectedAssets.length}
+				disabled={!available.length || adding}
+				aria-busy={adding}
+				aria-label={$LL.editor.addToTimeline() + ' ' + available.length}
 				title={$LL.editor.addToTimeline()}
 				onclick={openSelectedTimelineContextMenu}
 				><span class="material-icons-outlined">add_to_queue</span><span class="truncate"
@@ -573,7 +595,7 @@
 			font-weight: 650;
 			font-size: 13px;
 			border-radius: 10px;
-			height: 40px;
+			height: 44px;
 			justify-content: center;
 			margin: 9px 0;
 		}

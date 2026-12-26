@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EffectSetting from './EffectSetting.svelte';
 	import StackActions from './StackActions.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
@@ -112,6 +113,7 @@
 {/snippet}
 
 <aside
+	use:rememberScroll={panelContext(project, 'screen-inspector')}
 	class="screen-inspector h-full min-h-0 overflow-y-auto p-3 bg-secondary text-primary text-xs"
 >
 	{#if !fx}<p class="text-secondary">{$labels.empty()}</p>

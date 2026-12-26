@@ -47,8 +47,9 @@
 	}
 	.applied {
 		position: absolute;
-		inset-block-end: 3px;
-		inset-inline-start: 3px;
+		inset-block-start: 7px;
+		left: 50%;
+		transform: translateX(-50%);
 		pointer-events: none;
 		z-index: 1;
 		width: 15px;

@@ -158,10 +158,13 @@
 		grip.onpointermove = (move) => {
 			sheetOffset = Math.max(-limit, move.clientY - event.clientY);
 		};
-		grip.onlostpointercapture = () => {
+		const reset = () => {
+			window.removeEventListener('orientationchange', reset);
 			sheetOffset = 0;
 			grip.onpointermove = grip.onpointerup = grip.onlostpointercapture = null;
 		};
+		grip.onlostpointercapture = reset;
+		window.addEventListener('orientationchange', reset, { once: true });
 		grip.onpointerup = (up) => {
 			const dy = up.clientY - event.clientY;
 			sheetOffset = 0;

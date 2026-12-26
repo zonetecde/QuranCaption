@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { panelContext, rememberScroll } from '../../../panelContext.svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import InspectorTabs from '../../InspectorTabs.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/translations/WbwTranslationService';
@@ -34,6 +36,7 @@
 	let fetchOnly = $state(false);
 	const editions = $derived(nav.catalog.addedTranslationEditions);
 	const editor = $derived(nav.editor);
+	const reading = $derived(panelContext(nav.project, 'translation-reading'));
 </script>
 
 <div class="inspector">
@@ -46,7 +49,17 @@
 		openTools={() => (fetchOnly = false)}
 	/>
 	{#key tools}
-		<div class="body">
+		<div
+			class="body"
+			use:rememberScroll={panelContext(
+				nav.project,
+				fetchOnly && tools
+					? 'translation-fetch'
+					: tools
+						? 'translation-tools'
+						: 'translation-editions'
+			)}
+		>
 			{#if !tools || fetchOnly}
 				<section>
 					{#if tools}<button data-panel-back class="back" onclick={() => (fetchOnly = false)}
@@ -69,6 +82,9 @@
 			{:else}
 				<section class="group">
 					<h3>{$labels.ai()}</h3>
+					{#if !editions.length}<button class="add" onclick={add}
+							><Icon name="Plus" />{$LL.translations.addTranslation()}</button
+						>{/if}
 					<ToolAction
 						icon="WandSparkles"
 						title={nav.speech ? $LL.translations.translateVideoWithAi() : $labels.trim()}
@@ -140,67 +156,82 @@
 			{/if}
 			{#if !tools || !fetchOnly}
 				<section>
-					<h3>{$labels.display()}</h3>
-					{#if editor.focus && !nav.speech}
-						<div class="focus-mode" role="group" aria-label={$labels.focus()}>
-							<button
-								aria-pressed={editor.focusByVerse}
-								onclick={() => (editor.focusByVerse = true)}>{$labels.byVerse()}</button
-							>
-							<button
-								aria-pressed={!editor.focusByVerse}
-								onclick={() => (editor.focusByVerse = false)}>{$labels.bySubtitle()}</button
-							>
-						</div>
-					{/if}
-					{#if canCenter}
-						<label
-							>{$labels.centerText()}<input
-								type="checkbox"
-								bind:checked={editor.centerText}
-							/></label
-						>
-					{/if}
-					<label
-						>{$labels.meanings()}<input type="checkbox" bind:checked={editor.showMeanings} /></label
+					<button
+						class="disclosure"
+						aria-expanded={!reading.collapsed}
+						onclick={() => (reading.collapsed = !reading.collapsed)}
+						>{$labels.display()}<Icon
+							name={reading.collapsed ? 'ChevronDown' : 'ChevronUp'}
+						/></button
 					>
-					{#if tools || editor.showMeanings}
-						<label for="wbw-translation-language">{$LL.editor.wbwHelperLanguage()}</label>
-						<select
-							id="wbw-translation-language"
-							bind:value={globalState.settings!.persistentUiState.wbwTranslationLanguage}
-							onchange={() => void Settings.save()}
-						>
-							{#each WBW_TRANSLATION_LANGUAGES as language (language.code)}<option
-									value={language.code}>{language.label}</option
-								>{/each}
-						</select>
-					{/if}
-					<label
-						>{$labels.play()}<input type="checkbox" bind:checked={editor.playOnSelection} /></label
-					>
-					{#each nav.speech ? [$LL.editor.normalText()] : [$LL.editor.arabic(), $LL.editor.translation()] as label, i}
-						<div
-							class="size-control flex items-center justify-between"
-							role="group"
-							aria-label={label}
-						>
-							<span class="text-secondary">{label}</span>
-							<div class="flex items-center">
+					{#if !reading.collapsed}
+						{#if editor.focus && !nav.speech}
+							<div use:choiceKeys class="focus-mode" role="group" aria-label={$labels.focus()}>
 								<button
-									aria-label={$LL.editor.zoomOut()}
-									disabled={sizes[i] <= -1}
-									onclick={() => sizes[i]--}><Icon name="Minus" /></button
+									aria-pressed={editor.focusByVerse}
+									onclick={() => (editor.focusByVerse = true)}>{$labels.byVerse()}</button
 								>
-								<span class="w-14 text-center tabular-nums">{100 + sizes[i] * 12.5}%</span>
 								<button
-									aria-label={$LL.editor.zoomIn()}
-									disabled={sizes[i] >= 4}
-									onclick={() => sizes[i]++}><Icon name="Plus" /></button
+									aria-pressed={!editor.focusByVerse}
+									onclick={() => (editor.focusByVerse = false)}>{$labels.bySubtitle()}</button
 								>
 							</div>
-						</div>
-					{/each}
+						{/if}
+						{#if canCenter}
+							<label
+								>{$labels.centerText()}<input
+									type="checkbox"
+									bind:checked={editor.centerText}
+								/></label
+							>
+						{/if}
+						<label
+							>{$labels.meanings()}<input
+								type="checkbox"
+								bind:checked={editor.showMeanings}
+							/></label
+						>
+						{#if !nav.speech || editor.showMeanings}
+							<label for="wbw-translation-language">{$LL.editor.wbwHelperLanguage()}</label>
+							<select
+								id="wbw-translation-language"
+								bind:value={globalState.settings!.persistentUiState.wbwTranslationLanguage}
+								onchange={() => void Settings.save()}
+							>
+								{#each WBW_TRANSLATION_LANGUAGES as language (language.code)}<option
+										value={language.code}>{language.label}</option
+									>{/each}
+							</select>
+						{/if}
+						<label
+							>{$labels.play()}<input
+								type="checkbox"
+								bind:checked={editor.playOnSelection}
+							/></label
+						>
+						{#each nav.speech ? [$LL.editor.normalText()] : [$LL.editor.arabic(), $LL.editor.translation()] as label, i}
+							<div
+								class="size-control flex items-center justify-between"
+								role="group"
+								aria-label={label}
+							>
+								<span class="text-secondary">{label}</span>
+								<div class="flex items-center">
+									<button
+										aria-label={$LL.editor.zoomOut()}
+										disabled={sizes[i] <= -1}
+										onclick={() => sizes[i]--}><Icon name="Minus" /></button
+									>
+									<span class="w-14 text-center tabular-nums">{100 + sizes[i] * 12.5}%</span>
+									<button
+										aria-label={$LL.editor.zoomIn()}
+										disabled={sizes[i] >= 4}
+										onclick={() => sizes[i]++}><Icon name="Plus" /></button
+									>
+								</div>
+							</div>
+						{/each}
+					{/if}
 				</section>
 			{/if}
 		</div>
@@ -272,7 +303,12 @@
 		color: var(--accent-primary);
 	}
 
-	h3 {
+	button.disclosure {
+		justify-content: space-between;
+		padding-inline: 0;
+	}
+	h3,
+	.disclosure {
 		text-transform: uppercase;
 		letter-spacing: 1px;
 		font-size: 11px;

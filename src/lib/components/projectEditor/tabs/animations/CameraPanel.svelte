@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EffectSetting from './EffectSetting.svelte';
 	import StackActions from './StackActions.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
@@ -186,7 +187,10 @@
 	class:h-full={controls}
 >
 	{#if !controls}
-		<div class="overflow-y-auto overflow-x-hidden p-3">
+		<div
+			use:rememberScroll={panelContext(project, 'camera-library')}
+			class="overflow-y-auto overflow-x-hidden p-3"
+		>
 			<div class="mb-2">{@render targetPicker()}</div>
 			<div class="grid grid-cols-2 gap-2">
 				{#each movements.filter((kind) => (!favorites || settings.animationFavorites.includes('motion:' + kind)) && $labels[kind]()
@@ -291,7 +295,10 @@
 			{/each}
 		</div>
 		{#key fx}
-			<div class="overflow-y-auto overflow-x-hidden min-h-0 border-t border-color px-3 pb-3">
+			<div
+				use:rememberScroll={panelContext(project, 'camera-inspector')}
+				class="overflow-y-auto overflow-x-hidden min-h-0 border-t border-color px-3 pb-3"
+			>
 				<div class="toolbar flex flex-wrap items-center justify-between py-1">
 					<strong class="grow min-w-0 break-words">{index + 1} {$labels[fx.kind]()}</strong>
 					<button

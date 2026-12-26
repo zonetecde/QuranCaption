@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DownloadButton from './DownloadButton.svelte';
 	import { importAsset } from './importAsset';
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen } from '@tauri-apps/api/event';
@@ -130,7 +131,7 @@
 			});
 
 			// Ajoute le fichier téléchargé à la liste des assets du projet
-			if (signal?.aborted) return;
+			if (signal?.aborted || globalState.currentProject !== project) return;
 			importAsset(project.content, result, sourceUrl, SourceType.YouTube, {
 				youtubeDownloadType: downloadType,
 				youtubeDownloadOptions: options
@@ -304,54 +305,20 @@
 		</fieldset>
 	</details>
 
-	<!-- Download Button -->
-	<button
-		class="w-full btn-accent flex items-center justify-center gap-2 py-2 ps-3 pe-8 rounded-lg
-			       text-sm font-medium transition-all duration-200 hover:scale-[1.02]
-			       disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100
-			       shadow-lg hover:shadow-xl"
-		type="button"
-		onclick={downloadAssetFromUrl}
+	<DownloadButton
+		idleLabel={downloadError ? $LL.common.retry() : $LL.editor.downloadFromLink()}
+		busyLabel={downloadStatus === 'finished'
+			? $LL.editor.finalizingDownload()
+			: $LL.editor.downloadingMedia()}
+		busy={isDownloading}
+		progress={downloadProgress > 0 ? { downloaded: downloadProgress, total: 100 } : null}
 		disabled={!url.trim() || isDownloading}
-	>
-		<span class="material-icons text-lg">{isDownloading ? 'sync' : 'download'}</span>
-		{isDownloading ? get(LL).editor.downloadingMedia() : get(LL).editor.downloadFromLink()}
-	</button>
-
-	{#if isDownloading || downloadError}
-		<div class="space-y-2">
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-2 min-w-0">
-					<span class="material-icons text-lg text-[var(--accent-primary)]">
-						{isDownloading ? 'cloud_download' : 'error'}
-					</span>
-					<p class="text-sm font-medium text-primary truncate">
-						{#if isDownloading}
-							{downloadStatus === 'finished'
-								? get(LL).editor.finalizingDownload()
-								: get(LL).editor.downloadingMedia()}
-						{:else}
-							{get(LL).editor.downloadFailed()}
-						{/if}
-					</p>
-				</div>
-				<span class="text-xs text-thirdly whitespace-nowrap">
-					{Math.round(downloadProgress)}%
-				</span>
-			</div>
-
-			<div class="h-2 w-full overflow-hidden rounded-full bg-secondary">
-				<div
-					class="h-full rounded-full bg-gradient-to-r from-[var(--accent-primary)] to-cyan-400 transition-all duration-200"
-					style={`width: ${downloadProgress}%`}
-				></div>
-			</div>
-
-			<p class={`text-xs leading-relaxed ${downloadError ? 'text-red-300' : 'text-thirdly'}`}>
-				{#if downloadError}
-					{downloadError}
-				{/if}
-			</p>
+		onclick={downloadAssetFromUrl}
+	/>
+	{#if downloadError}
+		<div class="space-y-2" role="alert">
+			<p class="text-sm font-medium text-primary">{$LL.editor.downloadFailed()}</p>
+			<p class="text-xs leading-relaxed text-red-300">{downloadError}</p>
 			{#if missingDependencies}
 				<button
 					type="button"

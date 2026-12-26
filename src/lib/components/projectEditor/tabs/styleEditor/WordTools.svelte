@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { wordEditor, wordGesture } from '$lib/editor/styles/wordStyles.svelte';
 	import { wordLabels as copy } from './wordLabels';
@@ -9,6 +11,7 @@
 	const styles = project.projectEditorState.stylesEditor;
 	const tools = ['select', 'brush', 'eraser'] as const;
 	const views = ['video', 'list'] as const;
+	let multiple = $state(false);
 	let gesture: { pointer: number; keys: Set<string>; add: boolean } | undefined;
 	editor.active = true;
 	onDestroy(() => {
@@ -31,7 +34,7 @@
 		gesture = {
 			pointer: e.pointerId,
 			keys: new Set([key]),
-			add: e.ctrlKey || e.metaKey || e.shiftKey
+			add: (multiple && editor.tool === 'select') || e.ctrlKey || e.metaKey || e.shiftKey
 		};
 	}
 	/** @param {PointerEvent} e Trajet. @returns {void} */
@@ -64,7 +67,7 @@
 	class:bottom={!styles[listKey] && editor.toolsBottom}
 	data-word-tools
 >
-	<div>
+	<div use:choiceKeys>
 		{#each tools as tool, i}
 			<button
 				type="button"
@@ -73,7 +76,10 @@
 				aria-pressed={editor.tool === tool}
 				onclick={() => {
 					editor.tool = tool;
-					if (tool !== 'select') editor.selected = [];
+					if (tool !== 'select') {
+						editor.selected = [];
+						multiple = false;
+					}
 				}}
 			>
 				<span class="material-icons-outlined">{['touch_app', 'brush', 'auto_fix_normal'][i]}</span
@@ -81,7 +87,19 @@
 			>
 		{/each}
 	</div>
-	<div>
+	{#if editor.tool === 'select'}<div>
+			<button
+				type="button"
+				class="multiple"
+				title={$touchTimeline.multipleSelection()}
+				aria-label={$touchTimeline.multipleSelection()}
+				aria-pressed={multiple}
+				onclick={() => (multiple = !multiple)}
+				><span class="material-icons-outlined" aria-hidden="true">checklist</span
+				>{#if editor.selected.length}<bdi>{editor.selected.length}</bdi>{/if}</button
+			>
+		</div>{/if}
+	<div use:choiceKeys>
 		{#each views as view, i}
 			<button
 				type="button"
@@ -155,7 +173,23 @@
 		background: var(--bg-accent);
 		color: var(--accent-primary);
 	}
-	@container (width < 550px) {
+	@media (any-pointer: coarse) {
+		button {
+			min-height: 44px;
+			min-width: 36px;
+			justify-content: center;
+		}
+	}
+	@container (width < 390px) {
+		button {
+			padding-inline: 3px;
+			min-width: 30px;
+		}
+		div {
+			padding-inline: 1px;
+		}
+	}
+	@container (width < 660px) {
 		button span + span {
 			display: none;
 		}

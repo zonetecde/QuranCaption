@@ -302,7 +302,7 @@ test('saves privately without a network request and publishes from the restored 
 	await tick();
 	container.querySelector<HTMLButtonElement>('.info button:last-child')!.click();
 	await tick();
-	container.querySelectorAll<HTMLButtonElement>('.actions button')[1].click();
+	document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')[1].click();
 	await tick();
 	expect(state.publication).toEqual(saved.data);
 	expect(JSON.stringify(state.publication)).toContain('"width":720');

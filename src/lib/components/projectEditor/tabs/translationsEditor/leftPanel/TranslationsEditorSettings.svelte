@@ -83,7 +83,7 @@
 					aria-label={$labels.issues()}
 					onclick={() => nav.filter(nav.statuses, 'issues')}
 					><span class="material-icons-outlined text-sm!" aria-hidden="true">warning_amber</span
-					>{nav.problems.size}</button
+					><bdi>{nav.problems.size}</bdi></button
 				>{/if}
 		</div>
 		{#if nav.edition || (!nav.all && !nav.reviewing)}<button

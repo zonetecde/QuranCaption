@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -205,6 +206,10 @@
 {/if}
 <section
 	bind:this={panel}
+	use:rememberScroll={panelContext(
+		project,
+		controls ? 'environment-inspector' : 'environment-library'
+	)}
 	class="min-h-0 overflow-y-auto p-3 text-xs bg-secondary text-primary"
 	class:h-full={controls}
 >

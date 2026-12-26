@@ -103,7 +103,7 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 
 	const card = modal.getByRole('button', { name: /^Tafsir Al-Saadi/ });
 	await modal.getByRole('button', { name: /Project preview · Tafsir/ }).click();
-	await modal.getByRole('button', { name: 'Edition details' }).hover();
+	await modal.getByRole('button', { name: 'Edition details' }).first().hover();
 	await expect.element(modal.getByText(edition.source, { exact: true })).toBeVisible();
 	await expect.element(card).toHaveAttribute('aria-pressed', 'false');
 	await card.click();
@@ -136,9 +136,16 @@ test('keeps the translation workspace and zoom while switching panels and rotati
 		await page.viewport(390, 844);
 		const editor = render(TranslationsEditor);
 		const workspace = editor.container.querySelector<HTMLElement>('#translations-workspace')!;
-		await editor.getByRole('button', { name: 'Translations', exact: true }).click();
+		await editor.getByRole('button', { name: 'Tools', exact: true }).click();
 		await editor
 			.getByRole('group', { name: 'Arabic' })
+			.getByRole('button', { name: 'Zoom in' })
+			.click();
+		expect(getComputedStyle(workspace).getPropertyValue('--translation-scale').trim()).toBe(
+			'0.875'
+		);
+		await editor
+			.getByRole('group', { name: 'Translation', exact: true })
 			.getByRole('button', { name: 'Zoom in' })
 			.click();
 		expect(getComputedStyle(workspace).getPropertyValue('--translation-scale').trim()).toBe('1');
@@ -146,7 +153,7 @@ test('keeps the translation workspace and zoom while switching panels and rotati
 			.getByRole('group', { name: 'Translation', exact: true })
 			.getByRole('button', { name: 'Zoom out' })
 			.click();
-		expect(getComputedStyle(workspace).getPropertyValue('--reading-scale').trim()).toBe('1.125');
+		expect(getComputedStyle(workspace).getPropertyValue('--reading-scale').trim()).toBe('1');
 		expect(editor.container.querySelector('[aria-label="Word Styles"]')).toBeNull();
 		expect(editor.container.querySelectorAll('.drawer')).toHaveLength(1);
 		await page.viewport(844, 390);
@@ -159,7 +166,7 @@ test('keeps the translation workspace and zoom while switching panels and rotati
 		await page.viewport(390, 844);
 		await expect
 			.poll(() => getComputedStyle(workspace).getPropertyValue('--reading-scale').trim())
-			.toBe('1.125');
+			.toBe('1');
 		expect(getComputedStyle(workspace).getPropertyValue('--translation-scale').trim()).toBe(
 			'0.875'
 		);

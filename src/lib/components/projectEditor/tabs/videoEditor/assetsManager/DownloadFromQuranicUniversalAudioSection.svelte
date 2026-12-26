@@ -476,7 +476,7 @@
 								? {
 										recitationSubtitles: {
 											segments,
-											timeOffsetMs: -startMs,
+											timeOffsetMs: startMs ? -startMs : 0,
 											padLeftMs: sel.padLeftMs,
 											padRightMs: sel.padRightMs
 										}
@@ -607,7 +607,7 @@
 	{#if unavailable}
 		<p class="text-xs text-secondary">{$LL.editor.segmentsUnavailable()}</p>
 	{/if}
-	{#if effectiveMode === 'audio_segments' || (listen && !unavailable)}
+	{#if selectedSurahId > 0 && (effectiveMode === 'audio_segments' || (listen && !unavailable))}
 		<div class="grid grid-cols-2 gap-2">
 			<div class="space-y-2">
 				<label for="qua-ayah-from" class="text-sm font-medium text-secondary"
@@ -621,7 +621,6 @@
 					step="1"
 					class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
 					bind:value={ayahFrom}
-					disabled={selectedSurahId === -1}
 					onchange={clampAyahRange}
 				/>
 			</div>
@@ -637,7 +636,6 @@
 					step="1"
 					class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
 					bind:value={ayahTo}
-					disabled={selectedSurahId === -1}
 					onchange={clampAyahRange}
 				/>
 			</div>

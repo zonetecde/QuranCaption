@@ -3632,6 +3632,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 				'error',
 				'ai trimmed',
 				'automatically trimmed',
+				'community',
 				'fetched',
 				'reviewed',
 				'completed by default'
@@ -3785,16 +3786,16 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	await tick();
 	expect(root.querySelectorAll('.entry')).toHaveLength(2);
 	const flag = button('.list button[aria-label="Translation issues"]');
-	expect(flag.textContent?.trim()).toBe('2');
+	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('2');
 	flag.click();
 	await tick();
 	expect(history.undo()).toBe(true);
 	await tick();
-	expect(flag.textContent?.trim()).toBe('0');
+	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('0');
 	expect(root.querySelectorAll('.entry')).toHaveLength(2);
 	neighbor.status = 'ai error';
 	await tick();
-	expect(flag.textContent?.trim()).toBe('1');
+	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('1');
 	expect(root.querySelector('.banner')?.textContent).toMatch(
 		/Translation issues\s+1\s+Subtitles including context\s+2/
 	);
@@ -4897,3 +4898,150 @@ it.each([1440, 390])(
 		}
 	}
 );
+/** @param {ProjectEditorTabs} tab Espace initial. @param {boolean} speech Ouvrir un projet de discours. @returns {Promise<HTMLElement>} Éditeur en mode compact. */
+async function openPanelFixture(tab: ProjectEditorTabs, speech = false): Promise<HTMLElement> {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = speech
+		? await ProjectService.createEmptyProject({
+				name: 'Panels',
+				kind: 'speech',
+				videoDimensions: { width: 1920, height: 1080 }
+			})
+		: decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = tab;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	return container;
+}
+
+/** @param {HTMLElement} root Éditeur. @param {string} selector Bouton. @param {number} index Position. @returns {Promise<void>} Vue mise à jour. */
+async function pressPanel(root: HTMLElement, selector: string, index = 0): Promise<void> {
+	const button = root.querySelectorAll<HTMLButtonElement>(selector)[index];
+	expect(button).toBeTruthy();
+	button.click();
+	await tick();
+}
+
+it.each(['video', 'images'] as const)(
+	'compact panels restore the preview after closing %s output',
+	async (kind) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Export);
+		globalState.currentProject!.projectEditorState.export.selectedChoice = kind;
+		await tick();
+		const right = root.querySelector<HTMLElement>('.export-desk .right')!;
+		const left = root.querySelector<HTMLElement>('.export-desk .left')!;
+		const initial = left.offsetWidth;
+		for (const i of [1, 0]) {
+			const controls = '.export-desk .panels button';
+			await pressPanel(root, controls, i);
+			expect((i ? right : left).offsetWidth).toBeGreaterThan(0);
+			await pressPanel(root, controls, i);
+			expect(right.offsetWidth).toBe(0);
+			expect(left.offsetWidth).toBe(initial);
+			expect(root.querySelector('.panels button[aria-pressed=true]')).toBeNull();
+		}
+	}
+);
+
+it('compact panels retain the query and limit select all to matching assets', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.VideoEditor, true);
+	const p = globalState.currentProject!;
+	vi.spyOn(Asset.prototype, 'checkExistence').mockImplementation(async () => {});
+	for (const [i, name] of ['alpha.mp3', 'beta.mp3', 'gamma.mp3'].entries()) {
+		const asset = new Asset();
+		asset.id = i + 1;
+		asset.fileName = name;
+		asset.type = AssetType.Audio;
+		p.content.assets.push(asset);
+	}
+	await pressPanel(root, '.asset-switch');
+	await pressPanel(root, '.drawer .media-dock nav button');
+	const search = '.bin input[type=search]';
+	const input = root.querySelector<HTMLInputElement>(search)!;
+	input.value = 'alpha';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	await pressPanel(root, '.bin button[title]');
+	expect(root.querySelectorAll('[data-bin-asset]')).toHaveLength(1);
+	expect(root.querySelector('.bin .btn')?.ariaLabel).toMatch(/ 1$/);
+	await page.viewport(844, 390);
+	await pressPanel(root, '.drawer header button', 1);
+	await pressPanel(root, '.asset-switch');
+	expect(root.querySelector<HTMLInputElement>(search)?.value).toBe('alpha');
+	expect(root.querySelector('.bin .btn')?.ariaLabel).toMatch(/ 1$/);
+});
+
+it('compact panels open Tools directly and restore navigation on Escape', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Translations);
+	const launcher = root.querySelectorAll<HTMLButtonElement>('main nav button.side')[1];
+	launcher.focus();
+	launcher.click();
+	await tick();
+	const active = '.drawer .panel-tabs [aria-pressed=true]';
+	expect(root.querySelector(active)?.textContent?.trim()).toBe('Tools');
+	await page.viewport(844, 390);
+	expect(root.querySelectorAll(active)).toHaveLength(1);
+	await userEvent.keyboard('{Home}');
+	await tick();
+	expect(root.querySelector(active)).toBe(root.querySelector('.drawer .panel-tabs button'));
+	await userEvent.keyboard('{Escape}');
+	await tick();
+	expect(root.querySelector('.drawer')).toBeNull();
+	expect(document.activeElement).toBe(launcher);
+});
+
+it('compact panels distinguish speech playback from selection and include the exact word threshold', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, true);
+	await page.viewport(1440, 900);
+	globalState.getSpeechTrack.clips = [
+		new SpeechClip(0, 2000, 'One two three'),
+		new SpeechClip(2000, 4000, 'Four five six seven')
+	];
+	await tick();
+	const row = '[data-transcript-id]';
+	await pressPanel(root, row);
+	const timeline = globalState.currentProject!.projectEditorState.timeline;
+	timeline.cursorPosition = 2600;
+	await tick();
+	expect(root.querySelectorAll(row + '.active')).toHaveLength(1);
+	await pressPanel(root, row);
+	expect(timeline.cursorPosition).toBe(2600);
+	const minimum = root.querySelector<HTMLInputElement>('.panel-start input[type=number]')!;
+	minimum.value = '3';
+	minimum.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(root.querySelectorAll(row)).toHaveLength(2);
+});
+
+it('compact panels cancel touch previews and reopen a screen effect without a second history entry', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Animations);
+	const project = globalState.currentProject!;
+	await pressPanel(root, '.library nav button', 2);
+	await pressPanel(root, '.library .scope button', 1);
+	const first = root.querySelector<HTMLElement>('[data-screen]')!;
+	first.dispatchEvent(
+		new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true })
+	);
+	try {
+		await expect.poll(() => !!screenPreview.held).toBe(true);
+	} finally {
+		first.dispatchEvent(
+			new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch', isPrimary: true })
+		);
+	}
+	await expect.poll(() => !!screenPreview.held).toBe(false);
+	expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+	await pressPanel(root, '[data-screen]');
+	await pressPanel(root, '[data-screen]');
+	expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
+	expect(root.querySelector('.screen-inspector')).toBeTruthy();
+	const history = getProjectSession(project).history;
+	expect(history.undo()).toBe(true);
+	expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+	expect(history.redo()).toBe(true);
+	expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
+});

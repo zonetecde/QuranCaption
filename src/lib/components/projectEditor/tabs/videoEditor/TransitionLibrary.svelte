@@ -36,6 +36,14 @@
 		beginTransitionDrag: (event: PointerEvent, item: TransitionDrag) => void;
 		beginTextDrag: (event: PointerEvent | undefined, item: TextTemplate) => void;
 	} = $props();
+	/** @param {MouseEvent} event Activation d’une carte de la bibliothèque.
+	 * @returns {boolean} Un appui au doigt ou au clavier, un double clic à la souris sur PC.
+	 */
+	function shouldInsert(event: MouseEvent): boolean {
+		const tap = display.compact || (event instanceof PointerEvent && event.pointerType === 'touch');
+		return event.detail === 0 || event.detail === (tap ? 1 : 2);
+	}
+
 	const templates = $derived<TextTemplate[]>([
 		{ kind: 'basic', name: $copy.basic(), icon: 'text_fields' },
 		{ kind: 'title', name: $copy.titleText(), icon: 'title' },
@@ -119,9 +127,8 @@
 				onpointermove={(event) => scrub(event, item)}
 				onpointerleave={() => (transitionUi.hover = undefined)}
 				onclick={(event) => {
-					if (display.compact || event.detail === 0) addTransitionAtCursor(item);
+					if (shouldInsert(event)) addTransitionAtCursor(item);
 				}}
-				ondblclick={() => !display.compact && addTransitionAtCursor(item)}
 			>
 				<span class="demo {item.effect}" aria-hidden="true"
 					>{#if kind === 'audio'}<Icon name="AudioLines" size={15} />{/if}</span
@@ -209,9 +216,8 @@
 						title={$copy.insertTextHint()}
 						onpointerdown={(event) => beginTextDrag(event, item)}
 						onclick={(event) => {
-							if (display.compact || event.detail === 0) beginTextDrag(undefined, item);
+							if (shouldInsert(event)) beginTextDrag(undefined, item);
 						}}
-						ondblclick={() => beginTextDrag(undefined, item)}
 					>
 						<span class="effect-icon material-icons-outlined" aria-hidden="true">{item.icon}</span>
 						<span class="grow truncate">{item.name}</span>

@@ -51,6 +51,7 @@ import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistr
 import RecitersManager from '$lib/classes/quran/Reciter';
 import { Quran } from '$lib/classes/quran/Quran';
 import Settings from '$lib/classes/settings/Settings.svelte';
+import TransitionLibrary from '$lib/components/projectEditor/tabs/videoEditor/TransitionLibrary.svelte';
 import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
 import tutorial from '../../../../fixtures/projects/1774428451900961.json?raw';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
@@ -5015,6 +5016,33 @@ it('compact panels distinguish speech playback from selection and include the ex
 	minimum.dispatchEvent(new Event('input', { bubbles: true }));
 	await tick();
 	expect(root.querySelectorAll(row)).toHaveLength(2);
+});
+
+it('compact panels insert text only once for a double tap and accept touch on a wide screen', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	globalState.currentProject = decodeProject(JSON.parse(tutorial));
+	const insert = vi.fn();
+	const { container } = render(TransitionLibrary, {
+		texts: true,
+		beginTextDrag: insert,
+		beginTransitionDrag: vi.fn()
+	});
+	const card = container.querySelector<HTMLButtonElement>('[data-text-template=title]')!;
+	for (const pointerType of ['touch', 'mouse']) {
+		for (const detail of [1, 2]) {
+			card.dispatchEvent(new PointerEvent('click', { bubbles: true, detail, pointerType }));
+		}
+		card.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+		expect(insert).toHaveBeenCalledTimes(1);
+		insert.mockClear();
+	}
+	await page.viewport(1440, 900);
+	await tick();
+	card.dispatchEvent(new PointerEvent('click', { bubbles: true, detail: 1, pointerType: 'touch' }));
+	expect(insert).toHaveBeenCalledTimes(1);
+	card.click();
+	expect(insert).toHaveBeenCalledTimes(2);
 });
 
 it('compact panels cancel touch previews and reopen a screen effect without a second history entry', async () => {

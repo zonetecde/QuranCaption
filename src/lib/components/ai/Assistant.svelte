@@ -29,7 +29,9 @@
 	import { encodeProject } from '$lib/editor/session/projectFile';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { destinations, settingsMenu } from './destinations';
-	import { animationName } from '$lib/editor/styles/animations';
+	import { animationName, cameraCombinations } from '$lib/editor/styles/animations';
+	import { movements, environments } from '$lib/core/cameraMotion';
+	import { animationLabels } from '$lib/components/projectEditor/tabs/animations/animationLabels';
 	import { animationVariantCounts } from '$lib/classes/styles/definitions/animations';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { screenKinds, type ScreenKind } from '$lib/core/screenEffects';
@@ -52,6 +54,14 @@
 		if (open) consent = !!localStorage.getItem(consentKey);
 	});
 	const copy = $derived($LL.editor.manualAi);
+	const sceneNames = $derived(
+		Object.fromEntries(
+			[...movements, ...environments, ...Object.keys(cameraCombinations)].map((id) => [
+				id,
+				$animationLabels[id as keyof typeof $animationLabels]()
+			])
+		)
+	);
 	const project = $derived(globalState.currentProject);
 	const scope = $derived(project ? project.kind + '-' + project.detail.id : 'home');
 	const mobile = $derived(display.compact);
@@ -288,6 +298,8 @@
 				translationResources: resources,
 				structureEdits: true,
 				transitionEdits: true,
+				sceneEdits: true,
+				sceneNames: owner ? sceneNames : undefined,
 				animationNames: owner
 					? animationVariantCounts.map((count, i) =>
 							Array.from({ length: count }, (_, v) => animationName(i, v))
@@ -434,7 +446,26 @@
 		}
 	}
 	/** @param {unknown} value Valeur contrôlée. @returns {string} Différence lisible sans balisage actif. */
-	function describe(value: unknown): string {
+	function describe(value: unknown, key = ''): string {
+		if (
+			typeof value === 'string' &&
+			(key === 'preset3d' ||
+				key === 'environment' ||
+				key.startsWith('camera:') ||
+				key === 'kind') &&
+			Object.hasOwn(sceneNames, value)
+		)
+			return sceneNames[value];
+		if (
+			key === 'animation-13' &&
+			value &&
+			typeof value === 'object' &&
+			'variant' in value &&
+			typeof value.variant === 'number'
+		) {
+			const controls = 'camera' in value ? describe(value.camera) : '';
+			return [animationName(13, value.variant), controls].filter(Boolean).join(' · ');
+		}
 		return value == null
 			? '—'
 			: typeof value === 'boolean'
@@ -442,7 +473,7 @@
 					? '✓'
 					: '✕'
 				: Array.isArray(value)
-					? value.map(describe).join(' · ')
+					? value.map((item) => describe(item)).join(' · ')
 					: typeof value === 'object'
 						? Object.entries(value)
 								.map(([k, v]) => {
@@ -453,7 +484,7 @@
 											: k === 'tint'
 												? $LL.style.screens.color
 												: $LL.style.screens[k as keyof typeof $LL.style.screens];
-									return ((label as () => string)?.() || k) + ' ' + describe(v);
+									return ((typeof label === 'function' && label()) || k) + ' ' + describe(v, k);
 								})
 								.join(' · ')
 						: String(value);
@@ -797,13 +828,21 @@
 																					? $touchTimeline.hide()
 																					: screen
 																						? ''
-																						: getStyleName(c.key, $LL) || c.key}
+																						: c.key === 'environment'
+																							? $animationLabels.environment()
+																							: c.key === 'preset3d'
+																								? $LL.editor.presetsLabel()
+																								: c.key === 'animation-13'
+																									? $animationLabels.cameraTab()
+																									: c.key.startsWith('camera:')
+																										? sceneNames[c.key.split(':')[1]]
+																										: getStyleName(c.key, $LL) || c.key}
 										{#if 'clip' in c && c.clip != null}
 											· #{project?.content.timeline
 												.getSubtitleTrack()
 												.clips.findIndex((clip) => clip.id === c.clip)! + 1}{/if}
-										{#if 'before' in c}<bdi>{describe(c.before)}</bdi>{/if} →
-										<bdi>{'after' in c ? describe(c.after) : describe(c.value)}</bdi>
+										{#if 'before' in c}<bdi>{describe(c.before, c.key)}</bdi>{/if} →
+										<bdi>{'after' in c ? describe(c.after, c.key) : describe(c.value, c.key)}</bdi>
 									</div>
 								{/each}
 								{#if changes.length > 40}

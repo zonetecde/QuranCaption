@@ -31,6 +31,7 @@ import {
 	record,
 	scalar,
 	screenPatch,
+	scenePatch,
 	visualTypes,
 	type Change
 } from './aiContract';
@@ -49,7 +50,22 @@ import { CustomTextClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svel
 import { canSplit } from '$lib/core/tracks';
 import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { customTextClip } from '$lib/editor/styles/textTrackStyles';
-import { defaultAnimation } from '$lib/editor/styles/animations';
+import {
+	cameraDefaults,
+	movements,
+	environments,
+	readEnvironment,
+	environmentDefaults,
+	type EnvironmentKind,
+	type CameraKind
+} from '$lib/core/cameraMotion';
+import {
+	cameraScene,
+	cameraCombinations,
+	applyCombination,
+	combinationTargets,
+	defaultAnimation
+} from '$lib/editor/styles/animations';
 import {
 	screenKinds,
 	screenDefaults,
@@ -64,10 +80,13 @@ import {
 	animationList,
 	animationStack,
 	animationVariantCounts,
+	cameraControls,
+	type CameraSettings,
 	validAnimation
 } from '$lib/classes/styles/definitions/animations';
 import {
 	layerFlags,
+	cameraConflicts,
 	isClipLocked,
 	toggleLayer,
 	placeLayer,
@@ -734,6 +753,99 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 			continue;
 		}
 		if (target === 'global' && local) throw invalid;
+		if (key === 'preset3d') {
+			if (
+				local ||
+				time !== undefined ||
+				proposal.changes.length !== 1 ||
+				typeof value !== 'string' ||
+				!Object.hasOwn(cameraCombinations, value) ||
+				(target !== 'arabic' &&
+					!content.projectTranslation.addedTranslationEditions.some((e) => e.name === target)) ||
+				timeline.getSubtitleTrack().locked ||
+				Object.values(content.layerFlags).some((f) => f.locked)
+			)
+				throw invalid;
+			const combo = cameraCombinations[value as keyof typeof cameraCombinations];
+			const presetScope = {
+				project,
+				layer: target,
+				styles: videoStyle.getStylesOfTarget(target),
+				clips: []
+			};
+			if (combinationTargets(presetScope, combo).some((t) => !available.has(t.scope.layer)))
+				throw invalid;
+			diffs.push({ target, key, before: undefined, after: value });
+			edits.push(() => applyCombination(presetScope, combo, true));
+			continue;
+		}
+		if (target === 'global' && (key === 'environment' || key.startsWith('camera:'))) {
+			if (time !== undefined) throw invalid;
+			const tracks = [
+				'arabic',
+				...content.projectTranslation.addedTranslationEditions.map((e) => e.name)
+			];
+			if (key === 'environment') {
+				if (!scenePatch(value, 'environment', environments, tracks)) throw invalid;
+				const base =
+					value.kind && value.kind !== content.environment.kind
+						? environmentDefaults(value.kind as EnvironmentKind)
+						: content.environment;
+				const next = readEnvironment({ ...base, ...value });
+				if (
+					cameraConflicts(content, { environment: next }).length ||
+					(next.end !== null && next.end <= next.start) ||
+					(typeof value.end === 'number' && next.end !== value.end)
+				)
+					throw invalid;
+				if (same(next, content.environment)) continue;
+				diffs.push({ target, key, before: content.environment.kind, after: value });
+				edits.push(() => {
+					content.environment = next;
+				});
+				continue;
+			}
+			const match = /^camera:([a-zA-Z]+)(?::(\d+))?$/.exec(key);
+			const kind = match?.[1] as CameraKind;
+			if (!movements.includes(kind)) throw invalid;
+			const index = match?.[2] === undefined ? -1 : Number(match[2]);
+			const old = content.cameraMotion[index];
+			if (
+				index !== -1 &&
+				(!old ||
+					old.kind !== kind ||
+					old.locked ||
+					cameraConflicts(content, { cameraMotion: [old] }).length)
+			)
+				throw invalid;
+			if (value === null && old) {
+				diffs.push({ target, key, before: kind, after: null });
+				edits.push(() => {
+					content.cameraMotion.splice(content.cameraMotion.indexOf(old), 1);
+				});
+				continue;
+			}
+			if (!scenePatch(value, 'camera', environments, tracks)) throw invalid;
+			const base = old ?? cameraDefaults(kind, typeof value.start === 'number' ? value.start : 0);
+			const next = { ...base, ...value };
+			if (
+				(next.end !== null && next.end <= next.start) ||
+				cameraConflicts(content, { cameraMotion: [next] }).length
+			)
+				throw invalid;
+			if (old && same(next, old)) continue;
+			diffs.push({
+				target,
+				key,
+				before: old?.kind,
+				after: Object.keys(value).length ? value : kind
+			});
+			edits.push(() => {
+				if (old) Object.assign(old, next);
+				else content.cameraMotion.push(next);
+			});
+			continue;
+		}
 		if (target === 'global' && key.startsWith('screen:')) {
 			if (time !== undefined || layerFlags(content, key).locked) throw invalid;
 			const existing = content.screenEffects[key];
@@ -879,9 +991,26 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 					after =
 						sync || (previous && previous.variant !== 0) ? JSON.parse(String(next)) : value + ' ms';
 				} else {
-					if (!motion(value, animationVariantCounts[family])) throw invalid;
+					if (
+						!motion(
+							value,
+							animationVariantCounts[family],
+							family === 13 ? cameraControls : undefined
+						)
+					)
+						throw invalid;
 					if (value === null) next = '';
-					else {
+					else if (family === 13 && record(value)) {
+						const variant =
+							typeof value.variant === 'number' ? value.variant : (previous?.variant ?? 0);
+						const current =
+							previous?.variant === variant ? previous : cameraScene(previous, variant);
+						next = JSON.stringify({
+							...current,
+							...value,
+							camera: { ...current.camera, ...(value.camera as CameraSettings) }
+						});
+					} else {
 						if (!record(value)) throw invalid;
 						const variant =
 							typeof value.variant === 'number' ? value.variant : (previous?.variant ?? 0);

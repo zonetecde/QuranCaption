@@ -1,0 +1,68 @@
+# Automatically segment locally or in the cloud
+
+Choose the track containing the recitation and identify the reading. Set the range and decide what
+to do with existing subtitles before starting. For an edit that has already been corrected, make a
+copy first. Review flagged segments, repetitions, and silences, then listen to the last word.
+
+## Reference workflow in the English interface
+
+### Choose local or cloud AI segmentation
+
+1. Place the recitation on an audio track. In **Subtitles → Tools**, choose **Auto-segment**. In
+   **Setup**, select the track or use **All Audio Tracks**. For a mix, mute microphones or
+   background tracks that the aligner should skip.
+2. Choose **Cloud** to send the mix to QUD through Hugging Face. Check the reading, **Base** or
+   **Large**, and **GPU** or **CPU**. Sign in if you want to use your own Hugging Face GPU quota.
+3. Choose **On device** to keep the recording and corrections on this device. Full local
+   segmentation uses Hafs. Install the QuranReciteToText resources and wait for the local engine to
+   be ready. The Android engine module may need a Google Play download.
+
+> Read the local engine’s licence notice before choosing it for a monetized project. The app warns
+> of restrictions on revenue from outputs.
+
+### Keep or replace existing work
+
+Choose **Retime existing subtitles and keep translations** when the recording contains the same
+verses and the captions only need new timing. **Replace subtitles and their translations** rebuilds
+the captions. For a Hugging Face JSON import, **Append subtitles** is also available when the
+project already contains subtitles.
+
+Open **Show advanced options**. Use **Leading margin (ms)** and **Trailing margin (ms)** to give
+clipped sounds more room. When generating new captions, enable **Maximum words per subtitle** to
+limit the length. Enable **Respect stop signs** with that limit when you want the splits to take the
+recitation stops into account.
+
+### Run and review
+
+Choose **Start Segmentation**. During **Analysis**, the engine finds pauses, identifies verses and
+aligns words. A Cloud job can fall back to CPU when the GPU quota is exhausted. Choose **Minimize**
+to return to the editor and select the task pill to reopen it. Keep Quran Caption running.
+
+In **Summary**, check **Unmatched audio, excluded from subtitles** and the flagged passages. Choose
+**Apply** when there are no flags, or **Apply and review** to work through flagged passages now. Use
+**Loop passage** to compare the words with the sound, then choose **Confirm and continue**. **Skip**
+leaves an issue for later. Return through **Guided review** in Tools.
+
+### Reuse alignment results
+
+For a compatible QUD alignment result, open **Auto-segment**, choose **Cloud** and select **Import
+Hugging Face JSON**. Browse to the file or paste the exported JSON. Use **Import Multi-Aligner
+JSON** for a compatible Multi-Aligner export. Check the first and last timestamps against the exact
+cut you aligned.
+
+If the timeline contains a recitation with official native timings, open **Subtitles → Tools →
+Native Timing** to load its subtitles. Confirm before replacing any existing captions. Play the
+first and last loaded verse to check the alignment.
+
+## Further reading
+
+- [Retiming the same text while preserving already-corrected work](../coran/alignement-et-reprises.md)
+- [Checking readings, references, and aligned words](../coran/lectures.md)
+- [Retrieving and correcting word-by-word timings](../coran/temps-des-mots.md)
+- [Tracking, minimizing, and resuming a task](../assistance/taches.md)
+
+**V4 references** —
+[AutoSegmentationModal.svelte](../../../src/lib/components/projectEditor/tabs/subtitlesEditor/modal/AutoSegmentationModal.svelte),
+[LocalEngineStatus.svelte](../../../src/lib/components/LocalEngineStatus.svelte).
+
+[Manual contents](../README.md)

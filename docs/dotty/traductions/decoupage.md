@@ -1,0 +1,80 @@
+# Manually split a translation, reuse an existing split, or use AI
+
+Splitting is necessary when a verse spans multiple Arabic subtitles. If the list is empty, check the
+edition, the verse text, its fragments, and the filter for items already reviewed. For a translation
+with a different word order, compare manual selection with visual merging.
+
+## Reference workflow in the English interface
+
+### Divide a verse manually
+
+Open the first part in **Translations**. Read the full sentence and listen. Drag over the translated
+words that belong here. Tap a word to adjust the end. Move to the next part and pick up where you
+stopped. Use **Manual text** when the translation changes word order too much for a continuous
+selection.
+
+Keep an intentional repetition if the Arabic repeats it. If English only makes sense as a complete
+clause across two parts, visually merge that translation. Recheck links and word styles after
+editing the wording.
+
+### Reuse a previous split
+
+Open **Tools → Fetch**, choose the edition, and select **Fetch translations from other projects**.
+To look for an exact match online, open the edition’s details and select **Fetch translations from
+the community**. If the edition or the Arabic splits differ, return to manual selection or trim the
+verse with AI.
+
+### Trim translations with Community AI, an API key, or a copied prompt
+
+Split a verse across at least two Arabic subtitles and add a Quran translation edition. In
+**Translations**, choose **Trim with AI** above the passages, or open it from **Tools**. If
+prompted, select the edition. Check **Eligible verses** and leave **Include translations already
+reviewed** unchecked to preserve your verified work.
+
+1. For **Community AI**, read the data notice and select **Accept and continue** if prompted. Check
+   the available allowance and choose **Send**. Read the proposed portions in order, then choose
+   **Apply**. If a limit interrupts the run, check which completed batches are available before
+   applying.
+2. For **Personal key**, configure your text AI endpoint, model, and API key in Settings. Check
+   **Current model**, **Endpoint**, and the batch preview. Choose **Run Advanced AI Trimming**. The
+   app applies validated batches as they finish. Check **Recent activity** for rejected or
+   incomplete batches.
+3. For **Copy and paste**, choose **Prepare prompts**, then **Copy prompt**. Paste it into a fresh
+   conversation in your AI chat. Paste the complete reply into Quran Caption and choose **Check
+   reply and continue**. Use **Copy retry prompt** for any rejected batch. Once all replies are
+   validated, the app applies the splits.
+
+In **To review**, listen across the boundary between two translated portions. If a portion is
+missing words or repeats a phrase, reopen it and use **Back to word selection** if shown. Adjust the
+highlighted words, then use the status button to **Mark as reviewed**. If there are no eligible
+verses, check for a split Arabic verse, an edition with text for that verse, and the review filter.
+
+The three methods above are for an individual project. The batch translation tools offer **Community
+AI** and **Personal API Key**.
+
+### Review and emphasize
+
+Use **Review subtitles** to work through unassigned words, repetitions, and mismatched overlaps.
+**Review translations with AI** flags potential issues with meaning and boundaries without rewriting
+the text. Open the **Translation issues** filter for problems that need a closer look. Reopen
+flagged rows, resolve them, and mark them reviewed. Clear search and status filters to see hidden
+passages again.
+
+Use the bold assistant for selective emphasis or **AI WBW Translation Assistant** for word links.
+The latter replaces mappings in the processed range. Check idioms and phrases whose word order
+differs. These tools change emphasis or links independently of subtitle timing.
+
+## Further reading
+
+- [Check coverage, meaning errors, and bold text](../traductions/controle.md)
+- [Reuse a split, manage notes, and preserve edits](../traductions/recuperation-et-notes.md)
+- [Merge or separate the display track by track](../coran/fusion-visuelle.md)
+- [Choose between Community AI, a personal key, and copy-and-paste](../assistance/acces-ia.md)
+- [Link translated words to the Arabic rhythm](../traductions/lier-les-mots.md)
+
+**V4 references** —
+[AdvancedAITrimmingTab.svelte](../../../src/lib/components/projectEditor/tabs/translationsEditor/modal/AdvancedAITrimmingTab.svelte),
+[WordsSelector.svelte](../../../src/lib/components/projectEditor/selection/WordsSelector.svelte),
+[AiTranslationReviewModal.svelte](../../../src/lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte).
+
+[Manual contents](../README.md)

@@ -27,7 +27,13 @@ import {
 } from '$lib/services/styles/StyleDefinitionCatalog';
 import { screenCatalogue, screenKinds, validScreen } from '$lib/core/screenEffects';
 import { clipParameters } from '$lib/core/clipParameters';
-import { animationVariantCounts } from '$lib/classes/styles/definitions/animations';
+import { cameraCombinations } from '$lib/editor/styles/animations';
+import { environments, movements } from '$lib/core/cameraMotion';
+import {
+	animationVariantCounts,
+	cameraControls,
+	cameraLayouts
+} from '$lib/classes/styles/definitions/animations';
 import { createHash } from 'node:crypto';
 
 vi.mock('$lib/platform/appData', () => ({ v4Path: async (...parts: string[]) => parts.join('/') }));
@@ -62,6 +68,11 @@ it('detects changes to the editor catalogue used by the API', () => {
 		...data,
 		screens: screenCatalogue,
 		animations: animationVariantCounts,
+		cameraControls,
+		cameraLayouts,
+		movements,
+		environments,
+		presets3d: Object.keys(cameraCombinations),
 		media: clipParameters,
 		custom: Object.fromEntries(
 			[
@@ -72,8 +83,89 @@ it('detects changes to the editor catalogue used by the API', () => {
 		transitions: transitionCatalog
 	});
 	expect(createHash('sha256').update(catalogue).digest('hex')).toBe(
-		'b042c468972ea59efea1f13a7666b616d59943e1bf7fe04bf45638eec4d6698a'
+		'7cc9d631d1ddbaa04ce71a252753f1f49020cbd5ba8cef076be7199e9c129e85'
 	);
+});
+it('applies and restores a reading scene with independent camera, environment and screen changes', async () => {
+	const p = await fixture();
+	const before = encodeProject(p);
+	const changes = [
+		{
+			target: 'arabic',
+			key: 'animation-13',
+			value: { variant: 10, camera: { rhythm: 2, travel: 730, blur: 1.4 } }
+		},
+		{
+			target: 'global',
+			key: 'camera:zoomIn',
+			value: { target: 'text', layer: 'English', intensity: 32 }
+		},
+		{ target: 'global', key: 'environment', value: { kind: 'andalusianPalace', light: 80 } },
+		{ target: 'global', key: 'screen:rain', value: { intensity: 17 } }
+	];
+	const plan = await prepareEditor(p, { summary: '3D', changes }, []);
+	expect(encodeProject(p)).toEqual(before);
+	await plan.apply();
+	const saved = decodeProject(encodeProject(p));
+	expect(saved.content.environment).toMatchObject({ kind: 'andalusianPalace', light: 80 });
+	expect(saved.content.cameraMotion[0]).toMatchObject({
+		kind: 'zoomIn',
+		layer: 'English',
+		intensity: 32
+	});
+	expect(getProjectSession(p).history.undo()).toBe(true);
+	expect(encodeProject(p)).toEqual(before);
+	const key = 'animation-13';
+	for (const variant of [2, 10, 2]) {
+		const value = { variant, camera: variant === 2 ? { fov: 66 } : { travel: 230 } };
+		await prepare(saved, { summary: 'edit', changes: [{ target: 'arabic', key, value }] }).apply();
+	}
+	const reading = JSON.parse(
+		String(saved.content.videoStyle.getStylesOfTarget('arabic').findStyle(key)?.value)
+	);
+	expect(reading).toMatchObject({
+		variant: 2,
+		camera: { fov: 66 },
+		views: { 10: { travel: 230, blur: 1.4 } }
+	});
+	saved.content.cameraMotion[0].locked = true;
+	for (const change of [
+		{ target: 'global', key: 'camera:zoomIn:0', value: null },
+		{ target: 'global', key: 'camera:spin', value: { locked: false } },
+		{ target: 'global', key: 'environment', value: { pilot: 'missing' } },
+		{ target: 'arabic', key, value: { camera: { fov: 110 } } }
+	])
+		expect(() => prepare(saved, { summary: 'invalid', changes: [change] })).toThrow();
+	saved.content.cameraMotion[0].locked = false;
+	await prepare(saved, {
+		summary: 'remove',
+		changes: [{ target: 'global', key: 'camera:zoomIn:0', value: null }]
+	}).apply();
+	expect(saved.content.cameraMotion).toHaveLength(0);
+});
+it('supports the native 3D presets and every movement and environment', async () => {
+	const p = await fixture();
+	for (const kind of movements)
+		await prepare(p, {
+			summary: kind,
+			changes: [{ target: 'global', key: 'camera:' + kind, value: {} }]
+		}).apply();
+	expect(p.content.cameraMotion.map((x) => x.kind)).toEqual(movements);
+	for (const kind of environments) {
+		await prepare(p, {
+			summary: kind,
+			changes: [{ target: 'global', key: 'environment', value: { kind } }]
+		}).apply();
+		expect(p.content.environment.kind).toBe(kind);
+	}
+	for (const [value, combo] of Object.entries(cameraCombinations)) {
+		await prepare(p, {
+			summary: value,
+			changes: [{ target: 'arabic', key: 'preset3d', value }]
+		}).apply();
+		expect(p.content.environment.kind).toBe(combo.camera?.environment?.kind);
+		expect(p.content.cameraMotion).toHaveLength(movements.length);
+	}
 });
 it('applies Quran and composition settings together and restores them on undo', async () => {
 	const p = await fixture();

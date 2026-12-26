@@ -82,8 +82,144 @@ export function scalar(v: unknown, d: Definition): boolean {
 			return false;
 	}
 }
-/** @param {unknown} v Champs demandés uniquement. @param {number} count Nombre de variantes. @returns {boolean} Modification ou suppression explicite. */
-export function motion(v: unknown, count: number): boolean {
+/** @param {unknown} value Réglages du texte 3D.
+ * @param {Record<string, readonly number[]>} controls Défaut, minimum, maximum et pas.
+ * @returns {boolean} Seuls les contrôles déclarés sont modifiables. */
+export function readingPatch(value: unknown, controls: Record<string, readonly number[]>): boolean {
+	if (!record(value) || !Object.keys(value).length) return false;
+	return Object.entries(value).every(([key, n]) => {
+		if (!Object.hasOwn(controls, key)) return false;
+		const [, min, max, step] = controls[key];
+		return bounded(n, min, max) && (step !== undefined || Number.isInteger(n));
+	});
+}
+
+/** @param {unknown} keys Courbe d'intensité de caméra ou d'écran.
+ * @returns {boolean} Temps croissants, interpolation connue et pourcentages bornés. */
+function intensityKeys(keys: unknown): boolean {
+	return (
+		Array.isArray(keys) &&
+		keys.length <= 500 &&
+		keys.every(
+			(k, i) =>
+				record(k) &&
+				Object.keys(k).every((id) => ['time', 'value', 'easing'].includes(id)) &&
+				bounded(k.time, 0, 86400000) &&
+				(!i || k.time > keys[i - 1].time) &&
+				bounded(k.value, 0, 100) &&
+				(k.easing === undefined ||
+					(typeof k.easing === 'string' &&
+						['linear', 'easeIn', 'easeOut', 'easeInOut', 'instant'].includes(k.easing)))
+		)
+	);
+}
+
+export const sceneFields = {
+	camera: {
+		target: ['background', 'composition', 'text'],
+		layer: 'track',
+		enabled: 'boolean',
+		edge: 5,
+		edgeBlur: 100,
+		pivotX: 100,
+		pivotY: 100,
+		damping: 100,
+		direction: 100,
+		hold: 100,
+		keepZoom: 'boolean',
+		fadeIn: 86400000,
+		fadeOut: 86400000,
+		intensity: 100,
+		speed: 300,
+		seed: 9999,
+		x: 100,
+		y: 100,
+		rotation: 100,
+		start: 86400000,
+		end: 86400000
+	},
+	environment: {
+		kind: 'environment',
+		pilot: 'track',
+		tint: 'color',
+		mode: 2,
+		blend: 1,
+		opacity: 100,
+		parallax: 100,
+		panX: 100,
+		panY: 100,
+		zoom: 200,
+		brightness: 200,
+		blur: 100,
+		edge: 5,
+		edgeBlur: 100,
+		ambient: 2,
+		ambientStrength: 100,
+		ambientSpeed: 100,
+		follow: 200,
+		depth: 200,
+		light: 200,
+		floor: 100,
+		fog: 100,
+		dust: 100,
+		reflection: 100,
+		seed: 9999,
+		start: 86400000,
+		end: 86400000
+	}
+} as const;
+
+/** @param {unknown} value Modification partielle.
+ * @param {'camera'|'environment'} family Groupe de contrôles.
+ * @param {readonly string[]} environments Décors du moteur.
+ * @param {string[]} tracks Pistes disponibles.
+ * @returns {boolean} Contrôle les clés sans autoriser la modification des verrous. */
+export function scenePatch(
+	value: unknown,
+	family: keyof typeof sceneFields,
+	environments: readonly string[],
+	tracks: string[]
+): value is Record<string, unknown> {
+	const fields: Record<string, number | string | readonly string[]> = sceneFields[family];
+	return (
+		record(value) &&
+		Object.entries(value).every(([key, n]) => {
+			if (family === 'camera' && key === 'keys') return intensityKeys(n);
+			if (family === 'camera' && key === 'additionalRanges')
+				return scalar(n, { valueType: 'time-ranges' });
+			if (!Object.hasOwn(fields, key)) return false;
+			const rule = fields[key];
+			if (rule === 'boolean') return typeof n === 'boolean';
+			if (rule === 'color') return scalar(n, { valueType: 'color' });
+			if (rule === 'track') return typeof n === 'string' && tracks.includes(n);
+			if (rule === 'environment') return typeof n === 'string' && environments.includes(n);
+			if (typeof rule !== 'number') return Array.isArray(rule) && rule.includes(n);
+			if (key === 'end' && n === null) return true;
+			return (
+				bounded(n, key === 'zoom' ? 100 : key === 'depth' ? 25 : 0, rule) &&
+				(rule > 5 || Number.isInteger(n))
+			);
+		}) &&
+		(typeof value.end !== 'number' ||
+			value.end > (typeof value.start === 'number' ? value.start : 0))
+	);
+}
+
+/** @param {unknown} v Champs demandés uniquement. @param {number} count Nombre de variantes. @param {Record<string, readonly number[]>} [controls] Texte 3D. @returns {boolean} Modification ou suppression explicite. */
+export function motion(
+	v: unknown,
+	count: number,
+	controls?: Record<string, readonly number[]>
+): boolean {
+	if (controls && v !== null)
+		return (
+			record(v) &&
+			Object.keys(v).length > 0 &&
+			Object.keys(v).every((k) => ['variant', 'enabled', 'camera'].includes(k)) &&
+			(!('camera' in v) || readingPatch(v.camera, controls)) &&
+			(!('enabled' in v) || typeof v.enabled === 'boolean') &&
+			(!('variant' in v) || (bounded(v.variant, 0, count - 1) && Number.isInteger(v.variant)))
+		);
 	if (v === null) return true;
 	return (
 		record(v) &&
@@ -131,6 +267,10 @@ export function screenPatch(v: unknown, controls: object): boolean {
 		record(v) &&
 		Object.entries(v).every(([k, n]) => {
 			switch (k) {
+				case 'keys':
+					return intensityKeys(n);
+				case 'additionalRanges':
+					return scalar(n, { valueType: 'time-ranges' });
 				case 'controls':
 					return (
 						record(n) &&

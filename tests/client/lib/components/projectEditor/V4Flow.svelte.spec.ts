@@ -2214,7 +2214,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 		'[data-kind="Subtitle"] .timeline-quick-merge-button'
 	)!;
 	await userEvent.hover(source);
-	expect(getComputedStyle(source).opacity).toBe('1');
+	await expect.poll(() => getComputedStyle(source).opacity).toBe('1');
 	await userEvent.click(source);
 	await tick();
 	const french = container.querySelectorAll<HTMLButtonElement>(
@@ -2351,7 +2351,8 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	await toggleDisplay(0);
 	expect(container.querySelector('.verse')).toBeNull();
 	await userEvent.click(pin);
-	expect(source.classList.contains('pinned')).toBe(true);
+	expect(pin.getAttribute('aria-pressed')).toBe('true');
+	expect(source.closest('.timeline-container.pin-links')).toBeTruthy();
 	await userEvent.click(source);
 	expect(track.linked(0, 'arabic')).toBe(false);
 	expect(track.linked(1, fr)).toBe(true);

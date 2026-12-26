@@ -371,11 +371,21 @@ test('preserves selection through hover and only nudges with preview focus', asy
 	root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'h' }));
 	expect(styles.getEffectiveValue('horizontal-position')).toBe(x);
 	root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
-	expect(selected.layer).toBeUndefined();
+	await tick();
+	expect(selected.layer).toBe('arabic');
+	expect(selected.dismissedLayer).toBe('arabic');
+	expect(root.querySelector('.subtitle-resize-frame')).toBeNull();
+	root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x);
 	pointer('pointerdown');
 	pointer('pointerup');
+	await tick();
+	expect(selected.dismissedLayer).toBeUndefined();
+	expect(root.querySelector('.subtitle-resize-frame')).toBeTruthy();
 	pointer('pointerdown', 200, 200);
-	expect(selected.layer).toBeUndefined();
+	await tick();
+	expect(selected.dismissedLayer).toBe('arabic');
+	expect(root.querySelector('.subtitle-resize-frame')).toBeNull();
 });
 
 test('applies one delta to distinct local positions and preserves per-clip keyframes', async () => {
@@ -411,7 +421,7 @@ test('applies one delta to distinct local positions and preserves per-clip keyfr
 	expect(styles.getEffectiveValue('vertical-position', second)).toBe(20);
 });
 
-test('resizes custom text and reports its fitted size only while selected', async () => {
+test('retains the inspected size after dismissing custom text handles and clears it on a new target', async () => {
 	const { project, pointer, frame, handle, history, root } = await setup('custom');
 	const layer = frame.layers[0];
 	layer.native.fittedFontSize = 34.5;
@@ -429,7 +439,13 @@ test('resizes custom text and reports its fitted size only while selected', asyn
 	expect(root.querySelector('.subtitle-resize-bottom')).toBeNull();
 	pointer('pointerdown', 200, 200);
 	await tick();
-	expect(textSelection(project).fittedFontSize).toBeUndefined();
+	const state = textSelection(project);
+	expect(root.querySelector('.subtitle-resize-frame')).toBeNull();
+	expect(state.dismissedLayer).toBe(layer.id);
+	expect(state.fittedFontSize).toBe(34.5);
+	state.layer = 'arabic';
+	await tick();
+	expect(state.fittedFontSize).toBeUndefined();
 });
 
 test.each([true, false])(

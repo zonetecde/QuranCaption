@@ -1,3 +1,17 @@
+import { globalState } from '$lib/runes/globalState.svelte';
+import {
+	getTimelineCustomClips,
+	GlobalTimedOverlayTimelineClip
+} from '$lib/components/projectEditor/timeline/track/timelineCustomClip';
+import {
+	cameraDefaults,
+	cameraPreset,
+	environmentDefaults,
+	environments,
+	movements,
+	readCamera,
+	readEnvironment
+} from '$lib/core/cameraMotion';
 import { recitationScreenId, screenDefaults, validScreen } from '$lib/core/screenEffects';
 import { nativeMedia } from '$lib/render/nativeProject';
 import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
@@ -45,6 +59,7 @@ import {
 	updateAnimation,
 	applyCombination,
 	combinationName,
+	cameraCombinations,
 	orientCombination,
 	combinationPatch,
 	combinations,
@@ -1071,4 +1086,110 @@ it('captures inherited word colors only for full personal looks', () => {
 	expect(getAnimation(destination, 11)?.appearance?.color).toBeUndefined();
 	applyCombination(destination, preset, true);
 	expect(getAnimation(destination, 11)?.appearance?.color).toBe('#553322');
+});
+
+it('keeps the original 3D Parallax and omits absent camera data in legacy scenes', () => {
+	const scope = target();
+	const c = scope.project.content;
+	expect(c.cameraMotion).toEqual([]);
+	expect(c.environment.kind).toBe('staticScene');
+	const frame = nativeCaptions(scope.project, 30)[0];
+	expect(frame).not.toHaveProperty('camera_motion');
+	expect(frame).not.toHaveProperty('environment');
+	applyAnimation(scope, 13, { variant: 12 });
+	const impact = cameraDefaults('impact', 5000);
+	impact.keys = [
+		{ time: 0, value: 80 },
+		{ time: 600, value: 0 }
+	];
+	impact.additionalRanges = [{ startTime: 9000, endTime: 9800 }];
+	c.cameraMotion.push(impact);
+	c.environment.mode = 2;
+	c.environment.parallax = 37;
+	const copy = decodeProject(encodeProject(scope.project));
+	expect(copy.content.cameraMotion[0]).toEqual(impact);
+	expect(getAnimation(animationScope(copy, 'arabic'), 13)?.variant).toBe(12);
+	const caption = nativeCaptions(copy, 30)[0];
+	expect(caption).toMatchObject({
+		environment: { kind: 0, mode: 2, parallax: 0.37 },
+		camera_motion: [{ kind: 'impact', start: 5000, peak: 80 }, { start: 9000 }]
+	});
+});
+
+it('applies a portable camera combination in one history entry and retains locked movements', () => {
+	const scope = target();
+	const c = scope.project.content;
+	const { history } = getProjectSession(scope.project);
+	c.cameraMotion.push({ ...cameraDefaults('pan'), locked: true });
+	applyCombination(scope, cameraCombinations.goldenCarousel, true);
+	expect(c.environment.kind).toBe('goldenHall');
+	expect(c.cameraMotion.map((m) => m.kind)).toEqual(['pan', 'handheld']);
+	expect(getAnimation(scope, 13)?.variant).toBe(10);
+	expect(history.undo()).toBe(true);
+	expect(c.environment.kind).toBe('staticScene');
+	expect(c.cameraMotion).toHaveLength(1);
+	expect(history.redo()).toBe(true);
+	const preset = VideoStylePresetSerializer.serialize(c.videoStyle, new Set(), c);
+	const other = target();
+	applyCombination(
+		other,
+		{ animations: {}, look: {}, camera: JSON.parse(JSON.stringify(preset.camera)) },
+		true
+	);
+	expect(other.project.content.environment.kind).toBe('goldenHall');
+	expect(other.project.content.cameraMotion.map((m) => m.kind)).toEqual(['pan', 'handheld']);
+	expect(other.project.content.cameraMotion[0].locked).toBe(false);
+	expect(c.cameraMotion[0].locked).toBe(true);
+});
+
+it('isolates malformed camera options and keeps all catalogue entries portable', () => {
+	for (const kind of environments)
+		expect(readEnvironment(environmentDefaults(kind))).toEqual(environmentDefaults(kind));
+	for (const kind of movements)
+		expect(readCamera([null, { kind: 'invalid' }, cameraDefaults(kind)])).toEqual([
+			cameraDefaults(kind)
+		]);
+	const motion = {
+		...cameraDefaults('shake'),
+		layer: 'C:/media/file.mp4',
+		intensity: Infinity,
+		edge: 55
+	};
+	expect(cameraPreset({ cameraMotion: [motion], append: true })).toMatchObject({
+		append: true,
+		cameraMotion: [{ layer: 'arabic', intensity: 70, edge: 5 }]
+	});
+	expect(readEnvironment({ mode: 1, kind: 'missing', depth: 0, parallax: 250 })).toMatchObject({
+		kind: 'staticScene',
+		mode: 0,
+		depth: 25,
+		parallax: 100
+	});
+});
+
+it('moves and trims the second camera range without changing the first one', () => {
+	const original = globalState.currentProject;
+	const { project } = target();
+	try {
+		globalState.currentProject = project;
+		const c = project.content;
+		const motion = cameraDefaults('impact', 1000);
+		motion.additionalRanges = [{ startTime: 4000, endTime: 4740 }];
+		c.cameraMotion.push(motion);
+		const clip = getTimelineCustomClips().find(
+			(v) => v instanceof GlobalTimedOverlayTimelineClip && v.camera && v.startTime === 4000
+		) as GlobalTimedOverlayTimelineClip;
+		clip.moveCamera(8000, clip.duration);
+		clip.setEndTime(8900);
+		expect(c.cameraMotion[0]).toMatchObject({
+			start: 1000,
+			end: 1740,
+			additionalRanges: [{ startTime: 8000, endTime: 8900 }]
+		});
+		c.cameraMotion[0].locked = true;
+		clip.setStartTime(8300);
+		expect(clip.startTime).toBe(8000);
+	} finally {
+		globalState.currentProject = original;
+	}
 });

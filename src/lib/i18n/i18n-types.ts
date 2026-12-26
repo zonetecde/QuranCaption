@@ -15920,7 +15920,7 @@ type RootTranslation = {
 			 */
 			backgroundMode: string;
 			/**
-			 * R​e​p​l​a​c​e​ ​b​a​c​k​g​r​o​u​n​d
+			 * R​e​p​l​a​c​e​ ​B​a​c​k​g​r​o​u​n​d
 			 */
 			replaceBackground: string;
 			/**
@@ -15928,11 +15928,11 @@ type RootTranslation = {
 			 */
 			sceneOverlay: string;
 			/**
-			 * U​s​e​ ​v​i​d​e​o​ ​a​s​ ​b​a​c​k​g​r​o​u​n​d
+			 * U​s​e​ ​V​i​d​e​o​ ​a​s​ ​B​a​c​k​g​r​o​u​n​d
 			 */
 			videoBackground: string;
 			/**
-			 * V​i​d​e​o​ ​p​a​r​a​l​l​a​x
+			 * P​a​r​a​l​l​a​x
 			 */
 			mediaParallax: string;
 			/**
@@ -16076,7 +16076,7 @@ type RootTranslation = {
 			 */
 			camAdd: string;
 			/**
-			 * A​u​t​o​ ​c​r​o​p
+			 * A​u​t​o​ ​Z​o​o​m
 			 */
 			camCrop: string;
 			/**
@@ -35705,7 +35705,7 @@ export type TranslationFunctions = {
 			 */
 			backgroundMode: () => LocalizedString;
 			/**
-			 * Replace background
+			 * Replace Background
 			 */
 			replaceBackground: () => LocalizedString;
 			/**
@@ -35713,11 +35713,11 @@ export type TranslationFunctions = {
 			 */
 			sceneOverlay: () => LocalizedString;
 			/**
-			 * Use video as background
+			 * Use Video as Background
 			 */
 			videoBackground: () => LocalizedString;
 			/**
-			 * Video parallax
+			 * Parallax
 			 */
 			mediaParallax: () => LocalizedString;
 			/**
@@ -35861,7 +35861,7 @@ export type TranslationFunctions = {
 			 */
 			camAdd: () => LocalizedString;
 			/**
-			 * Auto crop
+			 * Auto Zoom
 			 */
 			camCrop: () => LocalizedString;
 			/**

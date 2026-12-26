@@ -69,7 +69,7 @@ export default {
 		camHelp:
 			'Latar mencakup trek video di bawah filter. Teks mengikuti lapisan yang dipilih. Komposisi mencakup efek layar.',
 		camAdd: 'Tambah gerakan',
-		camCrop: 'Pangkas otomatis',
+		camCrop: 'Zoom otomatis',
 		camX: 'Amplitudo horizontal',
 		camY: 'Amplitudo vertikal',
 		camAngle: 'Rotasi',

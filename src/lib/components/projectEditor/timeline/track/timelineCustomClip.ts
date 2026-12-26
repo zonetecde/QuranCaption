@@ -1,3 +1,5 @@
+import type { CameraMotion } from '$lib/core/cameraMotion';
+import { animationLabels } from '../../tabs/animations/animationLabels';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
@@ -22,9 +24,10 @@ type GlobalTimedOverlayConfig = {
 	id: string;
 	label: string;
 	target?: string;
-	alwaysShowStyleId: StyleName;
+	alwaysShowStyleId?: StyleName;
 	rangesStyleId?: StyleName;
 	rangeIndex?: number;
+	camera?: CameraMotion;
 };
 
 /**
@@ -38,14 +41,16 @@ export class GlobalTimedOverlayTimelineClip {
 	readonly type: string;
 
 	private readonly target: string;
-	private readonly alwaysShowStyleId: StyleName;
+	private readonly alwaysShowStyleId?: StyleName;
 	private readonly rangesStyleId?: StyleName;
 	private readonly rangeIndex: number;
+	readonly camera?: CameraMotion;
 
 	constructor(config: GlobalTimedOverlayConfig) {
 		const rangeSuffix = (config.rangeIndex ?? 0) > 0 ? `-${config.rangeIndex}` : '';
 		this.id = config.id + rangeSuffix;
 		this.label = config.label;
+		this.camera = config.camera;
 		this.type = 'Global Timed Overlay';
 		this.target = config.target ?? 'global';
 		this.alwaysShowStyleId = config.alwaysShowStyleId;
@@ -58,6 +63,11 @@ export class GlobalTimedOverlayTimelineClip {
 	 * @returns {TimedOverlayRange[]} Plages temporelles normalisées.
 	 */
 	private getRanges(): TimedOverlayRange[] {
+		if (this.camera)
+			return [
+				{ startTime: this.camera.start, endTime: this.camera.end ?? 0 },
+				...(this.camera.additionalRanges ?? [])
+			];
 		const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
 		return normalizeTimedOverlayRanges(
 			this.rangesStyleId ? styles.findStyle(this.rangesStyleId)?.value : undefined,
@@ -73,6 +83,16 @@ export class GlobalTimedOverlayTimelineClip {
 	private setRanges(ranges: TimedOverlayRange[]): void {
 		ProjectHistoryManager.begin('set timed overlay range');
 		try {
+			if (this.camera) {
+				if (this.camera.locked) return;
+				const [first, ...rest] = ranges;
+				Object.assign(this.camera, {
+					start: first.startTime,
+					end: first.endTime,
+					additionalRanges: rest
+				});
+				return;
+			}
 			const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
 			const rangeStyle = this.rangesStyleId ? styles.findStyle(this.rangesStyleId) : undefined;
 			if (rangeStyle) rangeStyle.value = ranges;
@@ -95,6 +115,7 @@ export class GlobalTimedOverlayTimelineClip {
 	}
 
 	getAlwaysShow(): boolean {
+		if (!this.alwaysShowStyleId) return false;
 		const value = globalState.getVideoStyle
 			.getStylesOfTarget(this.target)
 			.findStyle(this.alwaysShowStyleId)?.value;
@@ -103,6 +124,13 @@ export class GlobalTimedOverlayTimelineClip {
 			: value === true;
 	}
 
+	/** @param {number} startTime Nouvelle origine. @param {number} duration Longueur conservée en ms.
+	 * @returns {void} Déplace les deux bornes ensemble même au-delà de la fin précédente. */
+	moveCamera(startTime: number, duration: number): void {
+		const ranges = this.getRanges();
+		ranges[this.rangeIndex] = { startTime, endTime: startTime + duration };
+		this.setRanges(ranges);
+	}
 	setStartTime(newStartTime: number) {
 		this.setRanges(
 			updateTimedOverlayRange(this.getRanges(), this.rangeIndex, 'startTime', newStartTime)
@@ -116,11 +144,10 @@ export class GlobalTimedOverlayTimelineClip {
 	}
 
 	setStyle(styleId: StyleName, value: string | number | boolean) {
-		if (styleId === 'always-show') {
+		const key = this.alwaysShowStyleId;
+		if (key && styleId === 'always-show') {
 			ProjectHistoryManager.track('set timed overlay visibility', () => {
-				const style = globalState.getVideoStyle
-					.getStylesOfTarget(this.target)
-					.findStyle(this.alwaysShowStyleId);
+				const style = globalState.getVideoStyle.getStylesOfTarget(this.target).findStyle(key);
 				if (style)
 					style.value =
 						this.alwaysShowStyleId === 'background-timing'
@@ -235,6 +262,16 @@ export function getTimelineCustomClips(
 ): TimelineCustomClipLike[] {
 	const clips: TimelineCustomClipLike[] = [...((track?.clips ?? []) as CustomClip[])];
 	if (track !== globalState.getCustomClipTrack) return clips;
+	for (const [index, camera] of (
+		globalState.currentProject?.content.cameraMotion ?? []
+	).entries()) {
+		if (camera.end === null || !camera.enabled) continue;
+		const label = get(animationLabels)[camera.kind]();
+		for (let rangeIndex = 0; rangeIndex <= (camera.additionalRanges?.length ?? 0); rangeIndex++)
+			clips.push(
+				new GlobalTimedOverlayTimelineClip({ id: 'camera:' + index, label, camera, rangeIndex })
+			);
+	}
 	const speech = globalState.currentProject?.kind === 'speech';
 	// Surah Name: présent dans la timeline seulement s'il est visible
 	// et qu'il n'est pas en always-show.

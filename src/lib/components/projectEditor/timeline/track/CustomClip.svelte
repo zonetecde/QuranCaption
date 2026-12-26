@@ -61,7 +61,17 @@
 	const flags = $derived(
 		globalState.currentProject && layerFlags(globalState.currentProject.content, layerId)
 	);
-	const locked = $derived(track.locked || !!flags?.locked);
+	const camera = $derived(clip instanceof GlobalTimedOverlayTimelineClip ? clip.camera : undefined);
+	const locked = $derived(
+		track.locked ||
+			!!flags?.locked ||
+			!!camera?.locked ||
+			!!(
+				camera?.target === 'text' &&
+				globalState.currentProject &&
+				layerFlags(globalState.currentProject.content, camera.layer).locked
+			)
+	);
 	const sourceId = $derived(clip instanceof GlobalTimedOverlayTimelineClip ? null : clip.id);
 
 	/**
@@ -106,6 +116,9 @@
 			if (sourceId === null && globalState.currentProject && String(clip.id).startsWith('global-'))
 				textSelection(globalState.currentProject).layer = layerId;
 		}
+		if (camera && globalState.currentProject)
+			globalState.getStylesState.cameraIndex =
+				globalState.currentProject.content.cameraMotion.indexOf(camera);
 		if (always) return;
 		const duration = clip.duration;
 		const origin = edge === 'right' ? clip.endTime : clip.startTime;
@@ -123,6 +136,10 @@
 				} else if (edge === 'right') {
 					if (target - clip.startTime >= 100) clip.setEndTime(target);
 				} else {
+					if (clip.camera) {
+						clip.moveCamera(target, duration);
+						return;
+					}
 					clip.setStartTime(target);
 					clip.setEndTime(target + duration);
 				}
@@ -144,13 +161,14 @@
 	class:joined-top={sourceId !== null && noteJoins?.top.has(sourceId)}
 	class:joined-bottom={sourceId !== null && noteJoins?.bottom.has(sourceId)}
 	data-edit-clip={sourceId ?? undefined}
-	data-overlay-clip={isAndroid && sourceId === null ? layerId : undefined}
+	data-overlay-clip={!camera && isAndroid && sourceId === null ? layerId : undefined}
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
-		if (locked) return;
+		if (locked || camera) return;
 		selectTimelineClip(track, sourceId, false, true);
-		if (isAndroid && sourceId === null) textSelection(globalState.currentProject!).layer = layerId;
+		if (!camera && isAndroid && sourceId === null)
+			textSelection(globalState.currentProject!).layer = layerId;
 		contextTime =
 			(always ? 0 : clip.startTime) +
 			pixelsToTime(e.clientX - e.currentTarget.getBoundingClientRect().left, timelineZoom);
@@ -176,7 +194,7 @@
 	onclick={(event) => {
 		if (event instanceof PointerEvent && event.pointerType === 'touch') {
 			selectTimelineClip(track, sourceId, !!tools?.multiple);
-			if (isAndroid && sourceId === null)
+			if (!camera && isAndroid && sourceId === null)
 				textSelection(globalState.currentProject!).layer = layerId;
 		}
 	}}

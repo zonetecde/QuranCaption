@@ -68,7 +68,7 @@ export default {
 		camHelp:
 			'Le fond regroupe les pistes vidéo sous le filtre. Le texte suit le calque sélectionné. La composition inclut les effets d’écran.',
 		camAdd: 'Ajouter un mouvement',
-		camCrop: 'Recadrage automatique',
+		camCrop: 'Zoom automatique',
 		camX: 'Amplitude horizontale',
 		camY: 'Amplitude verticale',
 		camAngle: 'Rotation',

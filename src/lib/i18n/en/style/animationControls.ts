@@ -28,10 +28,10 @@ export default {
 		sceneHelp:
 			'3D text drives the view. With no scene you can enable parallax on your media alone.',
 		backgroundMode: 'Background Mode',
-		replaceBackground: 'Replace background',
+		replaceBackground: 'Replace Background',
 		sceneOverlay: 'Overlay',
-		videoBackground: 'Use video as background',
-		mediaParallax: 'Video parallax',
+		videoBackground: 'Use Video as Background',
+		mediaParallax: 'Parallax',
 		camEdge: 'Edge handling',
 		camMirror: 'Mirror',
 		camRepeat: 'Repeat',
@@ -69,7 +69,7 @@ export default {
 		camHelp:
 			'The background includes video tracks below the overlay. Text follows the selected layer. The full composition includes screen effects.',
 		camAdd: 'Add a movement',
-		camCrop: 'Auto crop',
+		camCrop: 'Auto Zoom',
 		camX: 'Horizontal amplitude',
 		camY: 'Vertical amplitude',
 		camAngle: 'Rotation',

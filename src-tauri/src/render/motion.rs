@@ -170,7 +170,7 @@ impl Motion {
                     "zoomIn" => 0.38 * u,
                     "zoomOut" => 0.38 * (1. - u),
                     _ => {
-                        0.54 * ease((p * 6.).min(1.))
+                        0.54 * ease((p * (5.6 + self.speed.powi(2) * 0.00004)).min(1.))
                             * (1.
                                 - ease(
                                     ((p - 0.18 - self.hold * 0.005) / (0.82 - self.hold * 0.005))
@@ -271,4 +271,65 @@ pub(super) fn pose(stack: &[Motion], target: &str, layer: &str, ms: f64, size: [
         .iter()
         .filter(|m| m.target == target && (target != "text" || m.layer == layer))
         .fold(Pose::STILL, |p, m| p.then(m.at(ms, size)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Génère un mouvement isolé pour contrôler la sélection temporelle et spatiale.
+    fn example(kind: &str) -> Motion {
+        serde_json::from_value(serde_json::json!({
+            "kind":kind,"target":"background","layer":"arabic","intensity":45,"speed":100,
+            "seed":123,"start":5000,"end":5740,"x":50,"y":50,"rotation":30,"edge":0,
+            "edge_blur":0.6,"peak":45,"pivot_x":50,"pivot_y":50,"damping":55,"hold":32,"direction":0
+        }))
+        .unwrap()
+    }
+
+    /// Une impulsion finie ne modifie ni la trajectoire de base ni les autres cibles.
+    #[test]
+    fn bounded_impact() {
+        let mut base = example("handheld");
+        base.start = 0.;
+        base.end = 10000.;
+        let stack = [base, example("impact")];
+        let size = [960., 540.];
+        for t in [4999., 5740., 6000.] {
+            assert_eq!(
+                pose(&stack, "background", "", t, size),
+                stack[0].at(t, size)
+            );
+        }
+        assert_ne!(
+            pose(&stack, "background", "", 5000., size),
+            stack[0].at(5000., size)
+        );
+        assert_eq!(pose(&stack, "text", "arabic", 5000., size), Pose::STILL);
+        assert_eq!(pose(&stack, "composition", "", 5000., size), Pose::STILL);
+    }
+
+    /// Vérifie la marge constante et les quatre coins après la transformation inverse.
+    #[test]
+    fn stable_handheld() {
+        let mut m = example("handheld");
+        for [w, h] in [[960., 540.], [540., 960.], [640., 640.]] {
+            let at = |t| m.at(t, [w, h]);
+            let first = at(5300.);
+            let [a, b, ..] = first.0;
+            let zoom = a.hypot(b);
+            for t in (5000..5740).step_by(7) {
+                let [a, b, x, y] = at(t as f64).0;
+                assert!((a.hypot(b) - zoom).abs() < 0.00001);
+                for (u, v) in [(0., 0.), (w, 0.), (0., h), (w, h)] {
+                    let px = ((u - x) * a + (v - y) * b) / (a * a + b * b);
+                    let py = ((v - y) * a - (u - x) * b) / (a * a + b * b);
+                    assert!((0.0..=w).contains(&px) && (0.0..=h).contains(&py));
+                }
+            }
+            assert_eq!(first, at(5300.));
+        }
+        m.intensity = media::Curve::Constant(0.);
+        assert_eq!(m.at(5300., [960., 540.]), Pose::STILL);
+    }
 }

@@ -65,7 +65,19 @@
 							? env
 							: {
 									...env,
-									...(kind === 'staticScene' ? {} : environmentDefaults(kind)),
+									...environmentDefaults(kind),
+									panX: env.panX,
+									panY: env.panY,
+									zoom: env.zoom,
+									blur: env.blur,
+									edge: env.edge,
+									edgeBlur: env.edgeBlur,
+									depth: env.depth,
+									follow: env.follow,
+									brightness:
+										env.kind === 'staticScene' && env.mode === 0
+											? environmentDefaults(kind).brightness
+											: env.brightness,
 									kind,
 									mode: kind === 'staticScene' && env.mode === 1 ? 0 : env.mode,
 									parallax: env.parallax,
@@ -158,6 +170,9 @@
 			{/if}
 			<label
 				>{$labels.scenePilot()}
+				{#if env.pilot !== 'arabic' && !content.projectTranslation.addedTranslationEditions.some((e) => e.name === env.pilot)}<small
+						>{$labels.sceneFallback()}</small
+					>{/if}
 				<select value={env.pilot} onchange={(e) => set({ pilot: e.currentTarget.value })}>
 					<option value="arabic">{$LL.editor.arabic()}</option>
 					{#each content.projectTranslation.addedTranslationEditions as edition}<option
@@ -238,9 +253,5 @@
 		padding: 6px;
 		background: var(--bg-primary);
 		color: inherit;
-	}
-	button[aria-pressed='true'] {
-		color: var(--accent-primary);
-		background: var(--bg-accent);
 	}
 </style>

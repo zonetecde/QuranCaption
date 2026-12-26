@@ -108,7 +108,9 @@ export function readCamera(data: unknown): CameraMotion[] {
 		motion.edge = Math.min(5, Math.round(motion.edge));
 		if (['background', 'text', 'composition'].includes(fx.target)) motion.target = fx.target;
 		if (typeof fx.layer === 'string' && !/[\\/]/.test(fx.layer)) motion.layer = fx.layer;
-		if (Number.isFinite(fx.end) && fx.end > motion.start) motion.end = fx.end;
+		if (fx.end === null) motion.end = null;
+		else if (Number.isFinite(fx.end) && fx.end > motion.start) motion.end = fx.end;
+		else if (motion.end !== null) motion.end += motion.start;
 		if (Array.isArray(fx.additionalRanges))
 			motion.additionalRanges = fx.additionalRanges.flatMap((r: Record<string, number>) =>
 				r &&
@@ -164,7 +166,7 @@ export function environmentDefaults(kind: EnvironmentKind) {
 		panX: 50,
 		panY: 50,
 		zoom: 100,
-		brightness: 70,
+		brightness: kind === 'staticScene' ? 100 : 70,
 		blur: 0,
 		edge: 0,
 		edgeBlur: 60,

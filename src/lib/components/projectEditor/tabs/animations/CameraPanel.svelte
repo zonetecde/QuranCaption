@@ -186,7 +186,9 @@
 				{item.end === null
 					? $common.entire()
 					: screenRanges(item, duration)
-							.map((r) => r.startTime / 1000 + '–' + r.endTime / 1000 + ' s')
+							.map(
+								(r) => Math.round(r.startTime) / 1000 + '–' + Math.round(r.endTime) / 1000 + ' s'
+							)
 							.join(', ')}
 			</button>
 		{/each}

@@ -6,12 +6,17 @@ import type { Style, StyleName } from '$lib/classes/styles';
 
 type Selection = {
 	project: Project;
-	trackType: TrackType;
-	clipId: number;
-	ids?: number[];
 	// Un même clip source peut être sélectionné indépendamment sur plusieurs pistes.
 	layers?: Record<string, number[]>;
-};
+} & (
+	| { trackType: TrackType; clipId: number; ids?: number[]; animation?: never }
+	| {
+			trackType: 'Animations';
+			clipId?: never;
+			ids?: never;
+			animation: { source: object; rangeIndex: number };
+	  }
+);
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
 export const inspector = $state<{
 	keyframe?: { id: string; parent?: string };
@@ -87,7 +92,7 @@ export function selectedTextClipIds(project: Project, id: string): number[] {
 	if (!usesTimelineSelection(project))
 		return state.stylesEditor.selectedSubtitles.map((clip) => clip.id);
 	const selection = timelineAssetSelection.current;
-	if (selection?.project !== project) return [];
+	if (selection?.project !== project || selection.animation) return [];
 	const layer = textSelection(project).layer;
 	const selected =
 		selection.layers && layer && selection.layers[layer]

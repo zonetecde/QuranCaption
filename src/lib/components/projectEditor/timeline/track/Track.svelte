@@ -15,6 +15,7 @@
 	import WbwSubtitleClipEditor from './WbwSubtitleClipEditor.svelte';
 	import CustomClipComponent from './CustomClip.svelte';
 	import {
+		type TimelineCustomClipLayout,
 		getTimelineCustomClipLayout,
 		getTimelineCustomClips,
 		GlobalTimedOverlayTimelineClip
@@ -27,6 +28,7 @@
 
 	let {
 		track = $bindable(),
+		animations,
 		edition,
 		nextEdition,
 		noteJoins,
@@ -40,6 +42,7 @@
 		thumbnailRangeEndMs = Number.POSITIVE_INFINITY
 	}: {
 		track: Track;
+		animations?: TimelineCustomClipLayout;
 		edition?: string;
 		nextEdition?: string;
 		noteJoins?: { top: Set<number>; bottom: Set<number> };
@@ -86,9 +89,10 @@
 		)
 	);
 	const customClipLayout = $derived(
-		getTimelineCustomClipLayout(
-			track.type === TrackType.CustomClip ? getTimelineCustomClips(track) : []
-		)
+		animations ??
+			getTimelineCustomClipLayout(
+				track.type === TrackType.CustomClip ? getTimelineCustomClips(track) : []
+			)
 	);
 	const visibleCustomClips = $derived(
 		customClipLayout.clips.filter(({ clip }) => {
@@ -111,6 +115,7 @@
 		class="absolute left-[var(--timeline-header)] top-0 bottom-0 right-0 z-[5]"
 		oncontextmenu={(event) => {
 			if (
+				animations ||
 				event.defaultPrevented ||
 				track.locked ||
 				(edition && globalState.currentProject!.content.timeline.translations[edition]?.locked)
@@ -126,7 +131,7 @@
 	>
 		{#if children}
 			{@render children()}
-		{:else if track.type === TrackType.CustomClip}
+		{:else if animations || track.type === TrackType.CustomClip}
 			{@const total = Math.max(customClipLayout.laneCount, 1)}
 			<!-- Container relatif pour positionner chaque lane -->
 			<div class="absolute inset-0">

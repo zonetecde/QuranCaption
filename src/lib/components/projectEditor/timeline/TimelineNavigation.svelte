@@ -2,6 +2,7 @@
 	import { canSplit } from '$lib/core/tracks';
 	import { holdHelp } from './timelineDrag';
 	import {
+		timelineAssetSelection,
 		editTimelineAsset,
 		linkAction,
 		selectedClipIds,
@@ -291,7 +292,7 @@
 				$LL.common.delete(),
 				globalState.settings?.shortcuts.MONTAGE.DELETE_SELECTION.keys
 			)}
-			disabled={!selection}
+			disabled={!selection && !timelineAssetSelection.current?.animation}
 			onclick={() => editTimelineAsset('delete')}><Icon name="Trash2" size={16} /></button
 		>
 		<i></i>

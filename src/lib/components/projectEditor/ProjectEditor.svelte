@@ -219,9 +219,11 @@
 			{
 				key: montage.DELETE_SELECTION,
 				enabled: (event) =>
-					canEdit &&
+					tab !== ProjectEditorTabs.Export &&
 					!(event.target instanceof Element && event.target.closest('.track-left-part')) &&
-					(!!inspectedTransition() || selectedClipIds().length > 0),
+					(!!inspectedTransition() ||
+						!!timelineAssetSelection.current?.animation ||
+						selectedClipIds().length > 0),
 				priority: 20,
 				onKeyDown: () => editTimelineAsset('delete')
 			}

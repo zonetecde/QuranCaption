@@ -2,6 +2,7 @@ import { get } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 import toast from 'svelte-5-french-toast';
 import ModalManager from '$lib/components/modals/ModalManager';
+import { usesTimelineSelection } from '$lib/editor/selection/textSelection.svelte';
 import { clearSelection } from '$lib/editor/selection/selection';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
@@ -72,15 +73,18 @@ export function handleRemoveSelectedSubtitles(): void {
 	if (project) removeSubtitles(project, 'selection');
 }
 
-/** Supprime le sous-titre ou le silence sous le curseur.
+/** Supprime la sélection de l’éditeur, ou le clip au curseur à défaut.
  * @returns {void}
  */
 export function handleRemoveSubtitleAtCursor(): void {
 	const project = globalState.currentProject;
 	if (!project) return;
-	const clip = project.content.timeline
-		.getSubtitleTrack()
-		.getCurrentClip(project.projectEditorState.timeline.cursorPosition);
+	const { currentTab, subtitlesEditor, timeline } = project.projectEditorState;
+	if (currentTab === ProjectEditorTabs.SubtitlesEditor && subtitlesEditor.editSubtitle)
+		return removeSubtitles(project, subtitlesEditor.editSubtitle);
+	if (!usesTimelineSelection(project) && globalState.selectedStyleSubtitles.length)
+		return removeSubtitles(project, 'selection');
+	const clip = project.content.timeline.getSubtitleTrack().getCurrentClip(timeline.cursorPosition);
 	if (clip) removeSubtitles(project, clip);
 }
 

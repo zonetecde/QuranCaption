@@ -43,7 +43,8 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { cameraDefaults } from '$lib/core/cameraMotion';
+import { screenDefaults } from '$lib/core/screenEffects';
+import { cameraDefaults, environmentDefaults } from '$lib/core/cameraMotion';
 import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
@@ -314,6 +315,85 @@ it('edits mixed subtitle layers only after Ctrl-click and keeps local targets in
 	expect(getProjectSession(project).history.undo()).toBe(true);
 	expect(english.getEffectiveValue('animation-13', b.id)).toBe('{"variant":0}');
 	expect(arabic.getEffectiveValue('animation-13', a.id)).toBe('{"variant":0}');
+});
+
+it.each([
+	ProjectEditorTabs.Style,
+	ProjectEditorTabs.Animations,
+	ProjectEditorTabs.VideoEditor,
+	ProjectEditorTabs.SubtitlesEditor
+])('deletes the selected subtitle instead of the one at the playhead in %s', async (tab) => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = tab;
+	const { container } = render(ProjectEditor);
+	container.style.height = 'calc(100vh - 40px)';
+	await expect.poll(() => container.querySelector('[data-subtitle-id]')).toBeTruthy();
+	const [first, second] = container.querySelectorAll<HTMLElement>('[data-subtitle-id]');
+	const track = project.content.timeline.getSubtitleTrack();
+	const kept = track.getClipById(Number(first.dataset.subtitleId))!;
+	const removed = Number(second.dataset.subtitleId);
+	await userEvent.click(second);
+	project.projectEditorState.timeline.cursorPosition = kept.startTime + 1;
+	await userEvent.keyboard('{Delete}');
+	await tick();
+	expect(track.getClipById(kept.id)).toBeTruthy();
+	expect(track.getClipById(removed)).toBeFalsy();
+	expect(project.projectEditorState.subtitlesEditor.editSubtitle).toBeNull();
+});
+
+it('selects and deletes timed animations in their own lane', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	const content = project.content;
+	content.cameraMotion.push({
+		...cameraDefaults('shake'),
+		start: 1000,
+		end: 2000,
+		additionalRanges: [{ startTime: 3000, endTime: 4000 }]
+	});
+	content.environment = { ...environmentDefaults('goldenHall'), start: 2000, end: 5000 };
+	content.screenEffects['screen:test'] = { ...screenDefaults('rain'), start: 1000, end: 5000 };
+	const { container } = render(ProjectEditor);
+	container.style.height = 'calc(100vh - 40px)';
+	const lane = container.querySelector('[data-kind="Animations"]')!;
+	expect(lane.textContent).toContain('Animations');
+	expect(lane.textContent).toContain('Golden Hall');
+	expect(lane.textContent).toContain('Rain');
+	expect(container.querySelector('[data-kind="CustomClip"]')?.textContent ?? '').not.toContain(
+		'Shake'
+	);
+	const clips = [...lane.querySelectorAll<HTMLElement>('[data-timeline-selectable-clip]')];
+	expect(clips).toHaveLength(4);
+	const shake = clips.filter((node) => node.textContent?.includes('Shake'))[1];
+	await userEvent.click(shake);
+	expect(shake.hasAttribute('data-active-item')).toBe(true);
+	expect(getComputedStyle(shake).outlineColor).toBe('rgb(144, 198, 255)');
+	await userEvent.keyboard('{Escape}');
+	expect(shake.hasAttribute('data-active-item')).toBe(false);
+	await userEvent.click(shake);
+	content.cameraMotion[0].locked = true;
+	await userEvent.keyboard('{Delete}');
+	expect(content.cameraMotion[0].additionalRanges).toHaveLength(1);
+	content.cameraMotion[0].locked = false;
+	await userEvent.keyboard('{Delete}');
+	expect(content.cameraMotion[0]).toMatchObject({ start: 1000, end: 2000, additionalRanges: [] });
+	for (const name of ['Rain', 'Golden Hall', 'Shake']) {
+		const item = clips.find((node) => node.textContent?.includes(name))!;
+		await userEvent.click(item);
+		await userEvent.keyboard('{Delete}');
+	}
+	expect(content.screenEffects['screen:test']).toBeUndefined();
+	expect(content.environment.kind).toBe('staticScene');
+	expect(content.cameraMotion).toHaveLength(0);
+	expect(container.querySelector('[data-kind="Animations"]')).toBeNull();
 });
 
 it('opens the exact camera movement from the timeline and removes one range at a time', async () => {

@@ -1,4 +1,7 @@
-import type { CameraMotion } from '$lib/core/cameraMotion';
+import type { ScreenEffect } from '$lib/core/screenEffects';
+import { editScreen } from '$lib/editor/styles/screenEffects';
+import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+import { environmentDefaults, type Environment, type CameraMotion } from '$lib/core/cameraMotion';
 import { animationLabels } from '../../tabs/animations/animationLabels';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -27,7 +30,7 @@ type GlobalTimedOverlayConfig = {
 	alwaysShowStyleId?: StyleName;
 	rangesStyleId?: StyleName;
 	rangeIndex?: number;
-	camera?: CameraMotion;
+	animation?: CameraMotion | ScreenEffect | Environment;
 };
 
 /**
@@ -38,19 +41,21 @@ type GlobalTimedOverlayConfig = {
 export class GlobalTimedOverlayTimelineClip {
 	readonly id: string;
 	readonly label: string;
+	readonly layerId: string;
 	readonly type: string;
 
 	private readonly target: string;
 	private readonly alwaysShowStyleId?: StyleName;
 	private readonly rangesStyleId?: StyleName;
-	private readonly rangeIndex: number;
-	readonly camera?: CameraMotion;
+	readonly rangeIndex: number;
+	readonly animation?: CameraMotion | ScreenEffect | Environment;
 
 	constructor(config: GlobalTimedOverlayConfig) {
 		const rangeSuffix = (config.rangeIndex ?? 0) > 0 ? `-${config.rangeIndex}` : '';
 		this.id = config.id + rangeSuffix;
 		this.label = config.label;
-		this.camera = config.camera;
+		this.animation = config.animation;
+		this.layerId = config.id;
 		this.type = 'Global Timed Overlay';
 		this.target = config.target ?? 'global';
 		this.alwaysShowStyleId = config.alwaysShowStyleId;
@@ -63,11 +68,16 @@ export class GlobalTimedOverlayTimelineClip {
 	 * @returns {TimedOverlayRange[]} Plages temporelles normalisées.
 	 */
 	private getRanges(): TimedOverlayRange[] {
-		if (this.camera)
+		if (this.animation) {
+			const { start, end } = this.animation;
 			return [
-				{ startTime: this.camera.start, endTime: this.camera.end ?? 0 },
-				...(this.camera.additionalRanges ?? [])
+				{
+					startTime: start,
+					endTime: end ?? globalState.currentProject!.content.timeline.getLongestTrackDuration().ms
+				},
+				...('additionalRanges' in this.animation ? (this.animation.additionalRanges ?? []) : [])
 			];
+		}
 		const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
 		return normalizeTimedOverlayRanges(
 			this.rangesStyleId ? styles.findStyle(this.rangesStyleId)?.value : undefined,
@@ -83,14 +93,12 @@ export class GlobalTimedOverlayTimelineClip {
 	private setRanges(ranges: TimedOverlayRange[]): void {
 		ProjectHistoryManager.begin('set timed overlay range');
 		try {
-			if (this.camera) {
-				if (this.camera.locked) return;
+			if (this.animation) {
+				if (this.locked) return;
 				const [first, ...rest] = ranges;
-				Object.assign(this.camera, {
-					start: first.startTime,
-					end: first.endTime,
-					additionalRanges: rest
-				});
+				this.animation.start = first.startTime;
+				this.animation.end = first.endTime;
+				if (!('pilot' in this.animation)) this.animation.additionalRanges = rest;
 				return;
 			}
 			const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
@@ -124,16 +132,35 @@ export class GlobalTimedOverlayTimelineClip {
 			: value === true;
 	}
 
-	/** @returns {void} Supprime la plage visée et retire le mouvement à sa dernière apparition. */
-	removeCameraRange(): void {
+	/** @returns {boolean} Verrou de l’animation ou du calque qu’elle cible. */
+	get locked(): boolean {
+		const content = globalState.currentProject?.content;
+		const fx = this.animation;
+		if (!fx || !content) return false;
+		if ('target' in fx)
+			return fx.locked || (fx.target === 'text' && !!layerFlags(content, fx.layer).locked);
+		return !!content.layerFlags[this.layerId]?.locked;
+	}
+
+	/** @returns {void} Retire uniquement la plage visée, puis l’animation à sa dernière apparition. */
+	removeAnimationRange(): void {
 		const project = globalState.currentProject;
-		if (!project || !this.camera || this.camera.locked) return;
-		const stack = project.content.cameraMotion;
-		const index = stack.indexOf(this.camera);
-		if (index < 0) return;
+		const fx = this.animation;
+		if (!project || !fx || this.locked) return;
+		const { content } = project;
 		const ranges = this.getRanges();
 		if (!ranges.splice(this.rangeIndex, 1).length) return;
 		if (ranges.length) return this.setRanges(ranges);
+		if ('pilot' in fx) {
+			ProjectHistoryManager.track('edit environment', () => {
+				content.environment = environmentDefaults('staticScene');
+			});
+			return;
+		}
+		if (!('target' in fx)) return editScreen(content, this.layerId);
+		const stack = content.cameraMotion;
+		const index = stack.indexOf(fx);
+		if (index < 0) return;
 		ProjectHistoryManager.track('edit camera', () => stack.splice(index, 1));
 		const styles = project.projectEditorState.stylesEditor;
 		if (styles.cameraIndex > index || styles.cameraIndex >= stack.length)
@@ -142,7 +169,7 @@ export class GlobalTimedOverlayTimelineClip {
 
 	/** @param {number} startTime Nouvelle origine. @param {number} duration Longueur conservée en ms.
 	 * @returns {void} Déplace les deux bornes ensemble même au-delà de la fin précédente. */
-	moveCamera(startTime: number, duration: number): void {
+	moveAnimation(startTime: number, duration: number): void {
 		const ranges = this.getRanges();
 		ranges[this.rangeIndex] = { startTime, endTime: startTime + duration };
 		this.setRanges(ranges);
@@ -266,6 +293,39 @@ function createTimedOverlayTimelineClips(
 	);
 }
 
+/** @returns {GlobalTimedOverlayTimelineClip[]} Plages autonomes de la piste Animations. */
+export function getTimelineAnimationClips(): GlobalTimedOverlayTimelineClip[] {
+	const content = globalState.currentProject?.content;
+	if (!content) return [];
+	const clips: GlobalTimedOverlayTimelineClip[] = [];
+	const labels = get(animationLabels);
+	/** @param {string} id Calque. @param {string} label Nom localisé.
+	 * @param {CameraMotion | ScreenEffect | Environment} animation Source des plages.
+	 * @returns {void} Ignore les réglages appliqués au projet entier. */
+	function append(
+		id: string,
+		label: string,
+		animation: CameraMotion | ScreenEffect | Environment
+	): void {
+		if (animation.end === null && !animation.start) return;
+		const count = 'additionalRanges' in animation ? (animation.additionalRanges?.length ?? 0) : 0;
+		for (let rangeIndex = 0; rangeIndex <= count; rangeIndex++)
+			clips.push(new GlobalTimedOverlayTimelineClip({ id, label, animation, rangeIndex }));
+	}
+	for (const [index, camera] of (content.cameraMotion ?? []).entries())
+		if (camera.enabled) append('camera:' + index, labels[camera.kind](), camera);
+	for (const [id, effect] of Object.entries(content.screenEffects ?? {}))
+		append(id, get(LL).style.screens[effect.kind](), effect);
+	const env = content.environment;
+	if (env && (env.kind !== 'staticScene' || env.mode === 2))
+		append(
+			'environment',
+			env.kind === 'staticScene' ? labels.mediaParallax() : labels[env.kind](),
+			env
+		);
+	return clips;
+}
+
 /**
  * Retourne la liste de clips à afficher dans la lane "custom clips":
  * - clips custom reels
@@ -278,16 +338,6 @@ export function getTimelineCustomClips(
 ): TimelineCustomClipLike[] {
 	const clips: TimelineCustomClipLike[] = [...((track?.clips ?? []) as CustomClip[])];
 	if (track !== globalState.getCustomClipTrack) return clips;
-	for (const [index, camera] of (
-		globalState.currentProject?.content.cameraMotion ?? []
-	).entries()) {
-		if (camera.end === null || !camera.enabled) continue;
-		const label = get(animationLabels)[camera.kind]();
-		for (let rangeIndex = 0; rangeIndex <= (camera.additionalRanges?.length ?? 0); rangeIndex++)
-			clips.push(
-				new GlobalTimedOverlayTimelineClip({ id: 'camera:' + index, label, camera, rangeIndex })
-			);
-	}
 	const speech = globalState.currentProject?.kind === 'speech';
 	// Surah Name: présent dans la timeline seulement s'il est visible
 	// et qu'il n'est pas en always-show.
@@ -369,7 +419,7 @@ function getCustomClipSnapThresholdMs(): number {
 function getTimelineCustomClipSnapPoints(currentClipId: string, clipDuration = 0): number[] {
 	const points: number[] = [];
 
-	for (const clip of getTimelineCustomClips()) {
+	for (const clip of [...getTimelineCustomClips(), ...getTimelineAnimationClips()]) {
 		if (
 			String(clip.id) === currentClipId ||
 			(clip instanceof GlobalTimedOverlayTimelineClip && clip.getAlwaysShow())

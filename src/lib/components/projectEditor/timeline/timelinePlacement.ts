@@ -2,7 +2,7 @@ import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 import { previewRecitationSubtitles } from '$lib/services/segmentation/run-preload';
 import type { SegmentationDraft } from '$lib/services/segmentation/types';
 import { applyRecitationSubtitles } from '../tabs/videoEditor/assetsManager/insertMedia';
-import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+import { textSelection, timelineAssetSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { capabilities, desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
@@ -601,7 +601,9 @@ export function timelinePlacement(
 				},
 				priority: 20,
 				enabled: () =>
-					selectedClipIds().length > 0 && !project.projectEditorState.subtitlesEditor.editSubtitle,
+					!!timelineAssetSelection.current?.animation ||
+					(selectedClipIds().length > 0 &&
+						!project.projectEditorState.subtitlesEditor.editSubtitle),
 				onKeyDown: () => {
 					read().clear();
 					dismissClipSelection(project);

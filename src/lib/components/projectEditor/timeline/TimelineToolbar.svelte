@@ -93,7 +93,8 @@
 			layer &&
 			tracks?.querySelector<HTMLElement>('[data-overlay-clip="' + CSS.escape(layer) + '"]')
 	);
-	const clipActions = $derived(isAndroid && (selected || overlay));
+	const animation = $derived(timelineAssetSelection.current?.animation);
+	const clipActions = $derived(isAndroid && (selected || overlay || animation));
 
 	/** Affiche le même menu que le clic droit pour le média sélectionné ou le sous-titre courant.
 	 * @param {MouseEvent} event Appui du bouton.
@@ -110,6 +111,8 @@
 			layer &&
 			tracks?.querySelector<HTMLElement>(selector + '[data-edition="' + CSS.escape(layer) + '"]');
 		const item =
+			(animation &&
+				tracks?.querySelector<HTMLElement>('[data-kind="Animations"] [data-active-item]')) ||
 			overlay ||
 			translation ||
 			tracks?.querySelector<HTMLElement>(selector) ||
@@ -248,8 +251,9 @@
 			case 'REMOVE_SUBTITLE_AT_CURSOR':
 				return !subtitles.isLocked() && !!current;
 			case 'CUT':
-			case 'DELETE_SELECTION':
 				return !!selectionRange;
+			case 'DELETE_SELECTION':
+				return !!selectionRange || !!animation;
 			default:
 				return true;
 		}
@@ -437,6 +441,8 @@
 			keys?.MONTAGE.CUT.keys,
 			'CUT'
 		)}
+	{/if}
+	{#if selected || animation}
 		{@render tool(
 			'delete',
 			$LL.common.delete(),

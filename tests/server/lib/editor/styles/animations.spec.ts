@@ -1,8 +1,5 @@
 import { globalState } from '$lib/runes/globalState.svelte';
-import {
-	getTimelineCustomClips,
-	GlobalTimedOverlayTimelineClip
-} from '$lib/components/projectEditor/timeline/track/timelineCustomClip';
+import { getTimelineAnimationClips } from '$lib/components/projectEditor/timeline/track/timelineCustomClip';
 import {
 	cameraDefaults,
 	cameraPreset,
@@ -1212,10 +1209,8 @@ it('moves and trims the second camera range without changing the first one', () 
 		const motion = cameraDefaults('impact', 1000);
 		motion.additionalRanges = [{ startTime: 4000, endTime: 4740 }];
 		c.cameraMotion.push(motion);
-		const clip = getTimelineCustomClips().find(
-			(v) => v instanceof GlobalTimedOverlayTimelineClip && v.camera && v.startTime === 4000
-		) as GlobalTimedOverlayTimelineClip;
-		clip.moveCamera(8000, clip.duration);
+		const clip = getTimelineAnimationClips().find((v) => v.startTime === 4000)!;
+		clip.moveAnimation(8000, clip.duration);
 		clip.setEndTime(8900);
 		expect(c.cameraMotion[0]).toMatchObject({
 			start: 1000,

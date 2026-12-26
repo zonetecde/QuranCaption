@@ -21,7 +21,7 @@
 	import { flushSync, tick } from 'svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
-	import { browseAnimation } from '../../tabs/animations/animationUi.svelte';
+	import { browseAnimation, inspectScreen } from '../../tabs/animations/animationUi.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
 		getSnappedTimelineCustomClipTime,
@@ -32,6 +32,8 @@
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import {
 		canPasteTimelineAsset,
+		clearTransitionSelection,
+		timelineAssetSelection,
 		editTimelineAsset,
 		isTimelineClipSelected,
 		pasteTimelineAsset,
@@ -61,20 +63,44 @@
 			? clip.id.replace(/^global-/, '').replace(/(?:-background-container)?(?:-\d+)?$/, '')
 			: 'custom:' + clip.id
 	);
-	const flags = $derived(
-		globalState.currentProject && layerFlags(globalState.currentProject.content, layerId)
+	const animation = $derived(
+		clip instanceof GlobalTimedOverlayTimelineClip ? clip.animation : undefined
 	);
-	const camera = $derived(clip instanceof GlobalTimedOverlayTimelineClip ? clip.camera : undefined);
-	const locked = $derived(
-		track.locked ||
-			!!flags?.locked ||
-			!!camera?.locked ||
-			!!(
-				camera?.target === 'text' &&
-				globalState.currentProject &&
-				layerFlags(globalState.currentProject.content, camera.layer).locked
+	const flags = $derived(
+		globalState.currentProject &&
+			layerFlags(
+				globalState.currentProject.content,
+				animation && clip instanceof GlobalTimedOverlayTimelineClip ? clip.layerId : layerId
 			)
 	);
+	const locked = $derived(
+		animation && clip instanceof GlobalTimedOverlayTimelineClip
+			? clip.locked
+			: track.locked || !!flags?.locked
+	);
+	const selected = $derived(timelineAssetSelection.current?.animation);
+	const active = $derived(
+		!!animation &&
+			selected?.source === animation &&
+			clip instanceof GlobalTimedOverlayTimelineClip &&
+			selected.rangeIndex === clip.rangeIndex
+	);
+
+	/** @returns {void} Sélectionne une apparition indépendamment de l’ordre des mouvements. */
+	function selectAnimation(): void {
+		const project = globalState.currentProject;
+		if (!project || !animation || !(clip instanceof GlobalTimedOverlayTimelineClip)) return;
+		clearTransitionSelection();
+		textSelection(project).layer = undefined;
+		timelineAssetSelection.current = {
+			project,
+			trackType: 'Animations',
+			animation: { source: animation, rangeIndex: clip.rangeIndex }
+		};
+		if ('target' in animation)
+			globalState.getStylesState.cameraIndex = project.content.cameraMotion.indexOf(animation);
+		else if ('controls' in animation) globalState.getStylesState.screenId = clip.layerId;
+	}
 	const sourceId = $derived(clip instanceof GlobalTimedOverlayTimelineClip ? null : clip.id);
 
 	/**
@@ -106,22 +132,15 @@
 	 * @returns {void}
 	 */
 	function startDrag(event: PointerEvent, edge?: 'left' | 'right'): void {
-		if (event.button !== 0 || locked || !(clip instanceof GlobalTimedOverlayTimelineClip)) return;
+		if (event.button !== 0 || !(clip instanceof GlobalTimedOverlayTimelineClip)) return;
+		if (animation) selectAnimation();
+		if (locked) return;
 		event.stopPropagation();
-		if (!edge) {
-			if (
-				event.pointerType === 'touch' &&
-				sourceId !== null &&
-				!isTimelineClipSelected(track, sourceId)
-			)
-				return;
-			selectTimelineClip(track, sourceId);
-			if (sourceId === null && globalState.currentProject && String(clip.id).startsWith('global-'))
+		if (!edge && !animation) {
+			selectTimelineClip(track, null);
+			if (globalState.currentProject && clip.id.startsWith('global-'))
 				textSelection(globalState.currentProject).layer = layerId;
 		}
-		if (camera && globalState.currentProject)
-			globalState.getStylesState.cameraIndex =
-				globalState.currentProject.content.cameraMotion.indexOf(camera);
 		if (always) return;
 		const duration = clip.duration;
 		const origin = edge === 'right' ? clip.endTime : clip.startTime;
@@ -139,8 +158,8 @@
 				} else if (edge === 'right') {
 					if (target - clip.startTime >= 100) clip.setEndTime(target);
 				} else {
-					if (clip.camera) {
-						clip.moveCamera(target, duration);
+					if (clip.animation) {
+						clip.moveAnimation(target, duration);
 						return;
 					}
 					clip.setStartTime(target);
@@ -151,19 +170,26 @@
 	}
 
 	/** @returns {Promise<void>} Ouvre les réglages de l'exemplaire visé après la restauration des panneaux. */
-	async function inspectCamera(): Promise<void> {
+	async function inspectAnimation(): Promise<void> {
 		const project = globalState.currentProject;
-		const motion = camera;
-		if (!project || !motion) return;
+		const fx = animation;
+		if (!project || !fx || !(clip instanceof GlobalTimedOverlayTimelineClip)) return;
+		const id = clip.layerId;
 		const state = project.projectEditorState;
 		state.currentTab = ProjectEditorTabs.Animations;
 		await tick();
 		if (globalState.currentProject !== project || state.currentTab !== ProjectEditorTabs.Animations)
 			return;
-		const index = project.content.cameraMotion.indexOf(motion);
-		if (index < 0) return;
-		browseAnimation(-2);
-		state.stylesEditor.cameraIndex = index;
+		if ('controls' in fx) return inspectScreen(project, id);
+		if ('pilot' in fx) {
+			browseAnimation(13);
+			state.stylesEditor.environmentTab = true;
+		} else {
+			const index = project.content.cameraMotion.indexOf(fx);
+			if (index < 0) return;
+			browseAnimation(-2);
+			state.stylesEditor.cameraIndex = index;
+		}
 		state.stylesEditor.compactAnimationInspector = true;
 		state.videoPreview.showLayers = false;
 		inspector.open = true;
@@ -179,15 +205,20 @@
 		: 'cursor-move'} {isTimelineClipSelected(track, sourceId)
 		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
 		: ''}"
+	style:background-color={animation
+		? 'color-mix(in srgb, var(--lane-color) 28%, var(--bg-secondary))'
+		: undefined}
+	style:border-color={animation ? 'var(--lane-color)' : undefined}
 	style="width: {clip.getWidth(timelineZoom)}px; left: {positionLeft()}px;"
 	class:joined-top={sourceId !== null && noteJoins?.top.has(sourceId)}
 	class:joined-bottom={sourceId !== null && noteJoins?.bottom.has(sourceId)}
 	data-edit-clip={sourceId ?? undefined}
-	data-overlay-clip={!camera && isAndroid && sourceId === null ? layerId : undefined}
-	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
+	data-overlay-clip={!animation && isAndroid && sourceId === null ? layerId : undefined}
+	data-timeline-selectable-clip={!animation && sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
-		if (!camera) {
+		if (animation) selectAnimation();
+		else {
 			if (locked) return;
 			selectTimelineClip(track, sourceId, false, true);
 			if (isAndroid && sourceId === null)
@@ -203,7 +234,8 @@
 		contextMenu!.show(e);
 	}}
 	class:opacity-50={flags?.hidden}
-	data-active-item={isTimelineClipSelected(track, sourceId) ||
+	data-active-item={active ||
+		isTimelineClipSelected(track, sourceId) ||
 		(isAndroid &&
 			sourceId === null &&
 			textSelection(globalState.currentProject!).layer === layerId) ||
@@ -217,8 +249,9 @@
 	}}
 	onclick={(event) => {
 		if (event instanceof PointerEvent && event.pointerType === 'touch') {
+			if (animation) return selectAnimation();
 			selectTimelineClip(track, sourceId, !!tools?.multiple);
-			if (!camera && isAndroid && sourceId === null)
+			if (isAndroid && sourceId === null)
 				textSelection(globalState.currentProject!).layer = layerId;
 		}
 	}}
@@ -285,7 +318,7 @@
 				</div>
 			</Item>
 		{/if}
-		{#if !camera && canPasteTimelineAsset(track.type)}
+		{#if !animation && canPasteTimelineAsset(track.type)}
 			<Item shortcut={montage?.PASTE.keys} onclick={() => pasteTimelineAsset(contextTime, track)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_paste</span
@@ -293,8 +326,8 @@
 				</div>
 			</Item>
 		{/if}
-		{#if camera}
-			<Item onclick={inspectCamera}>
+		{#if animation}
+			<Item onclick={inspectAnimation}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}
 				</div>
@@ -302,7 +335,10 @@
 			<Item
 				disabled={locked}
 				onclick={() => {
-					if (!locked && clip instanceof GlobalTimedOverlayTimelineClip) clip.removeCameraRange();
+					if (!locked) {
+						selectAnimation();
+						editTimelineAsset('delete');
+					}
 				}}
 			>
 				<div class="btn-icon">

@@ -1,8 +1,9 @@
-import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
+import { getTimelineAnimationClips } from './track/timelineCustomClip';
+import { notifySubtitleLock, removeSubtitles } from '$lib/services/subtitles/SubtitleActions';
 import { display } from '$lib/runes/display.svelte';
 import type { TimelineClipboard } from '$lib/editor/timeline/timelineClipboard';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { isStyleWorkspace, TrackType } from '$lib/classes/enums';
+import { isStyleWorkspace, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
 import { type Track } from '$lib/classes/timeline/tracks';
 import type { TrackTransition } from '$lib/core/transitions';
@@ -107,7 +108,7 @@ export function dismissClipSelection(project: Project): void {
 export function selectedClipIds(): number[] {
 	const project = globalState.currentProject;
 	const selection = timelineAssetSelection.current;
-	if (!project || !selection || selection.project !== project) return [];
+	if (!project || !selection || selection.project !== project || selection.animation) return [];
 	return selection.ids ?? [selection.clipId];
 }
 
@@ -260,11 +261,42 @@ export function editTimelineAsset(
 	const transition = !track && id === undefined ? inspectedTransition() : undefined;
 	if (project && transition && action === 'delete')
 		return removeTransition(project, transition.track, transition.transition);
+	const selection = timelineAssetSelection.current;
+	if (
+		!track &&
+		id === undefined &&
+		project &&
+		selection?.project === project &&
+		selection.animation &&
+		action === 'delete'
+	) {
+		const { source, rangeIndex } = selection.animation;
+		const clip = getTimelineAnimationClips().find(
+			(item) => item.animation === source && item.rangeIndex === rangeIndex
+		);
+		if (clip?.locked) return true;
+		timelineAssetSelection.current = null;
+		clip?.removeAnimationRange();
+		return true;
+	}
 	const ids = id !== undefined && !highlighted.has(id) ? [id] : selectedClipIds();
 	if (!project || !ids.length) return false;
 	const owner =
 		track ?? project.content.timeline.tracks.find((t) => t.clips.some((c) => c.id === ids[0]));
 	if (!owner || !project.content.timeline.tracks.includes(owner)) return false;
+	// L’éditeur de sous-titres doit aussi libérer la saisie et rétablir les repères de fin.
+	if (
+		action === 'delete' &&
+		owner.type === TrackType.Subtitle &&
+		ids.length === 1 &&
+		project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
+	) {
+		const subtitle = owner.getClipById(ids[0]);
+		if (!subtitle) return false;
+		removeSubtitles(project, subtitle);
+		if (!owner.getClipById(ids[0])) timelineAssetSelection.current = null;
+		return true;
+	}
 	const data = action === 'delete' ? null : copyTimelineClips(project, ids);
 	if (!data && action !== 'delete') return false;
 	if (action !== 'copy') {
@@ -338,7 +370,7 @@ export function linkAction() {
 export function toggleMediaLink(): void {
 	const project = globalState.currentProject;
 	const active = timelineAssetSelection.current;
-	if (!project || !active) return;
+	if (!project || !active || active.animation) return;
 	const ids = selectedClipIds();
 	if (linkAction() === 'unlink') {
 		if (unlinkTimelineClips(project, ids)) active.ids = [active.clipId];

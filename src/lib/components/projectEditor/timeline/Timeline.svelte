@@ -73,10 +73,14 @@
 		ClipWithTranslation,
 		markClipAsVerified
 	} from '$lib/classes/timeline/clips/Clip.svelte';
-	import { CustomTextTrack, type Track } from '$lib/classes/timeline/tracks';
+	import { CustomTextTrack, Track } from '$lib/classes/timeline/tracks';
 	import { registerTimelineShortcuts } from './timelineShortcuts';
 	import { moveCursorByFrame } from './timelineActions';
-	import { getTimelineCustomClips } from './track/timelineCustomClip';
+	import {
+		getTimelineAnimationClips,
+		getTimelineCustomClipLayout,
+		getTimelineCustomClips
+	} from './track/timelineCustomClip';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import VerseRuler from './VerseRuler.svelte';
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
@@ -543,12 +547,16 @@
 		tracks.splice(previewLane.index, 0, previewLane.track);
 		return tracks;
 	});
+	// Cette piste projette les plages du projet sans ajouter de piste au fichier.
+	const animationTrack = new Track(TrackType.Unknown);
+	const animationLayout = $derived(getTimelineCustomClipLayout(getTimelineAnimationClips()));
 	const lanes = $derived(
 		timelineLanes(
 			project,
 			draft?.plan?.tracks ?? textTracks,
 			showTextTrack || draggingText || getTimelineCustomClips().length > 0,
-			$labels
+			$labels,
+			animationLayout.laneCount ? animationTrack : undefined
 		)
 	);
 	// Raccorde uniquement les clips liés et alignés sur deux lignes voisines.
@@ -1458,7 +1466,8 @@
 										: projected
 											? lanePreview(track, projected)
 											: undefined}
-								{@const provisional = !timeline.tracks.includes(track)}
+								{@const animations = track === animationTrack}
+								{@const provisional = !animations && !timeline.tracks.includes(track)}
 								<div
 									class="lane"
 									inert={exporting}
@@ -1471,7 +1480,7 @@
 									use:observeLane
 									data-lane={lane.key}
 									data-track-id={track.id}
-									data-kind={lane.edition ? 'translation' : track.type}
+									data-kind={animations ? 'Animations' : lane.edition ? 'translation' : track.type}
 									data-provisional={provisional || undefined}
 									class:provisional
 									class:compatible={!lane.edition &&
@@ -1501,10 +1510,12 @@
 													? '#ebaf56'
 													: '#58a6ff'}
 									style:--grow={lane.flags.collapsed ? 0 : lane.flags.height || height}
-									style:--row-height={height + 'px'}
+									style:--row-height={(animations
+										? Math.max(height, animationLayout.laneCount * (compact ? 36 : 24))
+										: height) + 'px'}
 								>
 									<TrackHeader
-										readOnly={exporting}
+										readOnly={exporting || animations}
 										{lane}
 										{resizable}
 										{lanes}
@@ -1588,6 +1599,7 @@
 										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
 											{#if !provisional}
 												<TrackComponent
+													animations={animations ? animationLayout : undefined}
 													{noteJoins}
 													{nextEdition}
 													{visibleSubtitles}

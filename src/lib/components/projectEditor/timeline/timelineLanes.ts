@@ -145,13 +145,15 @@ export function insertText(
  * @param {Project} project Document affiché. @param {readonly Track[]} tracks Pistes, projection comprise.
  * @param {boolean} overlays Présence de calques globaux.
  * @param {TimelineLabels} labels Libellés localisés.
+ * @param {Track} [animations] Piste virtuelle des animations temporisées.
  * @returns {Lane[]} Lignes de haut en bas.
  */
 export function timelineLanes(
 	project: Project,
 	tracks: readonly Track[],
 	overlays: boolean,
-	labels: TimelineLabels
+	labels: TimelineLabels,
+	animations?: Track
 ): Lane[] {
 	const { timeline, projectTranslation } = project.content;
 	const lanes: Lane[] = [];
@@ -183,6 +185,13 @@ export function timelineLanes(
 		if (track.freeSubtitle) append(track, labels.freeText() + ' ' + ++number);
 		else if (overlays || track.clips.length) append(track, track.getName());
 	}
+	if (animations)
+		lanes.push({
+			track: animations,
+			key: 'animations',
+			label: get(LL).style.animationControls.title(),
+			flags: animations
+		});
 	const videos = tracks.filter((t) => t.type === TrackType.Video);
 	videos.forEach((track, i) => append(track, 'V' + (videos.length - i)));
 	tracks

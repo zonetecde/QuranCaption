@@ -264,7 +264,7 @@
 			select(selected ? '' : lane.key);
 			if (selected) event.currentTarget.blur();
 		}}
-		ondblclick={rename}
+		ondblclick={readOnly ? undefined : rename}
 	>
 		{#if lane.edition && !compact}
 			<img
@@ -283,7 +283,9 @@
 								? 'Video'
 								: track.type === TrackType.Subtitle
 									? 'BookOpen'
-									: 'Type'}
+									: lane.key === 'animations'
+										? 'WandSparkles'
+										: 'Type'}
 				/></span
 			>{/if}
 		{#if primary}<b>●</b>{/if}

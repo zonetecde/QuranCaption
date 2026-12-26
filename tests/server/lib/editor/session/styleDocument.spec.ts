@@ -96,6 +96,29 @@ describe('style document', () => {
 			])
 		).toThrow();
 	});
+	it('keeps Lifta Black and the Madina mushaf independent on individual Hafs clips', async () => {
+		const project = await fixture('recitation', 2, 0);
+		const { videoStyle, timeline } = project.content;
+		const styles = videoStyle.getStylesOfTarget('arabic');
+		const [a, b] = timeline.getSubtitleTrack().clips.map((clip) => clip.id);
+		styles.setStyleForClips([b], 'riwayah', 'Warsh');
+		applyStyleMutation({
+			videoStyle,
+			style: styles.findStyle('font-family')!,
+			target: 'arabic',
+			clipIds: [a, b],
+			value: 'Lifta Black',
+			applyBaseValue: () => {}
+		});
+		const saved = decodeProject(encodeProject(project)).content.videoStyle.getStylesOfTarget(
+			'arabic'
+		);
+		expect(saved.getEffectiveValue('mushaf-style', a)).toBe('Minimal Quran');
+		expect(saved.getEffectiveValue('font-family', b)).not.toBe('Lifta Black');
+		expect(saved.getEffectiveValue('mushaf-style')).toBe('Uthmani');
+		saved.clearStyleForClips([a], 'font-family');
+		expect(saved.getEffectiveValue('mushaf-style', a)).toBe('Uthmani');
+	});
 	it('edits static and animated clips independently', async () => {
 		const p = await fixture('recitation', 2, 0);
 		const videoStyle = p.content.videoStyle,

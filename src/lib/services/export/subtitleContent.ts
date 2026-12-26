@@ -99,7 +99,11 @@ export async function generateSubtitles(
 		[...riwayat].filter(isNonHafsRiwayah).map((value) => RiwayahProvider.prefetch(value))
 	);
 	if (project.kind === 'recitation' && settings.includedTargets.includes('arabic')) {
-		if (mushafStyle === 'Minimal Quran') await MinimalQuranProvider.prefetch();
+		if (
+			mushafStyle === 'Minimal Quran' ||
+			Object.values(arabicStyles.overrides).some((o) => o['font-family'] === 'Lifta Black')
+		)
+			await MinimalQuranProvider.prefetch();
 		if (mushafStyle === 'Indopak') {
 			await IndopakQuranProvider.prefetch(
 				clips

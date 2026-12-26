@@ -152,6 +152,7 @@ function applyArabicStyleInvariants(
 	}
 
 	const arabicStyles = options.videoStyle.getStylesOfTarget(options.target);
+	const lifta = arabicStyles.findStyle('font-family')?.value === 'Lifta Black';
 	if (options.style.id === 'riwayah') {
 		const project = projectOf(options.videoStyle);
 		if (options.target === 'arabic' && project?.kind === 'recitation') {
@@ -184,6 +185,7 @@ function applyArabicStyleInvariants(
 			return { handled: true, refreshPreview: true };
 		}
 		arabicStyles.setStyle('riwayah', value);
+		if (lifta) arabicStyles.setStyle('mushaf-style', 'Uthmani');
 		const mushaf = String(arabicStyles.findStyle('mushaf-style')?.value ?? 'Uthmani');
 		const font = isNonHafsRiwayah(value)
 			? getRiwayahFontFamily(value)
@@ -195,6 +197,7 @@ function applyArabicStyleInvariants(
 	}
 
 	if (options.style.id === 'mushaf-style') {
+		if (lifta) return { handled: true, refreshPreview: false };
 		arabicStyles.setStyle('mushaf-style', value);
 		const riwayah = arabicStyles.findStyle('riwayah')?.value;
 		const font = isNonHafsRiwayah(riwayah)
@@ -208,7 +211,12 @@ function applyArabicStyleInvariants(
 		return { handled: true, refreshPreview: true };
 	}
 
-	if (options.style.id === 'font-family' && options.clipIds.length === 0) {
+	if (options.style.id === 'font-family' && value === 'Lifta Black') {
+		if (arabicStyles.getEffectiveValue('riwayah', options.clipIds[0]) !== 'Hafs')
+			return { handled: true, refreshPreview: false };
+		if (!options.clipIds.length) arabicStyles.setStyle('mushaf-style', 'Minimal Quran');
+	} else if (options.style.id === 'font-family' && options.clipIds.length === 0) {
+		if (lifta) arabicStyles.setStyle('mushaf-style', 'Uthmani');
 		const fontRiwayah = getRiwayahForFontFamily(value);
 		if (fontRiwayah) arabicStyles.setStyle('riwayah', fontRiwayah);
 		else if (value === 'IndoPak') arabicStyles.setStyle('mushaf-style', 'Indopak');

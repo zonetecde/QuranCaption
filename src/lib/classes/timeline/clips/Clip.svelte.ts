@@ -566,9 +566,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 
 		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time) ?? '');
 		const mushafStyle = String(
-			(time === undefined
-				? styles?.findStyle('mushaf-style')?.value
-				: styles?.getEffectiveValue('mushaf-style', this.id, time)) ?? 'Uthmani'
+			styles?.getEffectiveValue('mushaf-style', this.id, time) ?? 'Uthmani'
 		);
 		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time);
 		if (isNonHafsRiwayah(riwayah)) {
@@ -665,7 +663,9 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic')
 	): string {
 		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time));
-		const mushafStyle = String(styles?.findStyle('mushaf-style')?.value ?? 'Uthmani');
+		const mushafStyle = String(
+			styles?.getEffectiveValue('mushaf-style', this.id, time) ?? 'Uthmani'
+		);
 		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time);
 		if (isNonHafsRiwayah(riwayah)) {
 			const showVerseNumbers = Boolean(styles?.findStyle('show-verse-number')?.value);

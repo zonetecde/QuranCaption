@@ -23,6 +23,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import { installResource, library } from '$lib/services/translations/translationCatalog.svelte';
+	import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 	import RiwayahProvider, {
 		getRiwayahForFontFamily,
 		isNonHafsRiwayah
@@ -354,7 +355,23 @@
 		(style.id.startsWith('word-phonetics') || style.id.startsWith('word-translation')) &&
 			isNonHafsRiwayah(globalState.getStyle('arabic', 'riwayah')?.value)
 	);
-	const disabled = $derived(disabledByParent || !!conflict || guidesUnavailable);
+	const allowLifta = $derived.by(() => {
+		if (style.id !== 'font-family' || peers.length) return false;
+		if (target !== (project?.kind === 'speech' ? 'arabic-quran' : 'arabic')) return false;
+		const styles = getManagedStylesData();
+		return (selectedClipIds.length ? selectedClipIds : [undefined]).every(
+			(id) => styles?.getEffectiveValue('riwayah', id) === 'Hafs'
+		);
+	});
+	const mushafLocked = $derived.by(() => {
+		if (style.id !== 'mushaf-style') return false;
+		const styles = getManagedStylesData();
+		return (
+			styles?.findStyle('font-family')?.value === 'Lifta Black' ||
+			selectedClipIds.some((id) => styles?.getEffectiveValue('font-family', id) === 'Lifta Black')
+		);
+	});
+	const disabled = $derived(disabledByParent || !!conflict || guidesUnavailable || mushafLocked);
 	const groupedName = $derived(
 		showControl &&
 			(style.valueType === 'reciter' ||
@@ -517,6 +534,7 @@
 		const reading = style.id === 'riwayah' ? value : getRiwayahForFontFamily(value);
 		try {
 			if (value === 'Tajweed' && library.failures.qpc4) await installResource('qpc4');
+			else if (value === 'Lifta Black') await MinimalQuranProvider.prefetch();
 			else if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
 			else if (value === 'QPC1' || value === 'QPC2')
 				await QPCFontProvider.loadLayout(value === 'QPC1' ? '1' : '2');
@@ -796,7 +814,7 @@
 				{:else if style.valueType === 'color'}
 					<ColorControl value={inputValue} onChange={applyValue} />
 				{:else if style.id === 'font-family'}
-					<FontFamilyControl value={inputValue} onChange={applySelectValue} />
+					<FontFamilyControl value={inputValue} {allowLifta} onChange={applySelectValue} />
 				{:else if style.id === 'surah-calligraphy-style' || style.id === 'verse-number-style'}
 					<CalligraphyControl
 						surah={style.id === 'surah-calligraphy-style'}

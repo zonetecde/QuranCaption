@@ -167,6 +167,7 @@ export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<
 	const builtin = [
 		'Scheherazade New',
 		'Hafs',
+		'Lifta Black',
 		'IndoPak',
 		'Reciters',
 		'Surahs',

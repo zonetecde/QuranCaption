@@ -116,6 +116,7 @@ pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
         }
         return debug_fonts!(
             "fonts/quran/Hafs.ttf",
+            "fonts/quran/Lifta-Black.otf",
             "fonts/quran/Surahs.ttf",
             "fonts/quran/Surahs2.ttf",
             "fonts/scheherazade/ScheherazadeNew-Regular.ttf",
@@ -196,6 +197,7 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
     let data = match lower.as_str() {
         "scheherazade new" => asset("fonts/scheherazade/ScheherazadeNew-Regular.ttf")?,
         "hafs" => asset("fonts/quran/Hafs.ttf")?,
+        "lifta black" => asset("fonts/quran/Lifta-Black.otf")?,
         "indopak" => asset("fonts/quran/IndoPak.ttf")?,
         "basmalah" => asset("fonts/quran/Basmalah-1-to-122.ttf")?,
         "elgharib-istieadha" => asset("fonts/quran/Elgharib-istieadha.ttf")?,
@@ -484,6 +486,7 @@ mod tests {
     fn embedded_families() {
         for name in [
             "Hafs",
+            "Lifta Black",
             "IndoPak",
             "QPC1BSML",
             "QPC2BSML",

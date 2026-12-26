@@ -145,6 +145,16 @@ export class StylesData extends SerializableBase {
 	getEffectiveValue(styleId: StyleName, clipId?: number, time?: number): string | number | boolean {
 		const style = this.findStyle(styleId);
 		if (!style) return '';
+		// Une police locale ne doit pas changer le mushaf des autres sous-titres.
+		if (styleId === 'mushaf-style' && clipId !== undefined) {
+			const font = this.overrides[clipId]?.['font-family'];
+			if (font === 'Lifta Black') return 'Minimal Quran';
+			if (
+				(font === 'QPC1' || font === 'QPC2') &&
+				this.findStyle('font-family')?.value === 'Lifta Black'
+			)
+				return 'Uthmani';
+		}
 		const override =
 			clipId !== undefined && (this.target !== 'global' || isGlobalClipStyleId(styleId))
 				? this.overrides[clipId]?.[styleId]

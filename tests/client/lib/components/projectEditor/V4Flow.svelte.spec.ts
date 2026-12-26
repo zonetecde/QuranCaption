@@ -63,6 +63,7 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import ExportFileService from '$lib/services/export/ExportFileService';
 import ExportService from '$lib/services/export/ExportService';
 import { QPCFontProvider } from '$lib/services/styles/FontProvider';
+import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
 import { ProjectService } from '$lib/services/project/ProjectService';
 
 vi.mock('@tauri-apps/plugin-dialog', async (load) => ({
@@ -105,6 +106,7 @@ vi.mock('@tauri-apps/api/core', async (load) => ({
 					: await import('../../../../../resources/qpc2/verse-mapping.json?raw');
 			return new TextEncoder().encode(data.default).buffer;
 		}
+		if (command === 'get_system_fonts') return ['Lifta Black'];
 		if (command === 'get_audio_waveform') return [0, 0.5, 0];
 		if (command === 'render_preset_preview') return new ArrayBuffer(0);
 	}),
@@ -1535,6 +1537,60 @@ it.each([ProjectEditorTabs.VideoEditor, ProjectEditorTabs.Style, ProjectEditorTa
 		}
 	}
 );
+it('locks Minimal Quran only while Lifta Black is selected for Hafs', async () => {
+	await page.viewport(1240, 800);
+	await prepareEditor();
+	vi.spyOn(QPCFontProvider, 'loadImportedFonts').mockResolvedValue([]);
+	vi.spyOn(QPCFontProvider, 'loadEditorPages').mockImplementation(() => {});
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	const font = '.dock [data-style="font-family"]';
+	const mushaf = '.dock [data-style="mushaf-style"]';
+	const tabs = '.dock .style-panel-tabs';
+	container.querySelector<HTMLButtonElement>(font + ' [aria-haspopup="listbox"]')!.click();
+	const preview = font + ' [role="option"] [dir="rtl"][style*="Lifta"]';
+	await expect.poll(() => container.querySelectorAll(preview).length).toBe(1);
+	const sample = container.querySelector<HTMLElement>(preview)!;
+	expect(sample.textContent).toContain('اللَّهِ');
+	expect(await document.fonts.load('16px "Lifta Black"', 'اللَّهِ')).toHaveLength(1);
+	await userEvent.click(sample);
+	await expect.poll(() => styles.findStyle('font-family')?.value).toBe('Lifta Black');
+	expect(styles.findStyle('mushaf-style')?.value).toBe('Minimal Quran');
+	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Quran"]')!.click();
+	await expect.poll(() => container.querySelector<HTMLElement>(mushaf)?.inert).toBe(true);
+	const history = getProjectSession(project).history;
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(styles.findStyle('font-family')?.value).not.toBe('Lifta Black');
+	expect(styles.findStyle('mushaf-style')?.value).toBe('Uthmani');
+	expect(history.redo()).toBe(true);
+	await tick();
+	expect(container.querySelector<HTMLElement>(mushaf)?.inert).toBe(true);
+	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Text"]')!.click();
+	await tick();
+	container.querySelector<HTMLButtonElement>(font + ' [aria-haspopup="listbox"]')!.click();
+	await expect.poll(() => container.querySelector(font + ' [role="option"]')).toBeTruthy();
+	container.querySelector<HTMLButtonElement>(font + ' [role="option"]')!.click();
+	await expect.poll(() => styles.findStyle('font-family')?.value).toBe('Scheherazade New');
+	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Quran"]')!.click();
+	await expect.poll(() => container.querySelector<HTMLElement>(mushaf)?.inert).toBe(false);
+	vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue(null);
+	vi.spyOn(RiwayahProvider, 'getTranslationVerseNumber').mockReturnValue(undefined);
+	styles.setStyle('riwayah', 'Warsh');
+	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Text"]')!.click();
+	await tick();
+	container.querySelector<HTMLButtonElement>(font + ' [aria-haspopup="listbox"]')!.click();
+	await expect.poll(() => container.querySelector(font + ' [role="option"]')).toBeTruthy();
+	expect(container.querySelector(font)?.textContent).not.toContain('Lifta Black');
+	styles.setStyle('riwayah', 'Hafs');
+	await tick();
+});
 it.each(['surah-name', 'arabic'])(
 	'selects and restores the %s calligraphy in the inspector',
 	async (layer) => {

@@ -35,6 +35,19 @@ impl OutlineBuilder for Outline {
     }
 }
 
+/// Vérifie les mots de Lifta et le repli sur les signes absents de sa table de caractères.
+#[test]
+fn lifta_glyphs() {
+    let mut cache = Cache::default();
+    let sample = "بِسمِ اللَّهِ الرَّحمـٰنِ الرَّحيمِ ۛ ۖ ۗ ۚ ۙ ۘ ۩ ۜ";
+    for text in sample.split_whitespace() {
+        let (_, word) = cache
+            .shape(text, "Lifta Black", 400, false, true, 0.)
+            .unwrap();
+        assert!(!word.paths.is_empty(), "{text}");
+    }
+}
+
 /// Chaque numéro doit produire une seule calligraphie, même à deux chiffres.
 #[test]
 fn haramayn_glyphs() {

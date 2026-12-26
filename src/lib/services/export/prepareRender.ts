@@ -97,7 +97,7 @@ export async function prepareRenderResources(
 				.map((clip) => clip.surah)
 		);
 	}
-	if (mushafs.has('Minimal Quran')) {
+	if (mushafs.has('Minimal Quran') || fonts.has('Lifta Black')) {
 		await MinimalQuranProvider.prefetch();
 	}
 }

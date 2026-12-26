@@ -34,6 +34,7 @@
 		{ value: 'Scheherazade New', label: 'Scheherazade', preview: 'arabic' },
 		{ value: 'QPC2', label: mushafNames.qpc2, preview: 'qpc2' },
 		{ value: 'QPC1', label: mushafNames.qpc1, preview: 'qpc1' },
+		{ value: 'Lifta Black', label: 'Lifta Black', preview: 'arabic' },
 		{ value: 'Hafs', label: 'Hafs', preview: 'arabic' },
 		{ value: 'IndoPak', label: 'IndoPak', preview: 'arabic' },
 		{ value: 'warsh10', label: "Warsh (Nafi')", preview: 'arabic' },
@@ -47,8 +48,15 @@
 	const BUILTIN_FONT_VALUES = new Set(BUILTIN_FONTS.map((font) => font.value));
 
 	let availableFontsPromise: Promise<string[]> | null = null;
-	let { value, onChange }: { value: StyleControlValue; onChange: (value: string) => void } =
-		$props();
+	let {
+		value,
+		onChange,
+		allowLifta = false
+	}: {
+		value: StyleControlValue;
+		onChange: (value: string) => void;
+		allowLifta?: boolean;
+	} = $props();
 
 	let isOpen = $state(false);
 	let isImporting = $state(false);
@@ -99,12 +107,14 @@
 				label: font.label,
 				preview: 'imported' as const
 			})),
-			...BUILTIN_FONTS.filter(
-				(font) =>
+			...BUILTIN_FONTS.filter((font) => {
+				if (font.value === 'Lifta Black') return allowLifta;
+				return (
 					globalState.currentProject?.kind !== 'speech' ||
 					!(font.preview === 'qpc1' || font.preview === 'qpc2') ||
 					globalState.getStylesState.getCurrentSelection() === 'arabic-quran'
-			),
+				);
+			}),
 			...systemFonts
 				.filter((font) => !BUILTIN_FONT_VALUES.has(font))
 				.map((font) => ({ value: font, label: font, preview: 'latin' as const }))

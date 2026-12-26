@@ -236,6 +236,24 @@ function wordEffects(s: Data, fade: number): Data {
 	};
 }
 
+/**
+ * @param {Data} v Propriétés de l’image V3.
+ * @param {{width:number,height:number}} dimensions Format du projet ou du préréglage.
+ * @returns {object} Position et échelle dans le repère V4.
+ */
+export function imageAdjustments(v: Data, dimensions: { width: number; height: number }) {
+	const zoom = Number(v.scale ?? 1) * 100;
+	const [width, height] = previewSize(dimensions);
+	return {
+		naturalSize: true,
+		zoomX: zoom,
+		zoomY: zoom,
+		x: (100 * Number(v['horizontal-position'] ?? 0)) / width,
+		y: (100 * Number(v['vertical-position'] ?? 0)) / height,
+		opacity: 100 * Number(v.opacity ?? 1)
+	};
+}
+
 /** @param {Legacy} old Projet privé consommé une seule fois.
  * @param {number} id Destination libre. @param {Installed[]} installed Éditions disponibles sans téléchargement.
  * @param {Function} [measure] Dimensions réelles du média local avant cadrage.
@@ -476,8 +494,6 @@ export async function convertLegacy(
 					duration: { ms: 0 },
 					metadata: {}
 				});
-				const zoom = Number(v.scale ?? 1) * 100;
-				const [width, height] = previewSize(dimensions);
 				tracks.push({
 					type: 'Video',
 					id: tracks.length + 1,
@@ -486,14 +502,7 @@ export async function convertLegacy(
 							...clip,
 							type: 'Asset',
 							assetId,
-							adjustments: {
-								naturalSize: true,
-								zoomX: zoom,
-								zoomY: zoom,
-								x: (100 * Number(v['horizontal-position'] ?? 0)) / width,
-								y: (100 * Number(v['vertical-position'] ?? 0)) / height,
-								opacity: 100 * Number(v.opacity ?? 1)
-							}
+							adjustments: imageAdjustments(v, dimensions)
 						}
 					]
 				});

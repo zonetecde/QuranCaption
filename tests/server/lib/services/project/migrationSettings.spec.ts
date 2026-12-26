@@ -18,10 +18,11 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 }));
 vi.mock('@tauri-apps/api/path', () => ({
 	appDataDir: vi.fn(async () => '/qc'),
+	dataDir: vi.fn(async () => '/data'),
 	join: vi.fn(async (...parts: string[]) => parts.join('/'))
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
-	exists: vi.fn(async () => true),
+	exists: vi.fn(async (path: string) => !path.startsWith('/data/')),
 	readTextFile: vi.fn(),
 	writeTextFile: vi.fn(),
 	rename: vi.fn(),
@@ -32,6 +33,7 @@ const original = globalState.settings;
 afterEach(() => {
 	globalState.settings = original;
 	vi.restoreAllMocks();
+	vi.mocked(exists).mockReset();
 	vi.clearAllMocks();
 });
 
@@ -225,6 +227,95 @@ it('keeps embedded V3 decorations through local selection without accepting exte
 	expect(repair.next[1]).toBe(edited);
 	settings.savedVideoStylePresets = repair.next;
 	expect(await presetRepairs(settings)).toBeUndefined();
+});
+
+it.each(['com.minbarcaption', 'com.minbarstudio'])(
+	'migrates only local speech presets from %s without Quran Caption installed',
+	async (folder) => {
+		const settings = (globalState.settings = new Settings());
+		const path = '/data/' + folder + '/settings.json';
+		vi.mocked(exists).mockImplementation(async (file) => file === path);
+		const styles = ['global', 'arabic', 'arabic-quran', 'arabic-citation', 'language-french'].map(
+			(target, index) => ({
+				target,
+				categories: [{ styles: [{ id: 'font-size', value: 70 + index }] }]
+			})
+		);
+		const local = { id: 8, name: 'Local', data: { videoStyle: { styles } } };
+		vi.mocked(readTextFile).mockResolvedValue(
+			JSON.stringify({
+				aiTranslationSettings: { openAiApiKey: 'ignored' },
+				savedVideoStylePresets: [local, { ...local, id: 9, communityPresetId: 'offline' }]
+			})
+		);
+		await migrateSettings(settings);
+		expect(readTextFile).toHaveBeenCalledWith(path);
+		expect(invoke).not.toHaveBeenCalled();
+		const snapshot = vi.mocked(writeTextFile).mock.calls[0][1] as string;
+		expect(snapshot).not.toContain('ignored');
+		const restored = Settings.fromJSON(JSON.parse(snapshot)) as Settings;
+		expect(restored.legacySettingsImported).toBe(true);
+		const [first, second] = restored.savedVideoStylePresets;
+		expect(first.data.product).toBe('minbar-caption-v4');
+		expect(second.communityPresetId).toBe('offline');
+		expect(first.data.translations.map((t) => t.name)).toEqual(['language-french']);
+		expect(first.data.videoStyle.styles).toContainEqual(
+			expect.objectContaining({
+				target: 'arabic-citation',
+				values: expect.objectContaining({ 'font-size': 73 })
+			})
+		);
+		await migrateSettings(restored);
+		expect(readTextFile).toHaveBeenCalledTimes(1);
+		expect(restored.savedVideoStylePresets).toHaveLength(2);
+	}
+);
+
+it('keeps both products on an ID collision and deduplicates renamed Minbar libraries', async () => {
+	const settings = (globalState.settings = new Settings());
+	const styles = ['global', 'arabic'].map((target) => ({ target, categories: [] }));
+	const videoStyle = { styles };
+	const local = { id: 8, name: 'Local', data: { videoStyle } };
+	const image = {
+		type: 'Custom Image',
+		id: 12,
+		startTime: 0,
+		endTime: 10000,
+		category: {
+			styles: [
+				{ id: 'filepath', value: 'C:\\Images\\logo.png' },
+				{ id: 'scale', value: 0.45 },
+				{ id: 'always-show', value: true }
+			]
+		}
+	};
+	vi.mocked(exists).mockResolvedValue(true);
+	vi.mocked(invoke).mockResolvedValue(true);
+	vi.mocked(readTextFile).mockImplementation(async (file) =>
+		JSON.stringify({
+			savedVideoStylePresets: [
+				file === '/qc/settings.json'
+					? local
+					: {
+							...local,
+							data: { videoStyle, customClips: [image] }
+						}
+			]
+		})
+	);
+	await migrateSettings(settings);
+	expect(settings.savedVideoStylePresets).toHaveLength(2);
+	const [quran, speech] = settings.savedVideoStylePresets;
+	expect(quran.id).not.toBe(speech.id);
+	expect(quran.data.product).toBe('quran-caption-v4');
+	expect(speech.data.product).toBe('minbar-caption-v4');
+	expect(speech.data.imageClips).toMatchObject([
+		{
+			filePath: 'C:\\Images\\logo.png',
+			timing: 'entire',
+			adjustments: { zoomX: 45, zoomY: 45 }
+		}
+	]);
 });
 
 it('isolates malformed presets and deduplicates valid ones', () => {

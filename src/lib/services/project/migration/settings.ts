@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
-import { appDataDir, join } from '@tauri-apps/api/path';
+import { isMobile } from '$lib/platform/capabilities';
+import { appDataDir, dataDir, join } from '@tauri-apps/api/path';
 import { exists, readTextFile } from '@tauri-apps/plugin-fs';
 import Settings, { type SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import { VideoStyle } from '$lib/classes/styles/VideoStyle.svelte';
@@ -16,7 +17,8 @@ import {
 import { transitionCatalog, validTrackTransition } from '$lib/core/transitions';
 import { validAnimation } from '$lib/classes/styles/definitions/animations';
 import { effectGroups } from '$lib/editor/styles/styleEffects';
-import { block } from './convert';
+import { validClipParameters } from '$lib/core/clipParameters';
+import { block, imageAdjustments } from './convert';
 
 type Fields = Record<string, unknown>;
 type LegacyPreset = Omit<SavedVideoStylePreset, 'data'> & {
@@ -36,8 +38,9 @@ type LegacyPreset = Omit<SavedVideoStylePreset, 'data'> & {
 };
 
 /** @param {LegacyPreset} old Modèle local V3.
+ * @param {boolean} [minbar] Bibliothèque locale de discours.
  * @returns {SavedVideoStylePreset} Préréglage natif validé, sans références à un ancien projet. */
-function preset(old: LegacyPreset): SavedVideoStylePreset {
+function preset(old: LegacyPreset, minbar = false): SavedVideoStylePreset {
 	const { id, name, createdAt, updatedAt, communityPresetId } = old;
 	if (!Number.isSafeInteger(id) || typeof name !== 'string') throw Error('Invalid preset');
 	const video = new VideoStyle();
@@ -51,11 +54,39 @@ function preset(old: LegacyPreset): SavedVideoStylePreset {
 		true
 	);
 	const data = video.exportStylesData(new Set());
+	if (minbar) data.product = 'minbar-caption-v4';
 	data.overlayLayerOrder = old.data.overlayLayerOrder ?? [];
+	const images: Record<string, unknown>[] = [];
 	for (const clip of old.data.customClips ?? []) {
 		const { type, id, startTime, endTime } = clip;
-		if (type !== 'Custom Text') throw Error('Invalid preset clip');
 		data.duration = Math.max(data.duration, endTime);
+		if (minbar && type === 'Custom Image') {
+			const { values } = block(clip.category.styles);
+			const filePath = String(values.filepath);
+			const path = filePath.replaceAll('\\', '/');
+			const adjustments = imageAdjustments(values, resolution(data));
+			if (
+				/^(?:[a-z]:)?\/(?!\/)[^:]+\.(png|jpe?g|webp|gif|bmp)$/i.test(path) &&
+				!path.split('/').includes('..') &&
+				Number.isSafeInteger(id) &&
+				Number.isFinite(startTime) &&
+				startTime >= 0 &&
+				Number.isFinite(endTime) &&
+				endTime > startTime &&
+				validClipParameters(adjustments)
+			)
+				images.push({
+					id,
+					trackId: id,
+					filePath,
+					startTime,
+					endTime,
+					adjustments,
+					timing: values['always-show'] ? 'entire' : 'original'
+				});
+			continue;
+		}
+		if (type !== 'Custom Text') throw Error('Invalid preset clip');
 		data.customClips.push({
 			type,
 			id,
@@ -67,6 +98,8 @@ function preset(old: LegacyPreset): SavedVideoStylePreset {
 		});
 	}
 	pruneLocal(data, undefined, true);
+	// Les chemins privés restent locaux et ne font pas partie du manifeste portable.
+	if (images.length) data.imageClips = images;
 	return {
 		id,
 		name,
@@ -348,14 +381,25 @@ export function mergeSettings(settings: Settings, old: Fields): number {
 			if (!ui.stockFavorites.some((f) => f.id === item.id && f.source === item.source))
 				ui.stockFavorites.push(item);
 		}
+	return mergePresets(settings, old);
+}
+
+/** @param {Settings} settings Bibliothèque locale V4.
+ * @param {Fields} old Paramètres de l’application source.
+ * @param {boolean} [minbar] Importe les préréglages de discours sans reprendre les préférences.
+ * @returns {number} Nombre de préréglages incompatibles. */
+function mergePresets(settings: Settings, old: Fields, minbar = false) {
 	let skipped = 0;
-	const ids = new Set(settings.savedVideoStylePresets.map((p) => p.id));
+	const ids = new Map(settings.savedVideoStylePresets.map((p) => [p.id, p.data.product]));
 	if (Array.isArray(old.savedVideoStylePresets))
 		for (const item of old.savedVideoStylePresets) {
-			if (ids.has(item?.id)) continue;
 			try {
-				settings.savedVideoStylePresets.push(preset(item));
-				ids.add(item.id);
+				const saved = preset(item, minbar);
+				// Deux applications indépendantes pouvaient attribuer le même identifiant.
+				if (minbar && ids.get(saved.id) === 'quran-caption-v4') saved.id = -saved.id;
+				if (ids.has(saved.id)) continue;
+				settings.savedVideoStylePresets.push(saved);
+				ids.set(saved.id, saved.data.product);
 			} catch {
 				skipped++;
 			}
@@ -363,9 +407,11 @@ export function mergeSettings(settings: Settings, old: Fields): number {
 	return skipped;
 }
 
-/** @returns {Promise<object | undefined>} Paramètres V3 locaux sans métadonnées de classes. */
-async function readLegacySettings() {
-	const path = await join(await appDataDir(), 'settings.json');
+/** @param {string} [folder] Dossier de l’ancienne application Minbar sur ordinateur.
+ * @returns {Promise<object | undefined>} Paramètres V3 locaux sans métadonnées de classes. */
+async function readLegacySettings(folder?: string) {
+	const root = folder ? await join(await dataDir(), folder) : await appDataDir();
+	const path = await join(root, 'settings.json');
 	if (!(await exists(path))) return;
 	const old = JSON.parse(await readTextFile(path), (k, v) =>
 		['__className', '__proto__', 'prototype', 'constructor'].includes(k) ? undefined : v
@@ -407,19 +453,31 @@ export async function presetRepairs(settings: Settings) {
 export async function migrateSettings(settings: Settings) {
 	if (settings.legacySettingsImported) return;
 	try {
-		const old = await readLegacySettings();
-		if (!old) return;
-		const skipped = mergeSettings(settings, old);
+		let completeRead = true;
+		const [old, ...minbar] = await Promise.all(
+			[undefined, ...(isMobile ? [] : ['com.minbarcaption', 'com.minbarstudio'])].map((folder) =>
+				readLegacySettings(folder).catch(() => {
+					// Réessayer au prochain lancement sans bloquer les autres bibliothèques.
+					completeRead = false;
+					console.warn('Impossible de lire les paramètres V3.', folder ?? 'Quran Caption');
+				})
+			)
+		);
+		if (!old && !minbar.some((source) => source?.savedVideoStylePresets?.length)) return;
+		let skipped = old ? mergeSettings(settings, old) : 0;
+		for (const source of minbar) if (source) skipped += mergePresets(settings, source, true);
 		if (skipped) console.warn('Préréglages V3 non compatibles', skipped);
-		const token = [
-			old.autoSegmentationSettings?.hfToken,
-			old.aiTranscriptionSettings?.hfToken
-		].find((t) => typeof t === 'string' && t.trim().startsWith('hf_'));
-		const complete = await invoke<boolean>('migrate_v3_accounts', {
-			hfToken: typeof token === 'string' ? token.trim() : ''
-		}).catch(() => false);
-		if (!complete) console.warn('Certains comptes V3 nécessitent une reconnexion.');
-		settings.legacySettingsImported = true;
+		if (old) {
+			const token = [
+				old.autoSegmentationSettings?.hfToken,
+				old.aiTranscriptionSettings?.hfToken
+			].find((t) => typeof t === 'string' && t.trim().startsWith('hf_'));
+			const complete = await invoke<boolean>('migrate_v3_accounts', {
+				hfToken: typeof token === 'string' ? token.trim() : ''
+			}).catch(() => false);
+			if (!complete) console.warn('Certains comptes V3 nécessitent une reconnexion.');
+		}
+		settings.legacySettingsImported = completeRead;
 		await Settings.save();
 	} catch {
 		settings.legacySettingsImported = false;

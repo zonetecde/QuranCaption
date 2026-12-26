@@ -16,6 +16,7 @@
 		updateAnimation,
 		defaultAnimation,
 		animationFields,
+		supportsVariant,
 		wordEffectTiming,
 		animationUnit
 	} from '$lib/editor/styles/animations';
@@ -253,7 +254,7 @@
 						{#if scope.styles}<option value="word">{$labels.word()}</option>{/if}
 					</select>{/if}
 			</div>
-		{:else if ayah && scope.layer === 'arabic'}
+		{:else if supportsVariant(scope, family, a.variant)}
 			<MaddTiming {scope} minimum={a.maddMin ?? 500} enabled={a.enabled !== false} />
 			{@render number('maddMin', a.maddMin ?? 500, 100, 10000, 2000)}
 			{@render number('maddMax', a.maddMax ?? 3, 10, 1000, 600)}
@@ -274,7 +275,7 @@
 			{/if}
 			{@render toggle('maddFixed')}
 			{@render toggle('maddVisible')}
-			{#if !a.maddVisible}
+			{#if fields.maddReveal}
 				{@render number('maddReveal', a.maddReveal ?? 300, 20, 600, 600)}
 			{/if}
 		{/if}

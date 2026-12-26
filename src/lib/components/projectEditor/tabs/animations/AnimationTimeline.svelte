@@ -14,7 +14,7 @@
 	import { ayahRanges, nativeCaptions, subtitleTiming } from '$lib/render/nativeCaptions';
 	import type { Snippet } from 'svelte';
 	import { getAnimation, updateAnimation } from '$lib/editor/styles/animations';
-	import type { Animation } from '$lib/classes/styles/definitions/animations';
+	import { isMadd, type Animation } from '$lib/classes/styles/definitions/animations';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
 	import { animationLabels as labels, familyNames } from './animationLabels';
 	import { animationUi } from './animationUi.svelte';
@@ -27,6 +27,7 @@
 		family: number;
 		animation: Animation | null | undefined;
 		local: boolean;
+		paused: boolean;
 		name: string;
 		cut: boolean;
 	};
@@ -50,7 +51,6 @@
 			?.querySelector('[data-animation="' + selected + '"]')
 			?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
 	});
-	const camera = $derived(getAnimation(scope, 13));
 	const timelineState = $derived(scope.project.projectEditorState.timeline);
 	const timeline = $derived(scope.project.content.timeline);
 	const track = $derived(timeline.getSubtitleTrack());
@@ -211,16 +211,15 @@
 	{@render saveButton()}
 </div>
 <div class="lanes" bind:this={list}>
-	{#each slots as { id, family, animation, local, name, cut } (id)}
+	{#each slots as { id, family, animation, local, name, cut, paused } (id)}
 		{@const dragging = drag?.family === family && drag.animation.variant === animation?.variant}
-		{@const paused = !!camera && camera.enabled !== false && (family < 3 || family === 12)}
 		{@const disabled = paused || animation?.enabled === false}
 		{@const active = dragging && drag?.draft ? drag.draft : animation}
 		{@const window =
 			active && !cut && duration > 0
 				? animationInterval(clip, active, family, opposite(family))
 				: undefined}
-		{@const stretch = family === 11 && animation?.variant === 20}
+		{@const stretch = animation && isMadd(family, animation.variant)}
 		{@const fixed = active && (active.sync === 'fixed' || (!active.sync && family < 2))}
 		{@const detail =
 			animation && !cut

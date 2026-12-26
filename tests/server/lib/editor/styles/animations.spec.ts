@@ -113,6 +113,15 @@ it.each(locales)(
 	}
 );
 
+it('keeps Madd on Arabic recitation when a preset targets several layers', () => {
+	const scope = target();
+	const edition = scope.project.content.projectTranslation.addedTranslationEditions[0];
+	const translation = animationScope(scope.project, edition.name);
+	const combo = { animations: { 11: defaultAnimation(11, 20) }, look: {} };
+	expect(combinationPatch(scope, combo, true)['animation-11']).toBeTruthy();
+	expect(combinationPatch(translation, combo, true)['animation-11']).toBeUndefined();
+});
+
 it('saves the Madd Stretch end mode and duration for each selection', () => {
 	const scope = target();
 	const clips = scope.project.content.timeline
@@ -236,6 +245,12 @@ it('keeps edited cloud timings and reuses the saved local vowels after reopening
 			[5, Math.round(start * 1000), Math.min(clip.endTime, Math.round(start * 1000) + 600)]
 		]);
 		const saved = copy.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+		// Moving a word without trimming its clip can change the matching occurrence.
+		saved.alignmentMetadata!.words[3].end += 0.01;
+		expect(await calculateMadd(copy, signal)).toBe(1);
+		expect(invoke).toHaveBeenCalledTimes(2);
+		expect(await calculateMadd(copy, signal)).toBe(1);
+		expect(invoke).toHaveBeenCalledTimes(2);
 		const interval = saved.madd!.intervals[0];
 		interval.start += 25;
 		interval.manual = true;
@@ -973,6 +988,31 @@ it('aligns phonetics and translations to source indices after reopening a partia
 		load.mockRestore();
 		chapter.mockRestore();
 		meanings.mockRestore();
+	}
+});
+
+it('keeps the previous verse in custom text through a gap until the next subtitle starts', () => {
+	const { project } = target();
+	const { timeline } = project.content;
+	const track = timeline.getRecitationTrack();
+	const [first, next] = track.clips.filter((clip) => clip instanceof SubtitleClip);
+	first.startTime = 500;
+	first.endTime = 1000;
+	first.surah = 1;
+	first.verse = 7;
+	next.startTime = 2000;
+	next.endTime = 3000;
+	next.surah = 2;
+	next.verse = 1;
+	track.clips = [first, next];
+	const custom = new CustomTextTrack();
+	timeline.tracks.push(custom);
+	const text = custom.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 4000);
+	text.setStyle('text', '<surah>:<verse> (<number>)');
+	for (const time of [0, 500, 1000, 1900, 2000, 3500]) {
+		const frame = nativeCaptions(project, 30, [time, time + 50])[0];
+		const layer = frame.rows.find((row) => row.id === 'custom:' + text.id);
+		expect(layer?.runs[0].text).toBe(time < 2000 ? '1:7 (7)' : '2:1 (1)');
 	}
 });
 

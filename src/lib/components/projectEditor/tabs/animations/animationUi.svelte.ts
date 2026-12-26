@@ -27,6 +27,19 @@ const defaults = {
 // Keep the library and inspector on the same reactive object across partial hot reloads.
 export const animationUi = $state<typeof defaults>(import.meta.hot?.data.animationUi ?? defaults);
 
+/** @param {T[]} slots Compatible slots in timeline order. @returns {T | undefined} Focused variant, family or first match. */
+export function preferredAnimation<
+	T extends { family: number; animation?: { variant: number } | null }
+>(slots: T[]): T | undefined {
+	return (
+		slots.find(
+			(s) => s.family === animationUi.focused && s.animation?.variant === animationUi.variant
+		) ??
+		slots.find((s) => s.family === animationUi.focused) ??
+		slots[0]
+	);
+}
+
 /** @param {Project} project Owning document. @returns {ReturnType<typeof panelContext>} Filters for the current subview. */
 export function animationFilters(project: Project) {
 	const prefs = project.projectEditorState.stylesEditor;
@@ -42,12 +55,18 @@ export function animationFilters(project: Project) {
 					: '')
 	);
 }
-/** @param {number} family Native animation family. @param {boolean} [restore] Reopen the last subview and its filters. @returns {void} Reveal the current family and clear filters that might hide it. */
-export function browseAnimation(family: number, restore = false): void {
+/** @param {number} family Native animation family. @param {boolean} [restore] Keep filters and the last subview.
+ * @param {'text' | 'screen' | 'environment'} [view] Explicit destination within the family.
+ * @returns {void} Reveal the requested subview. */
+export function browseAnimation(
+	family: number,
+	restore = false,
+	view?: 'text' | 'screen' | 'environment'
+): void {
 	const state = globalState.getStylesState;
-	if (!restore) {
-		if (family === 13) state.environmentTab = false;
-		else if (family >= 3) state.screenMode = false;
+	if (!restore || view) {
+		if (family === 13) state.environmentTab = view === 'environment';
+		else if (family >= 3) state.screenMode = view === 'screen';
 	}
 	const tab = family === 12 ? 2 : family;
 	state.animationTab =
@@ -60,7 +79,7 @@ export function browseAnimation(family: number, restore = false): void {
 					: tab < 3
 						? 'timing'
 						: 'animation';
-	if (tab >= 3 && family !== 13) state.animationEffect = tab;
+	if (tab >= 3 && family !== 13 && !state.screenMode) state.animationEffect = tab;
 	else if (tab >= 0 && tab < 3) state.animationTiming = tab;
 	animationUi.focused = family;
 	animationUi.variant = -1;
@@ -108,6 +127,20 @@ export function focusLibraryItem(project: Project, inspect: boolean): void {
 	context.inspectorHint = 0;
 	state.videoPreview.showLayers = false;
 	inspector.open = true;
+}
+
+/** @param {Project} project Owning project. @param {string} kind Effect type.
+ * @param {string[]} [order] Topmost layers first. @returns {string | undefined} Selected copy or topmost match. */
+export function screenInstance(
+	project: Project,
+	kind: string,
+	order?: string[]
+): string | undefined {
+	const selected = project.projectEditorState.stylesEditor.screenId;
+	const effects = project.content.screenEffects;
+	return effects[selected]?.kind === kind
+		? selected
+		: (order ?? globalState.overlayOrder.toReversed()).find((id) => effects[id]?.kind === kind);
 }
 
 /** @param {Project} project Owning project. @param {string} id Screen layer. @returns {void} Keep the previous text target intact. */

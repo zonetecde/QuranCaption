@@ -17,6 +17,8 @@ import { wordLimits } from '$lib/core/wordAppearance';
 import type ModalManager from '$lib/components/modals/ModalManager';
 import {
 	animationVariantCounts,
+	isMadd,
+	maddStretch,
 	cameraControls,
 	designBounds
 } from '$lib/classes/styles/definitions/animations';
@@ -26,6 +28,7 @@ import composite from '$lib/classes/styles/definitions/compositeStyles';
 import { effectGroups } from '$lib/editor/styles/styleEffects';
 import {
 	animationCategories,
+	animationFields,
 	combinations,
 	cameraCombinations
 } from '$lib/editor/styles/animations';
@@ -496,11 +499,27 @@ export function catalogue(
 			label('style.animationControls.design' + field),
 			[e.touchTimeline.inspector(), a.designLook()]
 		);
-	section(
-		{ area: anim, group: 'animationControls' },
-		'style.animationControls.sync style.animationControls.fadeIn style.animationControls.fadeOut style.animationControls.moveDuration style.animationControls.duration style.animationControls.delay style.animationControls.wholeAyah style.animationControls.repeat style.animationControls.continuous style.animationControls.intensity style.animationControls.direction style.animationControls.origin style.animationControls.unit style.animationControls.stagger style.animationControls.easing style.animationControls.reverse style.animationControls.pingPong style.animationControls.echoColors style.animationControls.echoSize style.animationControls.echoOpacity style.animationControls.echoX style.animationControls.echoY',
-		'editor.touchTimeline.inspector'
+	// Toutes les clés de l’inspecteur, y compris les réglages conditionnels masqués.
+	const fields = animationFields(
+		{ layer: maddStretch.layer, project: maddStretch },
+		maddStretch.family,
+		maddStretch
 	);
+	for (const key of [...Object.keys(fields), 'maddRate', 'maddCalculate', 'maddPreview']) {
+		const madd = key.startsWith('madd');
+		const id = 'style.animationControls.' + key;
+		add(
+			{
+				area: anim,
+				group: madd ? 'maddControls' : 'animationControls',
+				field: key === 'maddRate' ? 'intensity' : key,
+				kind: madd ? maddStretch.kind : undefined
+			},
+			id,
+			label(id),
+			[e.touchTimeline.inspector(), ...(madd ? [a.maddTitle()] : [])]
+		);
+	}
 	for (const item of movements)
 		add({ area: anim, group: 'motion', item }, 'motion:' + item, a[item](), [a.cameraMotion()]);
 	for (const item of environments)
@@ -565,7 +584,12 @@ export function catalogue(
 	animationVariantCounts.forEach((count, family) => {
 		for (let i = 0; i < count; i++)
 			add(
-				{ area: anim, group: String(family), item: family + '-' + i },
+				{
+					area: anim,
+					group: String(family),
+					item: family + '-' + i,
+					kind: isMadd(family, i) ? maddStretch.kind : undefined
+				},
 				'animation:' + family + '-' + i,
 				label('style.animationNames.f' + (family === 1 ? 0 : family) + 'v' + i),
 				[families[family]]

@@ -4,6 +4,7 @@
 	import KeyframeMenu from '../styleEditor/KeyframeMenu.svelte';
 	import { screenLabels as labels } from './animationUi.svelte';
 	let {
+		field,
 		name,
 		value,
 		unit,
@@ -16,6 +17,7 @@
 		toggle,
 		historyLabel
 	}: {
+		field?: string;
 		name: string;
 		value: number;
 		unit: string;
@@ -32,7 +34,7 @@
 	const keyed = $derived(!!keys?.some((k) => k.time === time));
 </script>
 
-<div class="setting">
+<div class="setting" data-screen-field={field}>
 	<div class="flex items-center gap-1">
 		<span class="grow">{name}</span>
 		{#if keys}

@@ -58,9 +58,19 @@ export function maddIntervals(source: Word, word: number, from: number, to: numb
  * @returns {string} Identité de l’analyse utilisée par le calcul et l’inspecteur.
  */
 export function maddKey(c: SubtitleClip, digest: string): string {
-	return [digest, c.surah, c.verse, c.startWordIndex, c.endWordIndex, c.startTime, c.endTime].join(
-		':'
-	);
+	const meta = c.alignmentMetadata;
+	// Les repères corrigés départagent les reprises d’un même mot.
+	return JSON.stringify([
+		digest,
+		c.surah,
+		c.verse,
+		c.startWordIndex,
+		c.endWordIndex,
+		c.startTime,
+		c.endTime,
+		meta?.timeFrom,
+		meta?.words.map(({ location, start, end }) => [location, start, end])
+	]);
 }
 
 /** @param {Project} project Document réservé par la pastille.

@@ -23,6 +23,7 @@
 		animationFilters,
 		focusLibraryItem,
 		inspectScreen,
+		screenInstance,
 		screenPreview,
 		screenLabels as labels
 	} from './animationUi.svelte';
@@ -170,8 +171,7 @@
 			<h4>{$labels[group]()}</h4>
 			<div class="grid grid-cols-3 gap-2">
 				{#each kinds as k (k)}
-					{@const used =
-						effects[selected]?.kind === k ? selected : active.find((id) => effects[id].kind === k)}
+					{@const used = screenInstance(project, k, active)}
 					{@const actions = used
 						? {
 								inspect: () => inspectScreen(project, used),

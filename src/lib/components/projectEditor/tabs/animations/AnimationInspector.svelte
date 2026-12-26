@@ -13,13 +13,10 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
-	import {
-		animationDesign,
-		animationKeys,
-		animationList
-	} from '$lib/classes/styles/definitions/animations';
+	import { animationDesign, isMadd } from '$lib/classes/styles/definitions/animations';
 	import {
 		animationScope,
+		animationSlots,
 		animationGroups,
 		animationFields,
 		animationName,
@@ -27,12 +24,11 @@
 		updateAnimation,
 		combinationPatch,
 		defaultAnimation,
-		getAnimation,
 		inheritAnimation,
 		saveCombination,
 		supportsAnimation
 	} from '$lib/editor/styles/animations';
-	import { property, effectTargets, effectDisabled } from '$lib/editor/styles/styleEffects';
+	import { property, effectDisabled } from '$lib/editor/styles/styleEffects';
 	import EffectControls from '../styleEditor/EffectControls.svelte';
 	import StyleControl from '../styleEditor/Style.svelte';
 	import TextScope from '../videoEditor/TextScope.svelte';
@@ -42,7 +38,7 @@
 	import CameraControls from './CameraControls.svelte';
 	import AnimationControls from './AnimationControls.svelte';
 	import AnimationTimeline from './AnimationTimeline.svelte';
-	import { animationUi as ui, browseAnimation } from './animationUi.svelte';
+	import { animationUi as ui, browseAnimation, preferredAnimation } from './animationUi.svelte';
 	import { animationLabels as labels, familyNames, fieldLabel } from './animationLabels';
 
 	let { layer }: { layer: string } = $props();
@@ -58,45 +54,23 @@
 		}[tab]
 	);
 	const slots = $derived(
-		[0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
-			.filter((f) => supportsAnimation(scope, f))
-			.map((family) => ({
-				family,
-				animation: getAnimation(scope, family),
-				local:
-					scope.clips.length > 0 &&
-					effectTargets(scope).some((target) =>
-						target.styles?.hasOverrideForAny(target.clips, animationKeys[family])
-					)
-			}))
-			.filter((s) => s.animation !== undefined || s.local)
-			.flatMap((slot) =>
-				slot.animation
-					? animationList(slot.animation).map((animation) => ({ ...slot, animation }))
-					: [slot]
-			)
-			.map((slot) => {
-				const { family, animation } = slot;
-				const variant = animation && animationVariant(family, animation);
-				return {
-					...slot,
-					id: family + '-' + variant,
-					cut: variant === 'cut',
-					name:
-						variant != null
-							? animationName(family, variant)
-							: animation === null
-								? $LL.style.mixedValue()
-								: $LL.common.none()
-				};
-			})
+		animationSlots(scope).map((slot) => {
+			const { family, animation } = slot;
+			const variant = animation && animationVariant(family, animation);
+			return {
+				...slot,
+				id: family + '-' + variant,
+				cut: variant === 'cut',
+				name:
+					variant != null
+						? animationName(family, variant)
+						: animation === null
+							? $LL.style.mixedValue()
+							: $LL.common.none()
+			};
+		})
 	);
-	const camera = $derived(getAnimation(scope, 13));
-	const selected = $derived(
-		slots.find((s) => s.family === ui.focused && s.animation?.variant === ui.variant) ??
-			slots.find((s) => s.family === ui.focused) ??
-			slots[0]
-	);
+	const selected = $derived(preferredAnimation(slots));
 	const settings = $derived(globalState.settings!);
 	let show = $state(true);
 	const familyId = $derived(selected?.id);
@@ -135,11 +109,11 @@
 			direction: [$labels.textDirection(), $labels.ltr(), $labels.rtl()]
 		};
 		const choices: Result[] = [];
-		for (const { family, name, animation, cut } of slots) {
+		for (const { family, name, animation, cut, paused } of slots) {
 			const variant = animation?.variant ?? -1;
 			if (($familyNames[family] + ' ' + name).toLocaleLowerCase().includes(q))
 				found.push({ family, variant, name });
-			if (animation && !cut && family !== 13) {
+			if (animation && !cut && family !== 13 && !paused) {
 				const fields = animationFields(scope, family, animation);
 				for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
 					if (!fields[key]) continue;
@@ -276,6 +250,7 @@
 			bind:this={panel}
 			use:rememberScroll={memory}
 			data-slot={family}
+			data-variant={animation?.variant}
 			onwheel={(e) => {
 				const input = e.target;
 				if (
@@ -334,13 +309,13 @@
 				{#key selected.id}
 					{#if family === 13}
 						<CameraControls {scope} />
-					{:else if (family < 3 || family === 12) && camera && camera.enabled !== false}
+					{:else if selected.paused}
 						<button class="py-2 text-accent" type="button" onclick={() => browseAnimation(13)}
 							>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
 						>
 					{:else if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
 					{#if animation && !animationDesign(family, animation.variant)}
-						{#if family === 11 && animation.variant !== 20}
+						{#if family === 11 && !isMadd(family, animation.variant)}
 							<details open class="border-t border-color">
 								<InspectorHeading title={$studio.appearance()} />
 								<WordAppearance

@@ -117,7 +117,7 @@
 			original,
 			undefined,
 			undefined,
-			'multiline'
+			'custom-text'
 		);
 		if (value === original || !value || track.getClipById(source.id) !== source) return;
 		if (locked) return;

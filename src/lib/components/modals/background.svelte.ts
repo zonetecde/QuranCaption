@@ -3,6 +3,7 @@ import { getContext, tick } from 'svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import type { Project } from '$lib/classes/project/Project';
+import type { ProjectEditorTabs } from '$lib/classes/enums';
 import type { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 import { reserve, release, type Reservation } from '$lib/editor/session/taskLocks';
 import LL from '$lib/i18n/i18n-svelte';
@@ -19,6 +20,7 @@ type Options = {
 	progress?: () => number | undefined;
 	audio?: boolean;
 	trayOnly?: boolean;
+	tab?: ProjectEditorTabs;
 	reveal?: (current: Project) => void;
 };
 

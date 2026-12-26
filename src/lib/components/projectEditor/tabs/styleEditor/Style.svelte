@@ -838,7 +838,7 @@
 				{:else if style.valueType === 'brackets-font'}
 					<BracketsFontControl {style} value={inputValue} onChange={applyValue} />
 				{:else if style.valueType === 'text'}
-					<TextControl {style} value={inputValue} onChange={applyValue} />
+					<TextControl {style} {target} value={inputValue} onChange={applyValue} />
 					{#if style.id.includes('css')}
 						{@const ignored = unsupportedNativeCss(
 							style.id,

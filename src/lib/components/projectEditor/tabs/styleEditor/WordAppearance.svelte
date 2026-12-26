@@ -260,7 +260,7 @@
 			<p class="text-secondary">{$copy.manual()}</p>
 		{:else if variant === 12}
 			{@const ignoredCss = unsupportedNativeCss('wbw-current-word-custom-css', look.css ?? '')}
-			<label class="flex-col items-start!"
+			<label class="flex-col items-start!" data-field="css"
 				>{$copy.css()}
 				<textarea
 					rows="4"

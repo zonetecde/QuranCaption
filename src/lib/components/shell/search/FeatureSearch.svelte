@@ -72,15 +72,15 @@
 	/** @param {Destination} item Résultat validé. @returns {Promise<void>} Mémorise uniquement la destination. */
 	async function pick(item: Destination) {
 		if (!search || search.requirement(item)) return;
+		close();
+		await tick();
+		if (!(await search.reveal(item))) return;
 		recent = [item.id, ...recent.filter((id) => id !== item.id)].slice(0, 4);
 		try {
 			localStorage.setItem(recentKey, JSON.stringify(recent));
 		} catch {
 			/* Historique en mémoire. */
 		}
-		close();
-		await tick();
-		await search.reveal(item);
 	}
 	/** @param {KeyboardEvent} event Touche dans la palette. @returns {void} Isole les raccourcis de l’éditeur. */
 	function keys(event: KeyboardEvent) {

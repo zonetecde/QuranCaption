@@ -227,6 +227,26 @@ function validCamera(settings: CameraSettings): boolean {
 	);
 }
 
+export const maddStretch = {
+	family: 11,
+	variant: 20,
+	layer: 'arabic',
+	kind: 'recitation'
+} as const;
+
+/** @param {number} family Native slot. @param {number} variant Card index.
+ * @returns {boolean} Whether the variant uses the phonetic timing track. */
+export function isMadd(family: number, variant: number): boolean {
+	return family === maddStretch.family && variant === maddStretch.variant;
+}
+
+/** @param {unknown} value Serialized word effects. @returns {Animation | undefined} Active stretch shared by the timeline and renderer. */
+export function activeMadd(value: unknown): Animation | undefined {
+	return animationList(parseAnimation(value)).find(
+		(a) => a.variant === maddStretch.variant && a.enabled !== false
+	);
+}
+
 export const animationVariantCounts = [
 	32,
 	32,

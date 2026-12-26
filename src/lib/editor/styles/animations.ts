@@ -21,6 +21,8 @@ import LL from '$lib/i18n/i18n-svelte';
 import {
 	animationDesign,
 	animationKeys,
+	isMadd,
+	maddStretch,
 	animationList,
 	animationStack,
 	animationVariantCounts,
@@ -781,6 +783,42 @@ export function supportsAnimation(scope: EffectScope, family: number): boolean {
 	return !!property(scope, animationKeys[family]) && (!group || !!property(scope, group.toggle));
 }
 
+/** @param {EffectScope} scope Text target. @param {number} family Native slot.
+ * @param {number} variant Card index. @returns {boolean} Availability within a supported family. */
+export function supportsVariant(scope: EffectScope, family: number, variant: number): boolean {
+	if (isMadd(family, variant))
+		return scope.project.kind === maddStretch.kind && scope.layer === maddStretch.layer;
+	if (scope.styles && scope.layer !== 'ayah-container') return true;
+	const a = defaultAnimation(family, variant);
+	return (
+		(scope.layer !== 'ayah-container' || a.unit !== 'word') && (!!scope.styles || a.sync !== 'word')
+	);
+}
+
+/** @param {EffectScope} scope Inspector target.
+ * @returns {Array} Supported slots in timeline order, including mixed or cleared overrides. */
+export function animationSlots(scope: EffectScope) {
+	const slots = [0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+		.filter((f) => supportsAnimation(scope, f))
+		.map((family) => ({
+			family,
+			animation: getAnimation(scope, family),
+			local:
+				scope.clips.length > 0 &&
+				effectTargets(scope).some((target) =>
+					target.styles?.hasOverrideForAny(target.clips, animationKeys[family])
+				)
+		}))
+		.filter((s) => s.animation !== undefined || s.local)
+		.flatMap((slot) =>
+			slot.animation
+				? animationList(slot.animation).map((animation) => ({ ...slot, animation }))
+				: [slot]
+		);
+	const camera = slots.some((s) => s.family === 13 && s.animation && s.animation.enabled !== false);
+	return slots.map((s) => ({ ...s, paused: camera && (s.family < 3 || s.family === 12) }));
+}
+
 /** @param {number} family Native slot. @param {Animation} a Settings.
  * @returns {NonNullable<Animation['unit']>} Same implicit grouping as the renderer. */
 export function animationUnit(family: number, a: Animation): NonNullable<Animation['unit']> {
@@ -804,7 +842,11 @@ const directionalVariants: Partial<Record<(typeof animationCategories)[number], 
 
 /** @param {EffectScope} scope Layer and project. @param {number} family Native slot.
  * @param {Animation} a Current settings. @returns {object} Fields shared by search and controls. */
-export function animationFields(scope: EffectScope, family: number, a: Animation) {
+export function animationFields(
+	scope: Pick<EffectScope, 'layer' | 'styles'> & { project: Pick<Project, 'kind'> },
+	family: number,
+	a: Animation
+) {
 	const edge = family < 2;
 	const sync = a.sync ?? (edge ? 'fixed' : 'clip');
 	const unit = animationUnit(family, a);
@@ -823,7 +865,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 			case 'outline':
 				return [2, 3, 4, 6].includes(a.variant);
 			case 'word-by-word-highlight':
-				return [4, 5, 7, 20].includes(a.variant);
+				return [4, 5, 7, maddStretch.variant].includes(a.variant);
 			default:
 				return true;
 		}
@@ -839,7 +881,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 		? (a.variant >= 8 && a.variant <= 15) || a.variant === 28
 		: family === 2 && ![1, 2, 3, 6, 8, 10].includes(a.variant);
 
-	const madd = family === 11 && a.variant === 20;
+	const madd = isMadd(family, a.variant);
 	const units = family < 3 && scope.layer !== 'ayah-container';
 	return {
 		echoColors: family === 12,
@@ -850,7 +892,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 		sync: !madd,
 		maddMin: madd,
 		maddMax: madd,
-		maddReveal: madd,
+		maddReveal: madd && !a.maddVisible,
 		maddFixed: madd,
 		maddVisible: madd,
 		maddEnd: madd,
@@ -1084,6 +1126,7 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 			!supportsAnimation(scope, family) ||
 			animationList(animation).some(
 				(item) =>
+					!supportsVariant(scope, family, item.variant) ||
 					(!scope.styles && item.sync === 'word') ||
 					(scope.layer === 'ayah-container' && (item.unit ?? 'block') !== 'block')
 			)

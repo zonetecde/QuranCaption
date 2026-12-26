@@ -27,6 +27,7 @@
 	import { stylePeers } from '$lib/editor/styles/styleEffects';
 	import { editableCurves } from '$lib/classes/styles/styleRuntime';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
+	import QuranTextTags from '$lib/components/shared/QuranTextTags.svelte';
 	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import { lineConstraint, styleLabelId } from '../styleEditor/styleDependencies';
@@ -47,6 +48,7 @@
 			visible: Property[];
 		}[];
 	} = $props();
+	let textField = $state<HTMLTextAreaElement>();
 	const project = $derived(globalState.currentProject!);
 	const history = $derived(getProjectSession(project).history);
 	const videoStyle = $derived(project.content.videoStyle);
@@ -473,28 +475,30 @@
 	{#if custom && !embedded}
 		{@const content = textStyle(project, layer, 'text')}
 		{#if content}
-			<textarea
-				data-text-content
-				rows="3"
-				dir="auto"
-				aria-label={$LL.editor.customText()}
-				class="block resize-y rounded border border-color bg-primary p-2 text-sm text-primary"
-				style:width="calc(100% - 1.5rem)"
-				style:margin=".5rem .75rem"
-				use:inputHistory={'edit custom text'}
-				value={String(content.getValueAt(time))}
-				oninput={(event) => {
-					applyStyleMutation({
-						videoStyle,
-						style: content,
-						time,
-						clipIds: [],
-						value: event.currentTarget.value,
-						applyBaseValue: (next) => (content.value = next)
-					});
-					globalState.updateVideoPreviewUI();
-				}}
-			></textarea>
+			<div class="mx-3 my-2">
+				<textarea
+					bind:this={textField}
+					data-text-content
+					rows="3"
+					dir="auto"
+					aria-label={$LL.editor.customText()}
+					class="block w-full resize-y rounded border border-color bg-primary p-2 text-sm text-primary"
+					use:inputHistory={'edit custom text'}
+					value={String(content.getValueAt(time))}
+					oninput={(event) => {
+						applyStyleMutation({
+							videoStyle,
+							style: content,
+							time,
+							clipIds: [],
+							value: event.currentTarget.value,
+							applyBaseValue: (next) => (content.value = next)
+						});
+						globalState.updateVideoPreviewUI();
+					}}
+				></textarea>
+				<QuranTextTags field={textField} />
+			</div>
 		{/if}
 	{/if}
 	{#each sections as section (section.icon)}

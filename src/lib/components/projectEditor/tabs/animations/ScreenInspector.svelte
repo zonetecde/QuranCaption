@@ -98,6 +98,7 @@
 			? Number(defaults[field as keyof ScreenEffect])
 			: defaults.controls[field as ScreenControl]!}
 	<EffectSetting
+		{field}
 		historyLabel="edit screen"
 		name={$labels[field]()}
 		value={current}

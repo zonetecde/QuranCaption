@@ -57,6 +57,7 @@
 	import { animationLabels, familyNames } from '../../tabs/animations/animationLabels';
 	import {
 		animationKeys,
+		activeMadd,
 		animationList,
 		parseAnimation
 	} from '$lib/classes/styles/definitions/animations';
@@ -301,9 +302,7 @@
 	const maddMarkers = $derived.by(() => {
 		if (!(clip instanceof SubtitleClip) || !clip.madd?.intervals.length) return [];
 		const styles = globalState.getVideoStyle.getStylesOfTarget('arabic');
-		const stretch = animationList(
-			parseAnimation(styles.getEffectiveValue('animation-11', clip.id))
-		).find((a) => a.variant === 20 && a.enabled !== false);
+		const stretch = activeMadd(styles.getEffectiveValue('animation-11', clip.id));
 		return stretch
 			? clip.madd.intervals.filter((m) => m.end - m.start >= (stretch.maddMin ?? 500))
 			: [];

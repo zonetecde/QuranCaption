@@ -103,6 +103,8 @@ test.each(['en', 'fr', 'ar', 'id'] as const)('finds local and English features i
 		...featureQueries[lang],
 		segmantation: 'editor.autoSegment',
 		'camera shake': 'motion:shake',
+		'madd stretch': 'animation:11-20',
+		'stretch per second': 'style.animationControls.maddRate',
 		'trim translation': 'editor.translationDesk.trim',
 		wbw: 'editor.captionDesk.wbw',
 		'chroma kye': 'editor.nativePreview.key',

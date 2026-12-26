@@ -280,13 +280,13 @@ export function nativeDecorations(
 		custom.length ||
 		visible('show-surah-name') ||
 		global.findStyle('show-surah-name')?.keyframes.length;
-	const surah = !needsSurah
-		? 0
-		: clip instanceof SubtitleClip
-			? clip.surah
-			: 'getCurrentSurah' in source.subtitles
-				? source.subtitles.getCurrentSurah(time)
-				: 0;
+	const reference =
+		clip instanceof SubtitleClip
+			? clip
+			: needsSurah && 'getContextSubtitle' in source.subtitles
+				? source.subtitles.getContextSubtitle(time)
+				: undefined;
+	const surah = reference?.surah ?? 0;
 	const hasSurah = surah > 0 && surah <= 114;
 	const range = hasSurah ? source.bounds.getRangeForSurah(surah) : undefined;
 	const tags = range
@@ -456,8 +456,8 @@ export function nativeDecorations(
 		const raw = String(category.getStyle('text')?.getValueAt(time) ?? '');
 		const text = resolveQuranTextTags(raw, {
 			...tags,
-			verse: clip instanceof SubtitleClip ? clip.verse : undefined,
-			number: clip instanceof SubtitleClip ? clip.verse : undefined,
+			verse: reference?.verse ?? '',
+			number: reference?.verse ?? '',
 			arabic: reciter.arabic
 		});
 		const label = composite(source, category.getCompositeStyle(), time);

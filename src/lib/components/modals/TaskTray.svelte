@@ -97,15 +97,15 @@
 		const current = globalState.currentProject;
 		if (!current || current.detail.id !== project.detail.id) return;
 		const action = task.options.session?.action;
-		current.projectEditorState.currentTab = task.options.trayOnly
-			? ProjectEditorTabs.Animations
-			: action === 'meaning_export' || action === 'suggest_meaning_export_ranges'
+		current.projectEditorState.currentTab =
+			task.options.tab ??
+			(action === 'meaning_export' || action === 'suggest_meaning_export_ranges'
 				? ProjectEditorTabs.Export
 				: action === 'translation_bold'
 					? ProjectEditorTabs.Style
 					: editions
 						? ProjectEditorTabs.Translations
-						: ProjectEditorTabs.SubtitlesEditor;
+						: ProjectEditorTabs.SubtitlesEditor);
 		if (!task.active) reveal?.(current);
 		if (task.closed || current !== project) task.remove();
 		else task.show();

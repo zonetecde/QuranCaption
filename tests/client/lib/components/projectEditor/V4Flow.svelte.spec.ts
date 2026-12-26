@@ -28,6 +28,7 @@ import {
 	animationScope,
 	applyAnimation,
 	combinations,
+	defaultAnimation,
 	getAnimation
 } from '$lib/editor/styles/animations';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
@@ -58,7 +59,11 @@ import TransitionLibrary from '$lib/components/projectEditor/tabs/videoEditor/Tr
 import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
 import tutorial from '../../../../fixtures/projects/1774428451900961.json?raw';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
-import { screenPreview } from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
+import { panelContext } from '$lib/components/projectEditor/panelContext.svelte';
+import {
+	animationUi,
+	screenPreview
+} from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -1620,6 +1625,97 @@ it.each([ProjectEditorTabs.VideoEditor, ProjectEditorTabs.Style, ProjectEditorTa
 		}
 	}
 );
+it('inserts Quran tags at the selected custom text and filters format shortcuts', async () => {
+	await page.viewport(1190, 790);
+	await prepareEditor();
+	vi.spyOn(QPCFontProvider, 'loadEditorPages').mockImplementation(() => {});
+	vi.spyOn(QPCFontProvider, 'loadCalligraphy').mockResolvedValue();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	project.content.videoStyle.addCustomClip(0, 5000, 'Surah <surah> Verse 7');
+	const text = project.content.timeline.getCustomClipTrack()!.clips.at(-1)!;
+	selectPreviewLayer(project, 'custom:' + text.id, 1410);
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	container.classList.add('editor-shell');
+	await tick();
+	const field = container.querySelector<HTMLTextAreaElement>('[data-text-content]')!;
+	expect(field.value).toBe('Surah <surah> Verse 7');
+	const group = field.parentElement!.querySelector<HTMLElement>('[role="group"]')!;
+	const verse = [...group.querySelectorAll('button')].find(
+		(button) => button.textContent?.trim() === '<verse>'
+	)!;
+	field.focus();
+	field.setSelectionRange(field.value.length - 1, field.value.length);
+	await userEvent.click(verse);
+	expect(field.value).toBe('Surah <surah> Verse <verse>');
+	expect(field.selectionStart).toBe(field.value.length);
+	expect(document.activeElement).toBe(field);
+	expect(group.textContent).not.toContain('<translation-fr>');
+	await page.screenshot({
+		path: '__screenshots__/tags-video.png',
+		element: field.closest('.scroll')!.parentElement!
+	});
+	await userEvent.click(group.querySelector<HTMLButtonElement>('[aria-expanded]')!);
+	await page.screenshot({
+		path: '__screenshots__/tags-languages.png',
+		element: field.closest('.scroll')!.parentElement!
+	});
+	field.setSelectionRange(6, 6);
+	await userEvent.click(
+		[...group.querySelectorAll('button')].find(
+			(button) => button.textContent?.trim() === '<translation-fr>'
+		)!
+	);
+	expect(field.value).toBe('Surah <translation-fr><surah> Verse <verse>');
+	expect(field.selectionStart).toBe('Surah <translation-fr>'.length);
+	expect(group.textContent).not.toContain('<translation-fr>');
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	selectPreviewLayer(project, 'surah-name', 1410);
+	const name = '.dock [data-style="surah-name-format"]';
+	await expect.poll(() => container.querySelector(name + ' [role="group"]')).toBeTruthy();
+	const row = container.querySelector<HTMLElement>(name)!;
+	expect(row.textContent).toContain('<transliteration>');
+	expect(row.textContent).not.toContain('<verse>');
+	row.scrollIntoView({ block: 'center' });
+	await page.screenshot({ path: '__screenshots__/tags-surah.png', element: row });
+	const format = row.querySelector('input')!;
+	format.select();
+	row.querySelector<HTMLButtonElement>('[aria-label="<surah>"]')!.focus();
+	await userEvent.keyboard('{Enter}');
+	expect(format.value).toBe('<surah>');
+	expect(document.activeElement).toBe(format);
+	selectPreviewLayer(project, 'reciter-name', 1410);
+	const reciter = '.dock [data-style="reciter-name-format"]';
+	await expect.poll(() => container.querySelector(reciter + ' [role="group"]')).toBeTruthy();
+	expect(container.querySelector(reciter)?.textContent).toContain('<arabic>');
+	expect(container.querySelector(reciter)?.textContent).not.toContain('<surah>');
+	await page.screenshot({
+		path: '__screenshots__/tags-reciter.png',
+		element: container.querySelector<HTMLElement>(reciter)!
+	});
+	const result = ModalManager.inputModal(
+		'Custom Text',
+		'Surah <surah> Verse ',
+		undefined,
+		undefined,
+		'custom-text'
+	);
+	await tick();
+	const dialog = document.querySelector<HTMLElement>(
+		'.modal-wrapper [aria-labelledby="dialog-heading"]'
+	)!;
+	const input = dialog.querySelector('textarea')!;
+	input.focus();
+	input.setSelectionRange(input.value.length, input.value.length);
+	await userEvent.click(dialog.querySelector<HTMLButtonElement>('[aria-label="<verse>"]')!);
+	await page.screenshot({ path: '__screenshots__/tags-modal.png', element: dialog });
+	dialog.querySelector<HTMLButtonElement>('.btn-accent')!.click();
+	expect(await result).toBe('Surah <surah> Verse <verse>');
+});
 it('locks Minimal Quran only while Lifta Black is selected for Hafs', async () => {
 	await page.viewport(1240, 800);
 	await prepareEditor();
@@ -5554,6 +5650,98 @@ it('keeps the tools menu inside a small viewport when resized', async () => {
 	}
 });
 
+it.each([390, 1440])(
+	'F1 preserves compatible animation targets and filters at %i',
+	async (width) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Animations);
+		await page.viewport(width, 844);
+		const project = globalState.currentProject!;
+		const styles = project.projectEditorState.stylesEditor;
+		const { prepare, reveal, requirement } = await import('$lib/components/shell/search/navigate');
+		const { entries } = prepare('en', width === 390, false);
+		/** @param {string} id Identifiant stable de la destination. @returns {Promise<void>} Navigation seule. */
+		async function go(id: string) {
+			const item = entries.find((d) => d.id === id)!;
+			expect(requirement(item), id).toBe('');
+			await reveal(item);
+		}
+		const filters = panelContext(project, 'animation-camera-environment');
+		const scenes = panelContext(project, 'environment-library');
+		scenes.criteria = 'skyScenes';
+		filters.query = 'aurora';
+		filters.favorites = true;
+		globalState.settings!.animationFavorites.push('environment:aurora');
+		await go('environment:aurora');
+		expect(scenes.criteria).toBe('skyScenes');
+		expect(filters).toMatchObject({ query: 'aurora', favorites: true });
+		expect(
+			root.querySelector('button[data-animation="environment:aurora"]')?.getAnimations().length
+		).toBeGreaterThan(0);
+		await go('environment:nebula');
+		expect(scenes.criteria).toBe('skyScenes');
+		expect(filters).toMatchObject({ query: '', favorites: false });
+		expect(
+			root.querySelector('button[data-animation="environment:nebula"]')?.getAnimations().length
+		).toBeGreaterThan(0);
+
+		project.content.screenEffects['screen:first'] = screenDefaults('rain');
+		project.content.screenEffects['screen:second'] = screenDefaults('rain');
+		styles.screenId = 'screen:second';
+		await go('control:rain:density');
+		expect(styles.screenId).toBe('screen:second');
+		expect(
+			root.querySelector('[data-screen-field="density"]')?.getAnimations().length
+		).toBeGreaterThan(0);
+
+		const scope = animationScope(project, 'arabic');
+		applyAnimation(scope, 2, { variant: 1 });
+		applyAnimation(scope, 11, { ...defaultAnimation(11, 20), maddEnd: 'shrink' });
+		const revision = getProjectSession(project).history.mutation;
+		await go('animation:11-20');
+		expect(
+			root.querySelector('button[data-animation="11-20"]')?.getAnimations().length
+		).toBeGreaterThan(0);
+		for (const key of [
+			'maddMin',
+			'maddMax',
+			'maddFixed',
+			'maddVisible',
+			'maddReveal',
+			'maddEnd',
+			'maddReturn',
+			'maddRate',
+			'maddCalculate',
+			'intensity'
+		]) {
+			await go('style.animationControls.' + key);
+			expect(animationUi.variant).toBe(20);
+			const field = key === 'maddRate' ? 'intensity' : key;
+			expect(
+				root.querySelector('[data-slot="11"] [data-field="' + field + '"]')?.getAnimations().length,
+				key
+			).toBeGreaterThan(0);
+		}
+		expect(getProjectSession(project).history.mutation).toBe(revision);
+		const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+		textSelection(project).layer = edition;
+		await go('style:font-size');
+		expect(textSelection(project).layer).toBe(edition);
+		expect(root.querySelector('[data-style="font-size"]')?.getAnimations().length).toBeGreaterThan(
+			0
+		);
+		if (width === 390) {
+			const clip = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+			styles.selectedSubtitles = [clip];
+			const global = entries.find(
+				(d) => d.group === 'global' && d.area === ProjectEditorTabs.Style
+			)!;
+			expect(requirement(global)).toBeTruthy();
+			expect(await reveal(global)).toBe(false);
+			expect(styles.selectedSubtitles[0]).toBe(clip);
+		}
+	}
+);
+
 it.each([
 	[1440, 900, 'fr', false],
 	[390, 844, 'en', false],
@@ -5592,6 +5780,11 @@ it.each([
 				await userEvent.fill(input, query);
 				await expect.poll(() => document.getElementById('feature-0')?.dataset.destination).toBe(id);
 			};
+			await ask('madd stretch', 'animation:11-20');
+			expect(document.querySelector('#feature-0')?.getAttribute('aria-disabled')).toBe(
+				String(speech)
+			);
+			await userEvent.keyboard('{Escape}');
 			await ask('chroma key', 'editor.nativePreview.key');
 			expect(document.querySelector('#feature-0')?.getAttribute('aria-disabled')).toBe('true');
 			await userEvent.keyboard('{Escape}');

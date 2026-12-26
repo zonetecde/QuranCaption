@@ -13,6 +13,7 @@
 		animationVariant,
 		applyAnimation,
 		updateAnimation,
+		supportsVariant,
 		defaultAnimation,
 		getAnimation,
 		type Combination
@@ -77,11 +78,16 @@
 	const targets = $derived(
 		combo
 			? [scope]
-			: effectTargets(scope).flatMap((target) =>
-					family >= 2 && getAnimation(target, family) === null
-						? target.clips.map((id) => ({ ...target, clips: [id] }))
-						: [target]
-				)
+			: effectTargets(scope)
+					.filter(
+						(target) =>
+							typeof variant !== 'number' || family < 0 || supportsVariant(target, family, variant)
+					)
+					.flatMap((target) =>
+						family >= 2 && getAnimation(target, family) === null
+							? target.clips.map((id) => ({ ...target, clips: [id] }))
+							: [target]
+					)
 	);
 	const choices = $derived(
 		targets.map((target) => animationList(target === scope ? active : getAnimation(target, family)))

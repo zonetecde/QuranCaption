@@ -681,7 +681,7 @@
 			'',
 			undefined,
 			undefined,
-			'multiline'
+			'custom-text'
 		);
 		if (text && globalState.currentProject && globalState.getVideoStyle === style)
 			style.addCustomClip(startTime, endTime, text);

@@ -538,16 +538,17 @@ fn animation_catalogue_pixels() {
                 "shadow-enable":family==8, "text-shadow":7, "text-shadow-color":"#aabbcc",
                 "text-neon-enable":family==9, "text-neon-color":"#23ffdd", "text-intensity":6
             });
+            let clip_end = std::cell::Cell::new(5000_f64);
             let mut render = |params: serde_json::Value| {
                 styles[format!("animation-{family}")] = json!(params.to_string());
                 let caption = from_value(json!({
                     "start":0,"end":5000,"size":[640,360],"output":[320,180],
-                    "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,5000]],"ayah":if family == 1 {[-1000,5000]} else {[0,6000]},"background":[],
+                    "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,clip_end.get()]],"ayah":if family == 1 {[-1000,5000]} else {[0,6000]},"background":[],
                         "styles":styles,"times":[[1000,1300],[1300,1800],[2400,2900],[3100,4000]],
                         "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0],"color":"#da5f98"},
                             {"font":"Hafs","text":"لِلَّهِ ","words":[1],"lineBreak":true},
                             {"font":"Hafs","text":"رَبِّ","words":[2],"lineBreak":true},
-                            {"font":"Hafs","text":"العالمين","words":[3],"color":"#ff4455","madds":[[7,3100,3900]]}]
+                            {"font":"Hafs","text":"العالمين","words":[3],"color":"#ff4455","madds":[[7,3100,clip_end.get().min(3900.)]]}]
                     }]
                 })).unwrap();
                 surface.gpu.captions(Arc::new(
@@ -642,6 +643,12 @@ fn animation_catalogue_pixels() {
                 assert_eq!(words, render(json!({"variant":20,"sync":"word","maddEnd":"next"})));
                 assert_ne!(words, render(json!({"variant":20,"sync":"word","easing":"easeIn"})));
                 assert_ne!(words, render(json!({"variant":20,"sync":"word","maddMin":900})));
+                // À 3790 ms, le mot coupé à 3840 ms doit déjà être entièrement lisible.
+                clip_end.set(3840.);
+                let clipped = render(json!({"variant":20,"sync":"word"}));
+                let visible = render(json!({"variant":20,"sync":"word","maddVisible":true}));
+                assert_ne!(clipped[7], visible[7]);
+                assert_eq!(clipped[8], visible[8]);
                 continue;
             }
             // Les pauses figent la progression, sauf la rémanence après le mot.

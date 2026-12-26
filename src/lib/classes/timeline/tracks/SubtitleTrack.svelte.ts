@@ -203,14 +203,21 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 	 * @returns {number} Numéro de la sourate active.
 	 */
 	getCurrentSurah(cursorPos: number): number {
-		// Dans un silence ou un segment prédéfini, garder la sourate précédente.
-		// Avant la première récitation, montrer celle qui va commencer.
-		let previous = -1;
+		return this.getContextSubtitle(cursorPos)?.surah ?? -1;
+	}
+
+	/**
+	 * Conserve le dernier verset dans les silences et les formules, ou le premier avant la récitation.
+	 * @param {number} cursorPos Position du curseur en millisecondes.
+	 * @returns {SubtitleClip | undefined} Sous-titre de référence des superpositions.
+	 */
+	getContextSubtitle(cursorPos: number): SubtitleClip | undefined {
+		let previous: SubtitleClip | undefined;
 		for (const clip of this.clips) {
-			if (clip.startTime > cursorPos && previous !== -1) return previous;
+			if (clip.startTime > cursorPos && previous) break;
 			if (!(clip instanceof SubtitleClip)) continue;
-			if (cursorPos <= clip.endTime) return clip.surah;
-			previous = clip.surah;
+			if (cursorPos <= clip.endTime) return clip;
+			previous = clip;
 		}
 		return previous;
 	}

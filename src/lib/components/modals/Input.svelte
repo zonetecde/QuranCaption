@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import QuranTextTags from '$lib/components/shared/QuranTextTags.svelte';
 	import Dialog from '../shared/Dialog.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount, untrack } from 'svelte';
@@ -29,10 +30,11 @@
 		defaultText?: string;
 		maxlength?: number;
 		placeholder?: string;
-		inputType?: 'text' | 'reciters' | 'speakers' | 'multiline' | string[];
+		inputType?: 'text' | 'reciters' | 'speakers' | 'multiline' | 'custom-text' | string[];
 		resolve: (result: string) => void;
 	} = $props();
 
+	const multiline = $derived(inputType === 'multiline' || inputType === 'custom-text');
 	let inputValue: string = $state(untrack(() => defaultText));
 
 	function handleConfirm() {
@@ -44,7 +46,7 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter' && inputType !== 'multiline' && !Array.isArray(inputType)) {
+		if (event.key === 'Enter' && !multiline && !Array.isArray(inputType)) {
 			handleConfirm();
 		} else if (event.key === 'Escape') {
 			handleCancel();
@@ -92,7 +94,7 @@
 						{inputValue.length}/{maxlength}
 					</span>
 				</div>
-			{:else if inputType === 'multiline'}
+			{:else if multiline}
 				<textarea
 					bind:this={input}
 					bind:value={inputValue}
@@ -103,6 +105,7 @@
 					placeholder={placeholder || $LL.common.enterTextHere()}
 					onkeydown={handleKeydown}
 				></textarea>
+				{#if inputType === 'custom-text'}<QuranTextTags field={input} />{/if}
 			{:else if inputType === 'reciters' || inputType === 'speakers'}
 				<AutocompleteInput
 					bind:value={inputValue}
@@ -124,7 +127,7 @@
 			{/if}
 		</div>
 
-		{#if inputType !== 'multiline' && !Array.isArray(inputType)}
+		{#if !multiline && !Array.isArray(inputType)}
 			<div class="mt-3 flex items-center gap-2 text-xs text-thirdly">
 				<span class="material-icons text-sm">info</span>
 				<span>{$LL.common.pressEnterToConfirm()}</span>

@@ -27,7 +27,7 @@
 		combinationScreen,
 		combinations,
 		cameraCombinations,
-		defaultAnimation,
+		supportsVariant,
 		supportsAnimation,
 		variantCount,
 		type Combination
@@ -219,12 +219,8 @@
 						.sort((a, b) => Number(!!animationDesign(f, b)) - Number(!!animationDesign(f, a)))
 						.filter(
 							(v) =>
-								(f !== 11 ||
-									v !== 20 ||
-									(scope.layer === 'arabic' && scope.project.kind === 'recitation')) &&
-								matches(f + '-' + v, title + ' ' + animationName(f, v)) &&
-								(scope.layer !== 'ayah-container' || defaultAnimation(f, v).unit !== 'word') &&
-								(scope.styles || defaultAnimation(f, v).sync !== 'word')
+								supportsVariant(scope, f, v) &&
+								matches(f + '-' + v, title + ' ' + animationName(f, v))
 						);
 					if (i === 0 && matches(f + '-cut', title + ' ' + animationName(f, 'cut')))
 						variants.unshift('cut');

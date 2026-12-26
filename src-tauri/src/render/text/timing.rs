@@ -193,8 +193,9 @@ impl Row {
                     });
                     // Le médaillon arabe suit immédiatement son mot, même sans minutage mot à mot.
                     if run.verse && (self.id == "arabic" || self.id.starts_with("arabic-echo-")) {
-                        run.verse_reveal =
-                            previous.zip(stretch).map(|(end, a)| [end, a.madd_fade()]);
+                        run.verse_reveal = previous
+                            .zip(stretch)
+                            .map(|(end, a)| a.madd_window(end, &self.ranges));
                     }
                     previous = run.madds.iter().map(|m| m.2).reduce(f64::max);
                 }
@@ -331,6 +332,16 @@ impl Animation {
     /// Durée commune de révélation des dernières lettres et du numéro.
     fn madd_fade(&self) -> f64 {
         self.madd_reveal.unwrap_or(300.).clamp(20., 600.)
+    }
+
+    /// Avance le tracé en fin de sous-titre pour laisser le mot et le médaillon lisibles.
+    fn madd_window(&self, end: f64, ranges: &[[f64; 2]]) -> [f64; 2] {
+        let fade = self.madd_fade();
+        let Some(&[start, stop]) = ranges.iter().find(|&&[a, b]| a < end && end <= b) else {
+            return [end, fade];
+        };
+        let margin = 80_f64.min((stop - start) / 2.);
+        [end.min(stop - margin - fade), fade]
     }
 
     /// Parcourt les variantes dans leur ordre d’application.
@@ -507,11 +518,11 @@ impl State<'_> {
         let length = (duration as f32 * 0.001 * a.intensity.unwrap_or(1.).clamp(0., 5.))
             .min(a.madd_max.unwrap_or(3.).clamp(0., 10.))
             .min(room);
-        let fade = a.madd_fade();
+        let [reveal_at, fade] = a.madd_window(end, &self.r.ranges);
         let reveal = if a.madd_visible == Some(true) {
             1.
         } else {
-            unit((self.time - end) / fade)
+            unit((self.time - reveal_at) / fade)
         };
         let release_at = match a.madd_end {
             MaddEnd::Keep => f64::INFINITY,
@@ -661,6 +672,22 @@ mod tests {
         let mut row: Row = serde_json::from_value(data).unwrap();
         row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         row
+    }
+
+    /// Une coupe sur le dernier madd doit laisser apparaître la fin du mot et le numéro.
+    #[test]
+    fn madd_at_subtitle_end() {
+        let r = row(json!({"id":"arabic","ranges":[[0,1200],[1200,3000]],
+            "styles":{"animation-11":r#"{"variant":20,"sync":"word"}"#},
+            "runs":[{"text":"ٱلضَّآلِّينَ","madds":[[6,400,1200]]},{"verse":true}]}));
+        for (time, expected) in [(600., 0.), (1150., 1.)] {
+            assert_eq!(
+                State::new(&r, time, 0.).stretch(400., 1200., 3.).1,
+                expected
+            );
+            assert_eq!(r.runs[1].verse_opacity(time), expected);
+        }
+        assert_eq!(State::new(&r, 2200., 0.).stretch(1400., 2200., 3.).1, 0.);
     }
 
     /// Deux madds du même mot, avec un intervalle sous le seuil et un saut direct dans la lecture.

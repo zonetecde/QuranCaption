@@ -41,7 +41,7 @@ import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResol
 import { subtitleEchoLayers } from './subtitleEcho';
 import {
 	animationKeys,
-	animationList,
+	activeMadd,
 	parseAnimation
 } from '$lib/classes/styles/definitions/animations';
 import { normalizeTimedOverlayRanges, screenRanges } from '$lib/services/styles/TimedOverlayRanges';
@@ -222,11 +222,7 @@ function content(
 	const { videoStyle } = sourceRevision.project.content;
 	const arabicStyles = videoStyle.getStylesOfTarget('arabic');
 	const arabic = id === 'arabic';
-	const stretch =
-		arabic &&
-		animationList(parseAnimation(s['animation-11'])).find(
-			(a) => a.variant === 20 && a.enabled !== false
-		);
+	const stretch = arabic && activeMadd(s['animation-11']);
 	// Les guides sont indexés sur les mots de Hafs. Conserver les préférences dans le projet.
 	if (arabic && isNonHafsRiwayah(s.riwayah)) {
 		s['word-phonetics'] = false;

@@ -7,6 +7,7 @@
 	import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 	import { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 	import { Duration } from '$lib/classes/timeline/Duration';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
 	import { recitationPlan } from '$lib/services/segmentation/audio';
 	import { mixDigest } from '$lib/services/segmentation/context';
@@ -104,6 +105,7 @@
 				project: owner,
 				audio: true,
 				trayOnly: true,
+				tab: ProjectEditorTabs.Animations,
 				title: $labels.maddTitle(),
 				progress: () => percent
 			})
@@ -136,7 +138,7 @@
 	}
 </script>
 
-<div class="mb-3 text-xs">
+<div class="mb-3 text-xs" data-field="maddCalculate">
 	{#await digest then hash}
 		{#if hash && clips.every((c) => c.madd?.key === maddKey(c, hash))}
 			<div class="rounded-lg border border-color bg-primary p-3 space-y-2.5">
@@ -154,6 +156,7 @@
 						type="button"
 						class="btn-accent flex w-full flex-wrap items-center justify-center gap-2 rounded-md px-2 py-2.5 font-semibold"
 						onclick={preview}
+						data-field="maddPreview"
 					>
 						<span class="material-icons-outlined text-base" aria-hidden="true">visibility</span>
 						{$labels.maddPreview()}
@@ -167,7 +170,7 @@
 					<p>{$labels.maddThreshold()}</p>
 				{/if}
 			</div>
-		{:else if busy?.options.trayOnly}
+		{:else if busy?.options.tab === ProjectEditorTabs.Animations}
 			<p class="text-accent font-semibold" role="status">{$labels.maddRunning()}</p>
 		{:else}
 			<LocalEngineStatus bind:ready details />

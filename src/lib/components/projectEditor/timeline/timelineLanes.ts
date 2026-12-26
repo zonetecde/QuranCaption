@@ -81,7 +81,7 @@ export async function addFreeText(project: Project, track: Track, time: number):
 		'',
 		undefined,
 		undefined,
-		'multiline'
+		'custom-text'
 	);
 	if (!value?.trim() || !current()) return;
 	insertText(project, track, time, { kind: 'basic', name: value, icon: 'title' });

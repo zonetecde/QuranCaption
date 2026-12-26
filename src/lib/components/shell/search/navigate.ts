@@ -2,6 +2,7 @@ import { batchActionGroups, batchView } from '$lib/components/batch/batchView.sv
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
+import { sceneCatalog, type EnvironmentKind } from '$lib/core/cameraMotion';
 import type { StyleName } from '$lib/classes/styles';
 import { AssetType, ProjectEditorTabs as Tabs, TrackType } from '$lib/classes/enums';
 import LL from '$lib/i18n/i18n-svelte';
@@ -14,19 +15,18 @@ import { display } from '$lib/runes/display.svelte';
 import {
 	inspector,
 	textSelection,
+	textStyle,
 	transitionSelection
 } from '$lib/editor/selection/textSelection.svelte';
 import {
 	animationScope,
-	animationCategories,
-	getAnimation,
+	animationSlots,
+	animationVariant,
+	supportsAnimation,
+	supportsVariant,
 	animationFields
 } from '$lib/editor/styles/animations';
-import {
-	animationDesign,
-	animationList,
-	animationKeys
-} from '$lib/classes/styles/definitions/animations';
+import { animationDesign, isMadd } from '$lib/classes/styles/definitions/animations';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 import { panelContext } from '$lib/components/projectEditor/panelContext.svelte';
@@ -39,7 +39,9 @@ import {
 	animationUi,
 	animationFilters,
 	browseAnimation,
-	inspectScreen
+	inspectScreen,
+	screenInstance,
+	preferredAnimation
 } from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
 import { catalogue, type Destination } from './catalogue';
 import { indexWords } from './rank';
@@ -123,6 +125,13 @@ export function requirement(d: Destination): string {
 	if (d.id === 'editor.touchTimeline.splitKeepText') return t.split();
 	if (d.id === 'editor.showWaveforms') return t.waveforms();
 	if (d.id === 'editor.touchTimeline.link' && !linkAction()) return t.link();
+	if (
+		display.compact &&
+		d.area === Tabs.Style &&
+		['global', 'composite', 'misc'].includes(d.group!) &&
+		state.getStylesState.selectedSubtitles.length
+	)
+		return get(LL).editor.cannotEditGlobalWithSelection();
 	if (d.group === 'translation' && !state.getProjectTranslation.addedTranslationEditions.length)
 		return t.edition();
 	if (d.area === Tabs.VideoEditor) {
@@ -148,37 +157,55 @@ function animation(d: Destination): string {
 	const project = state.currentProject!;
 	const styles = state.getStylesState;
 	const { group, item, field } = d;
-	styles.compactAnimationTimeline = false;
-	styles.compactAnimationInspector = false;
 	const screen = group === 'screen' || group === 'screenControls';
 	const environment = group === 'environment' || group === 'environmentControls';
 	const motion = group === 'motion' || group === 'motionControls';
 	const control = group?.endsWith('Controls');
-	if (group === 'animationControls' || group === 'cameraControls') {
-		const scope = animationScope(project, 'arabic');
-		const field = d.field ?? d.id.split('.').at(-1)!;
-		textSelection(project).layer = 'arabic';
-		const slots = animationKeys.flatMap((_, i) =>
-			animationList(getAnimation(scope, i)).map((animation) => ({ i, animation }))
-		);
-		const match = slots.find(({ i, animation }) => {
-			if (field === 'css')
-				return animationCategories[i] === 'word-by-word-highlight' && animation.variant === 12;
-			if (group === 'cameraControls') return i === 13;
-			if (i === 13) return false;
-			const fields = animationFields(scope, i, animation);
-			return (
-				fields[field as keyof typeof fields] ||
-				(field.startsWith('design') &&
-					field.slice(6) in (animationDesign(i, animation.variant) ?? {}))
+	const selection = textSelection(project);
+	const current = selection.layer && selection.layer !== 'global' ? selection.layer : 'arabic';
+	if (group === 'animationControls' || group === 'maddControls' || group === 'cameraControls') {
+		for (const layer of new Set([
+			current,
+			'arabic',
+			...state.getProjectTranslation.addedTranslationEditions.map((e) => e.name)
+		])) {
+			const scope = animationScope(project, layer);
+			const slots = animationSlots(scope);
+			const match = preferredAnimation(
+				slots.filter(({ family, animation, paused }) => {
+					if (!animation || animationVariant(family, animation) === 'cut') return false;
+					if (group === 'cameraControls') return family === 13;
+					if (family === 13 || paused) return false;
+					if (field === 'css') return family === 11 && animation.variant === 12;
+					if (d.group === 'maddControls')
+						return (
+							isMadd(family, animation.variant) && supportsVariant(scope, family, animation.variant)
+						);
+					const fields = animationFields(scope, family, animation);
+					return (
+						fields[field as keyof typeof fields] ||
+						(field?.startsWith('design') &&
+							field.slice(6) in (animationDesign(family, animation.variant) ?? {}))
+					);
+				})
 			);
-		});
-		browseAnimation(match?.i ?? (group === 'cameraControls' ? 13 : 0));
-		if (!match) return '';
-		panelContext(project, 'animation-inspector').query = '';
-		styles.compactAnimationInspector = true;
-		animationUi.variant = match.animation.variant;
-		return '[data-slot] [data-field="' + field + '"]';
+			if (!match?.animation) continue;
+			selection.layer = layer;
+			browseAnimation(match.family, true, 'text');
+			panelContext(project, 'animation-inspector').query = '';
+			styles.compactAnimationInspector = true;
+			animationUi.variant = match.animation.variant;
+			return (
+				'[data-slot="' +
+				match.family +
+				'"][data-variant="' +
+				match.animation.variant +
+				'"] [data-field="' +
+				field +
+				'"]'
+			);
+		}
+		return '';
 	}
 	const family = motion
 		? -2
@@ -189,22 +216,30 @@ function animation(d: Destination): string {
 				: group === 'preset'
 					? -1
 					: Number(group ?? 0);
-	if (!motion && !environment && !screen) textSelection(project).layer = 'arabic';
-	browseAnimation(family);
-	if (screen) styles.screenMode = true;
-	if (environment) {
-		styles.environmentTab = true;
-		panelContext(project, 'environment-library').criteria = 'allScenes';
-	}
-	const filters = animationFilters(project);
-	filters.query = '';
-	filters.favorites = false;
-	if (screen && field) {
-		const active = Object.entries(project.content.screenEffects).find(([, fx]) => fx.kind === item);
+	if (screen && field && item) {
+		const active = screenInstance(project, item);
 		if (active) {
-			inspectScreen(project, active[0]);
-			return '';
+			inspectScreen(project, active);
+			return '[data-screen-field="' + field + '"]';
 		}
+	}
+	if (!motion && !environment && !screen) {
+		const scope = animationScope(project, current);
+		if (
+			!supportsAnimation(scope, Math.max(0, family)) ||
+			(family >= 0 && item && !supportsVariant(scope, family, Number(item.split('-')[1])))
+		)
+			selection.layer = 'arabic';
+	}
+	browseAnimation(family, true, environment ? 'environment' : screen ? 'screen' : 'text');
+	if (environment && item) {
+		const memory = panelContext(project, 'environment-library');
+		if (
+			memory.criteria &&
+			memory.criteria !== 'allScenes' &&
+			memory.criteria !== sceneCatalog[item as EnvironmentKind].category
+		)
+			memory.criteria = 'allScenes';
 	}
 	if (control) {
 		styles.compactAnimationInspector = true;
@@ -213,7 +248,10 @@ function animation(d: Destination): string {
 	if (!item) return '';
 	if (screen) return '[data-screen="' + item + '"]';
 	return (
-		'[data-animation="' + (motion ? 'motion:' : environment ? 'environment:' : '') + item + '"]'
+		'button[data-animation="' +
+		(motion ? 'motion:' : environment ? 'environment:' : '') +
+		item +
+		'"]'
 	);
 }
 
@@ -223,22 +261,22 @@ async function style(d: Destination): Promise<string> {
 	const styles = state.getStylesState;
 	const { group, item, field } = d;
 	const effects = group === 'effect' || group === 'words';
+	const editions = state.getProjectTranslation.addedTranslationEditions;
+	const selected = editions.find((e) => e.name === textSelection(project).layer);
 	const global = group === 'global' || group === 'composite' || group === 'misc';
 	styles.compactStyleTimeline = false;
 	styles.compactStyleInspector = false;
-	styles.searchQuery = '';
 	transitionSelection.current = undefined;
 	inspector.effectKey = undefined;
-	styles.currentSelectionArabic = 'arabic';
 	if (group === 'presets' || group === 'elements') {
 		styles.libraryTab = group;
 		return '.library .panel-tabs [aria-pressed=true]';
 	}
 	if (effects) {
-		textSelection(project).layer = 'arabic';
+		if (group === 'words' || d.kind || !selected) textSelection(project).layer = 'arabic';
 		await tick();
 		if (project !== state.currentProject) return '';
-		panelContext(project, 'style-effects').query = '';
+		if (group === 'words') panelContext(project, 'style-effects').query = '';
 		styles.libraryTab = 'effects';
 		styles.effectCategory = item ?? 'word-by-word-highlight';
 		if (d.id.startsWith('look:')) return '[data-effect="' + field + '"]';
@@ -252,14 +290,26 @@ async function style(d: Destination): Promise<string> {
 	}
 	if (!item && group !== 'misc') return '';
 	styles.compactStyleInspector = true;
-	if (display.compact && global) styles.selectedSubtitles = [];
 	styles.libraryTab = global ? 'elements' : 'effects';
 	if (!global && styles.effectCategory === 'word-by-word-highlight')
 		styles.effectCategory = 'background';
-	if (group === 'translation') {
-		const edition = state.getProjectTranslation.addedTranslationEditions[0];
+	if (
+		group === 'translation' ||
+		(group === 'arabic' &&
+			!d.kind &&
+			selected &&
+			field &&
+			textStyle(project, selected.name, field as StyleName))
+	) {
+		const edition =
+			selected ??
+			editions.find((e) => e.name === styles.currentSelectionTranslation) ??
+			editions[0];
 		highlightCategory(project, 'translation', edition.name);
-	} else highlightCategory(project, global ? 'global' : 'arabic', item ?? 'general');
+	} else {
+		if (!global) styles.currentSelectionArabic = 'arabic';
+		highlightCategory(project, global ? 'global' : 'arabic', item ?? 'general');
+	}
 	await tick();
 	if (project !== state.currentProject) return '';
 	if (group === 'misc') {
@@ -279,12 +329,12 @@ async function style(d: Destination): Promise<string> {
 	);
 }
 
-/** @param {Destination} d Choix de la palette. @returns {Promise<void>} Ouvre uniquement les vues et déplie les sections. */
-export async function reveal(d: Destination): Promise<void> {
+/** @param {Destination} d Choix de la palette. @returns {Promise<boolean>} Vrai si la cible a été révélée sans exécuter la commande. */
+export async function reveal(d: Destination): Promise<boolean> {
 	const project = state.currentProject,
 		ui = state.uiState;
 	const t = featureSearchLabels(get(LL));
-	if (requirement(d)) return;
+	if (requirement(d)) return false;
 	const modal = Array.from(
 		document.querySelectorAll<HTMLElement>(
 			'dialog[open],.modal-wrapper:not(:has([data-settings-content],.drawer))'
@@ -292,16 +342,18 @@ export async function reveal(d: Destination): Promise<void> {
 	).findLast((el) => el.getClientRects().length);
 	if (modal) {
 		const found = findLabel(modal, d.title);
-		if (!found || !highlight(found)) toast(t.busy());
-		return;
+		if (found && highlight(found)) return true;
+		toast(t.busy());
+		return false;
 	}
 	let selector = '',
 		scope = 'main';
+	let filters: ReturnType<typeof panelContext> | undefined;
 	let panel: typeof state.uiState.searchPanel = '';
 	ui.showExportMonitor = d.area === 'monitor';
 	ui.isSettingsOpen = d.area === 'settings';
 	if (d.area === 'settings') {
-		if (!d.setting) return;
+		if (!d.setting) return false;
 		ui.openSettingsSectionDirectly = true;
 		ui.settingsTab = d.setting;
 		panel = 'preferences';
@@ -378,7 +430,7 @@ export async function reveal(d: Destination): Promise<void> {
 		editor.currentTab = d.area;
 		if (d.area === Tabs.Export) editor.export.selectedChoice = d.choice ?? 'video';
 		await tick();
-		if (state.currentProject !== project) return;
+		if (state.currentProject !== project) return false;
 		const { group } = d;
 		if (!group && !d.choice)
 			selector = d.area === Tabs.Export ? '#export-mode' : '[data-tab][aria-current=page]';
@@ -388,8 +440,16 @@ export async function reveal(d: Destination): Promise<void> {
 			editor.videoPreview.showLayers = false;
 			if (d.area === Tabs.Animations) {
 				selector = animation(d);
-				if (group?.endsWith('Controls') || (group === 'screen' && d.field && !selector))
+				if (group?.endsWith('Controls') || selector.startsWith('[data-screen-field'))
 					scope = display.compact ? '.panel-start' : '.panel-end';
+				else if (selector) {
+					filters = animationFilters(project);
+					const id =
+						group === 'screen' || group === 'motion' || group === 'environment'
+							? group + ':' + d.item
+							: d.item;
+					if (id && !state.settings!.animationFavorites.includes(id)) filters.favorites = false;
+				}
 			}
 			if (d.area === Tabs.Style) {
 				if (group === 'preview') {
@@ -397,6 +457,7 @@ export async function reveal(d: Destination): Promise<void> {
 					selector =
 						d.id === 'editor.showAlignmentGrid' ? '[data-preview-grid]' : '[data-preview-safe]';
 				} else selector = await style(d);
+				if (group === 'effect') filters = panelContext(project, 'style-effects');
 				if (group === 'words' && d.field) scope = '[data-word-inspector]';
 			}
 			if (d.area === Tabs.SubtitlesEditor) {
@@ -454,12 +515,16 @@ export async function reveal(d: Destination): Promise<void> {
 					scope = '[role=menu]';
 				} else if (group === 'transition' || group === 'text') {
 					editor.showTextLibrary = group === 'text';
-					const filters = panelContext(
+					filters = panelContext(
 						project,
 						editor.showTextLibrary ? 'text-templates' : 'transitions'
 					);
-					filters.query = '';
-					filters.favorites = false;
+					if (
+						group === 'transition' &&
+						d.item &&
+						!state.settings!.transitionSettings.favorites.includes(d.item)
+					)
+						filters.favorites = false;
 					panel = 'library';
 					selector =
 						group === 'text'
@@ -498,9 +563,21 @@ export async function reveal(d: Destination): Promise<void> {
 	ui.searchPanel = '';
 	await tick();
 	await new Promise(requestAnimationFrame);
-	if (project !== state.currentProject) return;
+	if (project !== state.currentProject) return false;
 	const root = document.querySelector<HTMLElement>(scope) ?? document.body;
+	// Laisser d’abord la bibliothèque appliquer ses propres critères de recherche.
 	let target = selector ? document.querySelector<HTMLElement>(selector) : undefined;
+	if (!target && selector && filters?.query) {
+		filters.query = '';
+		await tick();
+		if (project !== state.currentProject) return false;
+		target = document.querySelector<HTMLElement>(selector);
+	}
+	if (!target && selector && d.area === Tabs.Style && state.getStylesState.searchQuery) {
+		state.getStylesState.searchQuery = '';
+		await tick();
+		target = document.querySelector<HTMLElement>(selector);
+	}
 	if (
 		!target &&
 		d.area === Tabs.Style &&
@@ -512,6 +589,21 @@ export async function reveal(d: Destination): Promise<void> {
 		await tick();
 		target = document.querySelector<HTMLElement>(selector);
 		if (!target) state.getStylesState.searchQuery = '';
+	}
+	if (!target && d.group === 'maddControls') {
+		const labels = get(LL).style.animationControls;
+		const dependency =
+			d.field === 'maddReturn'
+				? 'maddEnd'
+				: d.field === 'maddReveal'
+					? 'maddVisible'
+					: 'maddCalculate';
+		const control =
+			selector &&
+			document.querySelector<HTMLElement>('[data-slot] [data-field="' + dependency + '"]');
+		if (control) highlight(control);
+		toast((control ? labels[dependency]() : labels.maddTitle()) + ' — ' + t.prerequisite());
+		return false;
 	}
 	target ??= findLabel(root, d.title);
 	if (target && highlight(target)) {
@@ -525,9 +617,9 @@ export async function reveal(d: Destination): Promise<void> {
 				toast(t.edition());
 			else toast(t.hidden());
 		}
-		return;
+		return true;
 	}
-	if (d.area === 'settings' && !d.item && root !== document.body && highlight(root)) return;
+	if (d.area === 'settings' && !d.item && root !== document.body && highlight(root)) return true;
 	if (d.group?.endsWith('Controls')) {
 		const hint =
 			d.group === 'motionControls'
@@ -540,7 +632,7 @@ export async function reveal(d: Destination): Promise<void> {
 							? t.screenRequired()
 							: t.animationRequired();
 		toast(hint);
-		return;
+		return false;
 	}
 	const ll = get(LL);
 	const prerequisite =
@@ -565,7 +657,7 @@ export async function reveal(d: Destination): Promise<void> {
 		const control = findLabel(root, prerequisite);
 		if (control) highlight(control);
 		toast(prerequisite + ' — ' + t.prerequisite());
-		return;
+		return false;
 	}
 	if (
 		d.group === 'inspector' ||
@@ -573,11 +665,11 @@ export async function reveal(d: Destination): Promise<void> {
 		d.id === 'editor.splitAutomaticallyAtWord'
 	) {
 		toast(t.subtitle());
-		return;
+		return false;
 	}
 	if (d.group === 'words') {
 		toast(t.wordRequired());
-		return;
+		return false;
 	}
 	const parent =
 		d.item && d.area === Tabs.Style
@@ -585,6 +677,7 @@ export async function reveal(d: Destination): Promise<void> {
 			: null;
 	if (parent) highlight(parent);
 	toast(t.hidden());
+	return false;
 }
 
 /** @param {HTMLElement} root Panneau monté. @param {string} label Libellé de la commande.

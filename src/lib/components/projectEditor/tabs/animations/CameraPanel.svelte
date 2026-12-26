@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GalleryLimit from './GalleryLimit.svelte';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EffectSetting from './EffectSetting.svelte';
 	import StackActions from './StackActions.svelte';
@@ -23,6 +24,7 @@
 	import EasingIcon from './EasingIcon.svelte';
 	import { animationLabels as labels, freeCameraLabels } from './animationLabels';
 	import {
+		animationUi,
 		screenLabels as common,
 		browseAnimation,
 		animationFilters,
@@ -50,6 +52,13 @@
 		clear?: () => void;
 		favorites?: boolean;
 	} = $props();
+	const choices = $derived(
+		cameraKinds.filter(
+			(kind) =>
+				(!favorites || settings.animationFavorites.includes('motion:' + kind)) &&
+				$labels[kind]().toLocaleLowerCase().includes(query)
+		)
+	);
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
 	const content = $derived(project.content);
@@ -217,7 +226,7 @@
 		{$labels.camDrag()}
 	</button>
 	<KeyframeMenu bind:this={menu} />
-	{#each freeFields as field}
+	{#each freeFields as field (field)}
 		{@const [initial, min, max] = freeCameraFields[field]}
 		{@const name = $labels[freeCameraLabels[field]]()}
 		{@const keys = fx.curves?.[field] ?? []}
@@ -293,7 +302,7 @@
 				else preferences.cameraTarget = target;
 			}}
 		>
-			{#each Object.entries(targets) as [id, label]}
+			{#each Object.entries(targets) as [id, label] (id)}
 				<option value={id} disabled={id === 'text' && blocked}>{label}</option>
 			{/each}
 		</select>
@@ -312,10 +321,9 @@
 			class="overflow-y-auto overflow-x-hidden p-3"
 		>
 			<div class="mb-2">{@render targetPicker()}</div>
+			<GalleryLimit count={choices.length} />
 			<div class="grid grid-cols-2 gap-2">
-				{#each cameraKinds.filter((kind) => (!favorites || settings.animationFavorites.includes('motion:' + kind)) && $labels[kind]()
-							.toLocaleLowerCase()
-							.includes(query)) as kind (kind)}
+				{#each animationUi.expanded ? choices : choices.slice(0, 8) as kind (kind)}
 					{@const id = 'motion:' + kind}
 
 					{@const existing = motionIndex(kind)}
@@ -368,7 +376,9 @@
 		</div>
 	{:else if fx}
 		<div class="flex items-center px-3 py-1 gap-2">
-			<strong class="grow">{$labels.active()} {stack.filter((m) => m.enabled).length}</strong>
+			<strong class="grow" title={$labels.active()}
+				>{$labels.cameraMotion()} ({stack.filter((m) => m.enabled).length})</strong
+			>
 			<span class="text-secondary" dir="ltr">{(duration / 1000).toFixed(2)} {$LL.common.sec()}</span
 			>
 			<button
@@ -378,7 +388,7 @@
 			>
 		</div>
 		<div class="lanes" bind:this={list}>
-			{#each stack as item, i}
+			{#each stack as item, i (item)}
 				{@const ranges = screenRanges(item, duration)}
 				{@const name = $labels[item.kind]()}
 				{@const detail = targets[item.target] + (item.target === 'text' ? ' ' + item.layer : '')}
@@ -406,7 +416,7 @@
 							<span class="block truncate text-secondary">{detail}</span>
 						</span>
 						<span class="track" dir="ltr">
-							{#each ranges as range}
+							{#each ranges as range, i (i)}
 								<span
 									class="bar"
 									style:left={(100 * range.startTime) / duration + '%'}
@@ -487,7 +497,7 @@
 								value={fx.edge}
 								onchange={(e) => set({ edge: +e.currentTarget.value })}
 							>
-								{#each [$labels.camCrop(), $labels.camMirror(), $labels.camRepeat(), $common.blur(), $labels.camStretch(), $LL.common.none()] as label, i}<option
+								{#each [$labels.camCrop(), $labels.camMirror(), $labels.camRepeat(), $common.blur(), $labels.camStretch(), $LL.common.none()] as label, i (i)}<option
 										value={i}>{label}</option
 									>{/each}
 							</select>
@@ -548,7 +558,8 @@
 										value={Math.ceil(fx.rotation / 20)}
 										onchange={(event) => set({ rotation: +event.currentTarget.value * 20 })}
 									>
-										{#each [0, 1, 2, 3, 4, 5] as turns}<option value={turns}>{turns}</option>{/each}
+										{#each [0, 1, 2, 3, 4, 5] as turns (turns)}<option value={turns}>{turns}</option
+											>{/each}
 									</select>
 								</label>
 							{:else if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pan'].includes(fx.kind)}{@render slider(

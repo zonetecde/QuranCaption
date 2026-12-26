@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import InspectorSearch from '../InspectorSearch.svelte';
-	import StyleTarget from './StyleTarget.svelte';
+
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -88,9 +88,7 @@
 	}
 </script>
 
-{#if display.compact && layer}
-	<header class="flex gap-2 p-2"><StyleTarget {layer} /></header>
-{:else if display.compact}
+{#if display.compact && !layer}
 	<header class="flex items-center gap-2 px-3 pt-3 pb-2 max-lg:py-1">
 		{#if display.touchControls}
 			<button
@@ -216,10 +214,10 @@
 			</div>
 		{/if}
 	{/if}
-	<InspectorSearch
-		bind:query={globalState.getStylesState.searchQuery}
-		label={$LL.style.searchStyles()}
-	/>
+	{#if !layer}<InspectorSearch
+			bind:query={globalState.getStylesState.searchQuery}
+			label={$LL.style.searchStyles()}
+		/>{/if}
 	{#if globalState.selectedStyleSubtitles.length > 0 && (display.compact || visualMergeSelection || activeVisualMergeGroupId)}
 		{#if display.compact}
 			<div class="style-selection-context">
@@ -299,7 +297,7 @@
 		</div>
 	{/if}
 
-	{#if !globalState.getStylesState.searchQuery.trim() && (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
+	{#if !layer && !globalState.getStylesState.searchQuery.trim() && (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
 		<div use:choiceKeys class="style-panel-tabs panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
@@ -333,7 +331,8 @@
 	.studio > * {
 		margin: 0;
 	}
-	.studio:not(:has(> *)) {
+	.studio:not(:has(> *)),
+	div.space-y-2\.5:not(:has(> *)) {
 		display: none;
 	}
 

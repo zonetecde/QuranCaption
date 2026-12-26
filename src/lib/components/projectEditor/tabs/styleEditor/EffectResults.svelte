@@ -15,7 +15,7 @@
 	} = $props();
 </script>
 
-{#each settings as setting}
+{#each settings as setting (setting.panel + ':' + setting.key)}
 	<button
 		type="button"
 		class="result"
@@ -56,7 +56,9 @@
 		data-effect-result={result.key}
 		onclick={() => {
 			inspector.libraryOpen = true;
-			if (display.compact) globalState.getStylesState.compactStyleInspector = false;
+			globalState.getStylesState.currentPanel = 'effect';
+			inspector.open = true;
+			if (display.compact) globalState.getStylesState.compactStyleInspector = true;
 			globalState.getStylesState.libraryTab = 'effects';
 			panelContext(globalState.currentProject!, 'style-effects').query = '';
 			globalState.getStylesState.effectCategory = result.group.category;

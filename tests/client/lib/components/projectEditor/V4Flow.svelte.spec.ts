@@ -49,7 +49,11 @@ import { get } from 'svelte/store';
 import { screenDefaults } from '$lib/core/screenEffects';
 import { cameraDefaults, environmentDefaults } from '$lib/core/cameraMotion';
 import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
-import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	AssetClip,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import { Quran } from '$lib/classes/quran/Quran';
@@ -292,7 +296,7 @@ it('edits mixed subtitle layers only after Ctrl-click and keeps local targets in
 	expect(arabic.getEffectiveValue('text-color', b.id)).not.toBe('#654321');
 	expect(english.getEffectiveValue('text-color', a.id)).not.toBe('#654321');
 	expect(french.getEffectiveValue('text-color', b.id)).not.toBe('#654321');
-	container.querySelector<HTMLButtonElement>('.library [data-family="background"]')!.click();
+	container.querySelector<HTMLButtonElement>('.catalogue [data-family="background"]')!.click();
 	await tick();
 	container.querySelector<HTMLButtonElement>('.library .cards .card:not(.none)')!.click();
 	await tick();
@@ -302,7 +306,7 @@ it('edits mixed subtitle layers only after Ctrl-click and keeps local targets in
 	expect(french.getEffectiveValue('background-color', b.id)).not.toBe('#0d1728');
 	state.currentTab = ProjectEditorTabs.Animations;
 	await tick();
-	container.querySelectorAll<HTMLButtonElement>('.library nav button')[3].click();
+	await pressPanel(container, '[data-studio="13"]');
 	await tick();
 	container.querySelector<HTMLButtonElement>('.library [title="Orbit"]')!.click();
 	await tick();
@@ -475,9 +479,7 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	const history = getProjectSession(project).history;
 	const editor = render(ProjectEditor);
 	editor.container.style.height = 'calc(100vh - 40px)';
-	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
-
-	nav[4].click();
+	await pressPanel(editor.container, '[data-studio="-2"]');
 	await tick();
 	const root = editor.container;
 	const impact = root.querySelector<HTMLButtonElement>('.library [title="Impact"]')!;
@@ -515,10 +517,8 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	await tick();
 	expect(project.content.cameraMotion).toHaveLength(0);
 	expect(impact.getAttribute('aria-pressed')).toBe('false');
-	nav[3].click();
-	await tick();
-	root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
-	await tick();
+	await pressPanel(root, '[data-studio="-3"]');
+	await pressPanel(root, '.library .limit');
 	const env = project.content.environment;
 	expect(env.kind).toBe('staticScene');
 	const mode = root.querySelector<HTMLSelectElement>('.library section select')!;
@@ -585,6 +585,7 @@ it('filters environments and removes the active scene from its checkmark on mobi
 	const { container } = render(ProjectEditor);
 	container.style.height = '100dvh';
 	await tick();
+	await pressPanel(container, '[data-studio="-3"]');
 	container.querySelectorAll<HTMLButtonElement>('.library .categories button')[3].click();
 	await tick();
 	const card = container.querySelector<HTMLButtonElement>('.library [title="Aurora Borealis"]')!;
@@ -602,7 +603,8 @@ it('filters environments and removes the active scene from its checkmark on mobi
 	await inspectHeldCard(card);
 	expect(styles.compactAnimationInspector).toBe(true);
 	expect(getProjectSession(project).history.mutation).toBe(revision);
-	await pressPanel(container, '.style-tools .mode');
+	await pressPanel(container, '.style-tools .back');
+	await pressPanel(container, '[data-studio="-3"]');
 	expect(container.querySelectorAll('.library .categories button')[3].ariaPressed).toBe('true');
 	container
 		.querySelector<HTMLButtonElement>('.library [title="Aurora Borealis"]')!
@@ -628,8 +630,7 @@ it('previews Orbit without writing, applies it and undoes the scene', async () =
 	const history = getProjectSession(project).history;
 	const editor = render(ProjectEditor);
 	editor.container.style.height = 'calc(100vh - 40px)';
-	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
-	nav[3].click();
+	await pressPanel(editor.container, '[data-studio="13"]');
 	await tick();
 	const orbit = editor.container.querySelector<HTMLButtonElement>('.library [title="Orbit"]')!;
 	const camera = project.content.videoStyle.getStylesOfTarget('arabic').findStyle('animation-13')!;
@@ -697,6 +698,8 @@ it('previews Orbit without writing, applies it and undoes the scene', async () =
 	await tick();
 	expect(camera.value).toBe('');
 
+	await pressPanel(editor.container, '.library .limit');
+	expect(editor.container.querySelectorAll('.library .sample:not(.none)')).toHaveLength(27);
 	editor.container.querySelector<HTMLButtonElement>('.library [title="Fly Through"]')!.click();
 	await tick();
 	expect(JSON.parse(String(camera.value)).variant).toBe(17);
@@ -730,17 +733,14 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	);
 	tabs[4].click();
 	await tick();
-	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
-	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
-		'Presets',
-		'Animations',
-		'Effects',
-		'3D',
-		'Camera'
-	]);
-	expect(nav[1].ariaPressed).toBe('true');
-	nav[0].click();
-	await tick();
+	const menu = editor.container.querySelector('.catalogue')!;
+	expect(
+		Array.from(menu.querySelectorAll<HTMLElement>('[data-studio]'), (b) => b.dataset.studio)
+	).toEqual(['0', '2', '1', '11', '12', '13', '-4', '-2', '-3', '-1']);
+	expect(menu.querySelector('[data-studio="0"]')?.ariaPressed).toBe('true');
+	await pressPanel(editor.container, '[data-studio="-1"]');
+	expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(8);
+	await pressPanel(editor.container, '.library .limit');
 	const combos = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 	expect(combos.length).toBeGreaterThanOrEqual(combinations.length);
 	const rainfall = combinations[0];
@@ -772,7 +772,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(effectPreview.value).toBeUndefined();
 	expect(combos[0].querySelector('img')?.src).toContain('mix-0-pair.jpg');
 	const hoverToggle = editor.container.querySelector<HTMLButtonElement>(
-		'.library header button[aria-pressed]'
+		'.library header button[aria-label="Preview on hover"]'
 	)!;
 	hoverToggle.click();
 	await tick();
@@ -856,14 +856,17 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(getAnimation(scope, 1)).toBeUndefined();
 	history.redo();
-	nav[1].click();
-	await tick();
-	const timing = editor.container.querySelectorAll<HTMLButtonElement>('.library .timing button');
+	await pressPanel(editor.container, '[data-studio="0"]');
+	const timing = editor.container.querySelectorAll<HTMLButtonElement>(
+		'[data-studio="0"],[data-studio="2"],[data-studio="1"]'
+	);
 	expect(timing[0].ariaPressed).toBe('true');
-	expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(33);
+	expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(6);
 	for (const family of [0, 1]) {
 		timing[family ? 2 : 0].click();
 		await tick();
+		await pressPanel(editor.container, '.library .limit');
+		expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(33);
 		const cards = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 		const current = Array.from(cards).find((card) => card.ariaPressed === 'true')!;
 		expect(current.ariaPressed).toBe('true');
@@ -889,6 +892,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	}
 	timing[1].click();
 	await tick();
+	await pressPanel(editor.container, '.library .limit');
 	const loops = editor.container
 		.querySelector('.library .cards:has(img[src$="/2-10-ar.jpg"])')!
 		.querySelectorAll<HTMLButtonElement>('.sample');
@@ -954,6 +958,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await tick();
 	editor.container.querySelectorAll<HTMLButtonElement>('.scope button')[1].click();
 	await tick();
+	await pressPanel(editor.container, '.library .limit');
 	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[7].click();
 	await tick();
 	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
@@ -963,11 +968,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	tabs[4].click();
 	await tick();
 	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
-	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[2].click();
-	await tick();
-	const effects = editor.container.querySelectorAll<HTMLButtonElement>(
-		'.library .categories button'
-	);
+	const effects = editor.container.querySelectorAll<HTMLButtonElement>('.catalogue [data-family]');
 	expect(effects).toHaveLength(9);
 	const [clipId] = animationScope(project, 'arabic').clips;
 	for (const button of effects) {
@@ -976,8 +977,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		button.click();
 		await tick();
 		expect(button.ariaPressed).toBe('true');
-		expect(editor.container.querySelector('.library h4')?.textContent).toBe(
-			button.lastChild?.textContent
+		expect(button.textContent).toContain(
+			editor.container.querySelector('.library header strong')?.textContent?.trim()
 		);
 		const [none, card] = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 		expect(none.title).toBe('No animation');
@@ -1006,9 +1007,10 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	}
 	editor.container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
 	await tick();
+	await pressPanel(editor.container, '.library .limit');
 	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[7].click();
 	await tick();
-	const panel = editor.container.querySelector<HTMLElement>('.inspector .overflow-y-auto')!;
+	const panel = editor.container.querySelector<HTMLElement>('.motion-detail')!;
 	expect(window.scrollY).toBe(0);
 	expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
 	panel.scrollTop = panel.scrollHeight;
@@ -1046,7 +1048,79 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		'#123456'
 	);
 });
-it('navigates between matching style and animation categories in both directions', async () => {
+it.each([390, 1440])('keeps camera and word animations independent at %i px', async (width) => {
+	await page.viewport(width, 840);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	await pressPanel(container, '[data-studio="11"]');
+	const grid = container.querySelector<HTMLElement>('.library .cards')!;
+	expect(grid.querySelectorAll('.sample')).toHaveLength(width === 390 ? 8 : 6);
+	expect(getComputedStyle(grid).gridTemplateRows.split(' ')).toHaveLength(2);
+	expect(grid.querySelector('.sample')?.classList.contains('none')).toBe(true);
+	expect(container.querySelector('.library .limit')?.textContent).toContain('Show all (21)');
+	await pressPanel(container, '.library [data-animation="11-14"]');
+	if (width === 390) await pressPanel(container, '.style-tools .back');
+	await pressPanel(container, '[data-target="global"]');
+	expect(container.querySelectorAll('.catalogue [data-family]:disabled')).toHaveLength(9);
+	await pressPanel(container, '[data-studio="-2"]');
+	await pressPanel(container, '.camera [title="Impact"]');
+	const chips = '.style-editor .stack .chip';
+	expect(container.querySelectorAll(chips)).toHaveLength(2);
+	await pressPanel(container, chips + ' button:first-child');
+	expect(container.querySelector('[data-slot="11"]')).toBeTruthy();
+	await pressPanel(container, chips + ' button:last-child', 1);
+	expect(project.content.cameraMotion).toHaveLength(0);
+	expect(getAnimation(animationScope(project, 'arabic'), 11)?.variant).toBe(14);
+	await pressPanel(container, chips + ' button:last-child');
+	expect(container.querySelector(chips)).toBeNull();
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	await tick();
+	expect(container.querySelectorAll(chips)).toHaveLength(1);
+});
+
+it('keeps conditional Quran controls reachable and blocks text search results on Video', async () => {
+	await page.viewport(1280, 800);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	globalState.getSubtitleTrack.clips.push(
+		new PredefinedSubtitleClip(170000, 171000, 'Basmala', '', false, null, null),
+		new PredefinedSubtitleClip(171000, 172000, "Isti'adha", '', false, null, null)
+	);
+	const { container } = render(ProjectEditor);
+	await tick();
+	await pressPanel(container, '[data-studio="quran"]');
+	expect(container.querySelectorAll('[data-style="riwayah"] option')).toHaveLength(8);
+	expect(container.querySelectorAll('[data-style="mushaf-style"] option')).toHaveLength(4);
+	for (const name of [
+		'basmala-style',
+		'istiadha-style',
+		'word-phonetics',
+		'word-translation',
+		'show-verse-number'
+	])
+		expect(container.querySelector('[data-style="' + name + '"]')).toBeTruthy();
+	await pressPanel(container, '[data-target="global"]');
+	const search = container.querySelector<HTMLInputElement>('.catalogue input')!;
+	search.value = 'riwaya';
+	search.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	const result = container.querySelector<HTMLButtonElement>('[data-result="style:riwayah"]')!;
+	expect(result.disabled).toBe(true);
+	await pressPanel(container, '[data-target="arabic"]');
+	expect(result.disabled).toBe(false);
+	result.click();
+	await expect.poll(() => container.querySelector('[data-style="riwayah"]')).toBeTruthy();
+});
+
+it('links each style to its animations without a reverse shortcut', async () => {
 	await page.viewport(1440, 900);
 	await prepareEditor();
 	const project = decodeProject(JSON.parse(tutorial));
@@ -1056,33 +1130,32 @@ it('navigates between matching style and animation categories in both directions
 	const { container } = render(ProjectEditor);
 	await tick();
 	const categories = Array.from(
-		container.querySelectorAll<HTMLElement>('.library [data-family]'),
+		container.querySelectorAll<HTMLElement>('.catalogue [data-family]'),
 		(button) => button.dataset.family
 	);
 	expect(categories).toHaveLength(9);
 	for (const category of categories) {
-		const selector = '.library [data-family="' + category + '"]';
-		container.querySelector<HTMLButtonElement>(selector)!.click();
+		const selector = '.catalogue [data-family="' + category + '"]';
+		await pressPanel(container, selector);
+		await pressPanel(container, '.library [data-effect-link="' + category + '"]');
+		expect(state.currentTab).toBe(ProjectEditorTabs.Animations);
+		expect(container.querySelector(selector)?.getAttribute('aria-pressed')).toBe('true');
+		expect(container.querySelector('.library [data-effect-link]')).toBeNull();
+		expect(container.querySelector('.library')?.textContent).not.toContain(
+			'Multiple selections allowed'
+		);
+		await pressPanel(container, '.library .limit');
+		const cards = container.querySelectorAll('.library .sample');
+		expect(cards[0].classList.contains('none')).toBe(true);
+		const first = category === 'word-by-word-highlight' ? 14 : 8;
+		for (let i = 0; i <= 6; i++)
+			expect(cards[i + 1].querySelector('img')?.src).toContain(
+				'-' + (i === 6 ? 0 : first + i) + '-ar.jpg'
+			);
+		state.currentTab = ProjectEditorTabs.Style;
 		await tick();
-		for (const tab of [ProjectEditorTabs.Animations, ProjectEditorTabs.Style]) {
-			container
-				.querySelector<HTMLButtonElement>('.library [data-effect-link="' + category + '"]')!
-				.click();
-			await tick();
-			expect(state.currentTab).toBe(tab);
-			expect(container.querySelector(selector)?.getAttribute('aria-pressed')).toBe('true');
-			if (tab === ProjectEditorTabs.Animations) {
-				const cards = container.querySelectorAll('.library .sample');
-				expect(cards[0].classList.contains('none')).toBe(true);
-				const first = category === 'word-by-word-highlight' ? 14 : 8;
-				for (let i = 0; i <= 6; i++)
-					expect(cards[i + 1].querySelector('img')?.src).toContain(
-						'-' + (i === 6 ? 0 : first + i) + '-ar.jpg'
-					);
-			}
-		}
 	}
-	container.querySelector<HTMLButtonElement>('.library [data-family="background"]')!.click();
+	container.querySelector<HTMLButtonElement>('.catalogue [data-family="background"]')!.click();
 	await tick();
 	const card = container.querySelector<HTMLButtonElement>('.library .relative button.card')!;
 	card.click();
@@ -1119,14 +1192,16 @@ it('restores independent library and subtitle tabs per project after navigation 
 	await tick();
 	state.currentTab = ProjectEditorTabs.Style;
 	await tick();
-	const styleTabs = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
-	expect(Array.from(styleTabs, (button) => button.textContent?.trim())).toEqual([
-		'Presets',
-		'Style',
-		'Elements'
-	]);
-	expect(styleTabs[1].ariaPressed).toBe('true');
-	const panels = editor.container.querySelectorAll<HTMLButtonElement>('.style-panel-tabs button');
+	const panels = editor.container.querySelectorAll<HTMLButtonElement>(
+		'.catalogue .rows [data-studio]'
+	);
+	expect(
+		Array.from(panels)
+			.slice(0, 5)
+			.map((b) => b.dataset.studio)
+	).toEqual(['essentials', 'layout', 'quran', 'word-by-word-highlight', 'advanced']);
+	expect(panels[0].ariaPressed).toBe('true');
+	expect(editor.container.querySelector('[data-studio="presets"]')).toBeTruthy();
 	for (const [i, titles] of [
 		[1, ['Transform', 'Layout']],
 		[2, ['Verse number']],
@@ -1141,10 +1216,11 @@ it('restores independent library and subtitle tabs per project after navigation 
 		);
 		for (const title of titles) expect(sections).toContainEqual(expect.stringContaining(title));
 	}
+	await pressPanel(editor.container, '[data-studio="advanced"]');
 	expect(
 		editor.container.querySelector<HTMLDetailsElement>('[data-category="custom-css"] details')?.open
-	).toBe(false);
-	const words = '.library [data-family="word-by-word-highlight"]';
+	).toBe(true);
+	const words = '.catalogue [data-family="word-by-word-highlight"]';
 	editor.container.querySelector<HTMLButtonElement>(words)!.click();
 	await tick();
 	editor.container
@@ -1153,19 +1229,11 @@ it('restores independent library and subtitle tabs per project after navigation 
 	await tick();
 	state.currentTab = ProjectEditorTabs.Animations;
 	await tick();
-	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
-	expect(nav[1].ariaPressed).toBe('true');
-	editor.container.querySelector<HTMLButtonElement>('.timing button:nth-child(2)')!.click();
-	await tick();
-	nav[2].click();
-	await tick();
-	editor.container.querySelector<HTMLButtonElement>(words)!.click();
-	await tick();
-	nav[1].click();
-	await tick();
-	expect(editor.container.querySelector('.timing button:nth-child(2)')?.ariaPressed).toBe('true');
-	nav[2].click();
-	await tick();
+	expect(editor.container.querySelector('[data-studio="0"]')?.ariaPressed).toBe('true');
+	await pressPanel(editor.container, '[data-studio="2"]');
+	expect(editor.container.querySelector('[data-studio="2"]')?.ariaPressed).toBe('true');
+	await pressPanel(editor.container, words);
+	expect(state.stylesEditor.animationTiming).toBe(2);
 	expect(editor.container.querySelector(words)?.ariaPressed).toBe('true');
 	state.currentTab = ProjectEditorTabs.Style;
 	await tick();
@@ -1208,12 +1276,8 @@ it('stacks word animations, toggles individual cards and clears only the current
 	applyAnimation(scope, 2, { variant: 1 });
 	const { container } = render(ProjectEditor);
 	await tick();
-	container.querySelectorAll<HTMLButtonElement>('.library nav button')[2].click();
-	await tick();
-	container
-		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
-		.click();
-	await tick();
+	await pressPanel(container, '[data-studio="11"]');
+	await pressPanel(container, '.library .limit');
 	const ordered = Array.from(container.querySelectorAll<HTMLButtonElement>('.library .sample'));
 	expect(ordered).toHaveLength(22);
 	// Keep the assertions below indexed by variant + 1, with None at index zero.
@@ -1459,6 +1523,7 @@ it('edits word appearance, fades and capsule movement without changing word sync
 	selectPreviewLayer(project, 'arabic', 1410);
 	const scope = animationScope(project, 'arabic');
 	const { container } = render(ProjectEditor);
+	await pressPanel(container, '[data-studio="11"]');
 	for (let variant = 0; variant < 14; variant++) {
 		applyAnimation(scope, 11, { variant, sync: 'word' });
 		await tick();
@@ -1741,7 +1806,7 @@ it('locks Minimal Quran only while Lifta Black is selected for Hafs', async () =
 	await tick();
 	const font = '.dock [data-style="font-family"]';
 	const mushaf = '.dock [data-style="mushaf-style"]';
-	const tabs = '.dock .style-panel-tabs';
+	const tabs = '.catalogue';
 	container.querySelector<HTMLButtonElement>(font + ' [aria-haspopup="listbox"]')!.click();
 	const preview = font + ' [role="option"] [dir="rtl"][style*="Lifta"]';
 	await expect.poll(() => container.querySelectorAll(preview).length).toBe(1);
@@ -1751,7 +1816,7 @@ it('locks Minimal Quran only while Lifta Black is selected for Hafs', async () =
 	await userEvent.click(sample);
 	await expect.poll(() => styles.findStyle('font-family')?.value).toBe('Lifta Black');
 	expect(styles.findStyle('mushaf-style')?.value).toBe('Minimal Quran');
-	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Quran"]')!.click();
+	container.querySelector<HTMLButtonElement>(tabs + ' [data-studio="quran"]')!.click();
 	await expect.poll(() => container.querySelector<HTMLElement>(mushaf)?.inert).toBe(true);
 	const history = getProjectSession(project).history;
 	expect(history.undo()).toBe(true);
@@ -1761,18 +1826,18 @@ it('locks Minimal Quran only while Lifta Black is selected for Hafs', async () =
 	expect(history.redo()).toBe(true);
 	await tick();
 	expect(container.querySelector<HTMLElement>(mushaf)?.inert).toBe(true);
-	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Text"]')!.click();
+	container.querySelector<HTMLButtonElement>(tabs + ' [data-studio="essentials"]')!.click();
 	await tick();
 	container.querySelector<HTMLButtonElement>(font + ' [aria-haspopup="listbox"]')!.click();
 	await expect.poll(() => container.querySelector(font + ' [role="option"]')).toBeTruthy();
 	container.querySelector<HTMLButtonElement>(font + ' [role="option"]')!.click();
 	await expect.poll(() => styles.findStyle('font-family')?.value).toBe('Scheherazade New');
-	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Quran"]')!.click();
+	container.querySelector<HTMLButtonElement>(tabs + ' [data-studio="quran"]')!.click();
 	await expect.poll(() => container.querySelector<HTMLElement>(mushaf)?.inert).toBe(false);
 	vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue(null);
 	vi.spyOn(RiwayahProvider, 'getTranslationVerseNumber').mockReturnValue(undefined);
 	styles.setStyle('riwayah', 'Warsh');
-	container.querySelector<HTMLButtonElement>(tabs + ' button[title="Text"]')!.click();
+	container.querySelector<HTMLButtonElement>(tabs + ' [data-studio="essentials"]')!.click();
 	await tick();
 	container.querySelector<HTMLButtonElement>(font + ' [aria-haspopup="listbox"]')!.click();
 	await expect.poll(() => container.querySelector(font + ' [role="option"]')).toBeTruthy();
@@ -1795,10 +1860,7 @@ it.each(['surah-name', 'arabic'])(
 		const { container } = render(ProjectEditor);
 		container.style.height = '100dvh';
 		await tick();
-		if (arabic)
-			container
-				.querySelector<HTMLButtonElement>('.dock .style-panel-tabs button[title="Quran"]')!
-				.click();
+		if (arabic) container.querySelector<HTMLButtonElement>('[data-studio="quran"]')!.click();
 		const id = arabic ? 'verse-number-style' : 'surah-calligraphy-style';
 		const target = arabic ? 'arabic' : 'global';
 		const choice = arabic ? 'Nûn' : 'qc-surah-s11';
@@ -1907,7 +1969,7 @@ it('keeps Style open for both names and exposes separate Arabic and Latin contro
 		await tick();
 		expect(state.stylesEditor.libraryTab).toBe('effects');
 		for (const family of ['outline', 'text-glow'])
-			expect(container.querySelector(`.library [data-family="${family}"]`)).toBeTruthy();
+			expect(container.querySelector(`.catalogue [data-family="${family}"]`)).toBeTruthy();
 		const panel = container.querySelector(`.dock [data-category="${kind}-name"]`)!;
 		const latin = panel.querySelector(`[data-style="${kind}-latin-text-style"]`)!;
 		expect(latin.querySelector('[data-style="opacity"]')).toBeTruthy();
@@ -1931,7 +1993,8 @@ it('keeps Style open for both names and exposes separate Arabic and Latin contro
 	state.stylesEditor.libraryTab = 'elements';
 	selectPreviewLayer(project, 'surah-name', 1410);
 	await tick();
-	expect(state.stylesEditor.libraryTab).toBe('elements');
+	expect(state.stylesEditor.libraryTab).toBe('effects');
+	expect(container.querySelector('.dock [data-category="surah-name"]')).toBeTruthy();
 });
 
 it('lets the video frame run independently of the overlay in Elements', async () => {
@@ -1943,7 +2006,7 @@ it('lets the video frame run independently of the overlay in Elements', async ()
 	selectPreviewLayer(project, 'arabic', 1410);
 	const { container } = render(ProjectEditor);
 	await tick();
-	project.projectEditorState.stylesEditor.libraryTab = 'elements';
+	await pressPanel(container, '[data-studio="elements"]');
 	await tick();
 	const overlay = container.querySelector<HTMLInputElement>(
 		'.elements [data-category="overlay"] input'
@@ -1962,9 +2025,13 @@ it('lets the video frame run independently of the overlay in Elements', async ()
 	);
 	expect(styles.getEffectiveValue('video-frame-enable')).toBe(true);
 	expect(styles.getEffectiveValue('overlay-enable')).toBe(false);
-	overlay.click();
+	await pressPanel(container, '[data-studio="elements"]');
+	await pressPanel(container, '.elements [data-category="overlay"] input');
 	await tick();
-	expect(frame.checked).toBe(true);
+	expect(styles.getEffectiveValue('video-frame-enable')).toBe(true);
+	expect(
+		project.content.videoStyle.getStylesOfTarget('global').getEffectiveValue('overlay-enable')
+	).toBe(true);
 });
 it('opens Hifz under Composition in Style and hides Composition in Animations', async () => {
 	await page.viewport(1200, 780);
@@ -1976,31 +2043,29 @@ it('opens Hifz under Composition in Style and hides Composition in Animations', 
 	const { container } = render(ProjectEditor);
 	await tick();
 	const dock = container.querySelector('.dock')!;
-	const tabs = dock.querySelectorAll<HTMLButtonElement>('nav button');
-	expect(tabs[1].textContent?.trim()).toBe('Composition');
+	const composition = container.querySelector<HTMLButtonElement>('[data-studio="video"]')!;
+	expect(composition.textContent).toContain('Composition');
 	const typography = dock.querySelector<HTMLElement>('[data-category="text"] summary')!;
 	const { fontSize, fontWeight, color, minHeight, gap } = getComputedStyle(typography);
 	const accent = getComputedStyle(typography.querySelector('.material-icons-outlined')!).color;
-	tabs[1].click();
+	composition.click();
 	await tick();
 	const general = dock.querySelector<HTMLButtonElement>(
 		'[data-category="general"] .section-title'
 	)!;
 	expect(getComputedStyle(general)).toMatchObject({ fontSize, fontWeight, color, minHeight, gap });
 	expect(getComputedStyle(general.querySelector('.material-icons-outlined')!).color).toBe(accent);
-	const panels = dock.querySelectorAll<HTMLButtonElement>('.style-panel-tab');
-	expect(panels).toHaveLength(3);
-	expect(panels[2].textContent).toContain('Misc');
+	expect(container.querySelector('[data-studio="misc"]')?.textContent).toContain('Hifz Mode');
 	expect(dock.textContent).not.toContain('Hifz Mode');
-	panels[2].click();
+	await pressPanel(container, '[data-studio="misc"]');
 	await tick();
 	expect(dock.textContent).toContain('Hifz Mode');
-	tabs[0].click();
+	await pressPanel(container, '[data-target="arabic"]');
 	await tick();
 	expect(textSelection(project).layer).toBe('arabic');
 	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
 	await tick();
-	expect(container.querySelector('.dock nav')!.textContent).not.toContain('Composition');
+	expect(container.querySelector('.catalogue [data-studio="video"]')).toBeNull();
 	expect(container.querySelector('button.composition')).toBeNull();
 });
 it('shares the layer stack across desktop workspaces and keeps hidden entries accessible', async () => {
@@ -2016,7 +2081,7 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 	await tick();
 	render(TitleBar);
 	const tabs = document.querySelectorAll<HTMLButtonElement>('nav[data-tauri-drag-region] button');
-	container.querySelector<HTMLButtonElement>('.dock nav button:last-child')!.click();
+	await pressPanel(container, '.style-tools .layers');
 	await tick();
 	const global = project.content.videoStyle.getStylesOfTarget('global');
 	expect(container.querySelector('[data-layer="verse-number"]')).toBeNull();
@@ -3384,6 +3449,7 @@ it('only exposes manual background ranges in Custom Timing on mobile', async () 
 	styles.setStyle('background-enable', true);
 	const { container } = render(ProjectEditor);
 	await tick();
+	await pressPanel(container, '[data-family="background"]');
 	const timing = container.querySelector<HTMLSelectElement>(
 		'[data-effect-property="background-timing"] select'
 	)!;
@@ -3420,6 +3486,7 @@ it('shares desktop hover between style choices and animations without editing th
 	const { container } = render(ProjectEditor);
 	container.style.height = '100dvh';
 	await tick();
+	await pressPanel(container, '[data-family="background"]');
 	const enabled = project.content.videoStyle
 		.getStylesOfTarget('arabic')
 		.findStyle('background-enable')!;
@@ -3432,12 +3499,14 @@ it('shares desktop hover between style choices and animations without editing th
 	await expect.poll(() => effectPreview.value?.(enabled)).toBe(true);
 	none.dispatchEvent(new FocusEvent('blur'));
 	expect(effectPreview.value?.(enabled)).toBe(true);
-	await pressPanel(container, '.library header button[aria-pressed]');
+	await pressPanel(container, '.library button[aria-label="Preview on hover"]');
 	expect(effectPreview.value).toBeUndefined();
 
 	state.currentTab = ProjectEditorTabs.Animations;
 	await tick();
-	const eye = container.querySelector<HTMLButtonElement>('.library header button[aria-pressed]')!;
+	const eye = container.querySelector<HTMLButtonElement>(
+		'.library header button[aria-label="Preview on hover"]'
+	)!;
 	expect(eye.ariaPressed).toBe('false');
 	await userEvent.hover(container.querySelector<HTMLButtonElement>('.library .sample:not(.none)')!);
 	await new Promise((resolve) => setTimeout(resolve, 180));
@@ -3457,6 +3526,7 @@ it('previews mobile cards only while held and consumes the release click', async
 	state.stylesEditor.effectCategory = 'background';
 	const { container } = render(ProjectEditor);
 	await tick();
+	await pressPanel(container, '[data-family="background"]');
 	const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 5 };
 	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
 	const color = styles.findStyle('background-color')!;
@@ -3473,6 +3543,7 @@ it('previews mobile cards only while held and consumes the release click', async
 
 	state.currentTab = ProjectEditorTabs.Animations;
 	await tick();
+	await pressPanel(container, '[data-studio="0"]');
 	const animation = container.querySelectorAll<HTMLButtonElement>('.library button.sample')[1];
 	animation.dispatchEvent(new PointerEvent('pointerdown', touch));
 	await expect.poll(() => effectPreview.value?.(styles.findStyle('animation-0')!)).toBeTruthy();
@@ -3496,64 +3567,39 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	const { container } = render(ProjectEditor);
 	container.style.height = '100dvh';
 	await tick();
-	const modes = container.querySelectorAll<HTMLButtonElement>('.style-tools .mode');
-	modes[1].click();
-	await tick();
 	expect(container.querySelector('.settings .inspector-tabs')).toBeNull();
-	expect(modes[1].textContent?.trim()).toBe('Inspector');
-	for (const name of ['Composition', 'Layers', 'Inspector']) {
-		modes[1].click();
-		await tick();
-		const options = Array.from(
-			document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')
-		);
-		expect(options.map((item) => item.textContent?.trim())).toEqual([
-			'Inspector',
-			'Composition',
-			'Layers'
-		]);
-		options.find((item) => item.textContent?.trim() === name)!.click();
-		await tick();
-		expect(modes[1].textContent?.trim()).toBe(name);
-		expect(!!container.querySelector('.settings .layers')).toBe(name === 'Layers');
-		if (name === 'Composition')
-			expect(container.querySelector('[data-category="general"]')).toBeTruthy();
+	await pressPanel(container, '[data-target="global"]');
+	expect(container.querySelectorAll('.catalogue [data-family]:disabled')).toHaveLength(9);
+	expect(container.querySelector<HTMLButtonElement>('[data-studio="essentials"]')!.disabled).toBe(
+		true
+	);
+	await pressPanel(container, '[data-studio="video"]');
+	expect(container.querySelector('[data-category="general"]')).toBeTruthy();
+	await pressPanel(container, '.style-tools .layers');
+	expect(container.querySelector('.settings .layers')).toBeTruthy();
+	await pressPanel(container, '.style-tools .back');
+	await pressPanel(container, '[data-target="arabic"]');
+	for (const id of ['layout', 'quran', 'essentials', 'advanced']) {
+		await pressPanel(container, '[data-studio="' + id + '"]');
+		expect(container.querySelector('#style-panel-' + id)).toBeTruthy();
+		if (id === 'advanced')
+			await expect.poll(() => container.querySelector('[data-style="custom-css"]')).toBeTruthy();
+		await pressPanel(container, '.style-tools .back');
 	}
-	const panels = container.querySelectorAll<HTMLButtonElement>('.style-panel-tabs button');
-	expect(Array.from(panels, (panel) => panel.title)).toEqual(['Text', 'Layout', 'Quran']);
-	for (const i of [1, 2, 0]) {
-		panels[i].click();
-		await tick();
-		expect(container.querySelector('.style-panel-content')?.ariaLabel).toBe(panels[i].title);
-	}
-	container.querySelector<HTMLElement>('[data-category="custom-css"] summary')!.click();
-	await expect.poll(() => container.querySelector('[data-style="custom-css"]')).toBeTruthy();
-	modes[0].click();
-	await tick();
-	const nav = container.querySelectorAll<HTMLButtonElement>('.library nav button');
-	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
-		'Presets',
-		'Style',
-		'Elements'
-	]);
-	expect(nav[1].ariaPressed).toBe('true');
-	expect(container.querySelectorAll('.library .categories button')).toHaveLength(9);
-	container.querySelector<HTMLButtonElement>('.targets .target')!.click();
-	await tick();
-	const translation = Array.from(
-		document.querySelectorAll<HTMLElement>('.context-menu .material-icons-outlined')
-	).find((icon) => icon.textContent?.trim() === 'translate');
-	translation!.click();
-	await tick();
+	expect(container.querySelectorAll('.catalogue [data-family]')).toHaveLength(9);
+	expect(container.querySelector('[data-studio="presets"]')).toBeTruthy();
+	await pressPanel(container, '[data-target="translation"]');
 	expect(state.stylesEditor.getCurrentSelection()).toBe(
 		project.content.videoStyle.styles[2].target
 	);
 	container.querySelector<HTMLButtonElement>('[data-family="word-by-word-highlight"]')!.click();
 	await tick();
+	expect(container.querySelector('[data-word-list]')).toBeNull();
+	await pressPanel(container, '[data-word-tools] button[aria-label="List"]');
 	expect(container.querySelector('[data-word-list] [data-word]')).toBeTruthy();
 	expect(container.querySelector('.library [data-word-inspector]')).toBeTruthy();
 	expect(state.stylesEditor.wordList).toBe(false);
-	modes[2].click();
+	await pressPanel(container, '[data-studio-timeline]');
 	await tick();
 	const timelineNav = container.querySelector<HTMLElement>('nav.timeline-toolbar.mobile')!;
 	expect(getComputedStyle(timelineNav).overflowY).toBe('hidden');
@@ -3575,9 +3621,8 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 		.click();
 	await tick();
 	expect(state.stylesEditor.selectedSubtitles.length).toBeGreaterThan(0);
-	modes[0].click();
-	await tick();
-	nav[2].click();
+	await pressPanel(container, '.style-tools .back');
+	await pressPanel(container, '[data-studio="elements"]');
 	await tick();
 	expect(container.querySelectorAll('.elements .pick')).toHaveLength(6);
 	container.querySelector<HTMLButtonElement>('[data-category="reciter-name"] .pick')!.click();
@@ -3586,11 +3631,8 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	expect(container.querySelector('.settings-content [data-category="reciter-name"]')).toBeTruthy();
 	state.currentTab = ProjectEditorTabs.Animations;
 	await tick();
-	container.querySelector<HTMLButtonElement>('.library nav button:nth-child(3)')!.click();
-	await tick();
-	expect(container.querySelector('.library .categories')).toBeTruthy();
-	container.querySelector<HTMLButtonElement>('.library nav button')!.click();
-	await tick();
+	expect(container.querySelectorAll('.catalogue [data-family]')).toHaveLength(9);
+	await pressPanel(container, '[data-studio="-1"]');
 	container.querySelector<HTMLButtonElement>('.mixes .sample')!.click();
 	await tick();
 	const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!;
@@ -3685,14 +3727,14 @@ it('paints across subtitle rows without seeking and erases only the selected wor
 	const { container } = render(ProjectEditor);
 	container.style.height = '100vh';
 	await tick();
-	container.querySelector<HTMLButtonElement>('.library [data-family="effects"]')!.click();
+	container.querySelector<HTMLButtonElement>('.catalogue [data-family="effects"]')!.click();
 	await tick();
 	const video = container.querySelector('#video-preview-section')!;
 	const timeline = container.querySelector('.timeline-section')!;
 	const height = video.clientHeight;
 	const timelineTop = timeline.getBoundingClientRect().top;
 	container
-		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
+		.querySelector<HTMLButtonElement>('.catalogue [data-family="word-by-word-highlight"]')!
 		.click();
 	await tick();
 	expect(video.clientHeight).toBe(height);
@@ -5192,10 +5234,9 @@ it.each([1440, 390])(
 		render(TitleBar);
 		await tick();
 		const root = editor.container;
-		root.querySelector<HTMLButtonElement>('.library nav button:nth-child(3)')!.click();
-		await tick();
-		root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
-		await tick();
+		await pressPanel(root, '[data-studio="-4"]');
+		expect(root.querySelectorAll('[data-screen]')).toHaveLength(8);
+		await pressPanel(root, '.library .limit');
 		expect(root.querySelectorAll('[data-screen]')).toHaveLength(20);
 		// Exercise every control set in both layouts before testing the layer actions.
 		const kinds = Array.from(
@@ -5207,10 +5248,7 @@ it.each([1440, 390])(
 			await tick();
 			const effect = project.content.screenEffects[globalState.overlayOrder.at(-1)!];
 			expect(effect.kind).toBe(kind);
-			if (width === 390) {
-				root.querySelectorAll<HTMLButtonElement>('.style-tools .mode')[1].click();
-				await tick();
-			}
+			expect(root.querySelector('.library [data-screen]')).toBeTruthy();
 			const first = root.querySelector<HTMLInputElement>('.screen-inspector fieldset input')!;
 			expect(first.type).toBe('checkbox');
 			expect(first.checked).toBe(false);
@@ -5219,10 +5257,7 @@ it.each([1440, 390])(
 			).toHaveLength(Object.keys(effect.controls).length);
 			expect(getProjectSession(project).history.undo()).toBe(true);
 			await tick();
-			if (width === 390) {
-				root.querySelector<HTMLButtonElement>('.style-tools button')!.click();
-				await tick();
-			}
+			expect(root.querySelectorAll('[data-screen]')).toHaveLength(20);
 		}
 		const button = root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!;
 		if (width === 1440) {
@@ -5288,16 +5323,7 @@ it.each([1440, 390])(
 		expect(history.undo()).toBe(true);
 		await tick();
 		expect(project.content.screenEffects[id].end).toBeNull();
-		if (width === 390) {
-			root.querySelector<HTMLButtonElement>('.style-tools .mode[aria-haspopup="menu"]')!.click();
-			await tick();
-			const options = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
-			expect(Array.from(options, (item) => item.textContent?.trim())).toEqual([
-				'Inspector',
-				'Layers'
-			]);
-			options[1].click();
-		} else root.querySelector<HTMLButtonElement>('.inspector-tabs button:last-child')!.click();
+		await pressPanel(root, '.style-tools .layers');
 		await tick();
 		const fxRow = root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] .name');
 		expect(fxRow).toBeTruthy();
@@ -5341,15 +5367,16 @@ it.each([1440, 390])(
 			]);
 			history.undo();
 			await tick();
-			button.click();
+			const restored = root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!;
+			restored.click();
 			await tick();
 			expect(project.content.screenEffects[id].kind).toBe('glass');
 			project.content.layerFlags[id] = { locked: true, hidden: false };
 			await tick();
-			expect(button.parentElement!.querySelector('.deselect')).toBeNull();
+			expect(restored.parentElement!.querySelector('.deselect')).toBeNull();
 			project.content.layerFlags[id].locked = false;
 			await tick();
-			button.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+			restored.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
 			await tick();
 			expect(project.content.screenEffects[id]).toBeUndefined();
 		}
@@ -5428,7 +5455,7 @@ it.each([false, true])(
 	'opens Style effect settings on reselection without reapplying (speech %s)',
 	async (speech) => {
 		const root = await openPanelFixture(ProjectEditorTabs.Style, speech);
-		await pressPanel(root, '.library nav button', 1);
+
 		await pressPanel(root, '[data-family="background"]');
 		const card = '.library .card:not(.none):not(.custom)';
 		await pressPanel(root, card);
@@ -5445,7 +5472,9 @@ it.each([390, 1440])(
 	async (width) => {
 		const root = await openPanelFixture(ProjectEditorTabs.Animations);
 		await page.viewport(width, 844);
-		await pressPanel(root, '.library nav button', 4);
+		await pressPanel(root, '[data-studio="-2"]');
+		expect(root.querySelectorAll('.camera .sample')).toHaveLength(8);
+		await pressPanel(root, '.library .limit');
 		const strip = root.querySelector<HTMLElement>('[data-animation="motion:freeCamera"] .strip')!;
 		const icon = strip
 			.querySelector<HTMLElement>('.material-icons-outlined')!
@@ -5533,7 +5562,7 @@ it.each([390, 1440])(
 it('matches a camera card by target before selecting an existing motion', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.Animations);
 	const project = globalState.currentProject!;
-	await pressPanel(root, '.library nav button', 4);
+	await pressPanel(root, '[data-studio="-2"]');
 	const card = '.library .sample';
 	await pressPanel(root, card);
 	const target = root.querySelector<HTMLSelectElement>('.library select')!;
@@ -5714,8 +5743,7 @@ it('compact panels insert text only once for a double tap and accept touch on a 
 it('compact panels cancel touch previews and reopen a screen effect without a second history entry', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.Animations);
 	const project = globalState.currentProject!;
-	await pressPanel(root, '.library nav button', 2);
-	await pressPanel(root, '.library .scope button', 1);
+	await pressPanel(root, '[data-studio="-4"]');
 	const first = root.querySelector<HTMLElement>('[data-screen]')!;
 	first.dispatchEvent(
 		new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true })
@@ -6008,3 +6036,42 @@ it.each([
 	},
 	30000
 );
+
+it.each([390, 1200, 1810])('aligns the Style and Animations inspectors at %i px', async (width) => {
+	await page.viewport(width, 840);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	applyAnimation(animationScope(project, 'arabic'), 11, defaultAnimation(11, 14));
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	await pressPanel(container, '.catalogue [data-family="line-background"]');
+	const positions = [];
+	for (const tab of [ProjectEditorTabs.Style, ProjectEditorTabs.Animations]) {
+		if (tab === ProjectEditorTabs.Animations)
+			await pressPanel(container, '.library [data-effect-link="line-background"]');
+		const dock = container.querySelector<HTMLElement>('.dock')!;
+		const search = dock.querySelector<HTMLElement>('[role="searchbox"]')!.getBoundingClientRect();
+		const title = dock.querySelector<HTMLElement>('.studio-title strong')!.getBoundingClientRect();
+		const card = dock.querySelector<HTMLElement>('.cards .library-choice')!.getBoundingClientRect();
+		expect(search.bottom).toBeLessThan(title.top);
+		expect(title.left).toBe(search.left);
+		expect(card.left).toBe(search.left);
+		positions.push([
+			search.x,
+			search.y,
+			search.width,
+			search.height,
+			title.y,
+			card.y,
+			card.width,
+			card.height
+		]);
+	}
+	expect(positions[1]).toEqual(positions[0]);
+	const panel = container.querySelector<HTMLElement>('.motion-detail')!;
+	expect(panel.scrollWidth).toBe(panel.clientWidth);
+});

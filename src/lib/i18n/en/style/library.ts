@@ -58,6 +58,17 @@ export default {
 		more: 'Show more'
 	},
 	studio: {
+		showAll: 'Show all',
+		showLess: 'Show less',
+		screenEffects: 'Screen effects',
+		textMotion: 'Text motion',
+		animatedEffects: 'Animated effects',
+		scenes: '3D scenes',
+		positionSize: 'Position and size',
+		styleModels: 'Style presets',
+		animationModels: 'Animation presets',
+		searchSettings: 'Search settings',
+		fontText: 'Font and text',
 		elements: 'Elements',
 		background: 'Background',
 		border: 'Border',

@@ -16,8 +16,9 @@
 	import { getAnimation, updateAnimation } from '$lib/editor/styles/animations';
 	import { isMadd, type Animation } from '$lib/classes/styles/definitions/animations';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
+	import { studioLabels } from '../styleEditor/studioLabels';
 	import { animationLabels as labels, familyNames } from './animationLabels';
-	import { animationUi } from './animationUi.svelte';
+	import { browseAnimation, animationUi, studioFamily } from './animationUi.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -199,9 +200,10 @@
 	}
 </script>
 
-<div class="flex items-center px-3 py-1 gap-1 border-t border-color">
-	<strong class="flex-1"
-		>{$labels.active()} {timed.filter((s) => s.animation?.enabled !== false).length}</strong
+<div class="schedule flex items-center mx-(--studio-pad) py-1 gap-1 border-t border-color">
+	<strong class="flex-1 min-w-0 truncate" title={$labels.active()}
+		>{$studioLabels.textTab()} ({timed.filter((s) => s.animation?.enabled !== false)
+			.length})</strong
 	>
 	{#if duration > 0}<span class="text-secondary" dir="ltr"
 			>{(duration / 1000).toFixed(2)} {$LL.common.sec()}</span
@@ -261,7 +263,7 @@
 				title={[$familyNames[family], name, detail].join(' · ')}
 				aria-pressed={selected === id}
 				onclick={() => {
-					animationUi.focused = family;
+					if (studioFamily(scope.project) !== family) browseAnimation(family);
 					animationUi.variant = animation?.variant ?? -1;
 				}}
 			>
@@ -292,7 +294,7 @@
 							if (e.button !== 0 || drag || seeking) return;
 							e.currentTarget.setPointerCapture(e.pointerId);
 							seeking = { start: domain[0], end: domain[1], clip };
-							animationUi.focused = family;
+							if (studioFamily(scope.project) !== family) browseAnimation(family);
 							animationUi.variant = animation.variant;
 							seek(e);
 						}}
@@ -333,7 +335,7 @@
 											const width = e.currentTarget.parentElement!.parentElement!.clientWidth;
 											if (seeking || drag || !width || e.button !== 0) return;
 											e.currentTarget.setPointerCapture(e.pointerId);
-											animationUi.focused = family;
+											if (studioFamily(scope.project) !== family) browseAnimation(family);
 											animationUi.variant = animation.variant;
 											drag = {
 												clip,
@@ -378,11 +380,14 @@
 </div>
 
 <style>
+	.schedule :global(.style-info-trigger) {
+		overflow: clip;
+	}
 	.lanes {
 		overflow-y: auto;
 		max-height: 32%;
 		flex-shrink: 0;
-		padding: 0 6px 6px;
+		padding: 0 calc(var(--studio-pad) - 7px) 6px;
 		overscroll-behavior: contain;
 	}
 	.lane {

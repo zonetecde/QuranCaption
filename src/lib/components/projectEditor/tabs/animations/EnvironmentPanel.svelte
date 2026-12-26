@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GalleryLimit from './GalleryLimit.svelte';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
@@ -12,11 +13,16 @@
 		type Environment
 	} from '$lib/core/cameraMotion';
 	import { animationLabels as labels } from './animationLabels';
-	import { screenLabels as common, focusLibraryItem, animationFilters } from './animationUi.svelte';
+	import {
+		animationUi,
+		saveCamera,
+		screenLabels as common,
+		focusLibraryItem,
+		animationFilters
+	} from './animationUi.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import AnimationCard from './AnimationCard.svelte';
 	import { animationScope } from '$lib/editor/styles/animations';
-	import { saveCamera } from './animationUi.svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import { inputHistory } from '../../inputHistory';
 
@@ -174,7 +180,7 @@
 		use:choiceKeys
 		class="categories flex shrink-0 gap-1 overflow-x-auto mx-2 mt-2 pb-1"
 	>
-		{#each categories as group}
+		{#each categories as group (group)}
 			<button
 				type="button"
 				class="rounded-md shrink-0 px-3 py-2"
@@ -203,9 +209,9 @@
 	class:h-full={controls}
 >
 	{#if !controls}
-		{@render backgroundMode()}
+		{@render backgroundMode()}<GalleryLimit count={choices.length} />
 		<div class="grid grid-cols-2 gap-2">
-			{#each choices as kind (kind)}
+			{#each animationUi.expanded ? choices : choices.slice(0, 8) as kind (kind)}
 				{@const id = 'environment:' + kind}
 				{@const environment =
 					env.kind === kind
@@ -281,7 +287,7 @@
 			{#if env.mode === 2}<label
 					>{$labels.camEdge()}
 					<select value={env.edge} onchange={(e) => set({ edge: +e.currentTarget.value })}>
-						{#each [$labels.camCrop(), $labels.camMirror(), $labels.camRepeat(), $common.blur(), $labels.camStretch(), $LL.common.none()] as label, i}<option
+						{#each [$labels.camCrop(), $labels.camMirror(), $labels.camRepeat(), $common.blur(), $labels.camStretch(), $LL.common.none()] as label, i (i)}<option
 								value={i}>{label}</option
 							>{/each}
 					</select></label
@@ -306,7 +312,7 @@
 						>{/if}
 					<select value={env.pilot} onchange={(e) => set({ pilot: e.currentTarget.value })}>
 						<option value="arabic">{$LL.editor.arabic()}</option>
-						{#each content.projectTranslation.addedTranslationEditions as edition}<option
+						{#each content.projectTranslation.addedTranslationEditions as edition (edition.name)}<option
 								value={edition.name}>{edition.name}</option
 							>{/each}
 					</select></label
@@ -328,7 +334,7 @@
 					>
 				</div>
 				<div use:choiceKeys class="palettes grid grid-cols-7 gap-1 mt-1">
-					{#each paletteKeys as key}
+					{#each paletteKeys as key (key)}
 						<button
 							type="button"
 							title={paletteName(key)}
@@ -349,7 +355,7 @@
 					/></label
 				>
 			{/if}
-			{#each Object.entries(fields) as [name, label]}
+			{#each Object.entries(fields) as [name, label] (name)}
 				{@const k = name as keyof typeof fields}
 				{@const ms = k === 'start' || k === 'end'}
 				{@const max = ms

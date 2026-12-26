@@ -1,13 +1,13 @@
+import { tick } from 'svelte';
 import { panelContext } from '../../panelContext.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { cameraPreset, type CameraPreset } from '$lib/core/cameraMotion';
 import ModalManager from '$lib/components/modals/ModalManager';
-import { get } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 import type { Project } from '$lib/classes/project/Project';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import type { ScreenEffect } from '$lib/core/screenEffects';
 import LL from '$lib/i18n/i18n-svelte';
-import { derived } from 'svelte/store';
 import { display } from '$lib/runes/display.svelte';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -21,6 +21,7 @@ export function toggleAnimationFavorite(id: string): void {
 	void Settings.save();
 }
 const defaults = {
+	expanded: false,
 	focused: -1,
 	variant: -1
 };
@@ -64,6 +65,7 @@ export function browseAnimation(
 	view?: 'text' | 'screen' | 'environment'
 ): void {
 	const state = globalState.getStylesState;
+	animationUi.expanded = false;
 	if (!restore || view) {
 		if (family === 13) state.environmentTab = view === 'environment';
 		else if (family >= 3) state.screenMode = view === 'screen';
@@ -80,7 +82,7 @@ export function browseAnimation(
 						? 'timing'
 						: 'animation';
 	if (tab >= 3 && family !== 13 && !state.screenMode) state.animationEffect = tab;
-	else if (tab >= 0 && tab < 3) state.animationTiming = tab;
+	else if (tab >= 0 && tab < 3) state.animationTiming = family;
 	animationUi.focused = family;
 	animationUi.variant = -1;
 	if (!restore) {
@@ -89,9 +91,27 @@ export function browseAnimation(
 		filters.favorites = false;
 	}
 	if (display.compact) {
-		state.compactAnimationInspector = false;
+		state.compactAnimationInspector = true;
 		state.compactAnimationTimeline = false;
-	} else inspector.libraryOpen = true;
+	} else inspector.libraryOpen = inspector.open = true;
+	globalState.getVideoPreviewState.showLayers = false;
+}
+
+/** @param {Project} project Document ouvert. @returns {number} Famille active, ou destination vidéo indépendante du texte. */
+export function studioFamily(project: Project): number {
+	const state = project.projectEditorState.stylesEditor;
+	switch (state.animationTab) {
+		case 'presets':
+			return -1;
+		case 'cameraMotion':
+			return -2;
+		case 'camera':
+			return state.environmentTab ? -3 : 13;
+		case 'animation':
+			return state.screenMode ? -4 : state.animationEffect;
+		default:
+			return state.animationTiming;
+	}
 }
 
 export const screenLabels = derived(LL, ({ style }) => style.screens);
@@ -124,6 +144,14 @@ export function focusLibraryItem(project: Project, inspect: boolean): void {
 		state.stylesEditor[style ? 'compactStyleInspector' : 'compactAnimationInspector'] = true;
 		state.stylesEditor[style ? 'compactStyleTimeline' : 'compactAnimationTimeline'] = false;
 	}
+	if (inspect)
+		void tick().then(() => {
+			if (globalState.currentProject !== project) return;
+			const target = document.querySelector(
+				style ? '[data-effect-group] .style-control-list' : '.motion-detail .library + *'
+			);
+			target?.scrollIntoView({ block: 'start', container: 'nearest' } as ScrollIntoViewOptions);
+		});
 	context.inspectorHint = 0;
 	state.videoPreview.showLayers = false;
 	inspector.open = true;

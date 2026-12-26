@@ -195,7 +195,7 @@ function animation(d: Destination): string {
 			if (!match?.animation) continue;
 			selection.layer = layer;
 			browseAnimation(match.family, true, 'text');
-			panelContext(project, 'animation-inspector').query = '';
+			animationFilters(project).query = '';
 			styles.compactAnimationInspector = true;
 			animationUi.variant = match.animation.variant;
 			return (
@@ -273,22 +273,26 @@ async function style(d: Destination): Promise<string> {
 	const editions = state.getProjectTranslation.addedTranslationEditions;
 	const selected = editions.find((e) => e.name === textSelection(project).layer);
 	const global = group === 'global' || group === 'composite' || group === 'misc';
+	styles.searchQuery = '';
 	styles.compactStyleTimeline = false;
-	styles.compactStyleInspector = false;
+	styles.compactStyleInspector = true;
 	transitionSelection.current = undefined;
 	inspector.effectKey = undefined;
 	if (group === 'presets' || group === 'elements') {
+		if (group === 'elements') textSelection(project).layer = 'global';
+		styles.currentPanel = group;
 		styles.libraryTab = group;
-		return '.library .panel-tabs [aria-pressed=true]';
+		return group === 'elements' ? '.elements' : '.library';
 	}
 	if (effects) {
 		if (group === 'words' || d.kind || !selected) textSelection(project).layer = 'arabic';
 		await tick();
 		if (project !== state.currentProject) return '';
-		if (group === 'words') panelContext(project, 'style-effects').query = '';
+		panelContext(project, 'style-effects').query = '';
 		styles.libraryTab = 'effects';
+		styles.currentPanel = 'effect';
 		styles.effectCategory = item ?? 'word-by-word-highlight';
-		if (d.id.startsWith('look:')) return '[data-effect="' + field + '"]';
+		if (d.id.startsWith('look:')) return '[data-effect="' + CSS.escape(field!) + '"]';
 		if (group === 'words') return d.id === 'style.wordStyles.title' ? '[data-word-inspector]' : '';
 		if (field) inspector.effectKey = field as StyleName;
 		return field
@@ -299,7 +303,7 @@ async function style(d: Destination): Promise<string> {
 	}
 	if (!item && group !== 'misc') return '';
 	styles.compactStyleInspector = true;
-	styles.libraryTab = global ? 'elements' : 'effects';
+	styles.libraryTab = 'effects';
 	if (!global && styles.effectCategory === 'word-by-word-highlight')
 		styles.effectCategory = 'background';
 	if (
@@ -449,6 +453,7 @@ export async function reveal(d: Destination): Promise<boolean> {
 			editor.videoPreview.showLayers = false;
 			if (d.area === Tabs.Animations) {
 				selector = animation(d);
+				if (d.item || group === 'screen') animationUi.expanded = true;
 				if (group?.endsWith('Controls') || selector.startsWith('[data-screen-field'))
 					scope = display.compact ? '.panel-start' : '.panel-end';
 				else if (selector) {
@@ -576,6 +581,13 @@ export async function reveal(d: Destination): Promise<boolean> {
 	const root = document.querySelector<HTMLElement>(scope) ?? document.body;
 	// Laisser d’abord la bibliothèque appliquer ses propres critères de recherche.
 	let target = selector ? document.querySelector<HTMLElement>(selector) : undefined;
+	if (!target && d.id.startsWith('look:')) {
+		document
+			.querySelector<HTMLButtonElement>('[data-expand-effects][aria-expanded=false]')
+			?.click();
+		await tick();
+		target = document.querySelector<HTMLElement>(selector);
+	}
 	if (!target && selector && filters?.query) {
 		filters.query = '';
 		await tick();

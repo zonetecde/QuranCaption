@@ -235,7 +235,7 @@
 
 	<div class="flex shrink-0 items-center gap-x-1">
 		{@render options?.()}
-		{#if available}
+		{#if available && !isStyleTab()}
 			<button
 				type="button"
 				class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorSearch from '../InspectorSearch.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import RecitersManager from '$lib/classes/quran/Reciter';
 	import SpeakersManager from '$lib/classes/project/Speaker';
@@ -13,15 +14,10 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import EmptySearch from '../EmptySearch.svelte';
 	import EffectResults from './EffectResults.svelte';
-	import EffectControls from './EffectControls.svelte';
-	import StyleControl from './Style.svelte';
-	import {
-		availableEffects,
-		effectDisabled,
-		effectGroups,
-		effectScope,
-		property
-	} from '$lib/editor/styles/styleEffects';
+	import LibraryHeader from './LibraryHeader.svelte';
+	import StyleLibrary from './StyleLibrary.svelte';
+
+	import { availableEffects, effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -54,6 +50,7 @@
 	type FeatureState = 'active' | 'inactive' | 'mixed';
 
 	let {
+		navigation = false,
 		layer,
 		layout,
 		layoutMatches,
@@ -65,6 +62,7 @@
 		openPresetLibrary,
 		closePresetLibrary
 	}: {
+		navigation?: boolean;
 		layer?: string;
 		layout?: Snippet;
 		layoutMatches?: boolean;
@@ -82,9 +80,9 @@
 	const overlay = $derived(
 		layer && !isSubtitleLayer(project, layer) && !custom && layer !== 'global'
 	);
-	const studio = $derived(!!layout || display.compact || !!libraryQuery);
+	const studio = $derived(navigation || !!layout || display.compact || !!libraryQuery);
 	const canLayout = $derived(
-		(layout || (libraryQuery && !display.compact)) &&
+		(layout || ((navigation || libraryQuery) && !display.compact)) &&
 			layer &&
 			!['global', 'overlay', 'video-frame', 'ayah-container'].includes(layer) &&
 			(!isSubtitleLayer(project, layer) ||
@@ -125,8 +123,7 @@
 			!layer ||
 			layer === 'global' ||
 			state.libraryTab !== 'effects' ||
-			!state.effectCategory ||
-			state.effectCategory === 'word-by-word-highlight'
+			!state.effectCategory
 		)
 			return;
 		const scope = effectScope(project, layer);
@@ -251,18 +248,13 @@
 				continue;
 			if (studio && effectGroups.some((g) => g.category === category.id)) continue;
 
-			const id =
-				display.compact && category.id === 'animation'
-					? 'layout'
-					: studio && panelMetadata.id === 'advanced'
-						? 'essentials'
-						: panelMetadata.id;
+			const id = display.compact && category.id === 'animation' ? 'layout' : panelMetadata.id;
 			const panel = panels.get(id) ?? {
 				id,
 				icon: panelMetadata.icon,
 				label: panelMetadata.label,
 				order: panelMetadata.order,
-				categoryNavigation: !layout && !overlay && panelMetadata.categoryNavigation,
+				categoryNavigation: !studio && !layout && !overlay && panelMetadata.categoryNavigation,
 				categoryIds: []
 			};
 			panel.categoryIds.push(category.id);
@@ -365,14 +357,16 @@
 	 */
 	function getPanelLabel(panel: StylePanel): string {
 		if (studio) {
-			if (panel.id === 'essentials') return $studioLabels.textTab();
+			if (panel.id === 'essentials') return $studioLabels.fontText();
 			if (panel.id === 'effect') return $LL.style.screens.effects();
-			if (panel.id === 'layout') return $studioLabels.layoutTab();
+			if (panel.id === 'layout') return $studioLabels.positionSize();
 			if (panel.id === 'quran') return $studioLabels.quranTab();
 		}
 		if (panel.id === 'appearance' && layout) return $studioLabels.appearance();
-		if (panel.id === 'misc') return $studioLabels.miscTab();
-		if (panel.id === 'advanced') return $LL.style.groupAdvanced();
+
+		if (panel.id === 'advanced') return getStyleName('custom-css', $LL);
+		if (panel.id === 'video') return $studioLabels.composition();
+		if (panel.id === 'misc') return $LL.style.hifzMode();
 		const LL_ = $LL;
 		const copy = (LL_.style as unknown as Record<string, (() => string) | undefined>)[panel.label];
 		return copy?.() || getStyleName(panel.label, LL_);
@@ -865,20 +859,20 @@
 	}
 
 	$effect(() => {
-		if (libraryQuery) return;
+		if (libraryQuery || navigation) return;
 		if (globalState.getStylesState.currentSelection !== 'translation') return;
 		ensureCurrentTranslationSelection();
 	});
 
 	$effect(() => {
-		if (libraryQuery) return;
+		if (libraryQuery || navigation) return;
 		const panels = stylePanels();
 		if (panels.some((panel) => panel.id === globalState.getStylesState.currentPanel)) return;
 		globalState.getStylesState.currentPanel = panels[0]?.id ?? '';
 	});
 
 	$effect(() => {
-		if (libraryQuery) return;
+		if (libraryQuery || navigation) return;
 		const categoryId = globalState.getStylesState.scrollAndHighlight;
 		if (!categoryId) return;
 		revealSettings?.();
@@ -940,170 +934,181 @@
 
 		globalState.getStylesState.scrollAndHighlight = null;
 	});
+	$effect(() => {
+		void project.projectEditorState.stylesEditor.currentPanel;
+		if (!navigation && stylesContainer) stylesContainer.scrollTop = 0;
+	});
 </script>
 
-<div
-	class:studio={studio && !libraryQuery}
-	class={libraryQuery
-		? 'contents'
-		: 'bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow'}
->
-	{#if libraryQuery}
-		<EffectResults results={hits} settings={inspectorResults} />
-		{#if showEmpty && !hits.length && !inspectorResults.length}<p>
-				{$LL.style.noMatchingStyles()}
-			</p>{/if}
-	{:else if presetLibraryOpen}
-		{#key project}<PresetLibrary onBack={closePresetLibrary} />{/key}
-	{:else}
-		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
-			<StyleEditorHeader
-				{layer}
-				panels={stylePanels()}
-				{openPresetLibrary}
-				{getPanelLabel}
-				{selectPanel}
-			/>
-			<div
-				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"
-				bind:this={desktopContainer}
-				onscroll={rememberPosition}
-			>
-				{#if !layout && globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0}
-					<div class="style-empty-state border-amber-400/40 bg-amber-500/10 text-amber-100">
-						<span class="material-icons-outlined text-xl">info</span>
-						<p>{$LL.editor.cannotEditGlobalWithSelection()}</p>
-					</div>
-				{:else if globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0}
-					<div class="style-empty-state">
-						<span class="material-icons-outlined text-xl">translate</span>
-						<p>{$LL.editor.noTranslationsYet()}</p>
-					</div>
-				{:else if styleSearchQuery() !== '' && visiblePanels().length === 0 && !hits.length}
-					<EmptySearch message={$LL.style.noMatchingStyles()} clear={clearSearch} />
-				{:else}
-					<EffectResults results={hits} />
-					{#each visiblePanels() as panel (panel.id)}
-						<div
-							id={'style-panel-' + panel.id}
-							class="style-panel-content"
-							aria-label={getPanelLabel(panel)}
-						>
-							{#if panel.id === 'effect' && selectedEffect}
-								{@const { scope, group } = selectedEffect}
-								{@const toggle = group.toggle && property(scope, group.toggle)}
-								{@const disabled = effectDisabled(scope, group)}
-								<div class="px-3" inert={!!layerFlags(project.content, scope.layer).locked}>
-									<div class="flex items-center gap-2 py-2">
-										<strong class="grow"
-											>{group.category === 'effects'
-												? $studioLabels.filters()
-												: getStyleName(group.category, $LL)}</strong
+{#if navigation && layer}
+	<LibraryHeader {layer} panels={stylePanels()} {getPanelLabel} />
+{:else}
+	<div
+		class:studio={studio && !libraryQuery}
+		class={libraryQuery
+			? 'contents'
+			: 'bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow'}
+	>
+		{#if libraryQuery}
+			<EffectResults results={hits} settings={inspectorResults} />
+			{#if showEmpty && !hits.length && !inspectorResults.length}<p>
+					{$LL.style.noMatchingStyles()}
+				</p>{/if}
+		{:else if presetLibraryOpen}
+			{#key project}<PresetLibrary onBack={closePresetLibrary} />{/key}
+		{:else}
+			{#if layer}
+				<div class="studio-search">
+					<InspectorSearch
+						library
+						label={$LL.style.searchStyles()}
+						bind:query={globalState.getStylesState.searchQuery}
+					/>
+				</div>
+			{/if}
+			<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
+				{#if layer && globalState.getStylesState.currentPanel !== 'effect'}
+					{@const current = stylePanels().find(
+						(p) => p.id === globalState.getStylesState.currentPanel
+					)}
+					{#if current}<h2 class="studio-title">
+							<span class="material-icons-outlined text-accent">{current.icon}</span>{getPanelLabel(
+								current
+							)}
+						</h2>{/if}
+				{/if}
+				<StyleEditorHeader
+					{layer}
+					panels={stylePanels()}
+					{openPresetLibrary}
+					{getPanelLabel}
+					{selectPanel}
+				/>
+				<div
+					class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"
+					bind:this={desktopContainer}
+					onscroll={rememberPosition}
+				>
+					{#if !layout && globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0}
+						<div class="style-empty-state border-amber-400/40 bg-amber-500/10 text-amber-100">
+							<span class="material-icons-outlined text-xl">info</span>
+							<p>{$LL.editor.cannotEditGlobalWithSelection()}</p>
+						</div>
+					{:else if globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0}
+						<div class="style-empty-state">
+							<span class="material-icons-outlined text-xl">translate</span>
+							<p>{$LL.editor.noTranslationsYet()}</p>
+						</div>
+					{:else if styleSearchQuery() !== '' && visiblePanels().length === 0 && !hits.length}
+						<EmptySearch message={$LL.style.noMatchingStyles()} clear={clearSearch} />
+					{:else}
+						<EffectResults results={hits} />
+						{#each visiblePanels() as panel (panel.id)}
+							<div
+								id={'style-panel-' + panel.id}
+								class="style-panel-content"
+								aria-label={getPanelLabel(panel)}
+							>
+								{#if panel.id === 'effect' && selectedEffect}
+									<StyleLibrary layer={selectedEffect.scope.layer} />
+								{:else if panel.id === 'misc'}
+									<div class="flex items-center justify-between gap-3">
+										<div class="min-w-0">
+											<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
+											<p class="mt-0.5 text-xs leading-relaxed text-secondary">
+												{$LL.style.createMemorizationVideos()}
+											</p>
+										</div>
+										<button
+											type="button"
+											class="btn shrink-0 px-2 py-1.5 text-xs"
+											onclick={() => void ModalManager.hifzRepetitionModal()}
 										>
-										{#if toggle}
-											<StyleControl
-												style={toggle}
-												target={scope.styles?.target}
-												headerControl
-												disabled={false}
-												applyValueSimple={(v) => (toggle.value = v)}
+											{$LL.style.enableHifzMode()}
+										</button>
+									</div>
+								{:else if layout && panel.id === 'layout'}
+									{@const element = overlay && getCategoriesToDisplay().find((c) => c.id === layer)}
+									{#if element && element.ui?.headerStyle && !isFeatureEnabled(element.ui.headerStyle, element)}
+										<div inert class="opacity-50">{@render layout?.()}</div>
+									{:else}
+										{@render layout?.()}
+									{/if}
+								{:else}
+									{#if panel.categoryNavigation && styleSearchQuery() === ''}
+										<div
+											use:choiceKeys
+											class="style-category-tabs panel-tabs"
+											aria-label={getPanelLabel(panel)}
+										>
+											{#each getPanelCategories(panel) as category (category.id)}
+												{@const categoryLabel = getStyleName(
+													styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+													$LL
+												)}
+												<button
+													type="button"
+													aria-pressed={getActivePanelCategoryId(panel) === category.id}
+													class:style-category-tab-active={getActivePanelCategoryId(panel) ===
+														category.id}
+													class="style-category-tab"
+													onclick={() => selectPanelCategory(panel.id, category.id)}
+												>
+													<span class="material-icons-outlined text-[16px]!">{category.icon}</span>
+													<span>{categoryLabel}</span>
+												</button>
+											{/each}
+										</div>
+									{/if}
+
+									{@const categories = getVisiblePanelCategories(panel)}
+									{@const basics =
+										layout &&
+										panel.id === 'essentials' &&
+										!styleSearchQuery() &&
+										categories.some((c) => c.id === 'text')
+											? categories.find((c) => c.id === 'general')
+											: undefined}
+									{#each categories.filter((c) => c !== basics) as category (category.id)}
+										{@const visibleStyles =
+											basics && category.id === 'text'
+												? [...getVisibleStyles(basics, panel), ...getVisibleStyles(category, panel)]
+												: getVisibleStyles(category, panel)}
+										{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
+										{@const headerStyle = getCategoryHeaderStyle(category)}
+										{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
+											<StyleCategoryBlock
+												compactSections={!!layout || display.compact}
+												quran={panel.id === 'quran'}
+												{category}
+												{visibleStyles}
+												{styleGroups}
+												{headerStyle}
+												target={custom ? layer! : currentStyleTarget()}
+												searchActive={styleSearchQuery() !== ''}
+												mushafFontLocked={isMushafFontLocked()}
+												{openMushaf}
+												{isStyleDisabled}
+												{getStyleUiCopy}
 											/>
 										{/if}
-									</div>
-									{#if !disabled}<EffectControls {scope} {group} {disabled} />{/if}
-								</div>
-							{:else if panel.id === 'misc'}
-								<div class="flex items-center justify-between gap-3">
-									<div class="min-w-0">
-										<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
-										<p class="mt-0.5 text-xs leading-relaxed text-secondary">
-											{$LL.style.createMemorizationVideos()}
-										</p>
-									</div>
-									<button
-										type="button"
-										class="btn shrink-0 px-2 py-1.5 text-xs"
-										onclick={() => void ModalManager.hifzRepetitionModal()}
-									>
-										{$LL.style.enableHifzMode()}
-									</button>
-								</div>
-							{:else if layout && panel.id === 'layout'}
-								{@const element = overlay && getCategoriesToDisplay().find((c) => c.id === layer)}
-								{#if element && element.ui?.headerStyle && !isFeatureEnabled(element.ui.headerStyle, element)}
-									<div inert class="opacity-50">{@render layout?.()}</div>
-								{:else}
-									{@render layout?.()}
+									{/each}
 								{/if}
-							{:else}
-								{#if panel.categoryNavigation && styleSearchQuery() === ''}
-									<div
-										use:choiceKeys
-										class="style-category-tabs panel-tabs"
-										aria-label={getPanelLabel(panel)}
-									>
-										{#each getPanelCategories(panel) as category (category.id)}
-											{@const categoryLabel = getStyleName(
-												styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
-												$LL
-											)}
-											<button
-												type="button"
-												aria-pressed={getActivePanelCategoryId(panel) === category.id}
-												class:style-category-tab-active={getActivePanelCategoryId(panel) ===
-													category.id}
-												class="style-category-tab"
-												onclick={() => selectPanelCategory(panel.id, category.id)}
-											>
-												<span class="material-icons-outlined text-[16px]!">{category.icon}</span>
-												<span>{categoryLabel}</span>
-											</button>
-										{/each}
-									</div>
-								{/if}
-
-								{@const categories = getVisiblePanelCategories(panel)}
-								{@const basics =
-									layout &&
-									panel.id === 'essentials' &&
-									!styleSearchQuery() &&
-									categories.some((c) => c.id === 'text')
-										? categories.find((c) => c.id === 'general')
-										: undefined}
-								{#each categories.filter((c) => c !== basics) as category (category.id)}
-									{@const visibleStyles =
-										basics && category.id === 'text'
-											? [...getVisibleStyles(basics, panel), ...getVisibleStyles(category, panel)]
-											: getVisibleStyles(category, panel)}
-									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
-									{@const headerStyle = getCategoryHeaderStyle(category)}
-									{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
-										<StyleCategoryBlock
-											compactSections={!!layout || display.compact}
-											quran={panel.id === 'quran'}
-											{category}
-											{visibleStyles}
-											{styleGroups}
-											{headerStyle}
-											target={custom ? layer! : currentStyleTarget()}
-											searchActive={styleSearchQuery() !== ''}
-											mushafFontLocked={isMushafFontLocked()}
-											{openMushaf}
-											{isStyleDisabled}
-											{getStyleUiCopy}
-										/>
-									{/if}
-								{/each}
-							{/if}
-						</div>
-					{/each}
-				{/if}
+							</div>
+						{/each}
+					{/if}
+				</div>
 			</div>
-		</div>
-	{/if}
-</div>
+		{/if}
+	</div>
+{/if}
 
 <style>
+	.studio-title {
+		margin-inline: var(--studio-pad);
+		gap: 9px;
+		flex-shrink: 0;
+	}
 	.studio {
 		border: 0;
 		box-shadow: none;
@@ -1128,7 +1133,7 @@
 	.studio :global(.style-category-block) {
 		border: 0;
 		border-radius: 0;
-		margin-inline: 16px;
+		margin-inline: var(--studio-pad);
 		padding: 0;
 	}
 	.studio :global(.style-category-block + .style-category-block) {

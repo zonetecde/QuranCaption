@@ -58,6 +58,17 @@ export default {
 		more: 'عرض المزيد'
 	},
 	studio: {
+		showAll: 'عرض الكل',
+		showLess: 'عرض أقل',
+		screenEffects: 'مؤثرات الشاشة',
+		textMotion: 'حركة النص',
+		animatedEffects: 'مؤثرات متحركة',
+		scenes: 'مشاهد ثلاثية الأبعاد',
+		positionSize: 'الموضع والحجم',
+		styleModels: 'قوالب الأنماط',
+		animationModels: 'قوالب الحركة',
+		searchSettings: 'البحث في الإعدادات',
+		fontText: 'الخط والنص',
 		elements: 'العناصر',
 		background: 'الخلفية',
 		border: 'الإطار',

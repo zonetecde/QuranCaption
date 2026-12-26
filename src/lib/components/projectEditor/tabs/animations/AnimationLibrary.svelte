@@ -1,6 +1,5 @@
 <script lang="ts">
 	import EmptySearch from '../EmptySearch.svelte';
-	import { animationFilters, focusLibraryItem } from './animationUi.svelte';
 	import { rememberScroll } from '../../panelContext.svelte';
 	import { libraryPreview } from '../cardPreview';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
@@ -15,6 +14,7 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		animationScope,
+		inheritAnimation,
 		animationGroups,
 		getAnimation,
 		animationName,
@@ -41,27 +41,34 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import LibraryHeader from '../styleEditor/LibraryHeader.svelte';
-	import EffectCategories from '../styleEditor/EffectCategories.svelte';
+	import GalleryLimit from './GalleryLimit.svelte';
+	import { transitionLabels } from '$lib/i18n/touchTimeline';
+	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
+	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
+
 	import { effectGroups } from '$lib/editor/styles/styleEffects';
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
-	import { inheritAnimation } from '$lib/editor/styles/animations';
 	import {
 		effectPreview,
 		previewAnimation,
 		previewCombination
 	} from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
-	import { animationUi as ui, browseAnimation, screenLabels } from './animationUi.svelte';
+	import {
+		animationFilters,
+		focusLibraryItem,
+		animationUi as ui,
+		browseAnimation,
+		screenLabels
+	} from './animationUi.svelte';
 	import EnvironmentPanel from './EnvironmentPanel.svelte';
 	import CameraPanel from './CameraPanel.svelte';
 	import ScreenLibrary from './ScreenLibrary.svelte';
-	import AnimationQuick from './AnimationQuick.svelte';
-	import TextScope from '../videoEditor/TextScope.svelte';
+
 	import AnimationCard from './AnimationCard.svelte';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
 
-	let { layer }: { layer: string } = $props();
+	let { layer, hasResults }: { layer: string; hasResults: boolean } = $props();
 	const settings = $derived(globalState.settings!);
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
 	const preferences = $derived(scope.project.projectEditorState.stylesEditor);
@@ -199,15 +206,7 @@
 	const groups = $derived.by(() => {
 		if (family === -1) return [];
 		const families =
-			family === 13
-				? [13]
-				: family === 2 && supportsAnimation(scope, 12)
-					? [12, 2]
-					: family >= 3
-						? query || filters.favorites || !effects.length
-							? effects
-							: [family]
-						: [family];
+			family >= 3 && family <= 11 && (query || filters.favorites) ? effects : [family];
 		return families
 			.flatMap((f) =>
 				Array.from({ length: f < 2 ? 4 : 1 }, (_, i) => {
@@ -288,53 +287,42 @@
 				?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
 		}
 	});
+	let libraryWidth = $state(0);
+	const columns = $derived(libraryWidth >= 355 ? 4 : 3);
+	const limit = $derived(family === 13 ? 8 : columns * 2);
+	const variants = $derived(groups.flatMap((group) => group.variants));
+	const total = $derived(
+		family === -1 ? filtered.length : variants.filter((variant) => variant !== 'cut').length
+	);
+	const heading = $derived(
+		screen
+			? $studio.screenEffects()
+			: tab === 4
+				? $labels.cameraMotion()
+				: tab === 3 && preferences.environmentTab
+					? $labels.environment()
+					: family === -1
+						? $studio.animationModels()
+						: family === 13
+							? $studio.scenes()
+							: $familyNames[family]
+	);
 </script>
 
 <svelte:window onblur={() => (effectPreview.value = undefined)} />
 <aside
+	bind:clientWidth={libraryWidth}
 	class="library flex flex-col h-full min-h-0 overflow-hidden bg-secondary text-primary text-xs"
 >
-	<LibraryHeader
-		{layer}
-		animations
-		{tab}
-		{screen}
-		onselect={(i) =>
-			browseAnimation(
-				i === 4 ? -2 : i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3),
-				true
-			)}
-		showSearch={(tab === 3 && preferences.environmentTab) || tab === 4 || screen || available}
-		bind:search={filters.query}
-		bind:favorites={filters.favorites}
-	/>
-	{#if tab === 3}
-		<div use:choiceKeys class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
-			{#each [false, true] as value}
-				<button
-					type="button"
-					class="flex-1 rounded py-2 font-semibold"
-					aria-pressed={preferences.environmentTab === value}
-					onclick={() => {
-						preferences.environmentTab = value;
-					}}>{value ? $labels.environment() : $screenLabels.text()}</button
-				>
-			{/each}
-		</div>
-	{:else if tab === 2}
-		<div use:choiceKeys class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
-			{#each [false, true] as value}
-				<button
-					type="button"
-					class="flex-1 rounded py-2 font-semibold"
-					aria-pressed={screen === value}
-					onclick={() => {
-						preferences.screenMode = value;
-					}}>{value ? $screenLabels.screen() : $screenLabels.text()}</button
-				>
-			{/each}
-		</div>
-	{/if}
+	<header class="studio-title mx-(--studio-pad)">
+		<strong class="grow min-w-0 truncate" title={heading}>{heading}</strong>
+		<FavoriteButton
+			label={$transitionLabels.favorites()}
+			active={filters.favorites}
+			onclick={() => (filters.favorites = !filters.favorites)}
+		/>
+		{#if !display.compact}<HoverPreviewToggle label={$studio.hoverPreview()} />{/if}
+	</header>
 	{#if tab === 3 && preferences.environmentTab}
 		<EnvironmentPanel clear={clearFilters} {query} favorites={filters.favorites} />
 	{:else if tab === 4}
@@ -343,25 +331,12 @@
 		<ScreenLibrary clear={clearFilters} {query} favorites={filters.favorites} />
 	{:else if available}
 		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>
-			{#if family >= 0 && family < 3 && motion && motion.enabled !== false}
+			{#if ((family >= 0 && family < 3) || family === 12) && motion && motion.enabled !== false}
 				<button type="button" class="text-accent mx-2 mt-2 py-2" onclick={() => browseAnimation(13)}
 					>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
 				>
 			{/if}
-			{#if family >= 0 && family < 3}
-				<div use:choiceKeys class="timing flex gap-1 mx-2 mt-2">
-					{#each [0, 2, 1] as id (id)}
-						<button
-							type="button"
-							aria-pressed={family === id}
-							onclick={() => {
-								if (family !== id) browseAnimation(id);
-							}}>{$familyNames[id]}</button
-						>
-					{/each}
-				</div>
-			{/if}
-			{#if family !== 13 && (!display.compact || family === -1)}<p
+			{#if family === -1 || (family < 3 && !display.compact)}<p
 					class="mx-3 mt-2 text-secondary leading-relaxed"
 				>
 					{family === -1
@@ -372,9 +347,7 @@
 							? $labels.enterHint()
 							: family === 1
 								? $labels.outHint()
-								: family === 2
-									? $labels.loopHint()
-									: $labels.effectsHint()}
+								: $labels.loopHint()}
 				</p>{/if}
 			{#if family === -1}
 				<div
@@ -396,7 +369,7 @@
 			{/if}
 			{#if family === 13}
 				{@const scene = motion}
-				{#if display.compact}<TextScope {layer} />{/if}
+
 				<div class="mx-3 mt-2 flex flex-wrap items-center gap-2">
 					<strong class="grow"
 						>{scene === null
@@ -420,29 +393,22 @@
 						}}>{effectPreview.value ? $labels.cameraEnd() : $labels.cameraCompare()}</button
 					>
 				</div>
-			{:else if family >= 3 && !query && !filters.favorites}
-				<EffectCategories
-					items={effects.map((id) => {
-						const animation = getAnimation(scope, id);
-						return {
-							group: animationGroups[id]!,
-							title: $familyNames[id],
-							enabled: animationList(animation).some((item) => item.enabled !== false),
-							selected: family === id,
-							onclick: () => browseAnimation(id)
-						};
-					})}
-				/>
 			{/if}
 			<div
-				class="min-h-0 flex-1 overflow-y-auto p-3"
-				inert={family >= 0 && family < 3 && !!motion && motion.enabled !== false}
+				class="min-h-0 flex-1 px-(--studio-pad) pb-3"
+				class:pt-3={family === -1}
+				inert={((family >= 0 && family < 3) || family === 12) &&
+					!!motion &&
+					motion.enabled !== false}
 				bind:this={list}
 				use:rememberScroll={filters}
 			>
 				{#if family === -1}
+					<GalleryLimit count={total} />
 					{#each [true, false] as personal (personal)}
-						{@const items = filtered.filter((i) => i.personal === personal)}
+						{@const items = (ui.expanded ? filtered : filtered.slice(0, 8)).filter(
+							(i) => i.personal === personal
+						)}
 						{#if items.length}
 							{#if personal || settings.animationPresets.length}<h4>
 									{personal ? $labels.custom() : $labels.mix()}
@@ -464,24 +430,32 @@
 							</div>
 						{/if}
 					{/each}
-					{#if !filtered.length}<EmptySearch filters clear={clearFilters} />{/if}
-				{:else}
-					{#each groups as group (group.title)}
-						{#if family === 13}
-							{#if display.compact}<p class="mb-2 text-secondary">{$studio.holdPreview()}</p>{/if}
-						{:else}<h4>{group.title}</h4>{/if}
-						<div class="cards" class:mixes={family === 13}>
-							{#each group.variants as variant (group.family + '-' + variant)}
-								<AnimationCard {scope} family={group.family} {variant} />
+					{#if !filtered.length && !hasResults}<EmptySearch filters clear={clearFilters} />{/if}
+				{:else if groups.length || !hasResults}
+					<div class="studio-presets">
+						<strong>{$transitionLabels.presets()}</strong>
+						<GalleryLimit count={total} hasMore={variants.length > limit} />
+					</div>
+					{#if !groups.length}
+						<EmptySearch filters clear={clearFilters} />
+					{:else}
+						{#if family === 13 && display.compact}<p class="mb-2 text-secondary">
+								{$studio.holdPreview()}
+							</p>{/if}
+						<div class="cards" class:mixes={family === 13} style:--columns={columns}>
+							{#each groups as group, i (group.family + '-' + group.title)}
+								{@const remaining =
+									limit - groups.slice(0, i).reduce((sum, g) => sum + g.variants.length, 0)}
+								{#if ui.expanded && groups.length > 1}<h4>{group.title}</h4>{/if}
+								{#each ui.expanded ? group.variants : group.variants.slice(0, Math.max(0, remaining)) as variant (group.family + '-' + variant)}
+									<AnimationCard {scope} family={group.family} {variant} />
+								{/each}
 							{/each}
 						</div>
-					{:else}<EmptySearch filters clear={clearFilters} />{/each}
+					{/if}
 				{/if}
 				{#if display.compact && family !== 13 && (family === -1 ? filtered.length : groups.length)}
 					<p class="text-center text-xs text-secondary py-2">{$studio.holdPreview()}</p>
-				{/if}
-				{#if family >= 3 && !query && !filters.favorites && animationGroups[family]}
-					<AnimationQuick {scope} category={animationGroups[family].category} />
 				{/if}
 			</div>
 			{#if family === -1 && chosen}
@@ -505,11 +479,11 @@
 
 					<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
 						{$labels.replace()}
-						{#each changes as line}<span class="block mt-1">{line}</span>{/each}
+						{#each changes as line, i (i)}<span class="block mt-1">{line}</span>{/each}
 					</p>
 					{#if missing.length}
 						<p class="text-amber-400 mt-2">{$labels.chooseCameraTracks()}</p>
-						{#each missing as id}
+						{#each missing as id (id)}
 							<label class="flex items-center justify-between gap-2 my-2">
 								<span class="truncate">{id || $labels.camText()}</span>
 								<select
@@ -524,13 +498,13 @@
 									<option value="arabic" disabled={layerFlags(content, 'arabic').locked}
 										>{$LL.editor.arabic()}</option
 									>
-									{#each content.projectTranslation.addedTranslationEditions as edition}
+									{#each content.projectTranslation.addedTranslationEditions as edition (edition.name)}
 										<option value={edition.name} disabled={layerFlags(content, edition.name).locked}
 											>{edition.name}</option
 										>
 									{/each}
 									{#if source?.combo.camera?.environment?.pilot !== id}
-										{#each getCustomStyleClips(content) as clip}
+										{#each getCustomStyleClips(content) as clip (clip.id)}
 											{@const key = 'custom:' + clip.id}
 											<option value={key} disabled={layerFlags(content, key).locked}
 												>{String(
@@ -590,10 +564,6 @@
 </aside>
 
 <style>
-	.scope button[aria-pressed='true'] {
-		color: var(--accent-primary);
-		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
-	}
 	dialog {
 		color: var(--text-primary);
 	}
@@ -639,18 +609,6 @@
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 	}
-	.timing button {
-		flex: auto;
-		border-radius: 6px;
-		min-height: 28px;
-		padding: 4px 5px;
-		color: var(--text-secondary);
-	}
-	.timing button[aria-pressed='true'] {
-		color: var(--accent-primary);
-		background: var(--bg-accent);
-		font-weight: 600;
-	}
 	h4 {
 		font-weight: 600;
 		margin-bottom: 8px;
@@ -660,11 +618,15 @@
 	}
 	.cards {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		gap: 7px;
 		margin-bottom: 16px;
 	}
 	.cards.mixes {
-		grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(103px, 100%), 1fr));
+	}
+	.cards h4 {
+		grid-column: 1 / -1;
+		margin-bottom: 0;
 	}
 </style>

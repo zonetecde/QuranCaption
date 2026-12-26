@@ -32,8 +32,7 @@
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
-	import StyleTarget from '../styleEditor/StyleTarget.svelte';
-	import TextScope from './TextScope.svelte';
+
 	import TextInspector from './TextInspector.svelte';
 	import StyleEditorSettings from '../styleEditor/StyleEditorSettings.svelte';
 
@@ -466,10 +465,9 @@
 {/snippet}
 
 <aside class="inspector" aria-label={$copy.inspector()}>
-	{#if (studio || !clip) && !singleSpeechTarget}<header>
-			{#if studio && textLayer}<StyleTarget layer={clip ? 'media' : textLayer} />{:else}
-				<span class="material-icons-outlined text-accent">tune</span>
-				<strong class="grow">{$copy.inspector()}</strong>{/if}
+	{#if !studio && !clip && !singleSpeechTarget}<header>
+			<span class="material-icons-outlined text-accent">tune</span>
+			<strong class="grow">{$copy.inspector()}</strong>
 
 			{#if display.compact}<button
 					class="ms-auto"
@@ -484,7 +482,6 @@
 					<span class="material-icons-outlined">close</span>
 				</button>{/if}
 		</header>{/if}
-	{#if studio && textLayer}<TextScope layer={textLayer} />{/if}
 
 	{#snippet layout()}
 		{#if textLayer}
@@ -717,7 +714,7 @@
 			--control: 34px;
 		}
 	}
-	.inspector :global {
+	.inspector:where(:not(:has(:global([data-effect-group])))) :global {
 		header,
 		.identity,
 		.property,

@@ -62,6 +62,17 @@ export default {
 		more: 'Afficher la suite'
 	},
 	studio: {
+		showAll: 'Tout voir',
+		showLess: 'Réduire',
+		screenEffects: 'Effets d’écran',
+		textMotion: 'Mouvement du texte',
+		animatedEffects: 'Effets animés',
+		scenes: 'Scènes 3D',
+		positionSize: 'Position et taille',
+		styleModels: 'Modèles de style',
+		animationModels: 'Modèles d’animation',
+		searchSettings: 'Rechercher…',
+		fontText: 'Police et texte',
 		elements: 'Éléments',
 		background: 'Fond',
 		border: 'Bordure',

@@ -61,6 +61,17 @@ export default {
 		more: 'Tampilkan lagi'
 	},
 	studio: {
+		showAll: 'Lihat semua',
+		showLess: 'Tampilkan lebih sedikit',
+		screenEffects: 'Efek layar',
+		textMotion: 'Gerakan teks',
+		animatedEffects: 'Efek animasi',
+		scenes: 'Adegan 3D',
+		positionSize: 'Posisi dan ukuran',
+		styleModels: 'Prasetel gaya',
+		animationModels: 'Prasetel animasi',
+		searchSettings: 'Cari pengaturan',
+		fontText: 'Font dan teks',
 		elements: 'Elemen',
 		background: 'Latar',
 		border: 'Bingkai',

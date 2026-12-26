@@ -18497,6 +18497,50 @@ type RootTranslation = {
 		};
 		studio: {
 			/**
+			 * S​h​o​w​ ​a​l​l
+			 */
+			showAll: string;
+			/**
+			 * S​h​o​w​ ​l​e​s​s
+			 */
+			showLess: string;
+			/**
+			 * S​c​r​e​e​n​ ​e​f​f​e​c​t​s
+			 */
+			screenEffects: string;
+			/**
+			 * T​e​x​t​ ​m​o​t​i​o​n
+			 */
+			textMotion: string;
+			/**
+			 * A​n​i​m​a​t​e​d​ ​e​f​f​e​c​t​s
+			 */
+			animatedEffects: string;
+			/**
+			 * 3​D​ ​s​c​e​n​e​s
+			 */
+			scenes: string;
+			/**
+			 * P​o​s​i​t​i​o​n​ ​a​n​d​ ​s​i​z​e
+			 */
+			positionSize: string;
+			/**
+			 * S​t​y​l​e​ ​p​r​e​s​e​t​s
+			 */
+			styleModels: string;
+			/**
+			 * A​n​i​m​a​t​i​o​n​ ​p​r​e​s​e​t​s
+			 */
+			animationModels: string;
+			/**
+			 * S​e​a​r​c​h​ ​s​e​t​t​i​n​g​s
+			 */
+			searchSettings: string;
+			/**
+			 * F​o​n​t​ ​a​n​d​ ​t​e​x​t
+			 */
+			fontText: string;
+			/**
 			 * E​l​e​m​e​n​t​s
 			 */
 			elements: string;
@@ -39425,6 +39469,50 @@ export type TranslationFunctions = {
 			more: () => LocalizedString;
 		};
 		studio: {
+			/**
+			 * Show all
+			 */
+			showAll: () => LocalizedString;
+			/**
+			 * Show less
+			 */
+			showLess: () => LocalizedString;
+			/**
+			 * Screen effects
+			 */
+			screenEffects: () => LocalizedString;
+			/**
+			 * Text motion
+			 */
+			textMotion: () => LocalizedString;
+			/**
+			 * Animated effects
+			 */
+			animatedEffects: () => LocalizedString;
+			/**
+			 * 3D scenes
+			 */
+			scenes: () => LocalizedString;
+			/**
+			 * Position and size
+			 */
+			positionSize: () => LocalizedString;
+			/**
+			 * Style presets
+			 */
+			styleModels: () => LocalizedString;
+			/**
+			 * Animation presets
+			 */
+			animationModels: () => LocalizedString;
+			/**
+			 * Search settings
+			 */
+			searchSettings: () => LocalizedString;
+			/**
+			 * Font and text
+			 */
+			fontText: () => LocalizedString;
 			/**
 			 * Elements
 			 */

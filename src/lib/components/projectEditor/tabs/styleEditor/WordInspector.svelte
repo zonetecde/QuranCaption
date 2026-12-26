@@ -67,8 +67,8 @@
 	}
 </script>
 
-<section class="h-full overflow-y-auto min-h-0 p-4 text-primary" data-word-inspector>
-	<header class="flex items-center gap-2 text-sm mb-3">
+<section class="pb-4 text-primary" data-word-inspector>
+	<header class="studio-title mb-3">
 		<strong class="grow"
 			>{editor.tool === 'eraser'
 				? $copy.eraser()
@@ -98,7 +98,7 @@
 	{#if editor.tool !== 'eraser'}
 		{#if !selection.length}
 			<div class="flex rounded-lg bg-primary p-1 gap-1" data-brush-mode>
-				{#each ['replace', 'toggle'] as const as mode}
+				{#each ['replace', 'toggle'] as const as mode (mode)}
 					<button
 						type="button"
 						class="flex-1 rounded-md py-1.5 text-xs"

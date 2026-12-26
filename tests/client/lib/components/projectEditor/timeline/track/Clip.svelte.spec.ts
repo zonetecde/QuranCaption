@@ -1,3 +1,4 @@
+import LibraryHeader from '$lib/components/projectEditor/tabs/styleEditor/LibraryHeader.svelte';
 import { toggleComposition } from '$lib/components/projectEditor/tabs/styleEditor/StyleTarget.svelte';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import { ProjectService } from '$lib/services/project/ProjectService';
@@ -1709,8 +1710,7 @@ it('restores the selected layer after leaving Composition without duplicating it
 	styleInspector.open = true;
 	textSelection(project).layer = 'fr';
 	const { container, rerender } = render(ClipInspector, { studio: true, textLayer: 'fr' });
-	const header = container.querySelector<HTMLElement>('.inspector header')!;
-	expect(header.querySelector('.composition')).toBeNull();
+	expect(container.querySelector('.composition, [data-target="global"]')).toBeNull();
 	toggleComposition();
 	expect(textSelection(project).layer).toBe('global');
 	await rerender({ studio: true, textLayer: 'global' });
@@ -1725,9 +1725,10 @@ it('restores the selected layer after leaving Composition without duplicating it
 	await rerender({ studio: true, textLayer: 'ayah-container' });
 	toggleComposition();
 	await rerender({ studio: true, textLayer: 'global' });
-	header.querySelector<HTMLButtonElement>('.target')!.click();
+	const header = render(LibraryHeader, { layer: 'global' }).container;
+	expect(header.querySelectorAll('[data-target="global"]')).toHaveLength(1);
+	header.querySelector<HTMLButtonElement>('[data-target="arabic"]')!.click();
 	await tick();
-	document.querySelector<HTMLElement>('.context-menu [role=menuitem]')!.click();
 	expect(textSelection(project).layer).toBe('arabic');
 });
 
@@ -1826,7 +1827,11 @@ it('selects a calligraphic reciter or a custom name and restores the selection o
 		await userEvent.click(entries[0]);
 		await tick();
 		expect(project.detail.reciter).toBe('Fares Abbad');
-		expect(picker.querySelector('.reciters-font')?.textContent?.trim()).toBe('103');
+		expect(
+			picker
+				.querySelector('.reciters-font, fieldset [dir="rtl"][style*="Reciters"]')
+				?.textContent?.trim()
+		).toBe('103');
 		picker.querySelector<HTMLButtonElement>('.btn')!.click();
 		await tick();
 		await tick();
@@ -1876,7 +1881,7 @@ it('offers independent word guides and a translation language in the Quran inspe
 	expect(panel.querySelectorAll('[data-style^="word-translation-"]')).toHaveLength(4);
 });
 
-it('navigates from either search to inactive effect properties without changing styles', async () => {
+it('navigates from the studio search to inactive effect properties without changing styles', async () => {
 	await page.viewport(1280, 800);
 	globalState.settings = new Settings();
 	const project = globalState.currentProject!;
@@ -1884,7 +1889,7 @@ it('navigates from either search to inactive effect properties without changing 
 	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
 	textSelection(project).layer = 'arabic';
 	project.projectEditorState.stylesEditor.currentSelection = 'arabic';
-	const library = render(StyleLibrary, { layer: 'arabic' }).container;
+	const library = render(LibraryHeader, { layer: 'arabic' }).container;
 	const panel = render(ClipInspector, { studio: true, textLayer: 'arabic' }).container;
 	await tick();
 	const history = getProjectSession(project).history;
@@ -1894,18 +1899,18 @@ it('navigates from either search to inactive effect properties without changing 
 		['Glow Blur', 'text-glow-blur'],
 		['Bar Height', 'line-background-height']
 	]) {
-		for (const source of [panel, library]) {
-			const input = source.querySelector<HTMLInputElement>(
-				'input[type=search],input[role=searchbox]'
-			)!;
-			input.value = q;
-			input.dispatchEvent(new Event('input', { bubbles: true }));
-			await tick();
-			source.querySelector<HTMLButtonElement>('[data-effect-result="' + key + '"]')!.click();
-			await tick();
-			expect(library.querySelector('[data-effect-property="' + key + '"].focused')).toBeTruthy();
-			expect(history.mutation).toBe(revision);
-		}
+		const input = library.querySelector<HTMLInputElement>(
+			'input[type=search],input[role=searchbox]'
+		)!;
+		input.value = q;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		library.querySelector<HTMLButtonElement>('[data-result="style:' + key + '"]')!.click();
+		await tick();
+		await expect
+			.poll(() => panel.querySelector('[data-effect-property="' + key + '"].focused'))
+			.toBeTruthy();
+		expect(history.mutation).toBe(revision);
 	}
 });
 
@@ -1926,8 +1931,9 @@ it('previews and applies line presets at the size of each selected subtitle', as
 	textSelection(project).local = true;
 	styles.setStyleForClips([ids[0]], 'font-size', 80);
 	styles.setStyleForClips([ids[1]], 'font-size', 40);
+	const menu = render(LibraryHeader, { layer: 'arabic' }).container;
 	const { container } = render(StyleLibrary, { layer: 'arabic' });
-	container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
+	menu.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
 	await tick();
 	const card = container.querySelector<HTMLButtonElement>('[title="Lagoon"]')!;
 	const height = styles.findStyle('line-background-height')!;
@@ -2005,6 +2011,7 @@ it('previews and stacks independent effects, then edits selected clips without l
 	styles.setStyleForClips([first.id], 'font-size', 44);
 	styles.setStyleForClips([second.id], 'background-color', '#223344');
 	ProjectHistoryManager.resetForCurrentProject();
+	const menu = render(LibraryHeader, { layer: 'arabic' }).container;
 	const { container } = render(StyleLibrary, { layer: 'arabic' });
 	const history = getProjectSession(project).history;
 	const revision = history.mutation;
@@ -2071,18 +2078,20 @@ it('previews and stacks independent effects, then edits selected clips without l
 	await tick();
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.55);
 	expect(styles.findStyle('background-enable')?.value).toBe(true);
-	container.querySelector<HTMLButtonElement>('[title$="· Terracotta"]')!.click();
+	container
+		.querySelector<HTMLButtonElement>('[title="Restore original preset Terracotta"]')!
+		.click();
 	await tick();
 	expect(clay.getAttribute('aria-pressed')).toBe('true');
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.88);
-	container.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
+	menu.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
 	await tick();
 	container.querySelector<HTMLButtonElement>('[title="Fine ink"]')!.click();
-	container.querySelector<HTMLButtonElement>('[data-family=shadow]')!.click();
+	menu.querySelector<HTMLButtonElement>('[data-family=shadow]')!.click();
 	await tick();
 	container.querySelector<HTMLButtonElement>('[title="Soft shadow"]')!.click();
 	await tick();
-	expect(container.querySelectorAll('.categories .enabled')).toHaveLength(3);
+	expect(menu.querySelectorAll('.categories .enabled')).toHaveLength(3);
 	container.querySelector<HTMLButtonElement>('.cards .deselect')!.click();
 	await tick();
 	expect(container.querySelector('.card.none')?.ariaPressed).toBe('true');
@@ -2099,7 +2108,7 @@ it('previews and stacks independent effects, then edits selected clips without l
 	expect(styles.findStyle('shadow-enable')?.value).toBe(false);
 	expect(styles.findStyle('outline-enable')?.value).toBe(true);
 	expect(ProjectHistoryManager.redo()).toBe(true);
-	container.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
+	menu.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
 	selection.local = true;
 	styles.setKeyframe('text-outline', 0, 7, [first.id]);
 	project.projectEditorState.timeline.cursorPosition = 300;

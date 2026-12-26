@@ -1,9 +1,9 @@
 <script lang="ts">
+	import GalleryLimit from './GalleryLimit.svelte';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import { createCardPreview } from '../cardPreview';
 	const cardPreview = createCardPreview();
-	import { toggleAnimationFavorite } from './animationUi.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -20,6 +20,8 @@
 	} from '$lib/core/screenEffects';
 	import { addScreens, deselectScreen, screenChoice } from '$lib/editor/styles/screenEffects';
 	import {
+		animationUi,
+		toggleAnimationFavorite,
 		animationFilters,
 		focusLibraryItem,
 		inspectScreen,
@@ -125,13 +127,15 @@
 		type="button"
 		class="tile library-choice"
 		use:cardPreview={{
-			show: () => (screenPreview.preset = effects),
+			show: () => {
+				screenPreview.preset = effects;
+			},
 			clear: () => (screenPreview.preset = undefined)
 		}}
 		onclick={() => applyPreset(effects)}
 	>
 		<div class="cover">
-			{#each effects.slice(-2).reverse() as fx}
+			{#each effects.slice(-2).reverse() as fx, i (i)}
 				<img loading="lazy" src={'/styles/screens/' + fx.kind + '.jpg'} alt="" />
 			{/each}
 		</div>
@@ -165,8 +169,10 @@
 	use:rememberScroll={panelContext(project, 'screen-library')}
 	class="screens min-h-0 overflow-y-auto p-3 flex-1"
 >
-	{#each groups as group}
-		{@const kinds = choices.filter((k) => screenCatalogue[k].category === group)}
+	<GalleryLimit count={choices.length} />{#each groups as group (group)}
+		{@const kinds = (animationUi.expanded ? choices : choices.slice(0, 8)).filter(
+			(k) => screenCatalogue[k].category === group
+		)}
 		{#if kinds.length}
 			<h4>{$labels[group]()}</h4>
 			<div class="grid grid-cols-3 gap-2">
@@ -222,17 +228,17 @@
 		{/if}
 	{/each}
 	{#if !choices.length}<EmptySearch filters {clear} />{/if}
-	{#if !favorites && !query}
+	{#if !favorites && !query && animationUi.expanded}
 		<h4>{$LL.editor.presetsLabel()}</h4>
 		<div class="grid grid-cols-2 gap-2">
-			{#each Object.keys(looks) as key}
+			{#each Object.keys(looks) as key (key)}
 				{@const name = key as keyof typeof looks}
 				{@render presetCard(
 					$labels[name](),
 					looks[name].map(([kind, intensity]) => ({ ...screenDefaults(kind), intensity }))
 				)}
 			{/each}
-			{#each settings.screenPresets as preset, i}
+			{#each settings.screenPresets as preset, i (preset)}
 				<div class="relative">
 					{@render presetCard(preset.name, preset.effects)}
 					<button

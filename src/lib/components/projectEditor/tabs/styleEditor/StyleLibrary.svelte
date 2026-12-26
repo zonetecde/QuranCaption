@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { rememberScroll } from '../../panelContext.svelte';
-	import { panelContext } from '../../panelContext.svelte';
+	import { transitionLabels } from '$lib/i18n/touchTimeline';
+	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import { createCardPreview } from '../cardPreview';
 	const cardPreview = createCardPreview();
 	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
@@ -11,11 +11,11 @@
 	import WordStyles from './WordStyles.svelte';
 	import { wordLabels } from './wordLabels';
 	import AnimationQuick from '../animations/AnimationQuick.svelte';
-	import LibraryHeader from './LibraryHeader.svelte';
+	import GalleryLimit from '../animations/GalleryLimit.svelte';
+	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
 	import StyleElements from './StyleElements.svelte';
 	import StyleControl from './Style.svelte';
-	import EffectCategories from './EffectCategories.svelte';
-	import StyleEditorSettings from './StyleEditorSettings.svelte';
+
 	import EffectControls from './EffectControls.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -44,7 +44,11 @@
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
 	const preferences = $derived(project.projectEditorState.stylesEditor);
-	const tabs = ['presets', 'effects', 'elements'] as const;
+	let expanded = $state(false);
+	let libraryWidth = $state(0);
+	const columns = $derived(libraryWidth >= 355 ? 4 : 3);
+	// Reserve one card each for None and Custom.
+	const limit = $derived(columns * 2 - 2);
 	const tab = $derived(preferences.libraryTab);
 	const scope = $derived(effectScope(project, layer));
 	const groups = $derived(availableEffects(scope));
@@ -108,7 +112,6 @@
 	const chosen = $derived(
 		results.find((item) => item.group.category === preferences.effectCategory) ?? results[0]
 	);
-	const applied = $derived(sections.filter((item) => !item.disabled));
 
 	/** @param {EffectGroup} group Effect family. @returns {string} Localized inspector label. */
 	function label(group: EffectGroup): string {
@@ -149,6 +152,7 @@
 	});
 	$effect(() => {
 		void preferences.effectCategory;
+		expanded = false;
 		void query;
 		const key = inspector.effectKey;
 		if (list && tab === 'effects') {
@@ -191,14 +195,13 @@
 </script>
 
 <svelte:window onblur={clear} />
-<aside class="library flex h-full min-h-0 flex-col bg-secondary text-primary overflow-hidden">
-	<LibraryHeader
-		{layer}
-		tab={tabs.indexOf(tab)}
-		onselect={(i) => (preferences.libraryTab = tabs[i])}
-		showSearch={tab === 'effects' && !!groups.length}
-		bind:search={filters.query}
-	/>
+<aside
+	bind:clientWidth={libraryWidth}
+	class="library flex min-h-0 flex-col bg-secondary text-primary"
+	class:h-full={tab === 'presets' ||
+		tab === 'elements' ||
+		preferences.effectCategory === 'word-by-word-highlight'}
+>
 	{#if tab === 'elements'}
 		<StyleElements {layer} />
 	{:else if tab === 'presets'}
@@ -208,42 +211,11 @@
 	{:else if !groups.length}
 		<p class="p-4 text-secondary">{$copy.chooseText()}</p>
 	{:else}
-		{#if !display.compact || !query}
-			<EffectCategories
-				items={sections.map((section) => ({
-					group: section.group,
-					title: section.title,
-					tooltip: label(section.group),
-					enabled: !section.disabled,
-					selected: section === chosen,
-					disabled: !results.includes(section),
-					onclick: () => {
-						inspector.effectKey = undefined;
-						preferences.effectCategory = section.group.category;
-						if (preferences.effectCategory === 'word-by-word-highlight') {
-							if (!display.compact) inspector.open = true;
-							project.projectEditorState.videoPreview.showLayers = false;
-							filters.query = '';
-						}
-					}
-				}))}
-			/>
-		{/if}
 		<div
-			class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-3 pb-3"
+			class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-(--studio-pad) pb-3"
 			bind:this={list}
 			use:rememberScroll={filters}
 		>
-			{#if query}
-				<StyleEditorSettings
-					{layer}
-					libraryQuery={query}
-					showEmpty={!chosen || chosen.group.category === 'word-by-word-highlight'}
-					presetLibraryOpen={false}
-					openPresetLibrary={() => (preferences.libraryTab = 'presets')}
-					closePresetLibrary={() => (preferences.libraryTab = 'effects')}
-				/>
-			{/if}
 			{#if chosen && (!query || chosen.group.category !== 'word-by-word-highlight')}
 				{#key chosen.group.category}
 					{@const { group, visible, active, current, original } = chosen}
@@ -263,12 +235,12 @@
 							group.category !== 'word-by-word-highlight'}
 					>
 						{#if group.category === 'word-by-word-highlight'}
-							{#if display.compact}<WordInspector />
-								<details class="text-secondary text-xs">
-									<summary class="py-2">{$wordLabels.title()}</summary><WordStyles />
-								</details>{:else}<WordStyles />{/if}
+							<WordInspector />
+							<details class="text-secondary text-xs">
+								<summary class="py-2">{$wordLabels.title()}</summary><WordStyles />
+							</details>
 						{:else}
-							<div class="flex items-center gap-1 py-2">
+							<header class="studio-title">
 								<strong class="grow truncate" title={label(group)}>{chosen.title}</strong>
 								<button
 									type="button"
@@ -286,9 +258,17 @@
 										disabled={false}
 										applyValueSimple={(v) => (toggle.value = v)}
 									/>{/if}
+								{#if !display.compact}<HoverPreviewToggle label={$copy.hoverPreview()} />{/if}
+							</header>
+							<div class="studio-presets">
+								<strong>{$transitionLabels.presets()}</strong>
+								<GalleryLimit
+									count={visible.length}
+									hasMore={visible.length > limit}
+									bind:expanded
+								/>
 							</div>
-							<h5>{$copy.quick()}</h5>
-							<div class="cards" class:many={visible.length > 3}>
+							<div class="cards" style:--columns={columns}>
 								<button
 									type="button"
 									class="card none library-choice"
@@ -303,7 +283,7 @@
 									<span class="sample material-icons-outlined" aria-hidden="true">block</span>
 									<span class="block truncate px-1 py-1">{$LL.common.none()}</span>
 								</button>
-								{#each visible as item (item.id)}
+								{#each expanded ? visible : visible.slice(0, limit) as item (item.id)}
 									{@const saved = item.saved}
 									{@const selected = !chosen.disabled && active?.id === item.id}
 									<div class="relative">
@@ -404,29 +384,17 @@
 									{$copy.holdPreview()}
 								</p>{/if}
 							{#if !chosen.disabled || (focus && focus !== group.toggle)}
-								{@const inline =
-									preferences.currentPanel !== 'effect' ||
-									focus ||
-									(!display.compact && inspector.open === false)}
-								{#if inline || (!active && original)}<div class="flex items-center gap-2 py-2">
-										<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
-										{#if !active && original}<button
-												type="button"
-												class="icon material-icons-outlined"
-												title={$copy.restore() + ' ' + original.name}
-												onclick={() =>
-													applyEffect(scope, group, original.values, original.id, true)}
-												>restart_alt</button
-											>{/if}
-									</div>
-								{/if}
-								{#if inline}
-									<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
-								{:else if display.compact}
-									<button type="button" class="btn w-full" onclick={() => focusEffect(group, true)}>
-										{$copy.controls()} <span class="material-icons-outlined">arrow_forward</span>
-									</button>
-								{/if}
+								<div class="flex items-center gap-2 py-2">
+									<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
+									{#if !active && original}<button
+											type="button"
+											class="icon material-icons-outlined"
+											title={$copy.restore() + ' ' + original.name}
+											onclick={() => applyEffect(scope, group, original.values, original.id, true)}
+											>restart_alt</button
+										>{/if}
+								</div>
+								<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
 							{/if}
 						{/if}
 						<AnimationQuick {scope} category={group.category} />
@@ -434,26 +402,6 @@
 				{/key}
 			{/if}
 		</div>
-		{#if !display.compact || applied.length}<footer
-				class="flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-color px-3 py-1 text-xs"
-			>
-				<strong class="text-secondary">{$copy.active()}:</strong>
-				<div class="flex gap-1 overflow-x-auto">
-					{#each applied as item (item.group.category)}
-						<button
-							class="chip"
-							type="button"
-							onclick={() => {
-								filters.query = '';
-								inspector.effectKey = undefined;
-								preferences.effectCategory = item.group.category;
-							}}>{item.active?.name ?? item.title}</button
-						>
-					{:else}
-						<span class="text-secondary">&mdash;</span>
-					{/each}
-				</div>
-			</footer>{/if}
 	{/if}
 </aside>
 
@@ -480,8 +428,8 @@
 	.card.none[aria-pressed='true']:after {
 		content: '\2713';
 		position: absolute;
-		inset-block-start: 3px;
-		inset-inline-end: 3px;
+		inset-block-start: 2px;
+		inset-inline-start: 2px;
 		border-radius: 50%;
 		background: var(--accent-primary);
 		color: var(--bg-primary);
@@ -489,22 +437,6 @@
 		line-height: 16px;
 	}
 
-	.chip {
-		padding: 3px 6px;
-		border-radius: 6px;
-		cursor: pointer;
-		font-size: 12px;
-		background: var(--bg-accent);
-	}
-	.chip:hover {
-		color: var(--accent-primary);
-	}
-	@container (width < 310px) {
-		.card .truncate {
-			padding-inline: 2px;
-			font-size: 11px;
-		}
-	}
 	.sample {
 		width: 100%;
 		object-fit: cover;
@@ -533,31 +465,14 @@
 	}
 	.cards {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		gap: 7px;
-	}
-	@container (max-width:365px) {
-		.cards {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-	}
-	@container (min-width:395px) {
-		.cards:not(.many) {
-			grid-template-columns: repeat(5, minmax(0, 1fr));
-		}
-	}
-	@container (min-width:440px) {
-		.cards.many {
-			grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
-		}
 	}
 	.card .truncate {
 		white-space: normal;
 		overflow-wrap: anywhere;
-		line-height: 15px;
 		display: grid;
 		place-items: center;
-		min-height: 26px;
 	}
 	.card {
 		height: 100%;
@@ -571,7 +486,7 @@
 		width: 100%;
 		overflow: hidden;
 		border: 1px solid var(--border-color);
-		border-radius: 6px;
+		border-radius: 8px;
 		background: var(--bg-primary);
 		font-size: 12px;
 	}
@@ -581,29 +496,15 @@
 	.sample {
 		display: grid;
 		place-items: center;
-		aspect-ratio: 1.75;
+		aspect-ratio: 5/3;
 		background-size: cover;
 		background-position: center;
 		background-color: #354960;
 		color: #ced8e2;
 		font-size: 26px;
 	}
-	@container (width <= 365px) or (height <= 680px) {
-		.cards {
-			gap: 5px;
-		}
-		.sample {
-			font-size: 20px;
-		}
-		.card .truncate {
-			min-height: 22px;
-			padding-block: 2px;
-		}
-		.card.none[aria-pressed='true']:after {
-			width: 13px;
-			line-height: 13px;
-			font-size: 10px;
-		}
+	.card.none[aria-pressed='true'] {
+		box-shadow: inset 0 0 0 1px var(--accent-primary);
 	}
 	.manage {
 		display: flex;

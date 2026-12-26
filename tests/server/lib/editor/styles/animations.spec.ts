@@ -1178,19 +1178,22 @@ it('applies a portable camera combination in one history entry and retains locke
 it('isolates malformed camera options and keeps all catalogue entries portable', () => {
 	for (const kind of environments)
 		expect(readEnvironment(environmentDefaults(kind))).toEqual(environmentDefaults(kind));
-	for (const kind of movements)
-		expect(readCamera([null, { kind: 'invalid' }, cameraDefaults(kind)])).toEqual([
-			cameraDefaults(kind)
-		]);
+	for (const kind of movements) {
+		const defaults = cameraDefaults(kind);
+		expect(defaults).toMatchObject({ fadeIn: 500, fadeOut: 500 });
+		expect(readCamera([null, { kind: 'invalid' }, defaults])).toEqual([defaults]);
+	}
 	const motion = {
 		...cameraDefaults('shake'),
 		layer: 'C:/media/file.mp4',
+		fadeIn: 0,
+		fadeOut: 420,
 		intensity: Infinity,
 		edge: 55
 	};
 	expect(cameraPreset({ cameraMotion: [motion], append: true })).toMatchObject({
 		append: true,
-		cameraMotion: [{ layer: 'arabic', intensity: 70, edge: 5 }]
+		cameraMotion: [{ layer: 'arabic', fadeIn: 0, fadeOut: 420, intensity: 70, edge: 5 }]
 	});
 	expect(readEnvironment({ mode: 1, kind: 'missing', depth: 0, parallax: 250 })).toMatchObject({
 		kind: 'staticScene',

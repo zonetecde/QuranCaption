@@ -661,7 +661,7 @@ impl Gpu {
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
-        let (mut overlay, size, quads, offsets) = {
+        let (mut overlay, size, quads, offsets, scene_ms) = {
             self.text.cache.borrow_mut().frame(
                 &self.atlas,
                 time_ms,
@@ -762,7 +762,7 @@ impl Gpu {
             let mut plate = motion::Pose::STILL;
             let mut p = screen::Params::default();
             if let Some(e) = env {
-                let mut eye = self.atlas.eye(time_ms);
+                let mut eye = self.atlas.eye(scene_ms);
                 eye[0] *= e.follow;
                 eye[1] *= e.follow * e.depth;
                 replace = e.kind > 0 && e.mode == 0;
@@ -784,7 +784,12 @@ impl Gpu {
                     p[9] = [e.edge as f32, e.edge_blur, e.blur, e.brightness];
                     p[10] = plate.0;
                 }
-                p[3] = [e.mode as f32, time_ms as f32 * 0.001, e.kind as f32, e.seed];
+                p[3] = [
+                    e.mode as f32,
+                    scene_ms as f32 * 0.001,
+                    e.kind as f32,
+                    e.seed,
+                ];
                 p[4] = [e.tint[0], e.tint[1], e.tint[2], e.light];
                 p[5] = eye;
                 p[6] = [e.floor, e.fog, e.dust, e.reflection];
@@ -1334,6 +1339,38 @@ fn preview_geometry_matches_export() {
             }
         }
     }
+    // À tête de lecture fixe, seul le survol de la piste pilote fait avancer la salle.
+    let mut hover = scene.clone();
+    hover["rows"][1]["styles"]["animation-13"] = json!(r#"{"variant":4}"#);
+    hover["rows"][1]["styles"]["preview-motion"] = json!(13);
+    hover["environment"] = json!({
+        "kind":2,"pilot":"arabic","mode":0,"blend":0,"opacity":1,"parallax":0.6,
+        "pan_x":0,"pan_y":0,"zoom":1,"edge":0,"edge_blur":0,"blur":0,"brightness":1,
+        "tint":[1,0.6,0.2],"follow":1,"depth":1,"light":1,"floor":0,"fog":0.4,
+        "dust":0.1,"reflection":0.5,"seed":123,"start":0,"end":1000
+    });
+    let hovered = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(hover.clone()).unwrap()])
+        .unwrap();
+    let first = preview.frame(&hovered, 825., 0., None, upload()).unwrap();
+    assert_eq!(first.4, 0.);
+    hovered
+        .hover
+        .as_ref()
+        .unwrap()
+        .set(std::time::Instant::now() - std::time::Duration::from_millis(500))
+        .unwrap();
+    let later = preview.frame(&hovered, 825., 0., None, upload()).unwrap();
+    assert_ne!(hovered.eye(first.4), hovered.eye(later.4));
+    hover["environment"]["pilot"] = json!("en");
+    let other = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(hover).unwrap()])
+        .unwrap();
+    assert_eq!(
+        preview.frame(&other, 825., 0., None, upload()).unwrap().4,
+        825.
+    );
+
     // La hauteur ne modifie ni la largeur ni la position horizontale de la barre.
     for camera in [false, true] {
         let mut bars = scene.clone();

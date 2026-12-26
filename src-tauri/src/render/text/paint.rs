@@ -1062,13 +1062,13 @@ impl Cache {
         card: f32,
         mut geometry: Option<&mut FrameGeometry>,
         gpu: Upload<'_>,
-    ) -> Result<(Uniforms, Point, Vec<Instance>, Vec<(i32, u32, bool)>), String> {
+    ) -> Result<(Uniforms, Point, Vec<Instance>, Vec<(i32, u32, bool)>, f64), String> {
         let Some(c) = atlas.at(time_ms) else {
             let size = atlas.captions.first().map_or([1920., 1080.], |c| c.size);
             if let Some(frame) = geometry {
                 frame.begin(size, 0);
             }
-            return Ok(([[0.; 4]; 5], size, Vec::new(), Vec::new()));
+            return Ok(([[0.; 4]; 5], size, Vec::new(), Vec::new(), time_ms));
         };
         let t = time_ms;
         let Some(g) = c.rows.iter().find(|r| r.id == "global") else {
@@ -1086,6 +1086,7 @@ impl Cache {
                 .insert("bitmap".into(), Value::from("qc-promotion"));
             promotion.styles.insert("opacity".into(), Value::from(card));
         }
+        let mut scene_ms = time_ms;
         let mut states = Vec::with_capacity(c.rows.len());
         for r in c
             .rows
@@ -1094,6 +1095,13 @@ impl Cache {
             .chain((card > 0.).then_some(&promotion))
         {
             let mut state = State::new(r, t, fade_ms);
+            // Au survol, le décor suit exactement la même image que le texte pilote.
+            if atlas.hover.is_some()
+                && r.camera.is_some()
+                && atlas.environment(t).is_some_and(|e| e.pilot == r.id)
+            {
+                scene_ms = state.time;
+            }
             let next = state.camera_neighbor(atlas, 1);
             if let Some(previous) = state.camera_neighbor(atlas, 0) {
                 states.push(previous);
@@ -1398,7 +1406,7 @@ impl Cache {
                     }
                 }
             }
-            return Ok((global.overlay(), c.size, out, offsets));
+            return Ok((global.overlay(), c.size, out, offsets, scene_ms));
         }
         Err("atlas".into())
     }

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import EmptySearch from '../EmptySearch.svelte';
+	import { panelContext, rememberScroll } from '../../panelContext.svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { display } from '$lib/runes/display.svelte';
@@ -44,8 +47,10 @@
 				]
 			: [])
 	]);
-	let search = $state('');
-	let favoritesOnly = $state(false);
+	const memory = $derived(
+		panelContext(globalState.currentProject!, texts ? 'text-templates' : 'transitions')
+	);
+
 	let hover = $state(true);
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let menuItem = $state<TransitionItem>();
@@ -54,10 +59,10 @@
 	const filtered = $derived(
 		transitionItems().filter(
 			(item) =>
-				(!favoritesOnly || settings.favorites.includes(item.id)) &&
+				(!memory.favorites || settings.favorites.includes(item.id)) &&
 				(item.name ?? $labels.effects[item.effect]())
 					.toLocaleLowerCase()
-					.includes(search.trim().toLocaleLowerCase())
+					.includes(memory.query.trim().toLocaleLowerCase())
 		)
 	);
 	const audio = $derived(
@@ -82,8 +87,15 @@
 		if (rect.width > 0) previewTransition(item, (event.clientX - rect.left) / rect.width);
 	}
 
-	/** @param {TransitionItem} item User-created preset. @returns {void} */
-	function deletePreset(item: TransitionItem): void {
+	/** @param {TransitionItem} item User-created preset. @returns {Promise<void>} */
+	async function deletePreset(item: TransitionItem): Promise<void> {
+		const owner = settings;
+		if (
+			!item.name ||
+			!(await ModalManager.confirmModal($LL.common.delete() + ' “' + item.name + '” ?')) ||
+			owner !== settings
+		)
+			return;
 		settings.presets = settings.presets.filter(({ id }) => id !== item.id);
 		settings.favorites = settings.favorites.filter((id) => id !== item.id);
 		const kind = transitionCatalog[item.effect].kind;
@@ -146,7 +158,6 @@
 				aria-pressed={!texts}
 				onclick={() => {
 					texts = false;
-					search = '';
 				}}><Icon name="Images" size={14} />{$labels.title()}</button
 			>
 			<button
@@ -155,7 +166,6 @@
 				aria-pressed={texts}
 				onclick={() => {
 					texts = true;
-					search = '';
 					transitionUi.hover = undefined;
 				}}><Icon name="Type" size={14} />{$copy.texts()}</button
 			>
@@ -172,24 +182,24 @@
 				/>
 				<FavoriteButton
 					label={$labels.favorites()}
-					active={favoritesOnly}
-					onclick={() => (favoritesOnly = !favoritesOnly)}
+					active={memory.favorites}
+					onclick={() => (memory.favorites = !memory.favorites)}
 				/>
 			</div>
 		{/if}
 		<input
 			class="search rounded-md border border-color bg-primary px-2 py-1 text-primary outline-none transition-colors placeholder:text-thirdly focus:border-[var(--accent-primary)]"
 			type="search"
-			bind:value={search}
+			bind:value={memory.query}
 			aria-label={texts ? $copy.texts() : $labels.search()}
 			placeholder={texts ? $copy.texts() : $labels.search()}
 		/>
 	</header>
-	<div class="list">
+	<div class="list" use:rememberScroll={memory}>
 		{#if texts}
 			{#each templates.filter((t) => t.name
 					.toLocaleLowerCase()
-					.includes(search.trim().toLocaleLowerCase())) as item (item.kind)}
+					.includes(memory.query.trim().toLocaleLowerCase())) as item (item.kind)}
 				<div class="effect-row text-row">
 					<button
 						type="button"
@@ -210,10 +220,24 @@
 						>
 					</button>
 				</div>
-			{:else}<p class="p-3 text-sm text-secondary">{$labels.empty()}</p>{/each}
+			{:else}<EmptySearch
+					filters
+					message={$labels.empty()}
+					clear={() => {
+						memory.query = '';
+						memory.favorites = false;
+					}}
+				/>{/each}
 		{:else}
 			{#if !filtered.length}
-				<p class="p-3 text-sm text-secondary">{$labels.empty()}</p>
+				<EmptySearch
+					filters
+					message={$labels.empty()}
+					clear={() => {
+						memory.query = '';
+						memory.favorites = false;
+					}}
+				/>
 			{/if}
 			{#if filtered.some((item) => !item.name && transitionCatalog[item.effect].kind === 'video')}
 				<details open>
@@ -223,7 +247,7 @@
 							(item) => !item.name && transitionCatalog[item.effect].group === group
 						)}
 						{#if groupItems.length}
-							<details open={group === 'dissolve' || !!search || favoritesOnly}>
+							<details open={group === 'dissolve' || !!memory.query || memory.favorites}>
 								<summary class="group">{$labels[group]()}</summary>
 								{@render rows(groupItems)}
 							</details>

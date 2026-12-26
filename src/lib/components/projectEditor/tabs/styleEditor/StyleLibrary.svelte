@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { rememberScroll } from '../../panelContext.svelte';
+	import { panelContext } from '../../panelContext.svelte';
+	import { cardPreview } from '../cardPreview';
 	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
 	import { tick } from 'svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -31,7 +34,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { effectPreview, holdPreview, previewCustom, previewEffect } from './effectPreview.svelte';
+	import { effectPreview, previewCustom, previewEffect } from './effectPreview.svelte';
 	import { renderThumbnails, thumbnailSource } from './effectThumbnail';
 	import { studioLabels as copy } from './studioLabels';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
@@ -45,11 +48,13 @@
 	const scope = $derived(effectScope(project, layer));
 	const groups = $derived(availableEffects(scope));
 
-	let hover = $state(true);
-	let timer: ReturnType<typeof setTimeout>;
+	const shared = $derived(panelContext(project, 'library-preview'));
+	const hover = $derived(shared.hover);
+
 	let toggleControl = $state<ReturnType<typeof StyleControl>>();
 	let list = $state<HTMLDivElement>();
-	const query = $derived(inspector.effectSearch.trim().toLocaleLowerCase());
+	const filters = $derived(panelContext(project, 'style-effects'));
+	const query = $derived(filters.query.trim().toLocaleLowerCase());
 	const sections = $derived(
 		groups.map((group) => {
 			const title =
@@ -115,7 +120,6 @@
 
 	/** @returns {void} Cancel delayed work and drop the preview-only patch. */
 	function clear(): void {
-		clearTimeout(timer);
 		effectPreview.value = undefined;
 	}
 
@@ -131,7 +135,7 @@
 		void scope.clips.join(',');
 		void hover;
 		void tab;
-		void inspector.effectSearch;
+		void filters.query;
 		return clear;
 	});
 	$effect(() => {
@@ -183,9 +187,9 @@
 		{layer}
 		tab={tabs.indexOf(tab)}
 		onselect={(i) => (preferences.libraryTab = tabs[i])}
-		bind:hover
+		bind:hover={shared.hover}
 		showSearch={tab === 'effects' && !!groups.length}
-		bind:search={inspector.effectSearch}
+		bind:search={filters.query}
 	/>
 	{#if tab === 'elements'}
 		<StyleElements {layer} />
@@ -211,13 +215,17 @@
 						if (preferences.effectCategory === 'word-by-word-highlight') {
 							if (!display.compact) inspector.open = true;
 							project.projectEditorState.videoPreview.showLayers = false;
-							inspector.effectSearch = '';
+							filters.query = '';
 						}
 					}
 				}))}
 			/>
 		{/if}
-		<div class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
+		<div
+			class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-3 pb-3"
+			bind:this={list}
+			use:rememberScroll={filters}
+		>
 			{#if query}
 				<StyleEditorSettings
 					{layer}
@@ -274,10 +282,11 @@
 									class="card none"
 									title={$LL.common.none()}
 									aria-pressed={chosen.disabled}
-									onpointerdown={(event) =>
-										holdPreview(event, () =>
-											previewEffect(scope, group, { [group.toggle]: false })
-										)}
+									use:cardPreview={{
+										hover: false,
+										show: () => previewEffect(scope, group, { [group.toggle]: false }),
+										clear
+									}}
 									onclick={() => !chosen.disabled && disableEffect()}
 								>
 									<span class="sample material-icons-outlined" aria-hidden="true">block</span>
@@ -292,19 +301,17 @@
 											class="card"
 											title={item.name}
 											aria-pressed={selected}
-											onpointerdown={(event) =>
-												holdPreview(event, () => previewEffect(scope, group, item.values))}
-											onpointerenter={(event) => {
-												clear();
-												if (hover && event.pointerType !== 'touch' && !event.buttons)
-													timer = setTimeout(() => previewEffect(scope, group, item.values), 110);
+											use:cardPreview={{
+												hover,
+												show: () => previewEffect(scope, group, item.values),
+												clear
 											}}
-											onpointerleave={clear}
-											onpointercancel={clear}
 											onclick={() => {
 												clear();
 												if (selected) {
-													if (display.compact && toggle) disableEffect();
+													list
+														?.querySelector('.style-control-list')
+														?.scrollIntoView({ block: 'nearest' });
 													return;
 												}
 												applyEffect(
@@ -368,13 +375,19 @@
 										type="button"
 										class="card custom"
 										aria-pressed={customSelected}
-										onpointerdown={(event) =>
-											holdPreview(event, () =>
-												previewCustom(scope, group, chosen.canRecall && !!active)
-											)}
+										use:cardPreview={{
+											hover: false,
+											show: () => previewCustom(scope, group, chosen.canRecall && !!active),
+											clear
+										}}
 										onclick={() => {
 											clear();
-											if (display.compact && customSelected && toggle) return disableEffect();
+											if (customSelected) {
+												list
+													?.querySelector('.style-control-list')
+													?.scrollIntoView({ block: 'nearest' });
+												return;
+											}
 											if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
 											else {
 												if (chosen.disabled) toggleControl?.applyValue(true);
@@ -434,7 +447,7 @@
 							class="chip"
 							type="button"
 							onclick={() => {
-								inspector.effectSearch = '';
+								filters.query = '';
 								inspector.effectKey = undefined;
 								preferences.effectCategory = item.group.category;
 							}}>{item.active?.name ?? item.title}</button

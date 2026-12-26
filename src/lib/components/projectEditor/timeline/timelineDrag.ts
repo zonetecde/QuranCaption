@@ -159,14 +159,14 @@ export function holdHelp(down: PointerEvent): void {
  * @param {HTMLElement} button Commande visée.
  * @param {number} delay Délai en millisecondes.
  * @param {(signal: AbortSignal) => boolean} show Indique si l’appui doit consommer le clic.
- * @returns {void}
+ * @returns {()=>void} Annule le maintien si sa cible disparaît.
  */
 export function holdTouch(
 	down: PointerEvent,
 	button: HTMLElement,
 	delay: number,
 	show: (signal: AbortSignal) => boolean
-): void {
+): () => void {
 	const session = new AbortController();
 	const options = { capture: true, signal: session.signal };
 	let shown = false;
@@ -193,8 +193,9 @@ export function holdTouch(
 	);
 	window.addEventListener('contextmenu', (event) => event.preventDefault(), options);
 	window.addEventListener('blur', () => session.abort(), { signal: session.signal });
-	for (const type of ['pointercancel', 'pointerdown'])
+	for (const type of ['pointercancel', 'pointerdown', 'orientationchange'])
 		window.addEventListener(type, () => session.abort(), options);
+	return () => session.abort();
 }
 
 /** Ignore le clic de compatibilité après édition, jusqu'à la prochaine interaction.

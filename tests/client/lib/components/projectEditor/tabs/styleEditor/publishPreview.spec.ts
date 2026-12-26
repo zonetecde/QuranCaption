@@ -167,7 +167,9 @@ test.each(['en', 'fr', 'id', 'ar'] as const)(
 		const history = getProjectSession(project).history;
 		const before = history.canUndo;
 		expect(state.preview).toBeUndefined();
-		button.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+		button.dispatchEvent(
+			new PointerEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true })
+		);
 		await vi.waitFor(() => expect(state.preview).toBeDefined(), { timeout: 3000 });
 		expect(state.previewMode).toBe('hover');
 		button.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));

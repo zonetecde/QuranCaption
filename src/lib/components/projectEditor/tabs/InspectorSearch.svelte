@@ -4,21 +4,26 @@
 	let {
 		query = $bindable(),
 		label,
+		library = false,
+		oninput,
 		onkeydown
 	}: {
 		query: string;
 		label: string;
+		library?: boolean;
+		oninput?: () => void;
 		onkeydown?: (event: KeyboardEvent) => void;
 	} = $props();
 </script>
 
-<div class="relative">
+<div class="relative min-w-0 flex-1">
 	<span
 		class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-[17px]! text-secondary"
 		aria-hidden="true">search</span
 	>
 	<input
-		type="text"
+		type={library ? 'search' : 'text'}
+		{oninput}
 		role="searchbox"
 		placeholder={label}
 		aria-label={label}
@@ -40,7 +45,10 @@
 			type="button"
 			title={$LL.editor.clearSearch()}
 			aria-label={$LL.editor.clearSearch()}
-			onclick={() => (query = '')}
+			onclick={(event) => {
+				query = '';
+				event.currentTarget.parentElement?.querySelector('input')?.focus();
+			}}
 			class="absolute top-1/2 end-2 flex size-6 max-lg:size-[34px] -translate-y-1/2 items-center justify-center rounded text-secondary hover:text-primary"
 		>
 			<span class="material-icons-outlined text-[17px]!">close</span>

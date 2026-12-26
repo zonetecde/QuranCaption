@@ -143,48 +143,77 @@ export function readCamera(data: unknown): CameraMotion[] {
 	});
 }
 
+const reflectiveFloor = { floor: true, reflection: true };
+
 // Les identifiants du shader restent indépendants de l'ordre des cartes.
 export const sceneCatalog = {
-	staticScene: { id: 0, category: 'allScenes', tint: '#bce0ff' },
-	goldenHall: { id: 2, category: 'architectureScenes', tint: '#ffa342' },
+	staticScene: {
+		id: 0,
+		category: 'allScenes',
+		tint: '#bce0ff',
+		depth: false,
+		seed: false,
+		fog: 'off'
+	},
+	goldenHall: { id: 2, category: 'architectureScenes', tint: '#ffa342', ...reflectiveFloor },
 	darkness: { id: 3, category: 'skyScenes', tint: '#9ed0ff' },
 	spaceScene: { id: 4, category: 'skyScenes', tint: '#85baff' },
-	cloudScene: { id: 5, category: 'skyScenes', tint: '#ffdbab' },
-	crystalRoom: { id: 6, category: 'abstractScenes', tint: '#7cdfec' },
-	underwater: { id: 7, category: 'waterScenes', tint: '#53ddee' },
-	libraryScene: { id: 8, category: 'booksScenes', tint: '#ffc076' },
-	desertNight: { id: 9, category: 'natureScenes', tint: '#f2aa6d' },
-	courtyard: { id: 10, category: 'architectureScenes', tint: '#57cfc1' },
-	studioScene: { id: 11, category: 'abstractScenes', tint: '#abb9cf' },
-	whiteMosque: { id: 12, category: 'architectureScenes', tint: '#ffe6b6' },
-	andalusianPalace: { id: 13, category: 'architectureScenes', tint: '#e29858' },
-	ottomanMosque: { id: 14, category: 'architectureScenes', tint: '#61b8f3' },
-	lanternAlley: { id: 15, category: 'architectureScenes', tint: '#ffa348' },
-	royalCourtyard: { id: 16, category: 'architectureScenes', tint: '#f8c98c' },
-	emeraldPalace: { id: 17, category: 'architectureScenes', tint: '#33e5aa' },
-	ancientMedina: { id: 18, category: 'architectureScenes', tint: '#d78952' },
-	moonlightMosque: { id: 19, category: 'architectureScenes', tint: '#89b7ff' },
-	chandeliers: { id: 20, category: 'architectureScenes', tint: '#ffce77' },
-	mashrabiya: { id: 21, category: 'architectureScenes', tint: '#ffa863' },
-	enchantedForest: { id: 22, category: 'natureScenes', tint: '#55d996' },
-	cherryBlossom: { id: 23, category: 'natureScenes', tint: '#ff9dbb' },
-	bambooForest: { id: 24, category: 'natureScenes', tint: '#9ccc53' },
-	mountainValley: { id: 25, category: 'natureScenes', tint: '#97bedb' },
-	goldenWheat: { id: 26, category: 'natureScenes', tint: '#ffb841' },
-	autumnWoods: { id: 27, category: 'natureScenes', tint: '#ff7221' },
-	snowForest: { id: 28, category: 'natureScenes', tint: '#c9e8ff' },
-	palmOasis: { id: 29, category: 'natureScenes', tint: '#61d3b1' },
-	waterfall: { id: 30, category: 'natureScenes', tint: '#92eafa' },
-	fireflyGarden: { id: 31, category: 'natureScenes', tint: '#ccff71' },
+	cloudScene: { id: 5, category: 'skyScenes', tint: '#ffdbab', floor: true, fog: 'video' },
+	crystalRoom: {
+		id: 6,
+		category: 'abstractScenes',
+		tint: '#7cdfec',
+		...reflectiveFloor,
+		fog: 'video'
+	},
+	underwater: { id: 7, category: 'waterScenes', tint: '#53ddee', fog: 'video' },
+	libraryScene: { id: 8, category: 'booksScenes', tint: '#ffc076', floor: true },
+	desertNight: { id: 9, category: 'natureScenes', tint: '#f2aa6d', floor: true, fog: 'video' },
+	courtyard: { id: 10, category: 'architectureScenes', tint: '#57cfc1', ...reflectiveFloor },
+	studioScene: {
+		id: 11,
+		category: 'abstractScenes',
+		tint: '#abb9cf',
+		floor: true,
+		depth: false,
+		seed: false,
+		fog: 'off'
+	},
+	whiteMosque: { id: 12, category: 'architectureScenes', tint: '#ffe6b6', ...reflectiveFloor },
+	andalusianPalace: { id: 13, category: 'architectureScenes', tint: '#e29858', ...reflectiveFloor },
+	ottomanMosque: { id: 14, category: 'architectureScenes', tint: '#61b8f3', ...reflectiveFloor },
+	lanternAlley: { id: 15, category: 'architectureScenes', tint: '#ffa348', ...reflectiveFloor },
+	royalCourtyard: { id: 16, category: 'architectureScenes', tint: '#f8c98c', ...reflectiveFloor },
+	emeraldPalace: { id: 17, category: 'architectureScenes', tint: '#33e5aa', ...reflectiveFloor },
+	ancientMedina: {
+		id: 18,
+		category: 'architectureScenes',
+		tint: '#d78952',
+		...reflectiveFloor,
+		fog: 'video'
+	},
+	moonlightMosque: { id: 19, category: 'architectureScenes', tint: '#89b7ff', ...reflectiveFloor },
+	chandeliers: { id: 20, category: 'architectureScenes', tint: '#ffce77', ...reflectiveFloor },
+	mashrabiya: { id: 21, category: 'architectureScenes', tint: '#ffa863', ...reflectiveFloor },
+	enchantedForest: { id: 22, category: 'natureScenes', tint: '#55d996', floor: true },
+	cherryBlossom: { id: 23, category: 'natureScenes', tint: '#ff9dbb', floor: true },
+	bambooForest: { id: 24, category: 'natureScenes', tint: '#9ccc53', floor: true },
+	mountainValley: { id: 25, category: 'natureScenes', tint: '#97bedb', floor: true },
+	goldenWheat: { id: 26, category: 'natureScenes', tint: '#ffb841', floor: true },
+	autumnWoods: { id: 27, category: 'natureScenes', tint: '#ff7221', floor: true },
+	snowForest: { id: 28, category: 'natureScenes', tint: '#c9e8ff', floor: true },
+	palmOasis: { id: 29, category: 'natureScenes', tint: '#61d3b1', ...reflectiveFloor },
+	waterfall: { id: 30, category: 'natureScenes', tint: '#92eafa', floor: true },
+	fireflyGarden: { id: 31, category: 'natureScenes', tint: '#ccff71', floor: true },
 	aurora: { id: 32, category: 'skyScenes', tint: '#49ffb4' },
 	nebula: { id: 33, category: 'skyScenes', tint: '#d180ff' },
 	solarEclipse: { id: 34, category: 'skyScenes', tint: '#ffab59' },
 	milkyWay: { id: 35, category: 'skyScenes', tint: '#bfd4ff' },
 	meteorShower: { id: 36, category: 'skyScenes', tint: '#7acbff' },
 	planetaryOrbit: { id: 37, category: 'skyScenes', tint: '#f7ad79' },
-	sunsetClouds: { id: 38, category: 'skyScenes', tint: '#ff854d' },
-	stormClouds: { id: 39, category: 'skyScenes', tint: '#9cafff' },
-	celestialOcean: { id: 40, category: 'skyScenes', tint: '#79c6ff' },
+	sunsetClouds: { id: 38, category: 'skyScenes', tint: '#ff854d', fog: 'video' },
+	stormClouds: { id: 39, category: 'skyScenes', tint: '#9cafff', fog: 'video' },
+	celestialOcean: { id: 40, category: 'skyScenes', tint: '#79c6ff', ...reflectiveFloor },
 	goldenDust: { id: 41, category: 'abstractScenes', tint: '#ffc25a' },
 	lightTunnel: { id: 42, category: 'abstractScenes', tint: '#70dbff' },
 	floatingGlass: { id: 43, category: 'abstractScenes', tint: '#99e9ff' },
@@ -197,21 +226,46 @@ export const sceneCatalog = {
 	floatingRings: { id: 50, category: 'abstractScenes', tint: '#e6abff' },
 	inkInWater: { id: 51, category: 'abstractScenes', tint: '#607eff' },
 	dreamscape: { id: 52, category: 'abstractScenes', tint: '#f4b3e4' },
-	rainyWindow: { id: 53, category: 'waterScenes', tint: '#71a9e8' },
-	mirrorLake: { id: 54, category: 'waterScenes', tint: '#8dd6ef' },
-	oceanSunset: { id: 55, category: 'waterScenes', tint: '#ff7e43' },
-	frozenWorld: { id: 56, category: 'waterScenes', tint: '#81ddff' },
+	rainyWindow: { id: 53, category: 'waterScenes', tint: '#71a9e8', fog: 'video', depth: false },
+	mirrorLake: {
+		id: 54,
+		category: 'waterScenes',
+		tint: '#8dd6ef',
+		...reflectiveFloor,
+		fog: 'video'
+	},
+	oceanSunset: {
+		id: 55,
+		category: 'waterScenes',
+		tint: '#ff7e43',
+		...reflectiveFloor,
+		fog: 'video'
+	},
+	frozenWorld: { id: 56, category: 'waterScenes', tint: '#81ddff', floor: true, fog: 'video' },
 	mistyVoid: { id: 57, category: 'waterScenes', tint: '#bcb4dc' },
-	deepCave: { id: 58, category: 'waterScenes', tint: '#68dcc6' },
-	floatingIslands: { id: 59, category: 'waterScenes', tint: '#a1dc95' },
+	deepCave: { id: 58, category: 'waterScenes', tint: '#68dcc6', floor: true },
+	floatingIslands: { id: 59, category: 'waterScenes', tint: '#a1dc95', floor: true },
 	floatingPages: { id: 60, category: 'booksScenes', tint: '#ffd9a4' },
-	ancientManuscript: { id: 61, category: 'booksScenes', tint: '#c9a171' },
+	ancientManuscript: { id: 61, category: 'booksScenes', tint: '#c9a171', fog: 'video' },
 	bookTunnel: { id: 62, category: 'booksScenes', tint: '#d88743' },
-	goldenManuscript: { id: 63, category: 'booksScenes', tint: '#fabe56' },
-	paperWorld: { id: 64, category: 'booksScenes', tint: '#e1c596' }
+	goldenManuscript: { id: 63, category: 'booksScenes', tint: '#fabe56', fog: 'video' },
+	paperWorld: { id: 64, category: 'booksScenes', tint: '#e1c596', floor: true }
 } as const;
 export type EnvironmentKind = keyof typeof sceneCatalog;
 export const environments = Object.keys(sceneCatalog) as EnvironmentKind[];
+
+/** @param {EnvironmentKind} kind Décor choisi.
+ * @returns {object} Capacités du matériau, hors parallaxe vidéo et particules de premier plan. */
+export function sceneCapabilities(kind: EnvironmentKind) {
+	return {
+		floor: false,
+		reflection: false,
+		fog: 'always',
+		depth: true,
+		seed: true,
+		...sceneCatalog[kind]
+	};
+}
 
 /** @param {EnvironmentKind} kind Mode de fond. @returns {Environment} Réglages en pourcentages. */
 export function environmentDefaults(kind: EnvironmentKind) {

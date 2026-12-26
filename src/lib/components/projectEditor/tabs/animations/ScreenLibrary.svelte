@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { holdTouch } from '../../timeline/timelineDrag';
+	import EmptySearch from '../EmptySearch.svelte';
+	import { cardPreview } from '../cardPreview';
+	import { toggleAnimationFavorite } from './animationUi.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -12,7 +14,6 @@
 		screenCatalogue,
 		screenKinds,
 		screenDefaults,
-		type ScreenKind,
 		type ScreenEffect
 	} from '$lib/core/screenEffects';
 	import { addScreens, deselectScreen, screenChoice } from '$lib/editor/styles/screenEffects';
@@ -23,7 +24,12 @@
 		screenLabels as labels
 	} from './animationUi.svelte';
 
-	let { hover, query, favorites }: { hover: boolean; query: string; favorites: boolean } = $props();
+	let {
+		clear,
+		hover,
+		query,
+		favorites
+	}: { clear: () => void; hover: boolean; query: string; favorites: boolean } = $props();
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
 	const selected = $derived(project.projectEditorState.stylesEditor.screenId);
@@ -100,14 +106,6 @@
 		deselectScreen(project.content, id);
 		if (display.compact && id === selected && !effects[id]) animationUi.inspectorHint = 0;
 	}
-	/** @param {ScreenKind} kind Stable key. @returns {void} Save independently of the project. */
-	function favorite(kind: ScreenKind): void {
-		const key = 'screen:' + kind;
-		if (settings.animationFavorites.includes(key))
-			settings.animationFavorites = settings.animationFavorites.filter((i) => i !== key);
-		else settings.animationFavorites.push(key);
-		void Settings.save();
-	}
 	/** @param {number} index Personal preset. @returns {Promise<void>} */
 	async function remove(index: number): Promise<void> {
 		if (
@@ -125,17 +123,10 @@
 	<button
 		type="button"
 		class="tile"
-		onpointerenter={(event) => {
-			if (hover && event.pointerType === 'mouse') screenPreview.preset = effects;
-		}}
-		onpointerleave={() => (screenPreview.preset = undefined)}
-		onpointerdown={(event) => {
-			if (event.pointerType !== 'touch' || !event.isPrimary) return;
-			holdTouch(event, event.currentTarget, 400, (signal) => {
-				screenPreview.preset = effects;
-				signal.addEventListener('abort', () => (screenPreview.preset = undefined));
-				return true;
-			});
+		use:cardPreview={{
+			hover,
+			show: () => (screenPreview.preset = effects),
+			clear: () => (screenPreview.preset = undefined)
 		}}
 		onclick={() => applyPreset(effects)}
 	>
@@ -178,34 +169,28 @@
 				{#each kinds as k (k)}
 					{@const used =
 						effects[selected]?.kind === k ? selected : active.find((id) => effects[id].kind === k)}
-					<div
-						class="relative"
-						onpointerleave={() => {
-							if (!display.compact) screenPreview.effect = undefined;
-						}}
-					>
+					<div class="relative effect-card">
 						<button
 							type="button"
 							class="tile"
 							data-screen={k}
 							class:used={!!used}
 							aria-pressed={effects[selected]?.kind === k}
-							onpointerenter={(e) => {
-								if (hover && !display.compact && e.pointerType === 'mouse' && !used)
-									screenPreview.effect = screenChoice(project.content, k);
+							use:cardPreview={{
+								hover: hover && !used,
+								show: (held) => {
+									if (held) screenPreview.held = used || screenChoice(project.content, k);
+									else screenPreview.effect = screenChoice(project.content, k);
+								},
+								clear: () => {
+									screenPreview.effect = undefined;
+									screenPreview.held = undefined;
+								}
 							}}
-							onpointerdown={(event) => {
-								if (event.pointerType !== 'touch' || !event.isPrimary) return;
-								holdTouch(event, event.currentTarget, 400, (signal) => {
-									screenPreview.held = used || screenChoice(project.content, k);
-									signal.addEventListener('abort', () => (screenPreview.held = undefined));
-									return true;
-								});
+							onclick={() => {
+								if (used) inspectScreen(project, used);
+								else select(addScreens(project.content, [screenChoice(project.content, k)]));
 							}}
-							onclick={() =>
-								used && display.compact
-									? removeScreen(used)
-									: select(used ?? addScreens(project.content, [screenChoice(project.content, k)]))}
 						>
 							<img loading="lazy" src={'/styles/screens/' + k + '.jpg'} alt="" />
 							<span>{$labels[k]()}</span></button
@@ -217,14 +202,14 @@
 							floating
 							label={$transitionLabels.favorites()}
 							active={settings.animationFavorites.includes('screen:' + k)}
-							onclick={() => favorite(k)}
+							onclick={() => toggleAnimationFavorite('screen:' + k)}
 						/>
 					</div>
 				{/each}
 			</div>
 		{/if}
 	{/each}
-	{#if !choices.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
+	{#if !choices.length}<EmptySearch filters {clear} />{/if}
 	{#if !favorites && !query}
 		<h4>{$LL.editor.presetsLabel()}</h4>
 		<div class="grid grid-cols-2 gap-2">

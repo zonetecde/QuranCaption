@@ -35,10 +35,12 @@
 		color: white;
 		background: #0a1423aa;
 		opacity: 0;
+		pointer-events: none;
 	}
 	.floating:is(:focus-visible, [aria-pressed='true']),
-	:global(.tile:hover) > .floating {
+	:global(.effect-card:is(:hover, :focus-within)) > .floating {
 		opacity: 1;
+		pointer-events: auto;
 	}
 	.floating[aria-pressed='true'] {
 		color: var(--accent-primary);
@@ -47,6 +49,7 @@
 	@media (hover: none), (any-pointer: coarse) {
 		.star {
 			opacity: 1;
+			pointer-events: auto;
 			width: 36px;
 			height: 36px;
 		}

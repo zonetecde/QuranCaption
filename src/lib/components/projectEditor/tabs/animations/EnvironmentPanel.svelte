@@ -1,10 +1,13 @@
 <script lang="ts">
+	import EmptySearch from '../EmptySearch.svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { editDocument } from '$lib/editor/session/projectSession';
 	import {
 		environmentDefaults,
 		environments,
 		sceneCatalog,
+		sceneCapabilities,
 		type Environment
 	} from '$lib/core/cameraMotion';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -21,8 +24,15 @@
 		controls = false,
 		query = '',
 		hover = false,
-		favorites = false
-	}: { controls?: boolean; query?: string; hover?: boolean; favorites?: boolean } = $props();
+		favorites = false,
+		clear
+	}: {
+		controls?: boolean;
+		query?: string;
+		hover?: boolean;
+		clear?: () => void;
+		favorites?: boolean;
+	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
 	const content = $derived(project.content);
@@ -49,6 +59,7 @@
 		)
 	);
 	const defaults = $derived(environmentDefaults(env.kind));
+	const features = $derived(sceneCapabilities(env.kind));
 	const palettes = $derived({
 		sceneOriginal: {
 			tint: defaults.tint,
@@ -100,7 +111,6 @@
 	});
 	/** @param {keyof typeof fields} k Propriété de la scène. @returns {boolean} Réglage utilisé par le matériau ou la vidéo. */
 	function visible(k: keyof typeof fields): boolean {
-		const id = sceneCatalog[env.kind].id;
 		const scene = env.kind !== 'staticScene';
 		const video = env.mode === 2;
 		const motion = scene || (video && env.parallax > 0);
@@ -111,10 +121,7 @@
 			case 'follow':
 				return motion;
 			case 'depth':
-				return (
-					(video && env.parallax > 0) ||
-					(scene && (env.dust > 0 || !['studioScene', 'spaceScene'].includes(env.kind)))
-				);
+				return (video && env.parallax > 0) || (scene && (env.dust > 0 || features.depth));
 			case 'start':
 			case 'end':
 				return true;
@@ -130,26 +137,12 @@
 			case 'opacity':
 				return scene && env.mode === 1;
 			case 'reflection':
-				return [2, 6, 10, 29, 40, 54, 55].includes(id) || (id >= 12 && id <= 21);
 			case 'floor':
-				return (
-					scene &&
-					((id <= 31 && ![3, 4, 7].includes(id)) || [40, 54, 55, 56, 58, 59, 64].includes(id))
-				);
+				return features[k];
 			case 'fog':
-				return (
-					scene &&
-					(id >= 12 ||
-						['goldenHall', 'darkness', 'libraryScene', 'courtyard'].includes(env.kind) ||
-						(video && env.kind !== 'studioScene'))
-				);
+				return features.fog === 'always' || (video && features.fog === 'video');
 			case 'seed':
-				return (
-					scene &&
-					(id >= 12 ||
-						env.dust > 0 ||
-						['spaceScene', 'cloudScene', 'desertNight', 'crystalRoom'].includes(env.kind))
-				);
+				return scene && (env.dust > 0 || features.seed);
 			default:
 				return scene;
 		}
@@ -189,6 +182,7 @@
 					e.deltaY * (getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1);
 			}
 		}}
+		use:choiceKeys
 		class="categories flex shrink-0 gap-1 overflow-x-auto mx-2 mt-2 pb-1"
 	>
 		{#each categories as group}
@@ -266,7 +260,16 @@
 					}}
 				/>
 			{:else}
-				<p class="col-span-2 text-secondary">{$labels.noSceneMatch()}</p>
+				{#if clear}<div class="col-span-full">
+						<EmptySearch
+							filters
+							message={$labels.noSceneMatch()}
+							clear={() => {
+								category = 'allScenes';
+								clear?.();
+							}}
+						/>
+					</div>{/if}
 			{/each}
 		</div>
 		<p class="text-secondary mt-3">{$labels.sceneHelp()}</p>
@@ -328,7 +331,7 @@
 						>{palette ? paletteName(palette) : $labels.sceneCustom()}</span
 					>
 				</div>
-				<div class="palettes grid grid-cols-7 gap-1 mt-1">
+				<div use:choiceKeys class="palettes grid grid-cols-7 gap-1 mt-1">
 					{#each paletteKeys as key}
 						<button
 							type="button"
@@ -422,8 +425,10 @@
 		background: var(--bg-primary);
 		cursor: pointer;
 	}
-	.categories button[aria-pressed='true'],
 	.categories button:hover {
+		background: var(--bg-accent);
+	}
+	.categories button[aria-pressed='true'] {
 		color: var(--accent-primary);
 		background: var(--bg-accent);
 	}
@@ -437,8 +442,10 @@
 		height: 22px;
 		border-radius: 3px;
 	}
-	.palettes button[aria-pressed='true'],
 	.palettes button:hover {
+		background: var(--bg-accent);
+	}
+	.palettes button[aria-pressed='true'] {
 		box-shadow: inset 0 0 0 2px var(--accent-primary);
 	}
 	label {

@@ -513,6 +513,12 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	const none = root.querySelector('.library [title="None"]')!;
 	expect(none.querySelector('.strip')?.textContent).toBe('block');
 	expect(none.querySelector('img')).toBeNull();
+	root.querySelector<HTMLButtonElement>('.library [title="Deep Space"]')!.click();
+	await tick();
+	expect(env.mode).toBe(0);
+	expect(root.textContent).toContain('Moving Fog');
+	root.querySelector<HTMLButtonElement>('.library [title="None"]')!.click();
+	await tick();
 	root.querySelector<HTMLInputElement>('.library section input[type=checkbox]')!.click();
 	await tick();
 	expect(env.mode).toBe(2);
@@ -4753,6 +4759,10 @@ it.each([1440, 390])(
 			await tick();
 			const effect = project.content.screenEffects[globalState.overlayOrder.at(-1)!];
 			expect(effect.kind).toBe(kind);
+			if (width === 390) {
+				root.querySelectorAll<HTMLButtonElement>('.style-tools .mode')[1].click();
+				await tick();
+			}
 			const first = root.querySelector<HTMLInputElement>('.screen-inspector fieldset input')!;
 			expect(first.type).toBe('checkbox');
 			expect(first.checked).toBe(false);
@@ -4770,11 +4780,9 @@ it.each([1440, 390])(
 		if (width === 1440) {
 			button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 			await tick();
-			expect(screenPreview.effect?.kind).toBe('glass');
+			await expect.poll(() => screenPreview.effect?.kind).toBe('glass');
 			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
-			button.parentElement!.dispatchEvent(
-				new PointerEvent('pointerleave', { pointerType: 'mouse' })
-			);
+			button.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
 			await tick();
 			expect(screenPreview.effect).toBeUndefined();
 		} else {
@@ -4792,8 +4800,10 @@ it.each([1440, 390])(
 		button.click();
 		await tick();
 		if (width === 390) {
-			expect(root.querySelector('.screen-inspector .trash')).toBeTruthy();
-			root.querySelector<HTMLButtonElement>('.style-tools button')!.click();
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
+			expect(root.querySelector('[data-screen="glass"]')?.getAttribute('aria-pressed')).toBe(
+				'true'
+			);
 			await tick();
 			root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!.click();
 			await tick();
@@ -4838,7 +4848,9 @@ it.each([1440, 390])(
 		await tick();
 		const fxRow = root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] .name');
 		expect(fxRow).toBeTruthy();
-		root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] [aria-label="Hide"]')!.click();
+		root
+			.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] [aria-label^="Hide "]')!
+			.click();
 		await tick();
 		expect(project.content.layerFlags[id].hidden).toBe(true);
 		expect(history.undo()).toBe(true);
@@ -4857,7 +4869,7 @@ it.each([1440, 390])(
 		if (width === 1440) {
 			const preset = root.querySelector<HTMLButtonElement>('.screens button:has(.cover)')!;
 			preset.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
-			expect(screenPreview.preset?.map((fx) => fx.kind)).toEqual(['fog', 'rain']);
+			await expect.poll(() => screenPreview.preset?.map((fx) => fx.kind)).toEqual(['fog', 'rain']);
 			expect(Object.keys(project.content.screenEffects)).toEqual([id]);
 			preset.dispatchEvent(new PointerEvent('pointerleave'));
 			expect(screenPreview.preset).toBeUndefined();

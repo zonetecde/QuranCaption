@@ -2,6 +2,7 @@
 const panels = new WeakMap<object, Map<string, PanelContext>>();
 type PanelContext = {
 	query: string;
+	hover: boolean;
 	favorites: boolean;
 	grid: boolean;
 	scroll: number;
@@ -19,6 +20,7 @@ export function panelContext(owner: object, key: string): PanelContext {
 	if (existing) return existing;
 	const context = $state<PanelContext>({
 		query: '',
+		hover: true,
 		favorites: false,
 		grid: false,
 		scroll: 0,

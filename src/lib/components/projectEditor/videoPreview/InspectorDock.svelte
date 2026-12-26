@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inheritedLockLabel } from '../timeline/timelineLanes';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { display } from '$lib/runes/display.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
@@ -57,7 +58,9 @@
 	{#if preview.showLayers}
 		<LayersPanel onClose={() => (preview.showLayers = false)} />
 	{:else}
-		{#if flags?.locked && !flags.inheritedLock}<button
+		{#if flags?.inheritedLock && selected}<p class="text-secondary text-xs px-2 py-1" role="status">
+				{inheritedLockLabel(project, selected, $touchTimeline)}
+			</p>{:else if flags?.locked}<button
 				type="button"
 				class="unlock"
 				onclick={() => runLayerAction(project, selected!, 'LAYER_LOCK')}

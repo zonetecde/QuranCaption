@@ -1,7 +1,8 @@
 <script lang="ts">
+	import EffectSetting from './EffectSetting.svelte';
+	import StackActions from './StackActions.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -12,14 +13,11 @@
 		type ScreenEffect
 	} from '$lib/core/screenEffects';
 	import { sampleCurve, writeKey } from '$lib/core/keyframes';
-	import KeyframeMenu from '../styleEditor/KeyframeMenu.svelte';
 	import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 	import { moveOverlayLayer, toggleLayer } from '$lib/services/styles/OverlayLayerService';
 	import TimedRangesControl from '../styleEditor/controls/TimedRangesControl.svelte';
 	import { screenRanges, screenTiming } from '$lib/services/styles/TimedOverlayRanges';
-	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import { inputHistory } from '../../inputHistory';
-	import { actionLabel } from '$lib/i18n/shortcutKey';
 	import { layerCopy } from '../../videoPreview/layers';
 	import { inspectScreen, screenLabels as labels } from './animationUi.svelte';
 
@@ -40,8 +38,7 @@
 		const range = screenRanges(fx, duration, true).findLast((r) => r.startTime <= time);
 		return Math.max(0, time - (range?.startTime ?? fx.start));
 	});
-	const keyed = $derived(fx?.keys.some((k) => k.time === local));
-	let keyMenu = $state<ReturnType<typeof KeyframeMenu>>();
+
 	const blends = ['normal', 'lighten', 'add', 'multiply'] as const;
 	type Field =
 		| 'intensity'
@@ -98,40 +95,19 @@
 		field in defaults
 			? Number(defaults[field as keyof ScreenEffect])
 			: defaults.controls[field as ScreenControl]!}
-	<div class="setting">
-		<div class="flex items-center gap-1">
-			<span class="grow">{$labels[field]()}</span>
-			{#if field === 'intensity'}
-				<button
-					title={$labels.key()}
-					oncontextmenu={(event) => keyMenu?.show(event, [fx.keys])}
-					aria-pressed={keyed}
-					onclick={() => key(keyed ? undefined : current)}>{keyed ? '◆' : '◇'}</button
-				>
-				<KeyframeMenu bind:this={keyMenu} />
-			{/if}
-
-			<button
-				class="material-icons-outlined"
-				title={$labels.reset() + ' ' + $labels[field]()}
-				onclick={() => update(field, reset)}>restart_alt</button
-			>
-		</div>
-		<div class="numeric">
-			<NumberControl
-				historyLabel="edit screen"
-				inspectorLabel={$labels[field]()}
-				style={{ valueMin: 0, valueMax: max / factor, step: 1 / factor }}
-				sliderMax={max / factor}
-				unit={field === 'speed' ? '×' : unit}
-				value={current / factor}
-				onChange={(v) => {
-					if (v !== '' && Number.isFinite(Number(v)))
-						update(field, Math.min(max, Math.max(0, Math.round(Number(v) * factor))));
-				}}
-			/>
-		</div>
-	</div>
+	<EffectSetting
+		historyLabel="edit screen"
+		name={$labels[field]()}
+		value={current}
+		{factor}
+		{max}
+		unit={field === 'speed' ? '×' : unit}
+		time={local}
+		keys={field === 'intensity' ? fx.keys : undefined}
+		toggle={key}
+		change={(n) => update(field, n)}
+		reset={() => update(field, reset)}
+	/>
 {/snippet}
 
 <aside
@@ -152,39 +128,28 @@
 			</select>
 			<button
 				class="material-icons-outlined"
+				aria-label={flags?.hidden ? $layerCopy.layerShow() : $layerCopy.layerHide()}
 				title={flags?.hidden ? $layerCopy.layerShow() : $layerCopy.layerHide()}
 				onclick={() => toggleLayer(content, id, 'hidden')}
 				>{flags?.hidden ? 'visibility_off' : 'visibility'}</button
 			>
-			<button
-				class="material-icons-outlined"
-				title={flags?.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
-				onclick={() => toggleLayer(content, id, 'locked')}
-				>{flags?.locked ? 'lock' : 'lock_open'}</button
-			>
+			{#if !flags?.locked}<button
+					class="material-icons-outlined"
+					title={$layerCopy.layerLock()}
+					aria-label={$layerCopy.layerLock()}
+					onclick={() => toggleLayer(content, id, 'locked')}>lock_open</button
+				>{/if}
 		</div>
 		<fieldset disabled={flags?.locked}>
-			<div class="flex gap-1 my-2 items-center">
+			<div class="flex flex-wrap gap-1 my-2 items-center">
 				<strong class="grow text-sm">{$labels[fx.kind]()}</strong>
-				{#each [1, -1] as step}
-					<button
-						class="material-icons-outlined"
-						aria-label={step === 1 ? actionLabel('LAYER_FORWARD') : actionLabel('LAYER_BACKWARD')}
-						onclick={() => moveOverlayLayer(content, id, step)}
-						>{step === 1 ? 'arrow_upward' : 'arrow_downward'}</button
-					>
-				{/each}
-				<button
-					class="material-icons-outlined"
-					title={$labels.duplicate()}
-					onclick={() => inspectScreen(project, addScreens(content, [fx]))}>content_copy</button
-				>
-				<button
-					class="material-icons-outlined"
-					class:trash={display.compact}
-					title={$LL.common.delete()}
-					onclick={() => editScreen(content, id)}>delete_outline</button
-				>
+				<StackActions
+					canUp={ids.indexOf(id) > 0}
+					canDown={ids.indexOf(id) < ids.length - 1}
+					move={(step) => moveOverlayLayer(content, id, step === 1 ? -1 : 1)}
+					duplicate={() => inspectScreen(project, addScreens(content, [fx]))}
+					remove={() => editScreen(content, id)}
+				/>
 			</div>
 			<label
 				><input
@@ -269,18 +234,18 @@
 	select {
 		cursor: pointer;
 	}
-	button:hover,
-	button[aria-pressed='true'] {
+	button:hover {
 		color: var(--accent-primary);
 	}
 	.material-icons-outlined {
 		font-size: 16px;
 		padding: 4px;
 	}
-	.material-icons-outlined.trash {
-		color: var(--danger-color);
-		font-size: 20px;
-		padding: 8px;
+	@media (any-pointer: coarse) {
+		.material-icons-outlined {
+			min-width: 44px;
+			min-height: 44px;
+		}
 	}
 	fieldset {
 		min-width: 0;
@@ -303,18 +268,10 @@
 		border-radius: 6px;
 		border: 1px solid var(--border-color);
 	}
-	.setting {
-		margin-block: 8px;
-	}
+
 	.full {
 		width: 100%;
 		margin-block: 4px;
-	}
-	.numeric {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 65px;
-		align-items: center;
-		gap: 12px;
 	}
 
 	label {

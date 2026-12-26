@@ -1,4 +1,7 @@
 <script lang="ts">
+	import EmptySearch from '../EmptySearch.svelte';
+	import { animationFilters } from './animationUi.svelte';
+	import { rememberScroll, panelContext } from '../../panelContext.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
@@ -88,7 +91,8 @@
 		tab === 3 ? 13 : tab === 0 ? -1 : tab === 1 ? timing : (effectFamily ?? 3)
 	);
 	const available = $derived(supportsAnimation(scope, tab === 3 ? 13 : 0));
-	let hover = $state(true);
+	const shared = $derived(panelContext(scope.project, 'library-preview'));
+	const hover = $derived(shared.hover);
 	const full = $derived(preferences.applyAnimationAppearance);
 	let selected = $state<string>();
 	let confirmation = $state<HTMLDialogElement>();
@@ -96,9 +100,13 @@
 		if (confirmation && !confirmation.open) confirmation.showModal();
 	});
 	let list = $state<HTMLDivElement>();
-	let screenFilters = $state({ search: '', favorites: false });
-	const filters = $derived(screen ? screenFilters : ui);
-	const query = $derived(filters.search.trim().toLocaleLowerCase());
+	const filters = $derived(animationFilters(scope.project));
+	/** @returns {void} Efface les critères du seul sous-onglet courant. */
+	function clearFilters(): void {
+		filters.query = '';
+		filters.favorites = false;
+	}
+	const query = $derived(filters.query.trim().toLocaleLowerCase());
 	const rtl = $derived(
 		(scope.layer === 'arabic' && scope.project.kind === 'recitation') ||
 			!!scope.styles?.getEffectiveValue('text-direction', scope.clips[0])
@@ -197,7 +205,7 @@
 				: family === 2 && supportsAnimation(scope, 12)
 					? [12, 2]
 					: family >= 3
-						? query || ui.favorites || !effects.length
+						? query || filters.favorites || !effects.length
 							? effects
 							: [family]
 						: [family];
@@ -227,7 +235,7 @@
 	/** @param {string} id Catalogue key. @param {string} label Localized search field. @returns {boolean} */
 	function matches(id: string, label: string): boolean {
 		return (
-			(!ui.favorites || settings.animationFavorites.includes(id)) &&
+			(!filters.favorites || settings.animationFavorites.includes(id)) &&
 			label.toLocaleLowerCase().includes(query)
 		);
 	}
@@ -259,10 +267,7 @@
 	}
 	$effect(() => {
 		void globalState.currentProject;
-		screenFilters = { search: '', favorites: false };
 		ui.inspectorHint = 0;
-		ui.search = '';
-		ui.favorites = false;
 	});
 	$effect(() => {
 		void scope;
@@ -278,7 +283,7 @@
 	$effect(() => {
 		void family;
 		void query;
-		void ui.favorites;
+		void filters.favorites;
 		if (list) {
 			list.scrollTop = 0;
 			if (display.compact) {
@@ -301,13 +306,14 @@
 		animations
 		{tab}
 		{screen}
-		bind:hover
+		bind:hover={shared.hover}
 		onselect={(i) =>
 			browseAnimation(
-				i === 4 ? -2 : i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3)
+				i === 4 ? -2 : i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3),
+				true
 			)}
 		showSearch={(tab === 3 && preferences.environmentTab) || tab === 4 || screen || available}
-		bind:search={filters.search}
+		bind:search={filters.query}
 		bind:favorites={filters.favorites}
 	/>
 	{#if tab === 3}
@@ -319,8 +325,6 @@
 					aria-pressed={preferences.environmentTab === value}
 					onclick={() => {
 						preferences.environmentTab = value;
-						ui.search = '';
-						ui.favorites = false;
 					}}>{value ? $labels.environment() : $screenLabels.text()}</button
 				>
 			{/each}
@@ -340,11 +344,11 @@
 		</div>
 	{/if}
 	{#if tab === 3 && preferences.environmentTab}
-		<EnvironmentPanel {query} {hover} favorites={filters.favorites} />
+		<EnvironmentPanel clear={clearFilters} {query} {hover} favorites={filters.favorites} />
 	{:else if tab === 4}
-		<CameraPanel {layer} {query} {hover} favorites={filters.favorites} />
+		<CameraPanel clear={clearFilters} {layer} {query} {hover} favorites={filters.favorites} />
 	{:else if screen}
-		<ScreenLibrary {hover} {query} favorites={filters.favorites} />
+		<ScreenLibrary clear={clearFilters} {hover} {query} favorites={filters.favorites} />
 	{:else if available}
 		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>
 			{#if family >= 0 && family < 3 && motion && motion.enabled !== false}
@@ -419,7 +423,7 @@
 						}}>{effectPreview.value ? $labels.cameraEnd() : $labels.cameraCompare()}</button
 					>
 				</div>
-			{:else if family >= 3 && !query && !ui.favorites}
+			{:else if family >= 3 && !query && !filters.favorites}
 				<EffectCategories
 					items={effects.map((id) => {
 						const animation = getAnimation(scope, id);
@@ -437,6 +441,7 @@
 				class="min-h-0 flex-1 overflow-y-auto p-3"
 				inert={family >= 0 && family < 3 && !!motion && motion.enabled !== false}
 				bind:this={list}
+				use:rememberScroll={filters}
 			>
 				{#if family === -1}
 					{#each [true, false] as personal (personal)}
@@ -463,7 +468,7 @@
 							</div>
 						{/if}
 					{/each}
-					{#if !filtered.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
+					{#if !filtered.length}<EmptySearch filters clear={clearFilters} />{/if}
 				{:else}
 					{#each groups as group (group.title)}
 						{#if family === 13}
@@ -474,12 +479,12 @@
 								<AnimationCard {scope} family={group.family} {variant} {hover} />
 							{/each}
 						</div>
-					{:else}<p>{$LL.style.noMatchingStyles()}</p>{/each}
+					{:else}<EmptySearch filters clear={clearFilters} />{/each}
 				{/if}
 				{#if display.compact && family !== 13 && (family === -1 ? filtered.length : groups.length)}
 					<p class="text-center text-xs text-secondary py-2">{$studio.holdPreview()}</p>
 				{/if}
-				{#if family >= 3 && !query && !ui.favorites && animationGroups[family]}
+				{#if family >= 3 && !query && !filters.favorites && animationGroups[family]}
 					<AnimationQuick {scope} category={animationGroups[family].category} />
 				{/if}
 			</div>

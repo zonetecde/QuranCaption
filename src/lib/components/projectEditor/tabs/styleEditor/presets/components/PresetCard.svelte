@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { cardPreview } from '../../../cardPreview';
+
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -19,10 +20,9 @@
 		manage: (item: Card, event: MouseEvent) => void;
 	} = $props();
 	const ui = globalState.presetLibrary;
-	let timer: ReturnType<typeof setTimeout>;
+
 	let holding = $state(false);
-	let touch: { x: number; y: number } | undefined;
-	let suppress = 0;
+
 	const image = $derived(
 		'data' in item ? item.thumbnail && convertFileSrc(item.thumbnail) : item.previewUrl
 	);
@@ -36,29 +36,13 @@
 		while (h) [w, h] = [h, w % h];
 		return item.resolution.width / w + ':' + item.resolution.height / w;
 	});
-	/** @returns {void} Arrête le délai et la projection temporaire sans fermer la configuration. */
-	function stop() {
-		clearTimeout(timer);
-		holding = false;
-		touch = undefined;
-		leave(item);
+	/** @returns {void} Arrête la projection temporaire. */
+	function stop(): void {
+		if (holding) {
+			holding = false;
+			leave(item);
+		}
 	}
-	/** @param {PointerEvent} [event] Appui tactile éventuel. @returns {void} Délai commun souris, clavier et tactile. */
-	function start(event?: PointerEvent) {
-		if (ui.autoPreview === false || ui.publishMode || holding) return;
-		if (event) touch = { x: event.clientX, y: event.clientY };
-		holding = true;
-		timer = setTimeout(() => {
-			if (touch) suppress = Infinity;
-			choose(item, true);
-		}, 350);
-	}
-	/** @returns {void} Évite le clic de synthèse après un appui long. */
-	function release() {
-		if (suppress === Infinity) suppress = Date.now() + 500;
-		stop();
-	}
-	onDestroy(stop);
 </script>
 
 <article
@@ -75,37 +59,16 @@
 		class:compact={display.compact}
 		class:holding
 		aria-label={item.name}
-		onpointerenter={(e) => {
-			if (e.pointerType === 'mouse') start();
+		use:cardPreview={{
+			hover: true,
+			disabled: ui.autoPreview === false || ui.publishMode,
+			show: () => {
+				holding = true;
+				choose(item, true);
+			},
+			clear: stop
 		}}
-		onpointerleave={release}
-		onblur={release}
-		onfocus={(e) => {
-			if (e.currentTarget.matches(':focus-visible')) start();
-		}}
-		onpointerdown={(e) => {
-			if (e.pointerType !== 'mouse') {
-				suppress = 0;
-				start(e);
-			}
-		}}
-		onpointermove={(e) => {
-			if (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 9) {
-				suppress = Date.now() + 500;
-				stop();
-			}
-		}}
-		onpointercancel={release}
-		onpointerup={(e) => {
-			if (e.pointerType !== 'mouse') release();
-		}}
-		onclick={() => {
-			if (Date.now() > suppress) {
-				clearTimeout(timer);
-				holding = false;
-				choose(item, false);
-			}
-		}}
+		onclick={() => choose(item, false)}
 	>
 		{#if image}<img src={image} alt="" draggable="false" loading="lazy" />{:else}<span
 				class="material-icons-outlined">palette</span

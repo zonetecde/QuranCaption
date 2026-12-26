@@ -1,3 +1,4 @@
+import { panelContext } from '$lib/components/projectEditor/panelContext.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { desktopShortcuts, isWindows } from '$lib/platform/capabilities';
 import { preferences } from '$lib/i18n/preferences';
@@ -152,7 +153,7 @@ export function destinations(project: Project | null, requested?: string) {
 					editor.stylesEditor.scrollAndHighlight = id;
 					if (effectGroups.some((group) => group.category === id)) {
 						inspector.libraryOpen = true;
-						inspector.effectSearch = '';
+						panelContext(project, 'style-effects').query = '';
 						editor.stylesEditor.libraryTab = 'effects';
 						editor.stylesEditor.effectCategory = id;
 						if (display.compact) editor.stylesEditor.compactStyleInspector = false;

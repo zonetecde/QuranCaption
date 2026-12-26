@@ -1,3 +1,4 @@
+import { panelContext } from '../../panelContext.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { cameraPreset, type CameraPreset } from '$lib/core/cameraMotion';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -11,9 +12,15 @@ import { display } from '$lib/runes/display.svelte';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
+/** @param {string} id Identifiant stable de la carte. @returns {void} Sauvegarde uniquement les préférences. */
+export function toggleAnimationFavorite(id: string): void {
+	const settings = globalState.settings!;
+	const list = settings.animationFavorites;
+	if (list.includes(id)) settings.animationFavorites = list.filter((item) => item !== id);
+	else list.push(id);
+	void Settings.save();
+}
 const defaults = {
-	search: '',
-	favorites: false,
 	focused: -1,
 	inspectorHint: 0,
 	variant: -1
@@ -21,11 +28,28 @@ const defaults = {
 // Keep the library and inspector on the same reactive object across partial hot reloads.
 export const animationUi = $state<typeof defaults>(import.meta.hot?.data.animationUi ?? defaults);
 
-/** @param {number} family Native animation family. @returns {void} Reveal the current family and clear filters that might hide it. */
-export function browseAnimation(family: number): void {
+/** @param {Project} project Owning document. @returns {ReturnType<typeof panelContext>} Filters for the current subview. */
+export function animationFilters(project: Project) {
+	const prefs = project.projectEditorState.stylesEditor;
+	const view = prefs.animationTab;
+	return panelContext(
+		project,
+		'animation-' +
+			view +
+			(view === 'animation' && prefs.screenMode
+				? '-screen'
+				: view === 'camera' && prefs.environmentTab
+					? '-environment'
+					: '')
+	);
+}
+/** @param {number} family Native animation family. @param {boolean} [restore] Reopen the last subview and its filters. @returns {void} Reveal the current family and clear filters that might hide it. */
+export function browseAnimation(family: number, restore = false): void {
 	const state = globalState.getStylesState;
-	state.screenMode = false;
-	state.environmentTab = false;
+	if (!restore) {
+		if (family === 13) state.environmentTab = false;
+		else if (family >= 3) state.screenMode = false;
+	}
 	const tab = family === 12 ? 2 : family;
 	state.animationTab =
 		family === -2
@@ -41,8 +65,11 @@ export function browseAnimation(family: number): void {
 	else if (tab >= 0 && tab < 3) state.animationTiming = tab;
 	animationUi.focused = family;
 	animationUi.variant = -1;
-	animationUi.search = '';
-	animationUi.favorites = false;
+	if (!restore) {
+		const filters = animationFilters(globalState.currentProject!);
+		filters.query = '';
+		filters.favorites = false;
+	}
 	if (display.compact) {
 		state.compactAnimationInspector = false;
 		state.compactAnimationTimeline = false;

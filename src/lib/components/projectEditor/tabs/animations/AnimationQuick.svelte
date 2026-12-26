@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext } from '../../panelContext.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
@@ -21,7 +22,7 @@
 			styles.effectCategory = category;
 			styles.searchQuery = '';
 			inspector.effectKey = undefined;
-			inspector.effectSearch = '';
+			panelContext(scope.project, 'style-effects').query = '';
 			if (display.compact) {
 				styles.compactStyleInspector = false;
 				styles.compactStyleTimeline = false;

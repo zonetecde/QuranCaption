@@ -5,6 +5,7 @@
 	const label = $derived($LL.common.remove() + ' ' + name);
 </script>
 
+<span aria-hidden="true" class="applied">✓</span>
 <button type="button" class="deselect" title={label} aria-label={label} {onclick}>
 	<span aria-hidden="true"></span>
 </button>
@@ -31,18 +32,28 @@
 		color: var(--bg-primary);
 		font: bold 12px/18px sans-serif;
 	}
-	span::before {
-		content: '✓';
-	}
-	.deselect:focus-visible span::before {
+	.deselect span::before {
 		content: '×';
 		font-size: 17px;
 	}
-	@media (hover: hover) {
-		.deselect:hover span::before {
-			content: '×';
-			font-size: 17px;
-		}
+	.deselect span {
+		background: var(--bg-primary);
+		color: var(--text-primary);
+	}
+	.deselect:hover span,
+	.deselect:focus-visible span {
+		background: var(--accent-primary);
+		color: var(--bg-primary);
+	}
+	.applied {
+		position: absolute;
+		inset-block-end: 3px;
+		inset-inline-start: 3px;
+		pointer-events: none;
+		z-index: 1;
+		width: 15px;
+		height: 15px;
+		font-size: 10px;
 	}
 	@media (any-pointer: coarse) {
 		.deselect {

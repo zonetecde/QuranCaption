@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext } from '../../panelContext.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
 	import TimelineRow from '../../TimelineRow.svelte';
@@ -111,7 +112,7 @@
 			(!compact || (!controls && !timelineOpen)) &&
 			styles.libraryTab === 'effects' &&
 			styles.effectCategory === 'word-by-word-highlight' &&
-			!inspector.effectSearch
+			!panelContext(project, 'style-effects').query
 			? wordEditor(project)
 			: undefined
 	);
@@ -140,7 +141,7 @@
 			state.libraryTab = subtitle || target.startsWith('custom:') ? 'effects' : 'elements';
 		previousTarget = target;
 		inspector.effectKey = undefined;
-		inspector.effectSearch = '';
+
 		if (compact && !subtitle && state.selectedSubtitles.length) {
 			textSelection(project).layer = 'arabic';
 			return;
@@ -207,6 +208,34 @@
 	});
 </script>
 
+{#snippet properties(mobile: boolean)}
+	<InspectorDock external={mobile}>
+		{#if animations && styles.animationTab === 'camera' && styles.environmentTab}
+			<EnvironmentPanel controls />
+		{:else if animations && styles.animationTab === 'cameraMotion'}
+			<CameraPanel layer={target} controls />
+		{:else if screen}<ScreenInspector />
+		{:else if words && !mobile}<WordInspector />
+		{:else if animations && (mobile || (!media && target !== 'overlay' && target !== 'video-frame'))}
+			<AnimationInspector layer={target} />
+		{:else if mobile && project}
+			{#if selection && usesTimelineSelection(project)}<TextScope layer={target} />{/if}
+			<StyleEditorSettings
+				layer={target}
+				presetLibraryOpen={false}
+				{openPresetLibrary}
+				{closePresetLibrary}
+			/>
+		{:else if transition}
+			<TransitionInspector selected={transition} />
+		{:else}<ClipInspector
+				studio
+				textLayer={target}
+				selected={media && !layer ? media : undefined}
+			/>{/if}
+	</InspectorDock>
+{/snippet}
+
 <div
 	class="style-editor flex-col h-full flex-grow w-full max-w-full flex overflow-hidden min-h-0"
 	class:timeline-layout={!compact}
@@ -233,24 +262,7 @@
 				{#if showingTimeline && presetLibraryOpen}
 					<!-- Quitter le tiroir annule aussi la projection native. -->
 				{:else if compact && controls && project}
-					<InspectorDock external>
-						{#if animations && styles.animationTab === 'camera' && styles.environmentTab}<EnvironmentPanel
-								controls
-							/>{:else if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
-								layer={target}
-								controls
-							/>{:else if screen}<ScreenInspector />{:else if animations}
-							<AnimationInspector layer={target} />
-						{:else}
-							{#if selection && usesTimelineSelection(project)}<TextScope layer={target} />{/if}
-							<StyleEditorSettings
-								layer={target}
-								presetLibraryOpen={false}
-								{openPresetLibrary}
-								{closePresetLibrary}
-							/>
-						{/if}
-					</InspectorDock>
+					{@render properties(true)}
 				{:else if project && animations}<AnimationLibrary
 						layer={target}
 					/>{:else if project}<StyleLibrary layer={target} />{/if}
@@ -407,23 +419,7 @@
 				<div class="panel-end shrink-0 min-h-0 bg-secondary" style:width={grid.right + 'px'}>
 					{#if publishing}<PublishForm />{/if}
 					<div class="h-full" hidden={publishing}>
-						<InspectorDock
-							>{#if animations && styles.animationTab === 'camera' && styles.environmentTab}<EnvironmentPanel
-									controls
-								/>{:else if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
-									layer={target}
-									controls
-								/>{:else if screen}<ScreenInspector />{:else if words}<WordInspector
-								/>{:else if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
-									layer={target}
-								/>{:else if transition}
-								<TransitionInspector selected={transition} />
-							{:else}<ClipInspector
-									studio
-									textLayer={target}
-									selected={media && !layer ? media : undefined}
-								/>{/if}</InspectorDock
-						>
+						{@render properties(false)}
 					</div>
 				</div>
 			{:else}

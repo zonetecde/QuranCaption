@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext } from '../../panelContext.svelte';
 	import { tick } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -57,7 +58,7 @@
 			inspector.libraryOpen = true;
 			if (display.compact) globalState.getStylesState.compactStyleInspector = false;
 			globalState.getStylesState.libraryTab = 'effects';
-			inspector.effectSearch = '';
+			panelContext(globalState.currentProject!, 'style-effects').query = '';
 			globalState.getStylesState.effectCategory = result.group.category;
 			inspector.effectKey = result.key;
 			globalState.getStylesState.searchQuery = '';

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import InspectorSearch from '../InspectorSearch.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
@@ -100,7 +101,7 @@
 	let show = $state(true);
 	const familyId = $derived(selected?.id);
 	let saving = $state(false);
-	let query = $state('');
+	const memory = $derived(panelContext(scope.project, 'animation-inspector'));
 	let panel = $state<HTMLDivElement>();
 	let focus = $state<StyleName>();
 	type Result = {
@@ -111,7 +112,7 @@
 		property?: StyleName;
 	};
 	const results = $derived.by(() => {
-		const q = query.trim().toLocaleLowerCase();
+		const q = memory.query.trim().toLocaleLowerCase();
 		const found: Result[] = [];
 		if (!q) return found;
 		const effects = effectResults(scope, q, $LL);
@@ -172,7 +173,7 @@
 	});
 	/** @param {Result} result Inspector search hit. @returns {Promise<void>} Reveal without editing the effect or its dependencies. */
 	async function reveal(result: Result): Promise<void> {
-		query = '';
+		memory.query = '';
 		ui.focused = result.family;
 		ui.variant = result.variant;
 		await tick();
@@ -235,14 +236,14 @@
 			: 'px-3.5 py-1.5'}"
 	>
 		<InspectorSearch
-			bind:query
+			bind:query={memory.query}
 			label={$labels.search()}
 			onkeydown={(e) => {
 				if (e.key === 'Enter' && results.length) void reveal(results[0]);
 			}}
 		/>
 	</div>
-	{#if query.trim()}
+	{#if memory.query.trim()}
 		<div class="overflow-y-auto" class:px-2={results.length > 0}>
 			{#each results as result (result)}
 				<button
@@ -253,7 +254,7 @@
 					<span class="text-secondary">{$familyNames[result.family]}</span>{result.name}</button
 				>
 			{:else}
-				<EmptySearch message={$labels.noMatches()} clear={() => (query = '')} />
+				<EmptySearch message={$labels.noMatches()} clear={() => (memory.query = '')} />
 			{/each}
 		</div>
 	{:else if selected}
@@ -272,6 +273,7 @@
 		<div
 			class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden border-t border-color"
 			bind:this={panel}
+			use:rememberScroll={memory}
 			data-slot={family}
 			onwheel={(e) => {
 				const input = e.target;

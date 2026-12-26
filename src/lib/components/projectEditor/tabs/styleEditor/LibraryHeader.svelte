@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorSearch from '../InspectorSearch.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { display } from '$lib/runes/display.svelte';
@@ -77,24 +78,19 @@
 		>
 	{/each}
 </nav>
-{#if display.compact && (animations || tab === 1)}
-	<div class="mobile-target flex items-center gap-1 mx-2 mt-2 shrink-0">
-		{#if showSearch}
-			<input
-				class="style-search"
-				style:flex={screen ? '1' : undefined}
-				type="search"
-				aria-label={animations ? $LL.common.search() : $LL.style.searchStyles()}
-				placeholder={$LL.common.search()}
-				bind:value={search}
-				oninput={() => {
-					if (!animations) inspector.effectKey = undefined;
-				}}
-			/>
-		{/if}
-		{#if !screen}
-			<StyleTarget {layer} />
-		{/if}
+{#if display.compact ? animations || tab === 1 : showSearch}
+	<div class:mobile-target={display.compact} class="flex items-center gap-2 mx-2 mt-2 shrink-0">
+		{#if showSearch}<div class="style-search min-w-0 flex-1">
+				<InspectorSearch
+					library
+					bind:query={search}
+					label={animations ? $LL.common.search() : $LL.style.searchStyles()}
+					oninput={() => {
+						if (!animations) inspector.effectKey = undefined;
+					}}
+				/>
+			</div>{/if}
+		{#if display.compact && !screen}<StyleTarget {layer} />{/if}
 		{#if favorites !== undefined && showSearch}
 			<FavoriteButton
 				label={$transitionLabels.favorites()}
@@ -102,28 +98,7 @@
 				onclick={() => (favorites = !favorites)}
 			/>
 		{/if}
-	</div>
-{:else if !display.compact && showSearch}
-	<div class="flex items-center gap-2 mx-2 mt-2">
-		<input
-			class:style-search={!animations}
-			type="search"
-			aria-label={$LL.common.search()}
-			placeholder={$LL.common.search()}
-			bind:value={search}
-			oninput={() => {
-				if (!animations) inspector.effectKey = undefined;
-			}}
-		/>
-		{#if favorites !== undefined}
-			<FavoriteButton
-				label={$transitionLabels.favorites()}
-				active={favorites}
-				onclick={() => (favorites = !favorites)}
-			/>
-		{/if}
-	</div>
-{/if}
+	</div>{/if}
 
 <style>
 	.material-icons-outlined {
@@ -164,20 +139,7 @@
 		}
 	}
 
-	input.style-search {
-		min-height: 38px;
-	}
-	.mobile-target .style-search {
-		flex: 0 0 40%;
-	}
-	input {
-		background-color: var(--bg-primary);
-		color: var(--text-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 5px;
-		width: 100%;
-		font-size: var(--ui-label);
-		min-width: 0;
-		height: var(--control-height);
+	.mobile-target .style-search:not(:only-child) {
+		flex: 1 1 36%;
 	}
 </style>

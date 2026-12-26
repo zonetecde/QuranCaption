@@ -86,7 +86,7 @@ afterEach(() => {
 	cleanup();
 	globalState.settings = originalSettings;
 	styleInspector.effectKey = undefined;
-	styleInspector.effectSearch = '';
+
 	timelineAssetSelection.current = null;
 	globalState.currentProject = originalProject;
 	ProjectHistoryManager.resetForCurrentProject();

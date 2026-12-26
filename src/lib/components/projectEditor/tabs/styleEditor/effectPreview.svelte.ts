@@ -1,6 +1,4 @@
 import { cameraConflicts, cameraPatch } from '$lib/services/styles/OverlayLayerService';
-import { display } from '$lib/runes/display.svelte';
-import { holdTouch } from '../../timeline/timelineDrag';
 import { animationKeys, type Animation } from '$lib/classes/styles/definitions/animations';
 import {
 	combinationPatch,
@@ -30,20 +28,6 @@ export const effectPreview = $state<{
 
 // A hot-reloaded card must still update the mounted video preview.
 if (import.meta.hot) import.meta.hot.data.effectPreview = effectPreview;
-
-/** @param {PointerEvent} down Initial contact on a card. @param {() => void} preview Temporary style or animation.
- * @returns {void} Leave taps and scrolling alone, and consume the click following a hold. */
-export function holdPreview(down: PointerEvent, preview: () => void): void {
-	if (!display.compact || down.pointerType !== 'touch' || !down.isPrimary) return;
-	holdTouch(down, down.currentTarget as HTMLElement, 400, (signal) => {
-		preview();
-		const patch = effectPreview.value;
-		signal.addEventListener('abort', () => {
-			if (patch === effectPreview.value) effectPreview.value = undefined;
-		});
-		return true;
-	});
-}
 
 /** @param {EffectScope} scope Inspector selection. @param {EffectGroup} group Style category.
  * @param {boolean} recall Whether the custom card restores saved values for each clip.

@@ -1,12 +1,12 @@
 <script lang="ts">
+	import { cardPreview } from '../cardPreview';
+	import { toggleAnimationFavorite } from './animationUi.svelte';
 	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
-	import Settings from '$lib/classes/settings/Settings.svelte';
 	import {
 		cameraScene,
 		animationName,
@@ -30,7 +30,6 @@
 	import {
 		combinePreviews,
 		effectPreview,
-		holdPreview,
 		previewAnimation,
 		previewCombination
 	} from '../styleEditor/effectPreview.svelte';
@@ -106,12 +105,11 @@
 			return animationStack(matches[i] ? items : [...items, next]);
 		})
 	);
-	let timer: ReturnType<typeof setTimeout>;
+
 	let patch: typeof effectPreview.value;
 
 	/** @returns {void} Cancel pending hover work and clear only our own native preview. */
 	function clear(): void {
-		clearTimeout(timer);
 		if (patch && patch === effectPreview.value) effectPreview.value = undefined;
 		patch = undefined;
 	}
@@ -122,12 +120,6 @@
 		void full;
 		return clear;
 	});
-	/** @param {PointerEvent} event Hover gesture. @returns {void} */
-	function audition(event: PointerEvent): void {
-		clear();
-		if (!hover || event.buttons || event.pointerType === 'touch') return;
-		timer = setTimeout(preview, 110);
-	}
 	/** @returns {void} Audition this card without editing any of the selected clips. */
 	function preview(): void {
 		if (combo) previewCombination(scope, combo, full);
@@ -148,6 +140,13 @@
 		if (family === 13) effectPreview.value = undefined;
 		if (deselect && ondeselect) return ondeselect();
 		if (onselect) return onselect();
+		if (current && !deselect && !remove && !quick) {
+			animationUi.focused = family;
+			animationUi.variant = typeof variant === 'number' ? variant : -1;
+			scope.project.projectEditorState.stylesEditor.compactAnimationInspector = true;
+			inspector.open = true;
+			return;
+		}
 		if (remove) {
 			if (!quick) animationUi.inspectorHint = 0;
 			if (!current || (family === 13 && scope.clips.length)) applyAnimation(scope, family);
@@ -172,15 +171,9 @@
 			inspector.open = true;
 		}
 	}
-	/** @returns {void} Store the preference outside the document. */
-	function toggleFavorite(): void {
-		if (favorite) settings.animationFavorites = settings.animationFavorites.filter((i) => i !== id);
-		else settings.animationFavorites.push(id);
-		void Settings.save();
-	}
 </script>
 
-<div class="tile" class:quick class:revealStyles>
+<div class="tile effect-card" class:quick class:revealStyles>
 	<button
 		type="button"
 		class="sample"
@@ -189,11 +182,8 @@
 		{title}
 		aria-label={revealStyles || variant === 'cut' ? title : undefined}
 		aria-pressed={current}
-		onclick={() => select(display.compact && current && typeof variant === 'number' && !combo)}
-		onpointerenter={audition}
-		onpointerdown={(event) => holdPreview(event, preview)}
-		onpointerleave={clear}
-		onpointercancel={clear}
+		onclick={() => select()}
+		use:cardPreview={{ hover, show: preview, clear }}
 		onblur={clear}
 	>
 		{#if variant === 'cut'}
@@ -249,7 +239,7 @@
 			floating
 			label={$transitionLabels.favorites()}
 			active={favorite}
-			onclick={toggleFavorite}
+			onclick={() => toggleAnimationFavorite(id)}
 		/>{/if}
 </div>
 

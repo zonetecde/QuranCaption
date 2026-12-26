@@ -23,10 +23,8 @@ export const inspector = $state<{
 	open?: boolean;
 	libraryOpen: boolean;
 	effectKey?: StyleName;
-	effectSearch: string;
 }>({
-	libraryOpen: true,
-	effectSearch: ''
+	libraryOpen: true
 });
 
 type TransitionSelection = {

@@ -752,7 +752,7 @@
 	}
 	.mobile-actions {
 		display: grid;
-		grid-template-columns: minmax(0, 0.85fr) repeat(2, minmax(0, 1.15fr)) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1.15fr)) minmax(0, 1fr);
 	}
 	.invisible-area {
 		display: none;

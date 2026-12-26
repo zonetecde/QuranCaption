@@ -1,4 +1,7 @@
 <script lang="ts">
+	import EffectSetting from './EffectSetting.svelte';
+	import StackActions from './StackActions.svelte';
+	import EmptySearch from '../EmptySearch.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { editDocument } from '$lib/editor/session/projectSession';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -12,25 +15,24 @@
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import { layerCopy } from '../../videoPreview/layers';
-	import { actionLabel } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import AnimationCard from './AnimationCard.svelte';
 	import { animationScope } from '$lib/editor/styles/animations';
-	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import TimedRangesControl from '../styleEditor/controls/TimedRangesControl.svelte';
-	import KeyframeMenu from '../styleEditor/KeyframeMenu.svelte';
 
 	let {
 		layer,
 		controls = false,
 		query = '',
 		hover = false,
-		favorites = false
+		favorites = false,
+		clear
 	}: {
 		layer: string;
 		controls?: boolean;
 		query?: string;
 		hover?: boolean;
+		clear?: () => void;
 		favorites?: boolean;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
@@ -68,7 +70,6 @@
 				)
 			: 0
 	);
-	let menu = $state<ReturnType<typeof KeyframeMenu>>();
 
 	let list = $state<HTMLDivElement>();
 	$effect(() => {
@@ -138,46 +139,24 @@
 )}
 	{@const value =
 		field === 'intensity' ? Math.round(sampleCurve(fx.keys, local, fx.intensity)) : fx[field]}
-	<div class="setting">
-		<div class="flex items-center gap-1">
-			<span class="grow">{name}</span>
-			{#if field === 'intensity'}
-				{@const keyed = fx.keys.some((k) => k.time === local)}
-				<button
-					title={$common.key()}
-					oncontextmenu={(e) => menu?.show(e, [fx.keys])}
-					aria-pressed={keyed}
-					onclick={() => key(keyed ? undefined : value)}>{keyed ? '◆' : '◇'}</button
-				>
-				<KeyframeMenu bind:this={menu} />
-			{/if}
-			<button
-				class="material-icons-outlined reset"
-				title={$common.reset() + ' ' + name}
-				onclick={() =>
-					field === 'intensity' && fx.keys.length
-						? key(defaults.intensity)
-						: set({ [field]: defaults[field] })}>restart_alt</button
-			>
-		</div>
-		<div class="grid grid-cols-[minmax(0,1fr)_76px] items-center gap-3">
-			<NumberControl
-				historyLabel="edit camera"
-				inspectorLabel={name}
-				style={{ valueMin: 0, valueMax: max, step: 1 }}
-				sliderMax={max}
-				unit={field.startsWith('fade') ? 'ms' : field === 'seed' ? '' : '%'}
-				{value}
-				onChange={(v) => {
-					if (v !== '' && Number.isFinite(+v)) {
-						const n = Math.max(0, Math.min(max, Math.round(+v)));
-						if (field === 'intensity' && fx.keys.length) key(n);
-						else set({ [field]: n });
-					}
-				}}
-			/>
-		</div>
-	</div>
+	<EffectSetting
+		historyLabel="edit camera"
+		{name}
+		{value}
+		{max}
+		unit={field.startsWith('fade') ? 'ms' : field === 'seed' ? '' : '%'}
+		time={local}
+		keys={field === 'intensity' ? fx.keys : undefined}
+		toggle={key}
+		change={(n) => {
+			if (field === 'intensity' && fx.keys.length) key(n);
+			else set({ [field]: n });
+		}}
+		reset={() =>
+			field === 'intensity' && fx.keys.length
+				? key(defaults.intensity)
+				: set({ [field]: defaults[field] })}
+	/>
 {/snippet}
 
 {#snippet targetPicker()}
@@ -210,42 +189,39 @@
 		<div class="overflow-y-auto overflow-x-hidden p-3">
 			<div class="mb-2">{@render targetPicker()}</div>
 			<div class="grid grid-cols-2 gap-2">
-				{#each movements as kind}
-					{@const id = 'motion:' + kind}
-					{#if (!favorites || settings.animationFavorites.includes(id)) && $labels[kind]()
+				{#each movements.filter((kind) => (!favorites || settings.animationFavorites.includes('motion:' + kind)) && $labels[kind]()
 							.toLocaleLowerCase()
-							.includes(query)}
-						{@const existing = fx?.kind === kind ? index : stack.findIndex((m) => m.kind === kind)}
-						{@const motion = {
-							...cameraDefaults(kind, time),
-							target: preferences.cameraTarget,
-							layer
-						}}
-						<fieldset
-							disabled={existing < 0 && motion.target === 'text' && blocked}
-							class="min-w-0"
-						>
-							<AnimationCard
-								scope={animationScope(project, layer)}
-								family={-1}
-								variant={0}
-								{hover}
-								{id}
-								name={$labels[kind]()}
-								combo={{
-									animations: {},
-									look: {},
-									camera: { cameraMotion: [stack[existing] ?? motion], append: true }
-								}}
-								selected={existing >= 0}
-								ondeselect={existing >= 0 && !locked(stack[existing])
-									? () => move(0, existing)
-									: undefined}
-								onselect={() => (existing < 0 ? add(motion) : select(existing))}
-							/>
-						</fieldset>
-					{/if}
-				{/each}
+							.includes(query)) as kind (kind)}
+					{@const id = 'motion:' + kind}
+
+					{@const existing = fx?.kind === kind ? index : stack.findIndex((m) => m.kind === kind)}
+					{@const motion = {
+						...cameraDefaults(kind, time),
+						target: preferences.cameraTarget,
+						layer
+					}}
+					<fieldset disabled={existing < 0 && motion.target === 'text' && blocked} class="min-w-0">
+						<AnimationCard
+							scope={animationScope(project, layer)}
+							family={-1}
+							variant={0}
+							{hover}
+							{id}
+							name={$labels[kind]()}
+							combo={{
+								animations: {},
+								look: {},
+								camera: { cameraMotion: [stack[existing] ?? motion], append: true }
+							}}
+							selected={existing >= 0}
+							ondeselect={existing >= 0 && !locked(stack[existing])
+								? () => move(0, existing)
+								: undefined}
+							onselect={() => (existing < 0 ? add(motion) : select(existing))}
+						/>
+					</fieldset>{:else}{#if clear}<div class="col-span-full">
+							<EmptySearch filters {clear} />
+						</div>{/if}{/each}
 			</div>
 		</div>
 	{:else if fx}
@@ -316,38 +292,28 @@
 		</div>
 		{#key fx}
 			<div class="overflow-y-auto overflow-x-hidden min-h-0 border-t border-color px-3 pb-3">
-				<div class="toolbar flex items-center justify-between py-1">
+				<div class="toolbar flex flex-wrap items-center justify-between py-1">
 					<strong class="grow min-w-0 break-words">{index + 1} {$labels[fx.kind]()}</strong>
 					<button
 						class="material-icons-outlined"
+						aria-label={$LL.style.savePreset()}
 						title={$LL.style.savePreset()}
 						onclick={() => saveCamera({ cameraMotion: [fx], append: true })}>bookmark_add</button
 					>
 					<button
 						class="material-icons-outlined"
+						aria-label={fx.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
 						title={fx.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
 						onclick={() => set({ locked: !fx.locked })}>{fx.locked ? 'lock' : 'lock_open'}</button
 					>
-					{#each [-1, 1] as step}
-						<button
-							class="material-icons-outlined"
-							disabled={locked(fx) || !stack[index + step] || locked(stack[index + step])}
-							title={actionLabel(step === 1 ? 'LAYER_FORWARD' : 'LAYER_BACKWARD')}
-							onclick={() => move(step)}>{step === 1 ? 'arrow_downward' : 'arrow_upward'}</button
-						>
-					{/each}
-					<button
-						class="material-icons-outlined"
-						disabled={locked(fx)}
-						title={$common.duplicate()}
-						onclick={() => add(fx)}>content_copy</button
-					>
-					<button
-						class="material-icons-outlined"
-						disabled={locked(fx)}
-						title={$LL.common.delete()}
-						onclick={() => move(0)}>delete_outline</button
-					>
+					<StackActions
+						locked={locked(fx)}
+						canUp={!!stack[index - 1] && !locked(stack[index - 1])}
+						canDown={!!stack[index + 1] && !locked(stack[index + 1])}
+						move={(step) => move(step)}
+						duplicate={() => add(fx)}
+						remove={() => move(0)}
+					/>
 				</div>
 				{@render targetPicker()}
 				<fieldset disabled={locked(fx)} class="min-w-0">
@@ -507,8 +473,7 @@
 		border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
 	}
 	.chosen strong,
-	button:enabled:hover,
-	.setting button[aria-pressed='true'] {
+	button:enabled:hover {
 		color: var(--accent-primary);
 	}
 	.track {
@@ -556,13 +521,13 @@
 		padding: 7px;
 		border-radius: 5px;
 	}
-	.reset {
-		font-size: 14px;
-		padding: 4px;
+	@media (any-pointer: coarse) {
+		.material-icons-outlined {
+			min-height: 44px;
+			min-width: 44px;
+		}
 	}
-	.setting {
-		margin-block: 10px;
-	}
+
 	details {
 		border-block-start: 1px solid var(--border-color);
 	}
@@ -577,9 +542,6 @@
 	@media (any-pointer: coarse) {
 		.material-icons-outlined {
 			padding: 11px;
-		}
-		.reset {
-			padding: 7px;
 		}
 	}
 </style>

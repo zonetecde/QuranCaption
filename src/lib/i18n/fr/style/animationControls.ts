@@ -1,5 +1,43 @@
 export default {
 	animationControls: {
+		maddTitle: 'Madd Stretch',
+		maddCalculate: 'Calculer les repères phonétiques',
+		maddCount: 'Voyelles détectées',
+		maddEmpty: 'Aucune voyelle longue correspondante.',
+		maddHint: 'Le calcul se fait sur cet appareil et conserve vos corrections.',
+		maddPreview: 'Voir le madd',
+		maddRecommended:
+			'Pour un meilleur résultat, choisissez une police officiellement prise en charge.',
+		maddFont:
+			'Votre police est conservée. Seuls les mots impossibles à étirer avec elle passent en Hafs.',
+		maddReading: 'Choisissez la lecture Hafs dans Style pour utiliser ces polices.',
+		maddThreshold:
+			'Aucun madd ne dépasse le seuil dans cette sélection. Réduisez la durée minimale.',
+		maddPaused: 'Réactivez Madd Stretch avec l’icône en forme d’œil.',
+		maddRunning: 'Analyse des voyelles en cours…',
+		maddMin: 'Durée minimale',
+		maddMinHelp: 'Seules les voyelles tenues au moins aussi longtemps sont étirées.',
+		maddMax: 'Longueur maximale',
+		maddMaxHelp:
+			'Limite en pourcentage de la taille de police, dans la place disponible sur la ligne.',
+		maddRate: 'Étirement par seconde',
+		maddRateHelp:
+			'Longueur ajoutée chaque seconde de récitation, en pourcentage de la taille de police.',
+		maddEnd: 'Après le madd',
+		maddEndHelp:
+			'Conservez le trait jusqu’à la fin du sous-titre ou choisissez quand il se raccourcit. Au dernier madd, le mode « Au madd suivant » conserve le trait.',
+		maddKeep: 'Conserver l’étirement',
+		maddShrink: 'Raccourcir progressivement',
+		maddNext: 'Raccourcir au madd suivant',
+		maddReturn: 'Durée du retour',
+		maddReturnHelp: 'Temps nécessaire pour retrouver la largeur initiale.',
+		maddFixed: 'Garder le mot fixe',
+		maddFixedHelp:
+			'Réserve la largeur finale dès le début. Désactivez cette option pour recentrer le mot au fil de l’étirement.',
+		maddVisible: 'Garder la suite visible',
+		maddVisibleHelp: 'Afficher les lettres suivantes pendant la prolongation.',
+		maddReveal: 'Durée d’apparition',
+		maddRevealHelp: 'Durée du balayage de droite à gauche qui révèle les lettres après le madd.',
 		spaceScene: 'Espace profond',
 		cloudScene: 'Au-dessus des nuages',
 		crystalRoom: 'Salle de cristal',

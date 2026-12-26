@@ -1354,6 +1354,124 @@ fn preview_geometry_matches_export() {
             reference = Some(visible);
         }
     }
+    // Orbit conserve ses groupes de caméra, mais ne montre que le mot récité. Le médaillon
+    // suit le dernier des deux madds, même après un retour en arrière.
+    for rhythm in [0, 2] {
+        let mut isolated = scene.clone();
+        let row = &mut isolated["rows"][1];
+        row["curves"] = json!({});
+        row["links"] = json!([1]);
+        row["times"] = json!([[0, 200], [200, 1000]]);
+        row["styles"] = json!({
+            "text-color":"#ffffff","font-size":52,"verse-number-color":"#ff0000",
+            "animation-13":json!({"variant":0,"camera":{"rhythm":rhythm,"groupHighlight":1,"drift":0}}).to_string(),
+            "animation-11":r#"{"variant":20,"sync":"word","maddMin":100,"additional":[{"variant":13,"sync":"word","fadeIn":0,"fadeOut":0}]}"#
+        });
+        row["runs"] = json!([
+            {"font":"Hafs","text":"وَلَا ","words":[0],"color":"#00ff00"},
+            {"font":"Hafs","text":"ٱلضَّآلِّينَ","words":[1],"madds":[[3,220,500],[6,570,750]]},
+            {"font":"Hafs","text":" ٧","words":[1],"verse":true}
+        ]);
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(isolated).unwrap()])
+            .unwrap();
+        let mut anchor = None;
+        for time in [100., 410., 550., 750., 880., 630.] {
+            let frame = preview
+                .frame(&atlas, time, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(
+                frame,
+                export.frame(&atlas, time, 0., None, upload()).unwrap()
+            );
+            let glyphs: Vec<_> = frame
+                .2
+                .iter()
+                .filter(|q| q[4][0] == 1. && q[3][3] > 0.)
+                .collect();
+            assert!(!glyphs.is_empty());
+            assert_eq!(glyphs.iter().any(|q| q[3][0] == 0.), time == 100.);
+            assert_eq!(glyphs.iter().any(|q| q[3][1] == 0.), time > 750.);
+            let layers = serde_json::to_value(&geometry).unwrap();
+            assert_eq!(layers["layers"][0]["frame"][2], 608.);
+            if time == 550. {
+                assert!(glyphs
+                    .iter()
+                    .any(|q| q[13][0] == 130. && q[13][1] > 0. && q[13][1] < 1.));
+            }
+            if time > 200. {
+                // Sans dérive de caméra, ni la première lettre ni le pivot 3D ne bougent.
+                let first = glyphs
+                    .iter()
+                    .max_by(|a, b| a[0][0].total_cmp(&b[0][0]))
+                    .unwrap();
+                let position = [first[0][0], first[14][0], first[14][1]];
+                let initial = anchor.get_or_insert(position);
+                for i in 0..3 {
+                    assert!(
+                        (initial[i] - position[i]).abs() < 0.001,
+                        "{time} {initial:?} {position:?}"
+                    );
+                }
+            }
+        }
+    }
+    // Les décors suivent le bord du madd visible, même sur le deuxième plan 3D.
+    for orbit in [false, true] {
+        let mut sample = scene.clone();
+        let row = &mut sample["rows"][1];
+        row["curves"] = json!({});
+        row["times"] = json!([[0, 100], [100, 1000]]);
+        row["styles"] = json!({
+            "text-color":"#ffffff","font-size":52,"wbw-color":"#00ffff","wbw-enable":true,
+            "line-background-enable":true,"line-background-color":"#ff0000",
+            "line-background-padding":0,"line-background-height":6,
+            "animation-3":r#"{"variant":0,"additional":[{"variant":8,"sync":"word"}]}"#,
+            "animation-11":r#"{"variant":9,"sync":"word","appearance":{"paddingX":0},"additional":[{"variant":20,"sync":"word","maddMin":100},{"variant":13,"sync":"word"},{"variant":5,"sync":"word","appearance":{"size":119}},{"variant":3,"sync":"word","appearance":{"paddingX":0}}]}"#
+        });
+        if orbit {
+            row["styles"]["animation-13"] =
+                json!(r#"{"variant":0,"camera":{"rhythm":2,"drift":0}}"#);
+        }
+        row["runs"] = json!([
+            {"font":"Hafs","text":"وَلَا ","words":[0]},
+            {"font":"Hafs","text":"ٱلضَّآلِّينَ","words":[1],"madds":[[3,140,670],[6,740,880]]}
+        ]);
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(sample).unwrap()])
+            .unwrap();
+        let mut anchor = None;
+        for time in [365., 560., 365.] {
+            let frame = preview
+                .frame(&atlas, time, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(
+                frame,
+                export.frame(&atlas, time, 0., None, upload()).unwrap()
+            );
+            let bridge = frame
+                .2
+                .iter()
+                .find(|q| q[4][0] == 1. && q[1][2] == 1.)
+                .unwrap();
+            let bars: Vec<_> = frame
+                .2
+                .iter()
+                .filter(|q| q[4][0] == 0. && q[3][3] > 0.)
+                .collect();
+            // Draw RTL, capsule et Reading Bar couvrent le même mot. Quill suit sa lecture.
+            assert_eq!(bars.len(), 5);
+            let right = bridge[0][0] + bridge[0][2];
+            let pivot = anchor.get_or_insert([right, bridge[14][0]]);
+            assert!((right - pivot[0]).abs() < 0.001 && (bridge[14][0] - pivot[1]).abs() < 0.001);
+            for bar in [bars[0], bars[1], bars[4]] {
+                assert!((bar[0][0] - bridge[0][0]).abs() < 0.001);
+                assert_eq!(bar[14], bridge[14]);
+                assert!((bar[0][2] - bars[0][0][2]).abs() < 0.001);
+            }
+            assert!((bars[2][0][0] + bars[2][0][2] - bars[0][0][0] - bars[0][0][2]).abs() < 0.001);
+        }
+    }
     // Même pose après recherche inverse, avec ou sans la géométrie de sélection.
     for variant in 0..15 {
         for rhythm in [1, 2, 3] {

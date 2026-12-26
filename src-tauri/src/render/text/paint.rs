@@ -198,22 +198,171 @@ impl PaintRow<'_, '_> {
             }
         }
     }
+    /// Applique le madd à une copie de la mise en page. Les effets et les glyphes partagent
+    /// les mêmes bornes visibles, sans modifier les masques ni la géométrie mise en cache.
+    fn stretched_layout(&self) -> Option<Layout> {
+        let s = self.s;
+        let fixed = s.madd()?.madd_fixed != Some(false);
+        if !self.layout.lines.iter().any(|l| l.has_madd(&s.r.runs)) {
+            return None;
+        }
+        let mut l = (*self.layout).clone();
+        let enlarge = s.animations(11).find(|a| a.variant == 5);
+        for (line, original) in l.lines.iter_mut().zip(&self.layout.lines) {
+            if !line.has_madd(&s.r.runs) {
+                continue;
+            }
+            let x = line.left();
+            // Partager la place disponible entre toutes les prolongations de cette ligne.
+            let [cx, cy, a, b] = self.transform;
+            let spare = |side: f32| {
+                let edge = if side < 0. { x } else { x + line.width };
+                let mut room = (l.width * 0.5 - edge * side).max(0.);
+                for (p, step, limit) in [
+                    (cx + a * edge - b * line.y, a * side, self.scene[0]),
+                    (cy + b * edge + a * line.y, b * side, self.scene[1]),
+                ] {
+                    if step.abs() > 0.0001 {
+                        room = room.min((if step > 0. { limit - p } else { p }) / step.abs());
+                    }
+                }
+                (room - l.size * 0.12).max(0.)
+            };
+            let (left, right) = (spare(-1.), spare(1.));
+            // Agrandir avant le tracé pour ne pas pousser les lettres hors de leur capsule
+            // ni recouvrir le numéro du verset en agrandissant aussi la barre finale.
+            let mut extra = 0.;
+            if let Some(a) = enlarge {
+                for w in &mut line.words {
+                    if w.width <= 0. {
+                        continue;
+                    }
+                    let level = s.level(&s.r.runs[w.index], a);
+                    let factor = a
+                        .word_scale(s.word_look(a), level)
+                        .clamp(0.01, 1. + (left + right - extra).max(0.) / w.width);
+                    extra += w.width * (factor - 1.);
+                    w.width *= factor;
+                    w.height *= factor;
+                    for tile in &mut w.tiles {
+                        tile.origin = tile.origin.map(|v| v * factor);
+                        tile.width *= factor;
+                        tile.mask_scale /= factor;
+                    }
+                }
+            }
+            let room = (left + right - extra).max(0.);
+            let mut stretches = Vec::new();
+            let mut reserved = 0.;
+            for (i, w) in line.words.iter().enumerate() {
+                for &(letter, start, end) in &s.r.runs[w.index].madds {
+                    if let Some(bridge) = w.tiles.iter().find(|t| t.bridge == Some(letter)) {
+                        let (length, progress, space) = s.stretch(start, end, room / l.size);
+                        reserved += space * l.size;
+                        stretches.push((
+                            i,
+                            letter,
+                            length * l.size,
+                            progress,
+                            space * l.size,
+                            bridge.origin[0],
+                        ));
+                    }
+                }
+            }
+            // Le bord droit reste à sa position finale pendant toute la lecture.
+            let requested = if fixed {
+                reserved
+            } else {
+                stretches.iter().map(|m| m.2).sum::<f32>()
+            };
+            let scale = if reserved > 0. {
+                (room / reserved).min(1.)
+            } else {
+                1.
+            };
+            let total = requested * scale + extra;
+            let mut shift = (total * 0.5).min(right).max(total - left);
+            let mut remaining = 0.;
+            let mut previous = None;
+            // Les mots arabes sont rangés dans l'ordre de lecture, de droite à gauche.
+            for (i, word) in line.words.iter_mut().enumerate() {
+                shift -= word.width - original.words[i].width;
+                let mut hidden = 0.;
+                for tile in &mut word.tiles {
+                    tile.remaining = remaining;
+                }
+                // Partir de la dernière jonction pour limiter chaque révélation au fragment suivant.
+                for &(_, letter, length, reveal, space, cut) in
+                    stretches.iter().rev().filter(|m| m.0 == i)
+                {
+                    let growth = length * scale;
+                    let rest = (space - length) * scale;
+                    shift -= growth;
+                    remaining += rest;
+                    word.width += growth;
+                    hidden += (cut - hidden) * (1. - reveal);
+                    for tile in &mut word.tiles {
+                        if tile.guide.is_some() {
+                            tile.origin[0] += growth * 0.5;
+                            tile.remaining += rest * 0.5;
+                        } else if tile.bridge == Some(letter) {
+                            tile.width = growth;
+                            tile.remaining += rest;
+                        } else if tile.after >= letter {
+                            tile.reveal = tile.reveal.min(reveal);
+                            tile.remaining += rest;
+                        } else {
+                            tile.origin[0] += growth;
+                        }
+                    }
+                }
+                word.x += shift;
+                // Le numéro ne doit pas étendre le surlignage avant la fin du dernier madd.
+                let run = &s.r.runs[word.index];
+                if let (Some(_), Some(edge)) = (run.verse_reveal, previous) {
+                    let fade = run.verse_opacity(s.time);
+                    hidden = (edge - word.x) * (1. - fade);
+                    word.width *= fade;
+                } else {
+                    word.width = (word.width - hidden).max(0.);
+                }
+                word.x += hidden;
+                for tile in &mut word.tiles {
+                    tile.origin[0] -= hidden;
+                }
+                previous = Some(word.x);
+            }
+            line.width = line
+                .words
+                .iter()
+                .map(|w| w.x + w.width)
+                .fold(f32::MIN, f32::max)
+                - line.left();
+            line.group_bounds();
+        }
+        Some(l)
+    }
+
     /// Dépose ombre, halos, contour et remplissage sans modifier le masque du mot.
     fn draw(&self, out: &mut Vec<Instance>, mut frame: Option<&mut FrameGeometry>) {
         let s = self.s;
         let guide_alpha = ["word-phonetics-opacity", "word-translation-opacity"]
             .map(|key| s.num(key, 100.).clamp(0., 100.) / 100.);
-        let l = &self.layout;
         let base = self.opacity;
         if s.r.runs.is_empty() {
             return;
         }
+        let fixed = s.madd().is_some_and(|a| a.madd_fixed != Some(false));
         let isolated = s.animations(11).find(|a| a.variant == 13);
         let alone = isolated.is_some();
         let current = s.current_word();
         if alone && current.is_none() {
             return;
         }
+        let stretched = self.stretched_layout();
+        let l = stretched.as_ref().unwrap_or(&self.layout);
+        let pin_camera = fixed && stretched.is_some() && s.r.camera.is_some();
         if s.r.background.is_none() && !s.r.camera.as_ref().is_some_and(|camera| camera.by_word()) {
             let start = out.len();
             self.box_shadow(
@@ -308,7 +457,8 @@ impl PaintRow<'_, '_> {
             if line.words.is_empty() {
                 continue;
             }
-            let x = line.words.iter().map(|w| w.x).fold(f32::MAX, f32::min);
+            let measured = stretched.is_some() && line.has_madd(&s.r.runs);
+            let x = line.left();
             let line_pose = self.pose.group(
                 &self.slots,
                 "line",
@@ -400,10 +550,18 @@ impl PaintRow<'_, '_> {
                 let look = s.word_look(a);
                 let h = l.size + 2. * look.padding_y.unwrap_or(l.size * 0.1);
                 let pad = look.padding_x.unwrap_or(l.size * 0.12);
+                // En 3D, la capsule voyage avec le plan du mot actif, pas celui du premier mot.
+                let plane = camera.filter(|_| s.madd().is_some()).and_then(|cam| {
+                    line.words
+                        .iter()
+                        .find(|w| s.r.runs[w.index].words.contains(&s.active))
+                        .map(|w| cam.group(w.index))
+                });
+                let travel = if plane.is_some() { 0. } else { a.move_duration };
                 let marker = s.marker(
                     line,
                     pad,
-                    Some((&l.lines, a.move_duration, look.apply_to_verse_number)),
+                    Some((&l.lines, travel, look.apply_to_verse_number)),
                 );
                 // Un numéro isolé sur une autre ligne ou en préfixe garde sa propre capsule.
                 let numbers = line.words.iter().enumerate().filter_map(|(j, word)| {
@@ -414,6 +572,7 @@ impl PaintRow<'_, '_> {
                         && current.is_some_and(|i| run.words.contains(&i)))
                     .then_some([word.x - pad, line.y, word.width + 2. * pad])
                 });
+                let start = out.len();
                 for [left, y, w] in marker.into_iter().chain(numbers) {
                     self.rect(
                         out,
@@ -428,6 +587,11 @@ impl PaintRow<'_, '_> {
                         look.radius.unwrap_or(l.size * 0.2),
                         0.,
                     );
+                }
+                if let Some(group) = plane {
+                    for q in &mut out[start..] {
+                        q[14][0] = group as f32;
+                    }
                 }
             }
             for effect in designs
@@ -489,6 +653,7 @@ impl PaintRow<'_, '_> {
                     opacity *=
                         s.word_level(s.active, a) * s.word_look(a).opacity.unwrap_or(100.) / 100.;
                 }
+                opacity *= r.verse_opacity(s.time);
                 if let Some(&a) = reveal_text {
                     if !s.r.times.is_empty() {
                         let level = if r.verse && !s.word_look(a).verse && !alone {
@@ -501,7 +666,8 @@ impl PaintRow<'_, '_> {
                         opacity *= level;
                     }
                 }
-                if opacity <= 0. {
+                // La caméra mesure aussi le médaillon avant son apparition.
+                if opacity <= 0. && !(fixed && s.r.camera.is_some() && r.verse_reveal.is_some()) {
                     continue;
                 }
                 let local = &r.appearance;
@@ -607,7 +773,8 @@ impl PaintRow<'_, '_> {
                     .is_some_and(|name| name.ends_with("-v4"));
                 let mut tint = r.color.is_some() && reveal > 0.;
                 for &a in wbw.iter().filter(|a| {
-                    !matches!(a.variant, 3 | 6 | 10 | 11 | 13)
+                    !matches!(a.variant, 3 | 6 | 10 | 11 | 13 | 20)
+                        && !(measured && a.variant == 5)
                         && !r.words.is_empty()
                         && !s.r.times.is_empty()
                 }) {
@@ -843,11 +1010,21 @@ impl PaintRow<'_, '_> {
                 let back = glyphs.len();
                 let front = foreground.len();
                 for tile in &word.tiles {
-                    let word_alpha = word_alpha * tile.guide.map_or(1., |i| guide_alpha[i]);
+                    let mut word_alpha = word_alpha * tile.guide.map_or(1., |i| guide_alpha[i]);
+                    let progress = tile.reveal;
+                    let width = tile.width;
+                    if progress == 0. {
+                        word_alpha = 0.;
+                    }
+                    if width <= 0. || (word_alpha <= 0. && !pin_camera) {
+                        continue;
+                    }
+                    let layer_start = glyphs.len();
+                    let fill_start = foreground.len();
                     let area = [
                         word.x + tile.origin[0],
                         line.y + tile.origin[1],
-                        tile.area[2] / tile.mask_scale,
+                        width,
                         tile.area[3] / tile.mask_scale,
                     ];
                     let paint = |to: &mut Vec<Instance>,
@@ -1021,6 +1198,22 @@ impl PaintRow<'_, '_> {
                                         line.y,
                                     );
                                 }
+                            }
+                        }
+                    }
+                    let wiping = progress > 0. && progress < 1.;
+                    if pin_camera || wiping {
+                        for q in glyphs[layer_start..]
+                            .iter_mut()
+                            .chain(&mut foreground[fill_start..])
+                        {
+                            if pin_camera {
+                                // Distance restant à parcourir, utilisée uniquement pour le cadrage 3D.
+                                q[14][3] = tile.remaining;
+                            }
+                            if wiping {
+                                // Le tracé, son contour et son halo partagent le même front de lecture.
+                                q[13] = [130., progress, area[0], width];
                             }
                         }
                     }
@@ -1372,6 +1565,9 @@ impl Cache {
                     if let Some(camera) = &s.r.camera {
                         let mut projection =
                             camera.project(s, c.size, item.band, item.transform, &mut out, start);
+                        if s.madd().is_some() {
+                            projection.frame = Some([w, h]);
+                        }
                         // Les deux lignes contiguës ont des repères locaux distincts, mais partagent le même écran.
                         if let Some((previous, range, mut left)) = pending.take() {
                             left.separate(&mut projection, camera, c.size[0]);

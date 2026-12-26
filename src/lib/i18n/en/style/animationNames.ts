@@ -53,6 +53,7 @@ export default {
 		f11v16: 'Manuscript',
 		f11v17: 'Breath',
 		f11v18: 'Brackets',
+		f11v20: 'Madd Stretch',
 		f11v19: 'Memory',
 		f13v0: 'Orbit',
 		f13v1: 'Infinite tunnel',

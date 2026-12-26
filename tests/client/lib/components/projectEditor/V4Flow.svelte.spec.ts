@@ -11,6 +11,9 @@ import { WaveformService } from '$lib/services/media/WaveformService.svelte';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import { Status } from '$lib/classes/project/Status';
 import WordInspector from '$lib/components/projectEditor/tabs/styleEditor/WordInspector.svelte';
+import { recitationPlan } from '$lib/services/segmentation/audio';
+import { mixDigest } from '$lib/services/segmentation/context';
+import { maddKey } from '$lib/services/segmentation/madd';
 import { animationLabels } from '$lib/components/projectEditor/tabs/animations/animationLabels';
 import { readWord, wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -106,6 +109,7 @@ vi.mock('@tauri-apps/api/core', async (load) => ({
 					: await import('../../../../../resources/qpc2/verse-mapping.json?raw');
 			return new TextEncoder().encode(data.default).buffer;
 		}
+		if (command === 'recitation_engine_status') return { state: 'ready' };
 		if (command === 'get_system_fonts') return ['Lifta Black'];
 		if (command === 'get_audio_waveform') return [0, 0.5, 0];
 		if (command === 'render_preset_preview') return new ArrayBuffer(0);
@@ -1193,9 +1197,9 @@ it('stacks word animations, toggles individual cards and clears only the current
 		.click();
 	await tick();
 	const ordered = Array.from(container.querySelectorAll<HTMLButtonElement>('.library .sample'));
-	expect(ordered).toHaveLength(21);
+	expect(ordered).toHaveLength(22);
 	// Keep the assertions below indexed by variant + 1, with None at index zero.
-	const cards = [ordered[0], ...ordered.slice(7), ...ordered.slice(1, 7)];
+	const cards = [ordered[0], ...ordered.slice(7, -1), ...ordered.slice(1, 7), ordered.at(-1)!];
 	expect(container.querySelectorAll('.library .cards')).toHaveLength(1);
 	expect(container.querySelectorAll('.library .tile .style-info-trigger')).toHaveLength(1);
 	const info = cards[12].parentElement!.querySelector<HTMLButtonElement>('.style-info-trigger')!;
@@ -1223,6 +1227,85 @@ it('stacks word animations, toggles individual cards and clears only the current
 				'/styles/animations/11-' + (i - 1) + '-ar.jpg'
 			);
 	}
+	const clip = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	project.projectEditorState.timeline.cursorPosition = clip.startTime + 250;
+	const digest = await mixDigest(recitationPlan(project).audios);
+	for (const c of project.content.timeline.getRecitationTrack().clips) {
+		if (c instanceof SubtitleClip) c.madd = { key: maddKey(c, digest), intervals: [] };
+	}
+	clip.madd!.intervals.push(
+		{ word: 3, letter: 2, start: 200, end: 900 },
+		{ word: 3, letter: 5, start: 1500, end: 2300 },
+		{ word: 3, letter: 6, start: 2560, end: 2800 }
+	);
+	cards[21].click();
+	await tick();
+	expect(getAnimation(scope, 11)?.variant).toBe(20);
+	expect(container.querySelector('[data-field="maddMin"]')).toBeTruthy();
+	const inspector = container.querySelector('aside.inspector')!;
+	const labels = get(animationLabels);
+	await vi.waitFor(() => expect(inspector.textContent).toContain(labels.maddPreview()));
+	expect(inspector.querySelector('[data-field="sync"]')).toBeNull();
+	expect(inspector.textContent).not.toContain(labels.maddCalculate());
+	expect(inspector.textContent).toContain(labels.maddCount());
+	expect(scope.styles?.getEffectiveValue('font-family')).toBe('QPC2');
+	for (const font of ['Hafs', 'Lifta Black']) {
+		const buttons = Array.from(inspector.querySelectorAll('button'));
+		buttons.find((b) => b.textContent?.trim() === font)!.click();
+		await vi.waitFor(() => expect(scope.styles?.getEffectiveValue('font-family')).toBe(font));
+		await tick();
+		expect(inspector.textContent).not.toContain(labels.maddRecommended());
+		getProjectSession(project).history.undo();
+		await tick();
+		expect(scope.styles?.getEffectiveValue('font-family')).toBe('QPC2');
+	}
+	Array.from(inspector.querySelectorAll('button'))
+		.find((b) => b.textContent?.includes(labels.maddPreview()))!
+		.click();
+	await tick();
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(clip.startTime + 690);
+	const fixed = inspector.querySelector<HTMLInputElement>('[data-field="maddFixed"] input')!;
+	expect(fixed.checked).toBe(true);
+	fixed.click();
+	await tick();
+	expect(getAnimation(scope, 11)?.maddFixed).toBe(false);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(inspector.querySelector<HTMLInputElement>('[data-field="maddFixed"] input')!.checked).toBe(
+		true
+	);
+	const after = container.querySelector<HTMLSelectElement>('[data-field="maddEnd"] select')!;
+	expect(after.value).toBe('keep');
+	expect(container.querySelector('[data-field="maddReturn"]')).toBeNull();
+	for (const mode of ['shrink', 'next', 'keep']) {
+		after.value = mode;
+		after.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(getAnimation(scope, 11)?.maddEnd).toBe(mode);
+		expect(!!container.querySelector('[data-field="maddReturn"]')).toBe(mode !== 'keep');
+	}
+	const markers = container.querySelectorAll<HTMLElement>('.wbw-madd-marker');
+	expect(markers).toHaveLength(2);
+	expect(parseFloat(markers[1].style.left)).toBeCloseTo((1500 * 100) / clip.duration);
+	const width = parseFloat(markers[0].style.width);
+	expect(width).toBeCloseTo((700 * 100) / clip.duration);
+	const handle = container.querySelector<HTMLButtonElement>('[data-row="11"] .bar .right')!;
+	vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
+	handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 12 }));
+	handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 32 }));
+	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 32 }));
+	await tick();
+	expect(clip.madd!.intervals[0].end).toBeGreaterThan(900);
+	expect(parseFloat(markers[0].style.width)).toBeGreaterThan(width);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(clip.madd!.intervals[0].end).toBe(900);
+	expect(parseFloat(container.querySelector<HTMLElement>('.wbw-madd-marker')!.style.width)).toBe(
+		width
+	);
+	cards[0].click();
+	await tick();
+	expect(container.querySelector('.wbw-madd-marker')).toBeNull();
 	ordered[1].click();
 	await tick();
 	expect(getAnimation(scope, 11)?.design?.borderWidth).toBe(2);
@@ -5440,3 +5523,171 @@ it('compact panels cancel touch previews and reopen a screen effect without a se
 	expect(history.redo()).toBe(true);
 	expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
 });
+
+it('keeps the tools menu inside a small viewport when resized', async () => {
+	await page.viewport(440, 768);
+	await prepareEditor();
+	globalState.currentProject = decodeProject(JSON.parse(tutorial));
+	const { container } = render(TitleBar);
+	await tick();
+	container.querySelector<HTMLButtonElement>('.project .name')!.click();
+	await tick();
+	container.querySelector<HTMLButtonElement>('#tools-popover-button')!.click();
+	await tick();
+	const menu = container.querySelector<HTMLElement>('#tools-popover')!;
+	await Promise.all(menu.getAnimations().map((animation) => animation.finished));
+	for (const [width, height] of [
+		[440, 768],
+		[360, 480],
+		[580, 280]
+	]) {
+		await page.viewport(width, height);
+		await expect
+			.poll(() => {
+				const rect = menu.getBoundingClientRect();
+				return rect.top >= 0 && rect.left >= 0 && rect.right <= width && rect.bottom <= height;
+			})
+			.toBe(true);
+		menu.scrollTop = menu.scrollHeight;
+		expect(menu.scrollTop).toBeGreaterThan(0);
+		expect(menu.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(height);
+	}
+});
+
+it.each([
+	[1440, 900, 'fr', false],
+	[390, 844, 'en', false],
+	[820, 1180, 'ar', true],
+	[1180, 820, 'id', true]
+] as const)(
+	'finds features without editing at %i × %i in %s',
+	async (width, height, lang, speech) => {
+		await page.viewport(width, height);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = speech
+			? await ProjectService.createEmptyProject({
+					name: 'Speech',
+					kind: 'speech',
+					videoDimensions: { width: 1920, height: 1080 }
+				})
+			: decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		loadLocale(lang);
+		setLocale(lang);
+		project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+		document.body.dir = lang === 'ar' ? 'rtl' : 'ltr';
+		const bar = render(TitleBar);
+		const { container } = render(ProjectEditor);
+		container.style.height = 'calc(100dvh - 54px)';
+		localStorage.removeItem('qc-feature-search');
+		try {
+			await tick();
+			const content = JSON.stringify(encodeProject(project).content);
+			/** @param {string} query Saisie. @param {string} id Premier résultat attendu. @returns {Promise<void>} */
+			const ask = async (query: string, id: string) => {
+				await userEvent.keyboard('{F1}');
+				await expect.poll(() => document.activeElement?.getAttribute('role')).toBe('combobox');
+				const input = document.activeElement as HTMLInputElement;
+				await userEvent.fill(input, query);
+				await expect.poll(() => document.getElementById('feature-0')?.dataset.destination).toBe(id);
+			};
+			await ask('chroma key', 'editor.nativePreview.key');
+			expect(document.querySelector('#feature-0')?.getAttribute('aria-disabled')).toBe('true');
+			await userEvent.keyboard('{Escape}');
+			await ask(lang === 'fr' ? 'faire trembler la vidéo' : 'camera shake', 'motion:shake');
+			await userEvent.keyboard('{ArrowDown}{ArrowUp}{Enter}');
+			await expect
+				.poll(
+					() => document.querySelector('[data-animation="motion:shake"]')?.getAnimations().length
+				)
+				.toBeGreaterThan(0);
+			expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.Animations);
+			await userEvent.click(bar.container.querySelector('#qc-find')!);
+			await expect
+				.poll(() => document.getElementById('feature-0')?.dataset.destination)
+				.toBe('motion:shake');
+			await userEvent.keyboard('{Escape}');
+			if (!speech) {
+				await ask('trim translation', 'editor.translationDesk.trim');
+				await userEvent.keyboard('{Enter}');
+				await expect
+					.poll(() =>
+						Array.from(container.querySelectorAll('button')).some(
+							(el) =>
+								el.getAnimations().length &&
+								el.textContent?.includes(get(LL).editor.translationDesk.trim())
+						)
+					)
+					.toBe(true);
+			}
+			await ask('rain effect', 'screen:rain');
+			await userEvent.click(document.getElementById('feature-0')!);
+			await expect
+				.poll(() => document.querySelector('[data-screen="rain"]')?.getAnimations().length)
+				.toBeGreaterThan(0);
+			await ask('font size', 'style:font-size');
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() => document.querySelector('[data-style="font-size"]')?.getAnimations().length)
+				.toBeGreaterThan(0);
+			await ask(
+				speech ? 'speech to text' : 'segmantation',
+				speech ? 'editor.speechToText.title' : 'editor.autoSegment'
+			);
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() => project.projectEditorState.currentTab)
+				.toBe(ProjectEditorTabs.SubtitlesEditor);
+			await expect
+				.poll(() =>
+					Array.from(container.querySelectorAll('button')).some(
+						(el) =>
+							el.getAnimations().length &&
+							el.textContent?.includes(
+								speech ? get(LL).editor.speechToText.title() : get(LL).editor.autoSegment()
+							)
+					)
+				)
+				.toBe(true);
+			expect(JSON.stringify(encodeProject(project).content)).toBe(content);
+			await ask('echo delay', 'tools.echoDelay');
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() =>
+					Array.from(document.querySelectorAll('.modal-wrapper label')).some(
+						(el) => el.getAnimations().length && el.textContent?.includes(get(LL).tools.echoDelay())
+					)
+				)
+				.toBe(true);
+			await userEvent.click(
+				document.querySelector(
+					'.modal-wrapper header button[aria-label="' + get(LL).common.close() + '"]'
+				)!
+			);
+			expect(JSON.stringify(encodeProject(project).content)).toBe(content);
+			await ask('video resolution', 'export.desk.resolution');
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() =>
+					Array.from(container.querySelectorAll('.export-desk label')).some(
+						(el) =>
+							el.getAnimations().length &&
+							el.textContent?.includes(get(LL).export.desk.resolution())
+					)
+				)
+				.toBe(true);
+			await ask('language', 'setting:theme:language');
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() => document.querySelector('[data-setting="language"]')?.getAnimations().length)
+				.toBeGreaterThan(0);
+		} finally {
+			globalState.uiState.isSettingsOpen = false;
+			localStorage.removeItem('qc-feature-search');
+			document.body.removeAttribute('dir');
+			setLocale('en');
+		}
+	},
+	30000
+);

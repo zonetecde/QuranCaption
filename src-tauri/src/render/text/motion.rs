@@ -26,6 +26,12 @@ fn hue(c: Color, t: f32, amount: f32) -> Color {
 
 /// Couleur de la primitive, épaisseur de contour et balayage sont évalués séparément du texte.
 impl Sample {
+    /// Facteur d'agrandissement commun à la pose et au calcul de la place disponible.
+    pub(super) fn word_scale(self, look: &super::WordAppearance, level: f32) -> f32 {
+        let amount = level * level * (3. - 2. * level) * self.intensity;
+        1. + (look.size.unwrap_or(112.) * 0.01 - 1.) * amount
+    }
+
     /// Encode le mode du fragment et l'abscisse de balayage dans le repère du texte.
     pub(super) fn shader(self, family: usize, width: f32) -> Color {
         [
@@ -301,6 +307,14 @@ pub(super) struct Reading {
 }
 
 impl Run {
+    /// Le médaillon et les marges qui le séparent des effets apparaissent ensemble.
+    pub(super) fn verse_opacity(&self, time: f64) -> f32 {
+        self.verse_reveal.map_or(1., |[end, duration]| {
+            let t = unit((time - end) / duration);
+            t * t * (3. - 2. * t)
+        })
+    }
+
     /// Le numéro partage le repère du dernier mot, y compris dans une traduction.
     pub(super) fn joins_number(&self, other: &Run) -> bool {
         self.verse != other.verse && self.words.iter().any(|i| other.words.contains(i))
@@ -385,11 +399,13 @@ impl State<'_> {
         }
         let center = (left + right) * 0.5;
         for word in words {
-            if self.r.runs[word.index].verse {
+            let run = &self.r.runs[word.index];
+            if run.verse {
+                let fade = run.verse_opacity(self.time);
                 if word.x + word.width * 0.5 < center {
-                    left = left.max(word.x + word.width);
+                    left += (word.x + word.width - left).max(0.) * fade;
                 } else {
-                    right = right.min(word.x);
+                    right -= (right - word.x).max(0.) * fade;
                 }
             }
         }
@@ -513,15 +529,10 @@ impl WordEffects {
                     .matrix
                     .pre_translate(0., -look.lift.unwrap_or(15.) * amount)
             }
-            5 => pose.transform(
-                center,
-                0.,
-                0.,
-                1. + (look.size.unwrap_or(112.) * 0.01 - 1.) * amount,
-                1. + (look.size.unwrap_or(112.) * 0.01 - 1.) * amount,
-                0.,
-                0.,
-            ),
+            5 => {
+                let scale = a.word_scale(look, level);
+                pose.transform(center, 0., 0., scale, scale, 0., 0.);
+            }
             _ => {}
         }
     }
@@ -826,4 +837,13 @@ fn reading_line_excludes_verse_number() {
     assert_eq!(state.line_span(last, 4., false), Some([-4., 50.]));
     assert_eq!(state.line_span(last, 4., true), Some([32., 14.]));
     assert_eq!(state.marker(&line, 4., None), Some([20., 0., 26.]));
+
+    row.runs[2].verse_reveal = Some([150., 40.]);
+    for (time, left) in [(150., 18.), (170., 19.), (190., 20.)] {
+        let state = State::new(&row, time, 0.);
+        assert_eq!(
+            state.marker(&line, 4., Some((&[], 0., false))),
+            Some([left, 0., 46. - left])
+        );
+    }
 }

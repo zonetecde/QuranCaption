@@ -18,6 +18,7 @@ type Options = {
 	stop?: () => void;
 	progress?: () => number | undefined;
 	audio?: boolean;
+	trayOnly?: boolean;
 	reveal?: (current: Project) => void;
 };
 
@@ -60,7 +61,7 @@ export class ToolTask {
 
 	/** @param {Options} options Ressources et commandes de la modale. @returns {boolean} Autorisation de démarrer. */
 	start(options: Options) {
-		if (!this.host) return true;
+		if (!this.host && !options.trayOnly) return true;
 		if (this.active) return false;
 		const lock = {
 			...options,
@@ -145,6 +146,7 @@ export class ToolTask {
 
 	/** @returns {void} Réaffiche la fenêtre et son état courant. */
 	show() {
+		if (this.options?.trayOnly) return;
 		if (this.host) {
 			this.host.inert = false;
 			document.body.appendChild(this.host);

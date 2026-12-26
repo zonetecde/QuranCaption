@@ -1,3 +1,6 @@
+import QPC from '$lib/services/styles/FontProvider';
+import { maddIntervals, calculateMadd } from '$lib/services/segmentation/madd';
+import * as operations from '$lib/services/segmentation/operation';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { getTimelineAnimationClips } from '$lib/components/projectEditor/timeline/track/timelineCustomClip';
 import {
@@ -89,7 +92,7 @@ function target(): EffectScope {
 }
 
 it.each(locales)(
-	'resolves all 204 labels, both directions and all combinations in %s',
+	'resolves all 205 labels, both directions and all combinations in %s',
 	(locale) => {
 		loadLocale(locale);
 		setLocale(locale);
@@ -105,10 +108,145 @@ it.each(locales)(
 				if (family !== 1) count++;
 			}
 		}
-		expect(count).toBe(204);
+		expect(count).toBe(205);
 		for (const index of combinations.keys()) expect(combinationName(index).trim()).toBeTruthy();
 	}
 );
+
+it('saves the Madd Stretch end mode and duration for each selection', () => {
+	const scope = target();
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [clips[0]] };
+	const initial = defaultAnimation(11, 20);
+	applyAnimation(scope, 11, initial);
+	for (const maddEnd of ['shrink', 'next', 'keep'] as const) {
+		const settings = { ...initial, maddEnd, maddReturn: 650, maddFixed: maddEnd === 'keep' };
+		updateAnimation(local, 11, settings);
+		const project = decodeProject(encodeProject(scope.project));
+		expect(getAnimation({ ...animationScope(project, 'arabic'), clips: local.clips }, 11)).toEqual(
+			settings
+		);
+		expect(getAnimation({ ...scope, clips }, 11) === null).toBe(maddEnd !== 'keep');
+	}
+	expect(validAnimation('animation-11', '{"variant":20,"maddEnd":"unknown"}')).toBe(false);
+	expect(validAnimation('animation-11', '{"variant":20,"maddReturn":-1}')).toBe(false);
+	expect(validAnimation('animation-11', '{"variant":20,"maddFixed":1}')).toBe(false);
+});
+
+it.each(['QPC1', 'QPC2'])('keeps %s except on words with an active madd', (font) => {
+	const scope = target();
+	const clip = scope.project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	const text = clip.text;
+	const page = font + '_p001';
+	const words = ['ﭯ', 'ﭰ', 'ﭱ', 'ﭲ'];
+	const lookup = vi.spyOn(QPC, 'getFontNameForVerse').mockReturnValue(page);
+	const parts = vi.spyOn(clip, 'getArabicRenderParts').mockReturnValue({
+		text: words.join(' '),
+		words,
+		suffix: '',
+		suffixFontFamily: null
+	});
+	try {
+		scope.styles!.setStyle('font-family', font);
+		clip.madd = {
+			key: 'saved',
+			intervals: [
+				{ word: 2, letter: 5, start: 100, end: 300 },
+				{ word: 3, letter: 5, start: 400, end: 1100 }
+			]
+		};
+		for (const enabled of [true, false]) {
+			updateAnimation(scope, 11, { ...defaultAnimation(11, 20), enabled, maddMin: 500 });
+			const runs = nativeCaptions(scope.project, 30, [1000, 1100])[0]
+				.rows.find((r) => r.id === 'arabic')!
+				.runs.filter((r) => r.text.trim());
+			expect(runs.slice(0, 3).map((r) => r.font)).toEqual([page, page, page]);
+			expect(runs[3]).toMatchObject(
+				enabled ? { font: 'Hafs', text: text.split(' ')[3] } : { font: page, text: words[3] }
+			);
+			expect(clip.text).toBe(text);
+			expect(scope.styles!.getEffectiveValue('font-family')).toBe(font);
+		}
+	} finally {
+		lookup.mockRestore();
+		parts.mockRestore();
+	}
+});
+
+it('matches both vowels of 1:7:9 and clips them to the subtitle', () => {
+	expect(
+		maddIntervals(
+			{
+				location: '1:7:9',
+				word: 'ٱلضَّآلِّينَ',
+				start: 0,
+				end: 6,
+				vowels: [
+					['ا', 33.825, 37.44],
+					['ۦ', 37.865, 39.31]
+				]
+			},
+			8,
+			33000,
+			39200
+		)
+	).toEqual([
+		{ word: 8, letter: 3, start: 825, end: 4440 },
+		{ word: 8, letter: 6, start: 4865, end: 6200 }
+	]);
+});
+
+it('keeps edited cloud timings and reuses the saved local vowels after reopening', async () => {
+	const scope = target();
+	const clip = scope.project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	clip.wbwTimestampsManuallyEdited = true;
+	clip.alignmentMetadata!.source = 'api';
+	const before = JSON.stringify(clip.alignmentMetadata);
+	const meta = clip.alignmentMetadata!;
+	const w = meta.words[3];
+	const start = meta.timeFrom + w.start;
+	const invoke = vi.spyOn(operations, 'invokeSegmentation').mockResolvedValue({
+		segments: [
+			{
+				time_from: meta.timeFrom,
+				words: [{ ...w, word: 'ٱلرَّحِيمِ', vowels: [['ۦ', start, start + 0.6]] }]
+			}
+		]
+	});
+	try {
+		const signal = new AbortController().signal;
+		applyAnimation(scope, 11, defaultAnimation(11, 20));
+		expect(await calculateMadd(scope.project, signal)).toBe(1);
+		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
+		expect(JSON.stringify(clip.alignmentMetadata)).toBe(before);
+		const history = getProjectSession(scope.project).history;
+		expect(history.undo()).toBe(true);
+		expect(clip.madd).toBeUndefined();
+		expect(history.redo()).toBe(true);
+		const copy = decodeProject(encodeProject(scope.project));
+		expect(await calculateMadd(copy, signal)).toBe(1);
+		expect(invoke).toHaveBeenCalledTimes(1);
+		const runs = nativeCaptions(copy, 30, [1000, 1100])[0].rows.find(
+			(r) => r.id === 'arabic'
+		)!.runs;
+		expect(runs.flatMap((r) => r.madds ?? [])).toEqual([
+			[5, Math.round(start * 1000), Math.min(clip.endTime, Math.round(start * 1000) + 600)]
+		]);
+		const saved = copy.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+		const interval = saved.madd!.intervals[0];
+		interval.start += 25;
+		interval.manual = true;
+		const corrected = interval.start;
+		saved.setStartTime(saved.startTime + 10);
+		expect(await calculateMadd(copy, signal)).toBe(1);
+		expect(saved.madd!.intervals[0].start).toBe(corrected - 10);
+	} finally {
+		invoke.mockRestore();
+	}
+});
 
 it('links adjacent words without editing the text, original alignment or neighboring clips', () => {
 	const scope = target();

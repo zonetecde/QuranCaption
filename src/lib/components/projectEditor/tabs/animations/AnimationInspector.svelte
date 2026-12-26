@@ -124,6 +124,7 @@
 				$labels.easeInOut(),
 				$labels.bezier()
 			],
+			maddEnd: [$labels.maddKeep(), $labels.maddShrink(), $labels.maddNext()],
 			unit: [$labels.block(), $labels.line(), $labels.words()],
 			sync: [
 				$labels.fixed(),
@@ -339,7 +340,7 @@
 						>
 					{:else if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
 					{#if animation && !animationDesign(family, animation.variant)}
-						{#if family === 11}
+						{#if family === 11 && animation.variant !== 20}
 							<details open class="border-t border-color">
 								<InspectorHeading title={$studio.appearance()} />
 								<WordAppearance

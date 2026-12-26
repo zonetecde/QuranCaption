@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { SubtitleClip, type Madd } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+	import { writable } from '$lib/editor/session/taskLocks';
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import {
 		animationInterval,
@@ -54,6 +57,19 @@
 	const selectedIds = $derived(new Set(scope.clips));
 	const ayahs = $derived(ayahRanges(track.clips));
 	const current = $derived(track.getCurrentSubtitleToDisplay(timelineState.cursorPosition));
+	const source = $derived(
+		!selectedIds.size || (current && selectedIds.has(current.id))
+			? current
+			: track.getClipById(scope.clips[0])
+	);
+	const merged = $derived(source && track.getVisualMergeGroupForClipId(source.id, scope.layer));
+	const madds = $derived(
+		(merged?.clips ?? [source]).flatMap((owner) =>
+			owner instanceof SubtitleClip
+				? (owner.madd?.intervals ?? []).map((interval) => ({ owner, interval }))
+				: []
+		)
+	);
 	const reference = $derived.by((): AnimationClock => {
 		const { project, layer } = scope;
 		if (!scope.styles) {
@@ -71,20 +87,15 @@
 			const custom = getCustomStyleClips(project.content).find((c) => layer === 'custom:' + c.id);
 			return { range: custom ? [custom.startTime, custom.endTime] : [0, 0] };
 		}
-		const clip =
-			!selectedIds.size || (current && selectedIds.has(current.id))
-				? current
-				: track.getClipById(scope.clips[0]);
-		if (!clip) return { range: [0, 0] };
-		const merged = track.getVisualMergeGroupForClipId(clip.id, layer);
-		const clock = subtitleTiming(clip, ayahs, merged);
+		if (!source) return { range: [0, 0] };
+		const clock = subtitleTiming(source, ayahs, merged);
 		// Reuse the projected alignments, including merged clips and translated word ranges.
 		const times = slots.some((s) => s.animation?.sync === 'word')
-			? (nativeCaptions(project, 30, [clip.startTime, clip.startTime + 0.001])[0]?.rows.find(
+			? (nativeCaptions(project, 30, [source.startTime, source.startTime + 0.001])[0]?.rows.find(
 					(row) => row.id === layer
 				)?.times ?? [])
 			: undefined;
-		return { ...clock, times, clipId: merged?.firstClip.id ?? clip.id };
+		return { ...clock, times, clipId: merged?.firstClip.id ?? source.id };
 	});
 	let drag = $state.raw<{
 		scope: EffectScope;
@@ -94,6 +105,7 @@
 		animation: Animation;
 		initial: Interval;
 		draft?: Animation;
+		madd?: { owner: SubtitleClip; interval: Madd; draft?: Interval };
 		x: number;
 		scale: number;
 	}>();
@@ -139,6 +151,15 @@
 					? Math.max(0, Math.min(ms, initial.right - 1))
 					: Math.min(initial.length, Math.max(ms, initial.left + 1))
 		};
+		if (drag.madd) {
+			const { interval, owner } = drag.madd;
+			const intervals = owner.madd?.intervals ?? [];
+			const i = intervals.indexOf(interval);
+			bar.left = Math.max(bar.left, intervals[i - 1]?.end ?? 0);
+			bar.right = Math.min(bar.right, intervals[i + 1]?.start ?? initial.length);
+			drag = { ...drag, madd: { owner, interval, draft: bar } };
+			return;
+		}
 		const { animation, family } = drag;
 		drag = {
 			...drag,
@@ -151,8 +172,23 @@
 	/** @returns {void} Commit exactly the settings used for the last preview. */
 	function finish(): void {
 		if (!drag) return;
-		const { scope: owner, family, draft } = drag;
+		const { scope: owner, family, draft, madd } = drag;
 		drag = undefined;
+		if (scope === owner && madd?.draft && !track.isLocked() && writable(scope.project)) {
+			const { interval, owner: source, draft: bar } = madd;
+			if (
+				track.getClipById(source.id) !== source ||
+				!source.madd?.intervals.includes(interval) ||
+				bar.right <= bar.left
+			)
+				return;
+			getProjectSession(scope.project).history.track('Madd Stretch', () => {
+				interval.start = bar.left;
+				interval.end = bar.right;
+				interval.manual = true;
+			});
+			projectChanged(scope.project, 'clips');
+		}
 		if (scope === owner && draft) updateAnimation(scope, family, draft);
 	}
 </script>
@@ -184,6 +220,7 @@
 			active && !cut && duration > 0
 				? animationInterval(clip, active, family, opposite(family))
 				: undefined}
+		{@const stretch = family === 11 && animation?.variant === 20}
 		{@const fixed = active && (active.sync === 'fixed' || (!active.sync && family < 2))}
 		{@const detail =
 			animation && !cut
@@ -259,52 +296,67 @@
 						}}
 						onlostpointercapture={() => (seeking = undefined)}
 					></button>
-					<div
-						class="bar"
-						{title}
-						style:left={(100 * (window.start - domain[0] + window.left)) / duration + '%'}
-						style:width={(100 * (window.right - window.left)) / duration + '%'}
-					>
-						{#if family !== 13 && !paused && animation.sync !== 'word'}
-							{#each ['left', 'right'] as side (side)}
-								<button
-									type="button"
-									class="handle"
-									class:right={side === 'right'}
-									aria-label={$familyNames[family] +
-										' ' +
-										(side === 'left' ? $touchTimeline.left() : $touchTimeline.right())}
-									{title}
-									onpointerdown={(e) => {
-										const width = e.currentTarget.parentElement!.parentElement!.clientWidth;
-										if (seeking || drag || !width || e.button !== 0) return;
-										e.currentTarget.setPointerCapture(e.pointerId);
-										animationUi.focused = family;
-										animationUi.variant = animation.variant;
-										drag = {
-											clip,
-											scope,
-											family,
-											edge: side as 'left' | 'right',
-											animation,
-											initial: window,
-											x: e.clientX,
-											scale: duration / width
-										};
-									}}
-									onpointermove={move}
-									onpointerup={finish}
-									onlostpointercapture={() => (drag = undefined)}
-								></button>
-							{/each}
-						{/if}
-					</div>
-
+					{#each stretch ? madds : [undefined] as madd (madd?.interval)}
+						{@const bar = madd
+							? (drag?.madd?.interval === madd.interval && drag.madd.draft) || {
+									left: madd.interval.start,
+									right: madd.interval.end,
+									start: madd.owner.startTime,
+									length: madd.owner.duration
+								}
+							: window}
+						{@const bounds =
+							Math.round(bar.left) + ' – ' + Math.round(bar.right) + ' ' + $labels.ms()}
+						<div
+							class="bar"
+							title={bounds}
+							style:opacity={madd && bar.right - bar.left < (animation.maddMin ?? 500) ? 0.4 : 1}
+							style:left={(100 * (bar.start - domain[0] + bar.left)) / duration + '%'}
+							style:width={(100 * (bar.right - bar.left)) / duration + '%'}
+						>
+							{#if family !== 13 && !paused && (madd ? !track.isLocked() : animation.sync !== 'word')}
+								{#each ['left', 'right'] as side (side)}
+									<button
+										type="button"
+										class="handle"
+										class:right={side === 'right'}
+										aria-label={$familyNames[family] +
+											' ' +
+											(side === 'left' ? $touchTimeline.left() : $touchTimeline.right())}
+										title={bounds}
+										onpointerdown={(e) => {
+											const width = e.currentTarget.parentElement!.parentElement!.clientWidth;
+											if (seeking || drag || !width || e.button !== 0) return;
+											e.currentTarget.setPointerCapture(e.pointerId);
+											animationUi.focused = family;
+											animationUi.variant = animation.variant;
+											drag = {
+												clip,
+												scope,
+												family,
+												edge: side as 'left' | 'right',
+												animation,
+												initial: bar,
+												madd,
+												x: e.clientX,
+												scale: duration / width
+											};
+										}}
+										onpointermove={move}
+										onpointerup={finish}
+										onlostpointercapture={() => (drag = undefined)}
+									></button>
+								{/each}
+							{/if}
+						</div>
+						{#if madd && drag?.madd?.interval === madd.interval}<span class="readout">{bounds}</span
+							>{/if}
+					{/each}
 					{#if position >= 0 && position <= 1}<div
 							class="playhead"
 							style:left={position * 100 + '%'}
 						></div>{/if}
-					{#if dragging}<span class="readout">{title}</span>{/if}
+					{#if dragging && !stretch}<span class="readout">{title}</span>{/if}
 				</div>
 			{/if}
 			{#if animation && !cut}<button
@@ -451,6 +503,24 @@
 	}
 	.handle.right::before {
 		left: 1px;
+	}
+	/* Keep adjacent phoneme handles inside their own intervals. */
+	[data-animation='11-20'] .handle {
+		left: -1px;
+		width: 22px;
+		max-width: calc(50% + 1px);
+	}
+	[data-animation='11-20'] .handle.right {
+		left: auto;
+		right: -1px;
+	}
+	[data-animation='11-20'] .handle::before {
+		left: 1px;
+		right: auto;
+	}
+	[data-animation='11-20'] .handle.right::before {
+		left: auto;
+		right: 1px;
 	}
 	.handle:hover::before {
 		height: 17px;

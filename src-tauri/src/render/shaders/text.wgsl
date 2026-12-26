@@ -10,7 +10,7 @@ struct View {
 struct Quad {
     @builtin(position) pos: vec4f,
     @location(0) local: vec2f,
-    @location(1) area: vec4f,
+    @location(1) @interpolate(flat) area: vec4f,
     @location(2) ink: vec4f,
     @location(3) style: vec4f,
     // La perspective ne doit pas interpoler le type de fond ni les rayons de la bande.
@@ -64,6 +64,8 @@ struct Quad {
 
 /// Les deux pixels de garde du masque isolent les mots voisins dans l'atlas.
 fn mask_at(p: vec2f, area: vec4f) -> vec2f {
+    // La colonne du madd ne se répète qu’à l’horizontale, même sous une caméra 3D.
+    if area.z == 1.0 && (p.y < 0.0 || p.y >= area.w) { return vec2f(0.0); }
     let t = clamp(p,vec2f(0.5),area.zw-0.5);
     return textureSampleLevel(masks, linear_filter, (area.xy+t)/vec2f(textureDimensions(masks)),0.0).rg;
 }
@@ -303,7 +305,13 @@ fn ornament(q:Quad,aa:f32)->vec4f {
     let lo = max(view.rect.xy,view.clip.xy);
     let hi = min(view.rect.xy+view.rect.zw,view.clip.zw);
     if any(q.pos.xy<lo)||any(q.pos.xy>=hi){discard;}
-    let visible=reveal(q);
+    var visible=reveal(q);
+    // Balayage dans le repère du glyphe, avant la projection en perspective.
+    if i32(round(q.effect6.x)) == 130 {
+        let feather = max(q.effect6.w * 0.075, step + 1.6 * q.style.y);
+        let edge = q.effect6.z + mix(q.effect6.w + feather, -feather, q.effect6.y);
+        visible *= smoothstep(edge - feather, edge + feather, q.axis);
+    }
     if visible<=0.0 || q.ink.a<=0.0 {discard;}
     if q.style.x == -1.0 {
         if any(q.local < vec2f(0.0)) || any(q.local >= q.extent) {discard;}
@@ -391,6 +399,11 @@ fn ornament(q:Quad,aa:f32)->vec4f {
                 let sample=mask_at((q.local+delta)*q.style.z,q.area);
                 a=max(a,select(max(sample.r,sample.g),sample.r,q.style.x==4.));
             }
+        }
+        // La colonne de liaison se répète uniquement entre ses deux extrémités, halo compris.
+        if q.area.z == 1.0 {
+            let softness = max(step * .5, q.style.y * 1.6);
+            a *= smoothstep(-softness, softness, min(q.local.x, q.extent.x-q.local.x));
         }
         // Compensation de contraste des bords anticrénelés sur le texte net.
         if q.style.y == 0.0 { a = pow(a,0.61); }

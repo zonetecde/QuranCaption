@@ -219,6 +219,9 @@
 						.sort((a, b) => Number(!!animationDesign(f, b)) - Number(!!animationDesign(f, a)))
 						.filter(
 							(v) =>
+								(f !== 11 ||
+									v !== 20 ||
+									(scope.layer === 'arabic' && scope.project.kind === 'recitation')) &&
 								matches(f + '-' + v, title + ' ' + animationName(f, v)) &&
 								(scope.layer !== 'ayah-container' || defaultAnimation(f, v).unit !== 'word') &&
 								(scope.styles || defaultAnimation(f, v).sync !== 'word')

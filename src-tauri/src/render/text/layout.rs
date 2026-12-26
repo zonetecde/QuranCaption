@@ -16,6 +16,31 @@ fn letter_spacing(text: &str, font: &str, requested: f32) -> f32 {
 }
 
 impl Line {
+    /// Indique si la ligne contient une prolongation retenue après filtrage des durées.
+    pub(super) fn has_madd(&self, runs: &[Run]) -> bool {
+        self.words.iter().any(|w| !runs[w.index].madds.is_empty())
+    }
+
+    /// Les fragments contigus (Tajweed, bidi) gardent un pivot commun après étirement.
+    pub(super) fn group_bounds(&mut self) {
+        for group in self.words.chunk_by_mut(|a, b| a.group == b.group) {
+            let mut left = f32::MAX;
+            let mut right = f32::MIN;
+            for w in group.iter() {
+                left = left.min(w.x);
+                right = right.max(w.x + w.width);
+            }
+            for w in group {
+                w.group_bounds = [left, right - left];
+            }
+        }
+    }
+
+    /// Étendue horizontale du texte, dans le repère local de la ligne.
+    pub(super) fn left(&self) -> f32 {
+        self.words.iter().map(|w| w.x).fold(f32::MAX, f32::min)
+    }
+
     /// Réordonne les mots et les espaces après la césure. Les indices restent ceux des timings.
     fn reorder(&mut self, start: f32) {
         let mut levels = Vec::new();
@@ -176,6 +201,7 @@ impl Cache {
         let only = isolated.is_some();
         let include_verse = isolated.is_some_and(|a| s.word_look(a).apply_to_verse_number);
         let link_number = s.r.camera.as_ref().is_some_and(|c| c.by_word())
+            || s.r.runs.iter().any(|r| r.verse_reveal.is_some())
             || s.animations(11)
                 .any(|a| s.word_look(a).apply_to_verse_number);
         let varying = only || s.animations(11).any(|a| a.variant == 11);
@@ -240,7 +266,11 @@ impl Cache {
         let mut has_break = false;
         for (i, r) in s.r.runs.iter().enumerate() {
             let ornament = s.on("show-decorative-brackets") && (i == 0 || i + 1 == s.r.runs.len());
-            if only && !ornament && (!r.words.contains(&s.active) || (r.verse && !include_verse)) {
+            if only
+                && !ornament
+                && (!r.words.contains(&s.active)
+                    || (r.verse && !include_verse && r.verse_reveal.is_none()))
+            {
                 if r.text.chars().all(char::is_whitespace) {
                     space = true;
                 }
@@ -313,8 +343,40 @@ impl Cache {
                     let t = part.trim_end_matches([' ', '\n', '\t', '\r']);
                     if !t.is_empty() {
                         let extra = letter_spacing(t, name, requested);
-                        let (id, shaped) =
-                            self.shape(t, name, weight, italic, level.is_rtl(), extra / run_size)?;
+                        let (mut id, mut shaped) = self.shape_madd(
+                            t,
+                            name,
+                            weight,
+                            italic,
+                            level.is_rtl(),
+                            extra / run_size,
+                            &r.madds,
+                        )?;
+                        // Vérifier l'encre à taille fixe avant de mesurer la ligne pour que zoom
+                        // et résolution de sortie ne changent pas la police en cours de lecture.
+                        if !r.madds.is_empty()
+                            && level.is_rtl()
+                            && !name.eq_ignore_ascii_case("Hafs")
+                            && !name.eq_ignore_ascii_case("Lifta Black")
+                        {
+                            let tiles = self.raster(gpu, id, &shaped, 96., 0., 1.)?;
+                            if r.madds
+                                .iter()
+                                .any(|m| !tiles.iter().any(|t| t.bridge == Some(m.0)))
+                            {
+                                if let Ok((key, hafs)) =
+                                    self.shape_madd(t, "Hafs", weight, italic, true, 0., &r.madds)
+                                {
+                                    let alt = self.raster(gpu, key, &hafs, 96., 0., 1.)?;
+                                    if r.madds
+                                        .iter()
+                                        .all(|m| alt.iter().any(|t| t.bridge == Some(m.0)))
+                                    {
+                                        (id, shaped) = (key, hafs);
+                                    }
+                                }
+                            }
+                        }
                         leading = leading.max(s.num("line-height", 1.2) * ratio);
                         has_break |= newline;
                         // Sépare les deux crochets du texte par une espace.
@@ -418,7 +480,10 @@ impl Cache {
         } else {
             0.
         };
-        let max_width = (w - 2. * pad - bar).max(1.);
+        // Sans réserve, l'ajustement à la boîte peut remplir toute la ligne avant le premier madd.
+        let available = (w - 2. * pad - bar).max(1.);
+        let stretch = parts.iter().any(|part| !part.2.joins.is_empty());
+        let max_width = if stretch { available * 0.8 } else { available };
         let height = s.num("max-height", 0.);
         let auto_fit = s.get("fit-text-to-box").as_bool();
         let fit = auto_fit.unwrap_or(height > 0.);
@@ -428,7 +493,7 @@ impl Cache {
             s.num("max-line", 0.) as usize
         };
         // Les anciens projets ignorent le fond de ligne pendant la mesure sans limite de lignes.
-        let measure_width = if max_lines == 0 && height > 0. && auto_fit.is_none() {
+        let measure_width = if !stretch && max_lines == 0 && height > 0. && auto_fit.is_none() {
             (w - 2. * pad).max(1.)
         } else {
             max_width
@@ -713,24 +778,7 @@ impl Cache {
             if speech {
                 line.reorder(x);
             }
-            // Les fragments contigus (Tajweed, bidi) gardent un pivot commun.
-            let mut first = 0;
-            while first < line.words.len() {
-                let mut end = first + 1;
-                while end < line.words.len() && line.words[end].group == line.words[first].group {
-                    end += 1;
-                }
-                let mut left = f32::MAX;
-                let mut right = f32::MIN;
-                for w in &line.words[first..end] {
-                    left = left.min(w.x);
-                    right = right.max(w.x + w.width);
-                }
-                for w in &mut line.words[first..end] {
-                    w.group_bounds = [left, right - left];
-                }
-                first = end;
-            }
+            line.group_bounds();
         }
         let result = Arc::new(Layout {
             font_size_limit,

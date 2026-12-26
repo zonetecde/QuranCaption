@@ -510,7 +510,7 @@ fn animation_catalogue_pixels() {
         let count = match family {
             0 | 1 => 32,
             2 => 16,
-            11 => 20,
+            11 => 21,
             _ => 14,
         };
         for variant in 0..count {
@@ -547,7 +547,7 @@ fn animation_catalogue_pixels() {
                         "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0],"color":"#da5f98"},
                             {"font":"Hafs","text":"لِلَّهِ ","words":[1],"lineBreak":true},
                             {"font":"Hafs","text":"رَبِّ","words":[2],"lineBreak":true},
-                            {"font":"Hafs","text":"العالمين","words":[3],"color":"#ff4455"}]
+                            {"font":"Hafs","text":"العالمين","words":[3],"color":"#ff4455","madds":[[7,3100,3900]]}]
                     }]
                 })).unwrap();
                 surface.gpu.captions(Arc::new(
@@ -628,6 +628,21 @@ fn animation_catalogue_pixels() {
                     let adjusted = render(json!({"variant":variant,"sync":"word",(field):value}));
                     assert_ne!(words, adjusted, "Mot à mot {variant} / {field}");
                 }
+            }
+            // Par défaut le trait reste en place après le phonème.
+            if (family, variant) == (11, 20) {
+                assert_ne!(words[7], words[8]);
+                // À 4100 ms, le balayage de 300 ms est encore en cours.
+                assert_ne!(words[9], words[10]);
+                let fast = render(json!({"variant":20,"sync":"word","maddReveal":100}));
+                assert_eq!(fast[9], fast[10]);
+                assert_ne!(words, render(json!({"variant":20,"sync":"word","maddFixed":false})));
+                let shrink = render(json!({"variant":20,"sync":"word","maddEnd":"shrink"}));
+                assert_ne!(shrink[9], shrink[10]);
+                assert_eq!(words, render(json!({"variant":20,"sync":"word","maddEnd":"next"})));
+                assert_ne!(words, render(json!({"variant":20,"sync":"word","easing":"easeIn"})));
+                assert_ne!(words, render(json!({"variant":20,"sync":"word","maddMin":900})));
+                continue;
             }
             // Les pauses figent la progression, sauf la rémanence après le mot.
             if !matches!((family, variant), (11, 7) | (4, 12)) {

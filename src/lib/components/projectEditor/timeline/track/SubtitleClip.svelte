@@ -294,16 +294,25 @@
 			);
 		});
 	});
+	const clipDurationMs = $derived(
+		Math.max(1, placement ? placement.endTime - placement.startTime : clip.endTime - clip.startTime)
+	);
+	const offsetMs = $derived((placement?.slice?.startTime ?? clip.startTime) - clip.startTime);
+	const maddMarkers = $derived.by(() => {
+		if (!(clip instanceof SubtitleClip) || !clip.madd?.intervals.length) return [];
+		const styles = globalState.getVideoStyle.getStylesOfTarget('arabic');
+		const stretch = animationList(
+			parseAnimation(styles.getEffectiveValue('animation-11', clip.id))
+		).find((a) => a.variant === 20 && a.enabled !== false);
+		return stretch
+			? clip.madd.intervals.filter((m) => m.end - m.start >= (stretch.maddMin ?? 500))
+			: [];
+	});
 	const wordBoundaryMarkers = $derived.by(() => {
 		if (!showWords) return [];
 		if (!(clip instanceof SpeechClip) && !isWbwTimestampClip(clip)) return [];
 		if ((clip.alignmentMetadata?.words.length ?? 0) === 0) return [];
 
-		const clipDurationMs = Math.max(
-			1,
-			placement ? placement.endTime - placement.startTime : clip.endTime - clip.startTime
-		);
-		const offsetMs = (placement?.slice?.startTime ?? clip.startTime) - clip.startTime;
 		const words = clip.alignmentMetadata?.words ?? [];
 		const canonical =
 			clip instanceof SubtitleClip && words.length === clip.endWordIndex - clip.startWordIndex + 1
@@ -629,6 +638,14 @@
 								<span class="material-icons-outlined">{joined ? 'link_off' : 'link'}</span>
 							</button>
 						{/if}
+					{/each}
+					{#each maddMarkers as madd (madd)}
+						<span
+							aria-hidden="true"
+							class="wbw-madd-marker absolute bottom-0 h-[3px] rounded-full bg-[#1a3960]"
+							style:left={((madd.start - offsetMs) * 100) / clipDurationMs + '%'}
+							style:width={((madd.end - madd.start) * 100) / clipDurationMs + '%'}
+						></span>
 					{/each}
 				</div>
 			{/if}

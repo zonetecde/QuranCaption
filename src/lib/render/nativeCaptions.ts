@@ -39,7 +39,11 @@ import { videoSchedule } from './nativeProject';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 import { subtitleEchoLayers } from './subtitleEcho';
-import { animationKeys, parseAnimation } from '$lib/classes/styles/definitions/animations';
+import {
+	animationKeys,
+	animationList,
+	parseAnimation
+} from '$lib/classes/styles/definitions/animations';
 import { normalizeTimedOverlayRanges, screenRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import QPC from '$lib/services/styles/FontProvider';
@@ -71,6 +75,7 @@ type CaptionSource = SceneSource & {
 type Subtitle = SubtitleClip | PredefinedSubtitleClip;
 export type Values = Record<string, unknown>;
 export type Run = Partial<TranslationInlineStyleFlags> & {
+	madds?: [number, number, number][];
 	wordSource?: [number, number, ...number[]];
 	guides?: [phonetics: string, translation: string];
 	edit?: string;
@@ -217,6 +222,11 @@ function content(
 	const { videoStyle } = sourceRevision.project.content;
 	const arabicStyles = videoStyle.getStylesOfTarget('arabic');
 	const arabic = id === 'arabic';
+	const stretch =
+		arabic &&
+		animationList(parseAnimation(s['animation-11'])).find(
+			(a) => a.variant === 20 && a.enabled !== false
+		);
 	// Les guides sont indexés sur les mots de Hafs. Conserver les préférences dans le projet.
 	if (arabic && isNonHafsRiwayah(s.riwayah)) {
 		s['word-phonetics'] = false;
@@ -349,6 +359,27 @@ function content(
 							])
 						: undefined
 				};
+				if (stretch && c.madd && indexes.length === 1) {
+					for (const { word, letter, start, end } of c.madd.intervals) {
+						if (word === c.startWordIndex + indexes[0] && c.startTime + start < c.endTime)
+							(run.madds ??= []).push([
+								letter,
+								c.startTime + start,
+								Math.min(c.endTime, c.startTime + end)
+							]);
+					}
+					// Une page QPC dessine le mot en bloc. Seul le mot animé reprend ses lettres Hafs.
+					if (
+						font?.includes('QPC') &&
+						run.madds?.some(([, a, b]) => b - a >= (stretch.maddMin ?? 500))
+					) {
+						const originalWord = c.text.trim().split(/\s+/)[indexes[0]];
+						if (originalWord) {
+							run.text = originalWord;
+							run.font = 'Hafs';
+						}
+					}
+				}
 				if (s['word-phonetics'] || s['word-translation'])
 					run.wordSource = [c.surah, c.verse, ...indexes.map((n) => c.startWordIndex + n)];
 				if (timed && timing.length) {

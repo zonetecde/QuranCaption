@@ -823,7 +823,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 			case 'outline':
 				return [2, 3, 4, 6].includes(a.variant);
 			case 'word-by-word-highlight':
-				return [4, 5, 7].includes(a.variant);
+				return [4, 5, 7, 20].includes(a.variant);
 			default:
 				return true;
 		}
@@ -839,6 +839,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 		? (a.variant >= 8 && a.variant <= 15) || a.variant === 28
 		: family === 2 && ![1, 2, 3, 6, 8, 10].includes(a.variant);
 
+	const madd = family === 11 && a.variant === 20;
 	const units = family < 3 && scope.layer !== 'ayah-container';
 	return {
 		echoColors: family === 12,
@@ -846,9 +847,16 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 		echoOpacity: family === 12,
 		echoX: family === 12,
 		echoY: family === 12,
-		sync: true,
-		fadeIn: family === 11 && !design,
-		fadeOut: family === 11 && !design,
+		sync: !madd,
+		maddMin: madd,
+		maddMax: madd,
+		maddReveal: madd,
+		maddFixed: madd,
+		maddVisible: madd,
+		maddEnd: madd,
+		maddReturn: madd && (a.maddEnd === 'shrink' || a.maddEnd === 'next'),
+		fadeIn: family === 11 && !design && !madd,
+		fadeOut: family === 11 && !design && !madd,
 		moveDuration: family === 11 && a.variant === 3,
 		duration: sync === 'fixed' || (!edge && sync !== 'word' && a.repeat === 0),
 		delay: sync !== 'word',
@@ -865,7 +873,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 		origin: pivot,
 		unit: units,
 		stagger: units && unit !== 'block' && !(edge && sync === 'word' && unit === 'word'),
-		easing: sync !== 'word',
+		easing: madd || sync !== 'word',
 		reverse: sync !== 'word' && reversible && !directional,
 		pingPong: !edge && sync !== 'word'
 	};
@@ -890,6 +898,13 @@ function animationSignature(scope: EffectScope, family: number, a?: Animation): 
 	return JSON.stringify({
 		variant: a.variant,
 		appearance: a.appearance,
+		maddMin: a.maddMin,
+		maddMax: a.maddMax,
+		maddReveal: a.maddReveal,
+		maddFixed: fields.maddFixed ? (a.maddFixed ?? true) : undefined,
+		maddVisible: a.maddVisible,
+		maddEnd: fields.maddEnd ? (a.maddEnd ?? 'keep') : undefined,
+		maddReturn: fields.maddReturn ? (a.maddReturn ?? 420) : undefined,
 		design: a.design,
 		additional: a.additional?.map((item) => animationSignature(scope, family, item)),
 		enabled: a.enabled ?? true,
@@ -1108,7 +1123,7 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 }
 
 /** @param {EffectScope} scope Target. @param {Values} patch Resolved settings. @returns {void} One history step, including style switches. */
-function applyPatch(scope: EffectScope, patch: Values): void {
+export function applyPatch(scope: EffectScope, patch: Values): void {
 	if (layerFlags(scope.project.content, scope.layer).locked) return;
 	const { project, styles, clips } = scope;
 	getProjectSession(project).history.track('apply text animation', () => {

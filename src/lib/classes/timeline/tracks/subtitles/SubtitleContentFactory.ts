@@ -78,6 +78,7 @@ export class SubtitleContentFactory {
 			)
 			.filter((i) => i > 0 && i <= target.endWordIndex - target.startWordIndex);
 		target.wordLinks = links.length ? links : undefined;
+		target.retimeMadd(sources);
 		const retained = new Map<string, VerseTranslation>();
 		for (const clip of sources) {
 			const offset = target.startWordIndex - clip.startWordIndex;
@@ -124,6 +125,7 @@ export class SubtitleContentFactory {
 		clip.arabicInlineStyleRuns = source.arabicInlineStyleRuns;
 		clip.verseNumberStyles = source.verseNumberStyles;
 		clip.wordLinks = source.wordLinks;
+		clip.madd = source.madd;
 	}
 
 	/**

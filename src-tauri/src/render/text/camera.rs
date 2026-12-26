@@ -43,6 +43,7 @@ type Plane = (Point, Point, [f32; 3], [f32; 3], f32, f32, f32);
 
 /// Plans projetés avant application des matrices aux glyphes.
 pub(super) struct Projection {
+    pub(super) frame: Option<Point>,
     planes: Vec<Option<Plane>>,
     active: usize,
     cursor: f32,
@@ -145,6 +146,7 @@ impl<'a> State<'a> {
         let last = camera.times.len() - 1;
         let own = camera.window(if start { 0 } else { last }, start);
         if (self.time - edge).abs() > own as f64
+            || self.animations(11).any(|a| a.variant == 13)
             || self.r.styles.contains_key("preview-motion")
             || self.r.styles.contains_key(if start {
                 "camera-no-prev"
@@ -506,6 +508,8 @@ impl Camera {
             get(if past { "previous" } else { "following" }, legacy)
         };
         let mut boxes = vec![[f32::MAX, f32::MAX, f32::MIN, f32::MIN]; self.times.len()];
+        let pinned = s.madd().is_some_and(|a| a.madd_fixed != Some(false))
+            && s.r.runs.iter().any(|run| !run.madds.is_empty());
         // Les glyphes sont émis après les fonds. Ne jamais cadrer une barre sans son texte.
         for q in quads.iter_mut().rev() {
             let bounds = &mut boxes[q[14][0] as usize];
@@ -519,9 +523,16 @@ impl Camera {
                     q[3][3] *= t * t * (3. - 2. * t);
                 }
             }
+            // Les décors suivent le tracé visible sans déplacer le cadrage du mot achevé.
+            if pinned && q[4][0] == 0. {
+                continue;
+            }
+            // En mode fixe, cadrer le mot achevé, y compris les lettres encore masquées.
+            let mut rect = q[0];
+            rect[0] -= q[14][3];
             for k in 0..2 {
-                bounds[k] = bounds[k].min(q[0][k]);
-                bounds[k + 2] = bounds[k + 2].max(q[0][k] + q[0][k + 2]);
+                bounds[k] = bounds[k].min(rect[k]);
+                bounds[k + 2] = bounds[k + 2].max(rect[k] + rect[k + 2]);
             }
         }
         let focal = 0.5 / (get("fov", 64.).to_radians() * 0.5).tan();
@@ -666,6 +677,7 @@ impl Camera {
         let visible = Projection::order(quads, &depths);
         out.truncate(start + visible);
         Projection {
+            frame: None,
             planes,
             active,
             cursor,
@@ -682,7 +694,11 @@ impl Camera {
         frame: Option<&mut FrameGeometry>,
     ) {
         let Projection {
-            planes, active, tr, ..
+            planes,
+            active,
+            tr,
+            frame: layout,
+            ..
         } = projection;
         let [cx, cy, _, _] = tr;
         let blur = self.get("blur", 1.3);
@@ -727,7 +743,7 @@ impl Camera {
             for (channel, delta) in q[3][..3].iter_mut().zip(lighting) {
                 *channel *= 1. + delta * (1. - depth);
             }
-            if index == active && !s.neighbor {
+            if index == active && !s.neighbor && (layout.is_none() || q[3][3] > 0.) {
                 if frame.is_some() {
                     for x in [q[0][0], q[0][0] + q[0][2]] {
                         for y in [q[0][1], q[0][1] + q[0][3]] {
@@ -747,11 +763,15 @@ impl Camera {
         }
         if let Some(frame) = frame {
             if hit[0] < hit[2] {
+                // Les poignées suivent la boîte du sous-titre, le clic suit l'encre visible.
                 let rect = [0., 0., hit[2] - hit[0], hit[3] - hit[1]];
+                let bounds = layout.map_or(rect, |[w, h]| {
+                    [cx - hit[0] - w * 0.5, cy - hit[1] - h * 0.5, w, h]
+                });
                 frame.push(
                     &s.r.id,
                     [1., 0., 0., 1., hit[0], hit[1]],
-                    rect,
+                    bounds,
                     rect,
                     None,
                     0.,
@@ -794,6 +814,7 @@ fn camera_caption_spacing() {
             .camera
             .insert("reverse".into(), if dir < 0. { 1. } else { 0. });
         let mut left = Projection {
+            frame: None,
             planes: vec![Some(([0.; 2], [500., 0.], [0.; 3], [0.; 3], 1., 0., 160.))],
             active: 0,
             cursor: 0.25,

@@ -239,7 +239,7 @@ export const animationVariantCounts = [
 	14,
 	14,
 	14,
-	20,
+	21,
 	subtitleEchoes.length,
 	cameraLayouts.length
 ] as const;
@@ -307,6 +307,13 @@ function validDesign(value: AnimationDesign, defaults?: AnimationDesign): boolea
 }
 
 export type Animation = {
+	maddMin?: number;
+	maddMax?: number;
+	maddReveal?: number;
+	maddFixed?: boolean;
+	maddVisible?: boolean;
+	maddEnd?: 'keep' | 'shrink' | 'next';
+	maddReturn?: number;
 	design?: AnimationDesign;
 	variant: number;
 	camera?: CameraSettings;
@@ -402,6 +409,14 @@ export function validAnimation(key: string, value: string): boolean {
 		const { easing, origin, repeat, unit, sync } = a;
 		return (
 			validWordAppearance(a.appearance) &&
+			[a.maddMin, a.maddMax, a.maddReveal].every(
+				(n) => n === undefined || (Number.isFinite(n) && n >= 0 && n <= 10000)
+			) &&
+			(a.maddEnd === undefined || ['keep', 'shrink', 'next'].includes(a.maddEnd)) &&
+			(a.maddReturn === undefined ||
+				(Number.isFinite(a.maddReturn) && a.maddReturn >= 20 && a.maddReturn <= 3000)) &&
+			(a.maddFixed === undefined || typeof a.maddFixed === 'boolean') &&
+			(a.maddVisible === undefined || typeof a.maddVisible === 'boolean') &&
 			(a.echoColors === undefined ||
 				(family === 12 &&
 					Array.isArray(a.echoColors) &&

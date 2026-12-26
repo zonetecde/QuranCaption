@@ -53,6 +53,15 @@ impl Easing {
     }
 }
 
+#[derive(Clone, Copy, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+enum MaddEnd {
+    #[default]
+    Keep,
+    Shrink,
+    Next,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Animation {
@@ -69,6 +78,14 @@ pub(super) struct Animation {
     fade_in: Option<f64>,
     fade_out: Option<f64>,
     move_duration: Option<f64>,
+    madd_min: Option<f64>,
+    madd_max: Option<f32>,
+    pub(super) madd_fixed: Option<bool>,
+    madd_visible: Option<bool>,
+    madd_reveal: Option<f64>,
+    #[serde(default)]
+    madd_end: MaddEnd,
+    madd_return: Option<f64>,
     repeat: Option<u32>,
     ping_pong: Option<bool>,
     reverse: Option<bool>,
@@ -165,7 +182,27 @@ impl Row {
                 definitions.insert(json, shared.clone());
                 shared
             };
-            if !anim.items().any(|a| a.active(!self.times.is_empty())) {
+            if i == 11 {
+                let stretch = anim
+                    .items()
+                    .find(|a| a.variant == 20 && a.enabled != Some(false));
+                let mut previous = None;
+                for run in &mut self.runs {
+                    run.madds.retain(|&(_, start, end)| {
+                        stretch.is_some_and(|a| end - start >= a.madd_min.unwrap_or(500.).max(1.))
+                    });
+                    // Le médaillon arabe suit immédiatement son mot, même sans minutage mot à mot.
+                    if run.verse && (self.id == "arabic" || self.id.starts_with("arabic-echo-")) {
+                        run.verse_reveal =
+                            previous.zip(stretch).map(|(end, a)| [end, a.madd_fade()]);
+                    }
+                    previous = run.madds.iter().map(|m| m.2).reduce(f64::max);
+                }
+            }
+            if !anim
+                .items()
+                .any(|a| a.active(!self.times.is_empty()) || (i == 11 && a.variant == 20))
+            {
                 continue;
             }
             if self.motion.slots.len() <= i {
@@ -175,7 +212,13 @@ impl Row {
         }
         if self.subtitle {
             self.camera = super::camera::Camera::prepare(self);
-            self.group_highlights();
+            // Les liens guident toujours la caméra, mais le mot isolé garde ses propres repères.
+            if !self.motion.slot(11).is_some_and(|slot| {
+                slot.items()
+                    .any(|a| a.variant == 13 && a.active(!self.times.is_empty()))
+            }) {
+                self.group_highlights();
+            }
             if self.camera.is_some() {
                 for slot in self.motion.slots.iter_mut().take(3) {
                     *slot = None;
@@ -285,6 +328,11 @@ impl Motion {
     }
 }
 impl Animation {
+    /// Durée commune de révélation des dernières lettres et du numéro.
+    fn madd_fade(&self) -> f64 {
+        self.madd_reveal.unwrap_or(300.).clamp(20., 600.)
+    }
+
     /// Parcourt les variantes dans leur ordre d’application.
     fn items(&self) -> impl Iterator<Item = &Animation> {
         std::iter::once(self).chain(&self.additional)
@@ -429,9 +477,64 @@ impl State<'_> {
             .into_iter()
             .flat_map(Animation::items)
             .filter(move |a| super::design::preset(i, a.variant).is_none())
-            .filter(move |a| i != 11 || self.r.camera.is_none() || !matches!(a.variant, 6 | 13))
+            .filter(move |a| {
+                i != 11 || self.r.camera.is_none() || a.variant != 6 || self.madd().is_some()
+            })
             .filter(move |a| a.active(!self.r.times.is_empty()))
             .filter_map(move |a| self.sample(i, a))
+    }
+
+    /// Réglages du madd actif, même sans minutage mot à mot.
+    pub(super) fn madd(&self) -> Option<&Animation> {
+        self.r
+            .motion
+            .slot(11)?
+            .items()
+            .find(|a| a.variant == 20 && a.enabled != Some(false))
+    }
+
+    /// Longueur, progression du tracé des lettres suivantes et espace à réserver.
+    pub(super) fn stretch(&self, start: f64, end: f64, room: f32) -> (f32, f32, f32) {
+        let Some(a) = self.madd() else {
+            return (0., 1., 0.);
+        };
+        let duration = end - start;
+        let progress = unit((self.time - start) / duration);
+        let curve = a
+            .easing
+            .unwrap_or(Easing::Named(Curve::Linear))
+            .apply(progress);
+        let length = (duration as f32 * 0.001 * a.intensity.unwrap_or(1.).clamp(0., 5.))
+            .min(a.madd_max.unwrap_or(3.).clamp(0., 10.))
+            .min(room);
+        let fade = a.madd_fade();
+        let reveal = if a.madd_visible == Some(true) {
+            1.
+        } else {
+            unit((self.time - end) / fade)
+        };
+        let release_at = match a.madd_end {
+            MaddEnd::Keep => f64::INFINITY,
+            MaddEnd::Shrink => end + fade,
+            // Les intervalles sous le seuil ont déjà été retirés dans prepare_motion.
+            MaddEnd::Next => self
+                .r
+                .runs
+                .iter()
+                .flat_map(|run| &run.madds)
+                .filter_map(|&(_, t, _)| (t > start && t >= end).then_some(t))
+                .fold(f64::INFINITY, f64::min),
+        };
+        let release =
+            unit((self.time - release_at) / a.madd_return.unwrap_or(420.).clamp(20., 3000.));
+        let width = length * curve * (1. - release * release * (3. - 2. * release));
+        // Réserver la largeur finale dès le début pour ne pas comprimer les traits déjà tracés.
+        let reserved = if a.madd_fixed != Some(false) || a.madd_end == MaddEnd::Keep {
+            length
+        } else {
+            width
+        };
+        (width, reveal, reserved)
     }
 
     /// Les variantes à apparence indépendante partagent l'horloge des effets historiques.
@@ -558,6 +661,36 @@ mod tests {
         let mut row: Row = serde_json::from_value(data).unwrap();
         row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         row
+    }
+
+    /// Deux madds du même mot, avec un intervalle sous le seuil et un saut direct dans la lecture.
+    #[test]
+    fn madd_end_modes() {
+        for (mode, at_1300, at_2100, at_3900) in [
+            ("keep", 1., 1., 1.),
+            ("shrink", 0.5, 0., 0.),
+            ("next", 1., 0.5, 1.),
+        ] {
+            let a = json!({"variant":20,"sync":"word","maddEnd":mode,"maddReturn":200,"maddReveal":100});
+            let r = row(
+                json!({"ranges":[[0,4000]],"styles":{"animation-11":a.to_string()},
+                "runs":[{"text":"ٱلضَّآلِّينَ","madds":[[3,100,1100],[4,1300,1400],[6,2000,3000]]}]}),
+            );
+            let (width, opacity, reserved) = State::new(&r, 2100., 0.).stretch(100., 1100., 3.);
+            assert_eq!(width, at_2100);
+            assert_eq!(opacity, 1.);
+            assert_eq!(
+                State::new(&r, 1300., 0.).stretch(100., 1100., 3.).0,
+                at_1300
+            );
+            assert_eq!(
+                State::new(&r, 3900., 0.).stretch(2000., 3000., 3.).0,
+                at_3900
+            );
+            if mode == "keep" {
+                assert_eq!(State::new(&r, 0., 0.).stretch(100., 1100., 3.).2, reserved);
+            }
+        }
     }
 
     /// Le halo décroît après le mot, la capsule reste continue et les durées nulles coupent net.

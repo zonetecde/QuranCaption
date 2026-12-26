@@ -23,6 +23,7 @@
 	import EasingIcon from './EasingIcon.svelte';
 	import { animationLabels as labels, fieldLabel } from './animationLabels';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
+	import MaddTiming from './MaddTiming.svelte';
 	import WordTimingActions from '../subtitlesEditor/WordTimingActions.svelte';
 	import MarkMissingWbwTimestamps from '../subtitlesEditor/MarkMissingWbwTimestamps.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
@@ -92,6 +93,10 @@
 		| 'echoOpacity'
 		| 'echoX'
 		| 'echoY'
+		| 'maddMin'
+		| 'maddMax'
+		| 'maddReveal'
+		| 'maddReturn'
 		| 'moveDuration',
 	value: number,
 	min: number,
@@ -99,7 +104,8 @@
 	sliderMax: number
 )}
 	{@const name = fieldLabel(family, a, key)}
-	{@const percent = key === 'intensity' || key === 'stagger' || key.startsWith('echo')}
+	{@const percent =
+		key === 'maddMax' || key === 'intensity' || key === 'stagger' || key.startsWith('echo')}
 	{@const label = $labels[name]()}
 	<div class="field" data-field={key}>
 		{@render caption(key, label, $labels[(name + 'Help') as keyof typeof $labels]())}
@@ -120,7 +126,9 @@
 		</div>
 	</div>
 {/snippet}
-{#snippet toggle(key: 'wholeAyah' | 'continuous' | 'pingPong' | 'reverse')}
+{#snippet toggle(
+	key: 'maddFixed' | 'maddVisible' | 'wholeAyah' | 'continuous' | 'pingPong' | 'reverse'
+)}
 	<div class="field" data-field={key}>
 		{@render caption(key, $labels[key](), $labels[`${key}Help`]())}
 		<div class="flex justify-end">
@@ -128,7 +136,7 @@
 				id={prefix + '-' + key}
 				label={$labels[key]()}
 				mixed={false}
-				checked={key === 'continuous' ? a.repeat === 0 : !!a[key]}
+				checked={key === 'continuous' ? a.repeat === 0 : (a[key] ?? key === 'maddFixed')}
 				onChange={(v) => change(key === 'continuous' ? { repeat: v ? 0 : 1 } : { [key]: v })}
 			/>
 		</div>
@@ -224,27 +232,53 @@
 	{/if}
 	<details open>
 		<InspectorHeading title={$labels.timing()} />
-		<div class="field" data-field="sync">
-			{@render caption('sync', $labels.sync(), $labels.syncHelp())}
-			{#if timedOnly}<span class="text-secondary">{$labels.word()}</span>{:else}
+		{#if fields.sync}
+			<div class="field" data-field="sync">
+				{@render caption('sync', $labels.sync(), $labels.syncHelp())}
+				{#if timedOnly}<span class="text-secondary">{$labels.word()}</span>{:else}
+					<select
+						id="{prefix}-sync"
+						value={sync}
+						onchange={(e) =>
+							change({
+								sync: e.currentTarget.value as Animation['sync'],
+								wholeAyah: undefined,
+								delay: e.currentTarget.value === 'word' ? 0 : a.delay,
+								repeat: e.currentTarget.value === 'word' ? 1 : a.repeat
+							})}
+					>
+						<option value="fixed">{$labels.fixed()}</option>
+						<option value="clip">{$labels.clip()}</option>
+						{#if ayah}<option value="ayah">{$labels.ayah()}</option>{/if}
+						{#if scope.styles}<option value="word">{$labels.word()}</option>{/if}
+					</select>{/if}
+			</div>
+		{:else if ayah && scope.layer === 'arabic'}
+			<MaddTiming {scope} minimum={a.maddMin ?? 500} enabled={a.enabled !== false} />
+			{@render number('maddMin', a.maddMin ?? 500, 100, 10000, 2000)}
+			{@render number('maddMax', a.maddMax ?? 3, 10, 1000, 600)}
+			<div class="field" data-field="maddEnd">
+				{@render caption('maddEnd', $labels.maddEnd(), $labels.maddEndHelp())}
 				<select
-					id="{prefix}-sync"
-					value={sync}
-					onchange={(e) =>
-						change({
-							sync: e.currentTarget.value as Animation['sync'],
-							wholeAyah: undefined,
-							delay: e.currentTarget.value === 'word' ? 0 : a.delay,
-							repeat: e.currentTarget.value === 'word' ? 1 : a.repeat
-						})}
+					id="{prefix}-maddEnd"
+					value={a.maddEnd ?? 'keep'}
+					onchange={(e) => change({ maddEnd: e.currentTarget.value as Animation['maddEnd'] })}
 				>
-					<option value="fixed">{$labels.fixed()}</option>
-					<option value="clip">{$labels.clip()}</option>
-					{#if ayah}<option value="ayah">{$labels.ayah()}</option>{/if}
-					{#if scope.styles}<option value="word">{$labels.word()}</option>{/if}
-				</select>{/if}
-		</div>
-		{#if hint}
+					<option value="keep">{$labels.maddKeep()}</option>
+					<option value="shrink">{$labels.maddShrink()}</option>
+					<option value="next">{$labels.maddNext()}</option>
+				</select>
+			</div>
+			{#if fields.maddReturn}
+				{@render number('maddReturn', a.maddReturn ?? 420, 20, 3000, 1000)}
+			{/if}
+			{@render toggle('maddFixed')}
+			{@render toggle('maddVisible')}
+			{#if !a.maddVisible}
+				{@render number('maddReveal', a.maddReveal ?? 300, 20, 600, 600)}
+			{/if}
+		{/if}
+		{#if fields.sync && hint}
 			<div class="rounded-md p-2 bg-primary text-xs">
 				{#if hint === 'translation'}
 					<p>{$LL.style.translationWbwMissingMappingInfo()}</p>
@@ -535,6 +569,9 @@
 		line-height: 1.1;
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+	.field[data-field='maddEnd'] {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	@container (max-width: 315px) {
 		.field[data-field='echoColors'] {

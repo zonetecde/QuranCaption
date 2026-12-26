@@ -13666,6 +13666,192 @@ type RootTranslation = {
 		reasoningCost: string;
 	};
 	common: {
+		featureSearch: {
+			/**
+			 * F​i​n​d​ ​a​ ​f​e​a​t​u​r​e
+			 */
+			title: string;
+			/**
+			 * S​e​a​r​c​h​ ​t​o​o​l​s​,​ ​e​f​f​e​c​t​s​ ​a​n​d​ ​s​e​t​t​i​n​g​s​…
+			 */
+			placeholder: string;
+			/**
+			 * R​e​c​e​n​t​ ​s​e​a​r​c​h​e​s
+			 */
+			recent: string;
+			/**
+			 * S​u​g​g​e​s​t​i​o​n​s
+			 */
+			suggestions: string;
+			/**
+			 * N​o​ ​r​e​s​u​l​t​s​.​ ​T​r​y​ ​a​ ​d​i​f​f​e​r​e​n​t​ ​w​o​r​d​.
+			 */
+			empty: string;
+			/**
+			 * N​a​v​i​g​a​t​e
+			 */
+			navigate: string;
+			/**
+			 * G​o​ ​t​o
+			 */
+			go: string;
+			/**
+			 * O​p​e​n​ ​a​ ​p​r​o​j​e​c​t​ ​f​i​r​s​t​.
+			 */
+			project: string;
+			/**
+			 * O​p​e​n​ ​a​ ​Q​u​r​a​n​ ​p​r​o​j​e​c​t​.
+			 */
+			recitation: string;
+			/**
+			 * O​p​e​n​ ​a​ ​S​p​e​e​c​h​ ​p​r​o​j​e​c​t​.
+			 */
+			speech: string;
+			/**
+			 * R​e​t​u​r​n​ ​t​o​ ​t​h​e​ ​h​o​m​e​ ​s​c​r​e​e​n​.
+			 */
+			home: string;
+			/**
+			 * O​p​e​n​ ​a​ ​b​a​t​c​h​ ​f​i​r​s​t​.
+			 */
+			batch: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​v​i​d​e​o​ ​o​r​ ​i​m​a​g​e​ ​c​l​i​p​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
+			 */
+			video: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​n​ ​a​u​d​i​o​ ​c​l​i​p​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
+			 */
+			audio: string;
+			/**
+			 * C​l​o​s​e​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​d​i​a​l​o​g​ ​o​r​ ​f​i​n​i​s​h​ ​e​d​i​t​i​n​g​ ​f​i​r​s​t​.
+			 */
+			busy: string;
+			/**
+			 * T​h​i​s​ ​s​e​t​t​i​n​g​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​s​e​l​e​c​t​i​o​n​ ​o​r​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​.
+			 */
+			hidden: string;
+			/**
+			 * S​c​r​e​e​n​ ​e​f​f​e​c​t
+			 */
+			screenEffect: string;
+			/**
+			 * C​a​m​e​r​a​ ​m​o​v​e​m​e​n​t
+			 */
+			motion: string;
+			/**
+			 * M​e​d​i​a​ ​s​p​e​e​d​ ​(​−​3​ ​t​o​ ​+​3​)
+			 */
+			mediaSpeedScale: string;
+			/**
+			 * M​a​r​k​e​d​ ​s​u​b​t​i​t​l​e​s
+			 */
+			markedSubtitles: string;
+			/**
+			 * I​m​p​o​r​t​ ​m​e​d​i​a​ ​f​r​o​m​ ​a​ ​l​i​n​k
+			 */
+			importLink: string;
+			/**
+			 * A​n​i​m​a​t​e​ ​t​e​x​t​ ​b​y​ ​b​l​o​c​k​,​ ​l​i​n​e​ ​o​r​ ​w​o​r​d
+			 */
+			animationUnit: string;
+			/**
+			 * V​i​d​e​o​ ​e​n​c​o​d​i​n​g​ ​s​p​e​e​d
+			 */
+			encodingSpeed: string;
+			/**
+			 * N​o​i​s​e​ ​r​e​d​u​c​t​i​o​n​ ​s​t​r​e​n​g​t​h
+			 */
+			denoiseStrength: string;
+			/**
+			 * A​d​d​ ​a​ ​m​o​v​e​m​e​n​t​ ​u​n​d​e​r​ ​A​n​i​m​a​t​i​o​n​s​ ​›​ ​C​a​m​e​r​a​,​ ​t​h​e​n​ ​s​e​l​e​c​t​ ​i​t​ ​t​o​ ​a​d​j​u​s​t​ ​i​t​s​ ​s​e​t​t​i​n​g​s​.
+			 */
+			motionRequired: string;
+			/**
+			 * A​d​d​ ​a​ ​t​e​x​t​ ​a​n​i​m​a​t​i​o​n​ ​u​n​d​e​r​ ​A​n​i​m​a​t​i​o​n​s​ ​›​ ​3​D​ ​›​ ​T​e​x​t​ ​t​o​ ​a​d​j​u​s​t​ ​i​t​s​ ​c​a​m​e​r​a​.
+			 */
+			cameraRequired: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​s​c​e​n​e​ ​u​n​d​e​r​ ​A​n​i​m​a​t​i​o​n​s​ ​›​ ​3​D​ ​›​ ​E​n​v​i​r​o​n​m​e​n​t​ ​t​o​ ​a​d​j​u​s​t​ ​i​t​.
+			 */
+			environmentRequired: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​t​e​x​t​ ​a​n​i​m​a​t​i​o​n​ ​t​h​a​t​ ​s​u​p​p​o​r​t​s​ ​t​h​i​s​ ​s​e​t​t​i​n​g​ ​i​n​ ​i​t​s​ ​i​n​s​p​e​c​t​o​r​.
+			 */
+			animationRequired: string;
+			/**
+			 * U​s​e​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​t​o​o​l​ ​i​n​ ​S​t​y​l​e​ ​t​o​ ​s​e​l​e​c​t​ ​a​ ​w​o​r​d​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​.
+			 */
+			wordRequired: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​n​ ​i​m​a​g​e​ ​o​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​t​o​ ​a​d​j​u​s​t​ ​i​t​s​ ​z​o​o​m​.
+			 */
+			image: string;
+			/**
+			 * C​h​e​c​k​ ​t​h​i​s​ ​s​e​t​t​i​n​g​ ​f​i​r​s​t​.
+			 */
+			prerequisite: string;
+			/**
+			 * S​c​r​e​e​n​ ​e​f​f​e​c​t​ ​s​p​e​e​d
+			 */
+			screenSpeed: string;
+			/**
+			 * A​d​d​ ​a​n​ ​e​f​f​e​c​t​ ​u​n​d​e​r​ ​A​n​i​m​a​t​i​o​n​s​ ​›​ ​E​f​f​e​c​t​s​ ​›​ ​S​c​r​e​e​n​,​ ​t​h​e​n​ ​a​d​j​u​s​t​ ​i​t​ ​i​n​ ​t​h​e​ ​i​n​s​p​e​c​t​o​r​.
+			 */
+			screenRequired: string;
+			/**
+			 * A​d​d​ ​t​h​i​s​ ​s​c​r​e​e​n​ ​e​f​f​e​c​t​ ​t​o​ ​a​c​c​e​s​s​ ​i​t​s​ ​s​e​t​t​i​n​g​s​ ​i​n​ ​t​h​e​ ​i​n​s​p​e​c​t​o​r​.
+			 */
+			effect: string;
+			/**
+			 * O​p​e​n​ ​f​e​a​t​u​r​e​ ​s​e​a​r​c​h​ ​f​r​o​m​ ​a​n​y​ ​w​o​r​k​s​p​a​c​e​.
+			 */
+			help: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​t​r​a​n​s​i​t​i​o​n​ ​o​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
+			 */
+			transition: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​s​u​b​t​i​t​l​e​ ​i​n​ ​t​h​e​ ​l​i​s​t​.
+			 */
+			subtitle: string;
+			/**
+			 * U​s​e​ ​a​ ​p​o​r​t​r​a​i​t​ ​v​i​d​e​o​ ​t​o​ ​s​e​e​ ​t​h​e​ ​T​i​k​T​o​k​ ​o​v​e​r​l​a​y​.
+			 */
+			portrait: string;
+			/**
+			 * O​p​e​n​ ​t​h​e​ ​c​o​n​t​e​x​t​ ​m​e​n​u​ ​o​f​ ​a​ ​s​u​b​t​i​t​l​e​ ​a​n​d​ ​c​h​o​o​s​e​ ​S​p​l​i​t​.
+			 */
+			split: string;
+			/**
+			 * O​p​e​n​ ​t​h​e​ ​⋯​ ​m​e​n​u​ ​o​f​ ​a​n​ ​a​u​d​i​o​ ​t​r​a​c​k​.
+			 */
+			waveforms: string;
+			/**
+			 * S​e​l​e​c​t​ ​m​a​t​c​h​i​n​g​ ​a​u​d​i​o​ ​a​n​d​ ​v​i​d​e​o​ ​c​l​i​p​s​ ​f​i​r​s​t​.
+			 */
+			link: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​v​i​d​e​o​ ​o​r​ ​a​u​d​i​o​ ​c​l​i​p​ ​f​i​r​s​t​.
+			 */
+			media: string;
+			/**
+			 * O​p​e​n​ ​t​h​e​ ​⋯​ ​m​e​n​u​ ​o​f​ ​a​ ​b​a​t​c​h​ ​o​n​ ​t​h​e​ ​h​o​m​e​ ​s​c​r​e​e​n​.
+			 */
+			batchMenu: string;
+			/**
+			 * O​p​e​n​ ​a​ ​Q​u​r​a​n​ ​b​a​t​c​h​.
+			 */
+			quranBatch: string;
+			/**
+			 * O​p​e​n​ ​a​ ​S​p​e​e​c​h​ ​b​a​t​c​h​.
+			 */
+			speechBatch: string;
+			/**
+			 * A​d​d​ ​a​ ​t​r​a​n​s​l​a​t​i​o​n​ ​f​i​r​s​t​.
+			 */
+			edition: string;
+		};
 		/**
 		 * C​l​e​a​r​ ​f​i​l​t​e​r​s
 		 */
@@ -15283,6 +15469,10 @@ type RootTranslation = {
 			 */
 			f11v18: string;
 			/**
+			 * M​a​d​d​ ​S​t​r​e​t​c​h
+			 */
+			f11v20: string;
+			/**
 			 * M​e​m​o​r​y
 			 */
 			f11v19: string;
@@ -15948,6 +16138,130 @@ type RootTranslation = {
 			mix13: string;
 		};
 		animationControls: {
+			/**
+			 * M​a​d​d​ ​S​t​r​e​t​c​h
+			 */
+			maddTitle: string;
+			/**
+			 * C​a​l​c​u​l​a​t​e​ ​p​h​o​n​e​m​e​ ​t​i​m​i​n​g​s
+			 */
+			maddCalculate: string;
+			/**
+			 * V​o​w​e​l​s​ ​d​e​t​e​c​t​e​d
+			 */
+			maddCount: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​l​o​n​g​ ​v​o​w​e​l​s​ ​f​o​u​n​d​.
+			 */
+			maddEmpty: string;
+			/**
+			 * A​n​a​l​y​s​i​s​ ​r​u​n​s​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​ ​a​n​d​ ​k​e​e​p​s​ ​y​o​u​r​ ​e​d​i​t​s​.
+			 */
+			maddHint: string;
+			/**
+			 * S​h​o​w​ ​s​t​r​e​t​c​h
+			 */
+			maddPreview: string;
+			/**
+			 * F​o​r​ ​b​e​s​t​ ​r​e​s​u​l​t​s​,​ ​c​h​o​o​s​e​ ​a​n​ ​o​f​f​i​c​i​a​l​l​y​ ​s​u​p​p​o​r​t​e​d​ ​f​o​n​t​.
+			 */
+			maddRecommended: string;
+			/**
+			 * Y​o​u​r​ ​f​o​n​t​ ​s​t​a​y​s​ ​s​e​l​e​c​t​e​d​.​ ​O​n​l​y​ ​w​o​r​d​s​ ​i​t​ ​c​a​n​n​o​t​ ​s​t​r​e​t​c​h​ ​u​s​e​ ​H​a​f​s​.
+			 */
+			maddFont: string;
+			/**
+			 * S​e​l​e​c​t​ ​t​h​e​ ​H​a​f​s​ ​r​e​a​d​i​n​g​ ​i​n​ ​S​t​y​l​e​ ​t​o​ ​u​s​e​ ​t​h​e​s​e​ ​f​o​n​t​s​.
+			 */
+			maddReading: string;
+			/**
+			 * N​o​ ​m​a​d​d​ ​m​e​e​t​s​ ​t​h​e​ ​t​h​r​e​s​h​o​l​d​ ​i​n​ ​t​h​i​s​ ​s​e​l​e​c​t​i​o​n​.​ ​L​o​w​e​r​ ​t​h​e​ ​m​i​n​i​m​u​m​ ​d​u​r​a​t​i​o​n​.
+			 */
+			maddThreshold: string;
+			/**
+			 * U​s​e​ ​t​h​e​ ​e​y​e​ ​i​c​o​n​ ​t​o​ ​t​u​r​n​ ​M​a​d​d​ ​S​t​r​e​t​c​h​ ​b​a​c​k​ ​o​n​.
+			 */
+			maddPaused: string;
+			/**
+			 * A​n​a​l​y​z​i​n​g​ ​v​o​w​e​l​s​…
+			 */
+			maddRunning: string;
+			/**
+			 * M​i​n​i​m​u​m​ ​d​u​r​a​t​i​o​n
+			 */
+			maddMin: string;
+			/**
+			 * O​n​l​y​ ​s​t​r​e​t​c​h​ ​v​o​w​e​l​s​ ​h​e​l​d​ ​f​o​r​ ​a​t​ ​l​e​a​s​t​ ​t​h​i​s​ ​l​o​n​g​.
+			 */
+			maddMinHelp: string;
+			/**
+			 * M​a​x​i​m​u​m​ ​s​t​r​e​t​c​h
+			 */
+			maddMax: string;
+			/**
+			 * L​i​m​i​t​ ​t​h​e​ ​e​x​t​e​n​s​i​o​n​ ​a​s​ ​a​ ​p​e​r​c​e​n​t​a​g​e​ ​o​f​ ​t​h​e​ ​f​o​n​t​ ​s​i​z​e​.​ ​I​t​ ​a​l​s​o​ ​f​i​t​s​ ​t​h​e​ ​a​v​a​i​l​a​b​l​e​ ​l​i​n​e​ ​w​i​d​t​h​.
+			 */
+			maddMaxHelp: string;
+			/**
+			 * S​t​r​e​t​c​h​ ​p​e​r​ ​s​e​c​o​n​d
+			 */
+			maddRate: string;
+			/**
+			 * D​i​s​t​a​n​c​e​ ​a​d​d​e​d​ ​p​e​r​ ​s​e​c​o​n​d​ ​o​f​ ​r​e​c​i​t​a​t​i​o​n​,​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​f​o​n​t​ ​s​i​z​e​.
+			 */
+			maddRateHelp: string;
+			/**
+			 * A​f​t​e​r​ ​t​h​e​ ​m​a​d​d
+			 */
+			maddEnd: string;
+			/**
+			 * K​e​e​p​ ​t​h​e​ ​s​t​r​e​t​c​h​ ​u​n​t​i​l​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​e​n​d​s​ ​o​r​ ​c​h​o​o​s​e​ ​w​h​e​n​ ​i​t​ ​s​h​r​i​n​k​s​.​ ​W​a​i​t​i​n​g​ ​f​o​r​ ​t​h​e​ ​n​e​x​t​ ​m​a​d​d​ ​k​e​e​p​s​ ​t​h​e​ ​l​a​s​t​ ​s​t​r​e​t​c​h​ ​i​n​ ​p​l​a​c​e​.
+			 */
+			maddEndHelp: string;
+			/**
+			 * K​e​e​p​ ​t​h​e​ ​s​t​r​e​t​c​h
+			 */
+			maddKeep: string;
+			/**
+			 * S​h​r​i​n​k​ ​g​r​a​d​u​a​l​l​y
+			 */
+			maddShrink: string;
+			/**
+			 * S​h​r​i​n​k​ ​a​t​ ​t​h​e​ ​n​e​x​t​ ​m​a​d​d
+			 */
+			maddNext: string;
+			/**
+			 * S​h​r​i​n​k​ ​d​u​r​a​t​i​o​n
+			 */
+			maddReturn: string;
+			/**
+			 * T​i​m​e​ ​i​t​ ​t​a​k​e​s​ ​t​o​ ​r​e​t​u​r​n​ ​t​o​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​w​i​d​t​h​.
+			 */
+			maddReturnHelp: string;
+			/**
+			 * K​e​e​p​ ​w​o​r​d​ ​f​i​x​e​d
+			 */
+			maddFixed: string;
+			/**
+			 * R​e​s​e​r​v​e​ ​t​h​e​ ​f​i​n​a​l​ ​w​i​d​t​h​ ​f​r​o​m​ ​t​h​e​ ​s​t​a​r​t​.​ ​T​u​r​n​ ​o​f​f​ ​t​o​ ​r​e​c​e​n​t​e​r​ ​t​h​e​ ​w​o​r​d​ ​a​s​ ​i​t​ ​s​t​r​e​t​c​h​e​s​.
+			 */
+			maddFixedHelp: string;
+			/**
+			 * K​e​e​p​ ​n​e​x​t​ ​l​e​t​t​e​r​s​ ​v​i​s​i​b​l​e
+			 */
+			maddVisible: string;
+			/**
+			 * S​h​o​w​ ​t​h​e​ ​r​e​s​t​ ​o​f​ ​t​h​e​ ​w​o​r​d​ ​t​h​r​o​u​g​h​o​u​t​ ​t​h​e​ ​s​t​r​e​t​c​h​.
+			 */
+			maddVisibleHelp: string;
+			/**
+			 * R​e​v​e​a​l​ ​d​u​r​a​t​i​o​n
+			 */
+			maddReveal: string;
+			/**
+			 * T​i​m​e​ ​i​t​ ​t​a​k​e​s​ ​t​o​ ​r​e​v​e​a​l​ ​t​h​e​ ​n​e​x​t​ ​l​e​t​t​e​r​s​ ​f​r​o​m​ ​r​i​g​h​t​ ​t​o​ ​l​e​f​t​ ​a​f​t​e​r​ ​t​h​e​ ​m​a​d​d​.
+			 */
+			maddRevealHelp: string;
 			/**
 			 * D​e​e​p​ ​S​p​a​c​e
 			 */
@@ -33976,6 +34290,192 @@ export type TranslationFunctions = {
 		reasoningCost: () => LocalizedString;
 	};
 	common: {
+		featureSearch: {
+			/**
+			 * Find a feature
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Search tools, effects and settings…
+			 */
+			placeholder: () => LocalizedString;
+			/**
+			 * Recent searches
+			 */
+			recent: () => LocalizedString;
+			/**
+			 * Suggestions
+			 */
+			suggestions: () => LocalizedString;
+			/**
+			 * No results. Try a different word.
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Navigate
+			 */
+			navigate: () => LocalizedString;
+			/**
+			 * Go to
+			 */
+			go: () => LocalizedString;
+			/**
+			 * Open a project first.
+			 */
+			project: () => LocalizedString;
+			/**
+			 * Open a Quran project.
+			 */
+			recitation: () => LocalizedString;
+			/**
+			 * Open a Speech project.
+			 */
+			speech: () => LocalizedString;
+			/**
+			 * Return to the home screen.
+			 */
+			home: () => LocalizedString;
+			/**
+			 * Open a batch first.
+			 */
+			batch: () => LocalizedString;
+			/**
+			 * Select a video or image clip in the timeline.
+			 */
+			video: () => LocalizedString;
+			/**
+			 * Select an audio clip in the timeline.
+			 */
+			audio: () => LocalizedString;
+			/**
+			 * Close the current dialog or finish editing first.
+			 */
+			busy: () => LocalizedString;
+			/**
+			 * This setting is unavailable for the current selection or configuration.
+			 */
+			hidden: () => LocalizedString;
+			/**
+			 * Screen effect
+			 */
+			screenEffect: () => LocalizedString;
+			/**
+			 * Camera movement
+			 */
+			motion: () => LocalizedString;
+			/**
+			 * Media speed (−3 to +3)
+			 */
+			mediaSpeedScale: () => LocalizedString;
+			/**
+			 * Marked subtitles
+			 */
+			markedSubtitles: () => LocalizedString;
+			/**
+			 * Import media from a link
+			 */
+			importLink: () => LocalizedString;
+			/**
+			 * Animate text by block, line or word
+			 */
+			animationUnit: () => LocalizedString;
+			/**
+			 * Video encoding speed
+			 */
+			encodingSpeed: () => LocalizedString;
+			/**
+			 * Noise reduction strength
+			 */
+			denoiseStrength: () => LocalizedString;
+			/**
+			 * Add a movement under Animations › Camera, then select it to adjust its settings.
+			 */
+			motionRequired: () => LocalizedString;
+			/**
+			 * Add a text animation under Animations › 3D › Text to adjust its camera.
+			 */
+			cameraRequired: () => LocalizedString;
+			/**
+			 * Select a scene under Animations › 3D › Environment to adjust it.
+			 */
+			environmentRequired: () => LocalizedString;
+			/**
+			 * Select a text animation that supports this setting in its inspector.
+			 */
+			animationRequired: () => LocalizedString;
+			/**
+			 * Use the selection tool in Style to select a word in the preview.
+			 */
+			wordRequired: () => LocalizedString;
+			/**
+			 * Select an image on the timeline to adjust its zoom.
+			 */
+			image: () => LocalizedString;
+			/**
+			 * Check this setting first.
+			 */
+			prerequisite: () => LocalizedString;
+			/**
+			 * Screen effect speed
+			 */
+			screenSpeed: () => LocalizedString;
+			/**
+			 * Add an effect under Animations › Effects › Screen, then adjust it in the inspector.
+			 */
+			screenRequired: () => LocalizedString;
+			/**
+			 * Add this screen effect to access its settings in the inspector.
+			 */
+			effect: () => LocalizedString;
+			/**
+			 * Open feature search from any workspace.
+			 */
+			help: () => LocalizedString;
+			/**
+			 * Select a transition on the timeline.
+			 */
+			transition: () => LocalizedString;
+			/**
+			 * Choose a subtitle in the list.
+			 */
+			subtitle: () => LocalizedString;
+			/**
+			 * Use a portrait video to see the TikTok overlay.
+			 */
+			portrait: () => LocalizedString;
+			/**
+			 * Open the context menu of a subtitle and choose Split.
+			 */
+			split: () => LocalizedString;
+			/**
+			 * Open the ⋯ menu of an audio track.
+			 */
+			waveforms: () => LocalizedString;
+			/**
+			 * Select matching audio and video clips first.
+			 */
+			link: () => LocalizedString;
+			/**
+			 * Select a video or audio clip first.
+			 */
+			media: () => LocalizedString;
+			/**
+			 * Open the ⋯ menu of a batch on the home screen.
+			 */
+			batchMenu: () => LocalizedString;
+			/**
+			 * Open a Quran batch.
+			 */
+			quranBatch: () => LocalizedString;
+			/**
+			 * Open a Speech batch.
+			 */
+			speechBatch: () => LocalizedString;
+			/**
+			 * Add a translation first.
+			 */
+			edition: () => LocalizedString;
+		};
 		/**
 		 * Clear filters
 		 */
@@ -35576,6 +36076,10 @@ export type TranslationFunctions = {
 			 */
 			f11v18: () => LocalizedString;
 			/**
+			 * Madd Stretch
+			 */
+			f11v20: () => LocalizedString;
+			/**
 			 * Memory
 			 */
 			f11v19: () => LocalizedString;
@@ -36241,6 +36745,130 @@ export type TranslationFunctions = {
 			mix13: () => LocalizedString;
 		};
 		animationControls: {
+			/**
+			 * Madd Stretch
+			 */
+			maddTitle: () => LocalizedString;
+			/**
+			 * Calculate phoneme timings
+			 */
+			maddCalculate: () => LocalizedString;
+			/**
+			 * Vowels detected
+			 */
+			maddCount: () => LocalizedString;
+			/**
+			 * No matching long vowels found.
+			 */
+			maddEmpty: () => LocalizedString;
+			/**
+			 * Analysis runs on this device and keeps your edits.
+			 */
+			maddHint: () => LocalizedString;
+			/**
+			 * Show stretch
+			 */
+			maddPreview: () => LocalizedString;
+			/**
+			 * For best results, choose an officially supported font.
+			 */
+			maddRecommended: () => LocalizedString;
+			/**
+			 * Your font stays selected. Only words it cannot stretch use Hafs.
+			 */
+			maddFont: () => LocalizedString;
+			/**
+			 * Select the Hafs reading in Style to use these fonts.
+			 */
+			maddReading: () => LocalizedString;
+			/**
+			 * No madd meets the threshold in this selection. Lower the minimum duration.
+			 */
+			maddThreshold: () => LocalizedString;
+			/**
+			 * Use the eye icon to turn Madd Stretch back on.
+			 */
+			maddPaused: () => LocalizedString;
+			/**
+			 * Analyzing vowels…
+			 */
+			maddRunning: () => LocalizedString;
+			/**
+			 * Minimum duration
+			 */
+			maddMin: () => LocalizedString;
+			/**
+			 * Only stretch vowels held for at least this long.
+			 */
+			maddMinHelp: () => LocalizedString;
+			/**
+			 * Maximum stretch
+			 */
+			maddMax: () => LocalizedString;
+			/**
+			 * Limit the extension as a percentage of the font size. It also fits the available line width.
+			 */
+			maddMaxHelp: () => LocalizedString;
+			/**
+			 * Stretch per second
+			 */
+			maddRate: () => LocalizedString;
+			/**
+			 * Distance added per second of recitation, relative to the font size.
+			 */
+			maddRateHelp: () => LocalizedString;
+			/**
+			 * After the madd
+			 */
+			maddEnd: () => LocalizedString;
+			/**
+			 * Keep the stretch until the subtitle ends or choose when it shrinks. Waiting for the next madd keeps the last stretch in place.
+			 */
+			maddEndHelp: () => LocalizedString;
+			/**
+			 * Keep the stretch
+			 */
+			maddKeep: () => LocalizedString;
+			/**
+			 * Shrink gradually
+			 */
+			maddShrink: () => LocalizedString;
+			/**
+			 * Shrink at the next madd
+			 */
+			maddNext: () => LocalizedString;
+			/**
+			 * Shrink duration
+			 */
+			maddReturn: () => LocalizedString;
+			/**
+			 * Time it takes to return to the original width.
+			 */
+			maddReturnHelp: () => LocalizedString;
+			/**
+			 * Keep word fixed
+			 */
+			maddFixed: () => LocalizedString;
+			/**
+			 * Reserve the final width from the start. Turn off to recenter the word as it stretches.
+			 */
+			maddFixedHelp: () => LocalizedString;
+			/**
+			 * Keep next letters visible
+			 */
+			maddVisible: () => LocalizedString;
+			/**
+			 * Show the rest of the word throughout the stretch.
+			 */
+			maddVisibleHelp: () => LocalizedString;
+			/**
+			 * Reveal duration
+			 */
+			maddReveal: () => LocalizedString;
+			/**
+			 * Time it takes to reveal the next letters from right to left after the madd.
+			 */
+			maddRevealHelp: () => LocalizedString;
 			/**
 			 * Deep Space
 			 */

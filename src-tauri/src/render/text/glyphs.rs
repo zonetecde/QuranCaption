@@ -48,6 +48,30 @@ fn lifta_glyphs() {
     }
 }
 
+/// Conserve les deux jonctions d’Al-Fatiha avec le tracé propre à chaque police.
+#[test]
+fn madd_glyphs() {
+    let mut cache = Cache::default();
+    let madds = [(3, 0., 1000.), (6, 1100., 2000.)];
+    for (font, text) in [
+        ("Hafs", "ٱلضَّآلِّينَ"),
+        ("Lifta Black", "الضّالّينَ"),
+        ("Scheherazade New", "ٱلضَّآلِّينَ"),
+    ] {
+        let (_, word) = cache
+            .shape_madd(text, font, 400, false, true, 0., &madds)
+            .unwrap();
+        assert_eq!(
+            word.joins.iter().map(|j| j.0).collect::<Vec<_>>(),
+            [6, 3],
+            "{font}"
+        );
+        assert_eq!(word.max_join_height > 0.28, font == "Lifta Black");
+        let (_, plain) = cache.shape(text, font, 400, false, true, 0.).unwrap();
+        assert!(plain.joins.is_empty());
+    }
+}
+
 /// Chaque numéro doit produire une seule calligraphie, même à deux chiffres.
 #[test]
 fn haramayn_glyphs() {
@@ -126,6 +150,8 @@ impl Shaped {
             height: 1.,
             space: 0.,
             synthetic: false,
+            max_join_height: 0.,
+            joins: vec![],
             paths: vec![(path, None)],
         }
     }
@@ -142,7 +168,46 @@ impl Cache {
         rtl: bool,
         spacing: f32,
     ) -> Result<(u64, Arc<Shaped>), String> {
-        let id = key((text, name, weight, italic, rtl, spacing.to_bits()));
+        self.shape_madd(text, name, weight, italic, rtl, spacing, &[])
+    }
+
+    /// Ouvre seulement les ligatures situées à une jonction de madd.
+    pub(super) fn shape_madd(
+        &mut self,
+        text: &str,
+        name: &str,
+        weight: u16,
+        italic: bool,
+        rtl: bool,
+        spacing: f32,
+        madds: &[(usize, f64, f64)],
+    ) -> Result<(u64, Arc<Shaped>), String> {
+        let mut boundaries = Vec::new();
+        if rtl && !madds.is_empty() {
+            let mut letters = text
+                .char_indices()
+                .filter(|(_, c)| matches!(c, 'ء'..='غ' | 'ف'..='ي' | 'ٱ'))
+                .enumerate()
+                .peekable();
+            while let Some((i, (at, c))) = letters.next() {
+                if let Some(&(_, (next, _))) = letters.peek() {
+                    if matches!(c, 'ب'|'ت'..='خ'|'س'..='غ'|'ف'..='ه'|'ي'|'ئ')
+                        && madds.iter().any(|m| m.0 == i + 1)
+                    {
+                        boundaries.push((i + 1, at, next));
+                    }
+                }
+            }
+        }
+        let id = key((
+            text,
+            name,
+            weight,
+            italic,
+            rtl,
+            spacing.to_bits(),
+            &boundaries,
+        ));
         if let Some(word) = self.paths.get(&id) {
             return Ok((id, word.clone()));
         }
@@ -170,9 +235,25 @@ impl Cache {
         if rtl && text.chars().any(|c| ('\u{e000}'..='\u{f8ff}').contains(&c)) {
             input.set_direction(rustybuzz::Direction::RightToLeft);
         }
-        let glyphs = rustybuzz::shape(&face, &[], input);
+        let lifta = name.eq_ignore_ascii_case("Lifta Black");
+        let features = boundaries
+            .iter()
+            .map(|&(_, start, end)| {
+                // Lifta classe ces liaisons (dont yā-nūn) dans rlig. Préserver le lām-alif.
+                let tag = if lifta && text[end..].starts_with(['ي', 'ى', 'ئ', 'ن', 'ر', 'ز'])
+                {
+                    b"rlig"
+                } else {
+                    b"liga"
+                };
+                rustybuzz::Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(tag), 0, start..end)
+            })
+            .collect::<Vec<_>>();
+        let glyphs = rustybuzz::shape(&face, &features, input);
         let mut advance = 0.;
         let mut paths = Vec::new();
+        let mut joins = Vec::new();
+        let mut previous = text.len();
         for (g, p) in glyphs.glyph_infos().iter().zip(glyphs.glyph_positions()) {
             if g.glyph_id == 0 {
                 let missing = text
@@ -195,12 +276,15 @@ impl Cache {
                     {
                         // Refaçonner le mot entier pour lier les lettres ourdoues et garder la
                         // ponctuation. Hafs reste le dernier recours pour les signes coraniques.
-                        let family = if name.eq_ignore_ascii_case("Scheherazade New") {
+                        let family = if name.eq_ignore_ascii_case("Scheherazade New")
+                            || (!boundaries.is_empty() && !lifta)
+                        {
                             "Hafs"
                         } else {
                             "Scheherazade New"
                         };
-                        let (_, word) = self.shape(text, family, weight, italic, rtl, spacing)?;
+                        let (_, word) =
+                            self.shape_madd(text, family, weight, italic, rtl, spacing, madds)?;
                         self.paths.insert(id, word.clone());
                         return Ok((id, word));
                     }
@@ -237,6 +321,8 @@ impl Cache {
                         }
                         let fallback = Arc::new(Shaped {
                             advance,
+                            joins: vec![],
+                            max_join_height: 0.,
                             height: face.height() as f32 * em,
                             space: face
                                 .glyph_index(' ')
@@ -252,6 +338,12 @@ impl Cache {
                     return Err(format!("{name} U+{:04X}", missing as u32));
                 }
                 continue;
+            }
+            if !boundaries.is_empty() && (g.cluster as usize) < previous {
+                if let Some(&(letter, _, _)) = boundaries.iter().find(|b| b.2 == previous) {
+                    joins.push((letter, paths.len(), advance));
+                }
+                previous = g.cluster as usize;
             }
             for (glyph, ink) in fonts::layers(&face, GlyphId(g.glyph_id as u16)) {
                 let mut outline = Outline::default();
@@ -289,6 +381,9 @@ impl Cache {
         }
         let entry = Arc::new(Shaped {
             advance,
+            joins,
+            // Le trait de Lifta Black mesure environ 0,28 em.
+            max_join_height: if lifta { 0.32 } else { 0.16 },
             space,
             height: face.height() as f32 * em,
             synthetic: font.synthetic_bold,
@@ -312,6 +407,7 @@ impl Cache {
         stroke: f32,
         density: f32,
     ) -> Result<Vec<Tile>, String> {
+        let cuts = &word.joins;
         let k = (id, size.to_bits(), stroke.to_bits(), density.to_bits());
         if let Some(v) = self.masks.get(&k) {
             return Ok(v.clone());
@@ -321,7 +417,10 @@ impl Cache {
         while first < word.paths.len() {
             let ink = word.paths[first].1;
             let mut end = first + 1;
-            while end < word.paths.len() && word.paths[end].1 == ink {
+            while end < word.paths.len()
+                && word.paths[end].1 == ink
+                && !cuts.iter().any(|j| j.1 == end)
+            {
                 end += 1;
             }
             let paths = &word.paths[first..end];
@@ -383,11 +482,55 @@ impl Cache {
                     None,
                 );
             }
+            let area = self.store_pixels(gpu, width, height, mask.data())?;
+            let origin = [left / scale, top / scale + (word.baseline * size).round()];
+            let after = cuts.iter().find(|j| j.1 >= end).map_or(0, |j| j.0);
+            // Répéter une seule colonne d'encre à la jonction, jamais les points ni les voyelles.
+            if let Some(&(letter, _, x)) = cuts.iter().find(|j| j.1 == first) {
+                let col = (x * size * scale - left).round() as i32;
+                if col >= 0 && col < width as i32 {
+                    let ink =
+                        |y: &i32| mask.data()[((*y as u32 * width + col as u32) * 4) as usize] > 64;
+                    if let Some(mid) = (0..height as i32)
+                        .filter(ink)
+                        .min_by_key(|y| (*y + top as i32).abs())
+                    {
+                        let lo = (0..mid).rev().find(|y| !ink(y)).unwrap_or(0);
+                        let hi = (mid + 1..height as i32)
+                            .find(|y| !ink(y))
+                            .unwrap_or(height as i32 - 1);
+                        if (mid as f32 + top).abs() < size * scale * 0.18
+                            && (hi - lo - 1) as f32 <= (size * scale * word.max_join_height).max(3.)
+                        {
+                            let pad = stroke.ceil() as i32;
+                            let y = (lo - pad).max(0);
+                            let h = (hi + pad + 1).min(height as i32) - y;
+                            tiles.push(Tile {
+                                guide: None,
+                                after,
+                                bridge: Some(letter),
+                                width: 0.,
+                                reveal: 1.,
+                                remaining: 0.,
+                                area: [area[0] + col as f32, area[1] + y as f32, 1., h as f32],
+                                mask_scale: scale,
+                                origin: [x * size, origin[1] + y as f32 / scale],
+                                color: word.paths[first].1,
+                            });
+                        }
+                    }
+                }
+            }
             tiles.push(Tile {
                 guide: None,
-                area: self.store_pixels(gpu, width, height, mask.data())?,
+                after,
+                bridge: None,
+                width: area[2] / scale,
+                reveal: 1.,
+                remaining: 0.,
+                area,
                 mask_scale: scale,
-                origin: [left / scale, top / scale + (word.baseline * size).round()],
+                origin,
                 color: ink,
             });
             first = end;

@@ -94,6 +94,9 @@ struct Run {
     text: String,
     font: Option<String>,
     words: Vec<usize>,
+    madds: Vec<(usize, f64, f64)>,
+    #[serde(skip)]
+    verse_reveal: Option<[f64; 2]>,
     verse: bool,
     bold: bool,
     italic: bool,
@@ -233,6 +236,9 @@ impl Atlas {
                 r.subtitle.hash(&mut h);
                 for run in &r.runs {
                     run.guides.hash(&mut h);
+                    for m in &run.madds {
+                        m.0.hash(&mut h);
+                    }
                     (
                         &run.text,
                         &run.part,
@@ -642,15 +648,24 @@ struct Shaped {
     height: f32,
     paths: Vec<(tiny_skia::Path, Option<Color>)>,
     synthetic: bool,
+    max_join_height: f32,
+    // Frontières de clusters RTL : numéro de lettre, premier contour de droite, abscisse en em.
+    joins: Vec<(usize, usize, f32)>,
 }
 #[derive(Clone)]
 struct Tile {
     guide: Option<usize>,
+    after: usize,
+    bridge: Option<usize>,
+    width: f32,
+    reveal: f32,
+    remaining: f32,
     area: Color,
     mask_scale: f32,
     origin: Point,
     color: Option<Color>,
 }
+#[derive(Clone)]
 struct Word {
     tiles: Vec<Tile>,
     index: usize,
@@ -662,7 +677,7 @@ struct Word {
     level: Level,
     gap_level: Level,
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Line {
     words: Vec<Word>,
     width: f32,
@@ -676,6 +691,7 @@ enum FontSizeLimit {
     Box,
 }
 
+#[derive(Clone)]
 struct Layout {
     font_size_limit: Option<FontSizeLimit>,
     groups: usize,

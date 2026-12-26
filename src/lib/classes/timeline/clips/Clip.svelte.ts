@@ -393,12 +393,16 @@ export function markClipAsVerified(clip: ClipWithTranslation | null | undefined)
 	clip.hasBeenVerified = true;
 }
 
+/** Prolongation sur l'horloge du clip (ms), mot du verset et nombre de lettres à droite du trait. */
+export type Madd = { word: number; letter: number; start: number; end: number; manual?: boolean };
+
 export class SubtitleClip extends ClipWithTranslation<Translation> {
 	surah: number;
 	verse: number;
 	startWordIndex: number;
 	endWordIndex: number;
 	alignmentMetadata: SubtitleAlignmentMetadata | null = $state(null);
+	madd = $state<{ key: string; intervals: Madd[] }>();
 	// Vrai si l'utilisateur a édité manuellement les timings WBW (protège du re-MFA automatique).
 	wbwTimestampsManuallyEdited: boolean = $state(false);
 	visualMerges: Record<string, string> = $state({});
@@ -439,6 +443,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		super.markAsManualEdit();
 		// Un changement de contenu (texte/plage de mots) invalide une éventuelle édition manuelle WBW.
 		this.wbwTimestampsManuallyEdited = false;
+		this.madd = undefined;
 		if (!this.alignmentMetadata) return;
 
 		this.alignmentMetadata = null;
@@ -758,12 +763,34 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		});
 	}
 
+	/** Conserve les repères absolus des mots restants après une coupe.
+	 * @param {SubtitleClip[]} sources Sous-titres du même verset avant modification.
+	 * @param {number} [previousStart] Ancien début en cas de rognage sur place.
+	 * @returns {void}
+	 */
+	retimeMadd(sources: SubtitleClip[], previousStart?: number): void {
+		const intervals: Madd[] = [];
+		for (const source of sources) {
+			const offset = (previousStart ?? source.startTime) - this.startTime;
+			for (const m of source.madd?.intervals ?? []) {
+				if (m.word < this.startWordIndex || m.word > this.endWordIndex) continue;
+				const start = Math.max(0, m.start + offset);
+				const end = Math.min(this.duration, m.end + offset);
+				if (end > start) intervals.push({ ...m, start, end });
+			}
+		}
+		this.madd = intervals.length
+			? { key: '', intervals: intervals.sort((a, b) => a.start - b.start) }
+			: undefined;
+	}
+
 	/**
 	 * Recale les timings WBW après un changement de début du sous-titre.
 	 * @param {number} previousStartTime Ancien début du clip en millisecondes.
 	 * @returns {void}
 	 */
 	private retimeAlignmentMetadataAfterStartChange(previousStartTime: number): void {
+		this.retimeMadd([this], previousStartTime);
 		if (!this.alignmentMetadata) return;
 
 		const clipDurationS = toSeconds(durationMs(this.duration));
@@ -787,6 +814,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	 * @returns {void}
 	 */
 	private retimeAlignmentMetadataAfterEndChange(): void {
+		this.retimeMadd([this]);
 		if (!this.alignmentMetadata) return;
 
 		const clipDurationS = toSeconds(durationMs(this.duration));
@@ -886,6 +914,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		clonedClip.alignmentMetadata = this.alignmentMetadata
 			? JSON.parse(JSON.stringify(this.alignmentMetadata))
 			: null;
+		if (this.madd) clonedClip.madd = $state.snapshot(this.madd);
 		clonedClip.wbwTimestampsManuallyEdited = this.wbwTimestampsManuallyEdited;
 		clonedClip.visualMerges = { ...this.visualMerges };
 		return clonedClip;

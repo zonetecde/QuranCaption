@@ -445,6 +445,26 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				)
 					throw new TypeError('Invalid word links');
 				if (
+					clip.madd !== undefined &&
+					(!record(clip.madd) ||
+						typeof clip.madd.key !== 'string' ||
+						!Array.isArray(clip.madd.intervals) ||
+						clip.madd.intervals.some(
+							(m) =>
+								!record(m) ||
+								(m.manual !== undefined && typeof m.manual !== 'boolean') ||
+								!Number.isSafeInteger(m.word) ||
+								Number(m.word) < 0 ||
+								!Number.isSafeInteger(m.letter) ||
+								Number(m.letter) < 1 ||
+								!Number.isFinite(m.start) ||
+								Number(m.start) < 0 ||
+								!Number.isFinite(m.end) ||
+								Number(m.end) <= Number(m.start)
+						))
+				)
+					throw new TypeError('Invalid madd interval');
+				if (
 					kind === 'recitation' &&
 					track.type === 'Subtitle' &&
 					!['quran-verse', 'Pre-defined Subtitle'].includes(clip.type)

@@ -14,10 +14,11 @@ pub async fn segment_quran_audio_local(
     app: tauri::AppHandle,
     plan: Value,
     operation_id: Option<u32>,
+    madd: Option<bool>,
 ) -> Result<Value, String> {
     let op = super::operation::Operation::get(operation_id)?;
     let root = op.until_cancelled(resources::installed(&app)).await?;
-    tauri::async_runtime::spawn_blocking(move || align(app, &root, plan, op))
+    tauri::async_runtime::spawn_blocking(move || align(app, &root, plan, op, madd.unwrap_or(false)))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -28,6 +29,7 @@ fn align(
     root: &std::path::Path,
     plan: Value,
     op: super::operation::Operation,
+    madd: bool,
 ) -> Result<Value, String> {
     let audio = recitation_mix(plan, &op, None)?;
     op.check()?;
@@ -96,14 +98,36 @@ fn align(
             .map_err(|e| format!("QRTT output: {e}"))?;
         serde_json::from_reader(BufReader::new(file)).map_err(|e| format!("QRTT JSON: {e}"))?
     };
-    drop(audio);
+    let mut wav = madd.then(|| std::fs::File::open(&audio.0).ok()).flatten();
     op.check()?;
     for segment in result["segments"].as_array_mut().ok_or("QRTT segments")? {
+        op.check()?;
         // Le matcher remplace aussi les scores de mots absents par 1, même sur une reprise erronée.
         let words = segment["words"].as_array_mut().ok_or("QRTT words")?;
         for word in words.iter_mut() {
             let fields = word.as_object_mut().ok_or("QRTT word")?;
-            fields.remove("phonemes");
+            if let Some(Value::Array(phones)) = fields.remove("phonemes").filter(|_| madd) {
+                let mut vowels = Vec::new();
+                for (i, phone) in phones.iter().enumerate() {
+                    let token = phone["phoneme"].as_str().unwrap_or_default();
+                    let Some(vowel @ ('ا' | 'ۦ' | 'ۥ')) = token.chars().next() else {
+                        continue;
+                    };
+                    if token.chars().count() < 2 || !token.chars().all(|c| c == vowel) {
+                        continue;
+                    }
+                    let (Some(start), Some(mut end)) =
+                        (phone["start"].as_f64(), phone["end"].as_f64())
+                    else {
+                        continue;
+                    };
+                    if let (Some(file), Some(next)) = (wav.as_mut(), phones.get(i + 1)) {
+                        end = vowel_end(file, start, end, next, vowel).unwrap_or(end);
+                    }
+                    vowels.push(serde_json::json!([vowel, start, end]));
+                }
+                fields.insert("vowels".into(), Value::Array(vowels));
+            }
             if fields.get("score").and_then(Value::as_f64) == Some(1.0) {
                 fields.remove("score");
             }
@@ -120,6 +144,62 @@ fn align(
     Ok(result)
 }
 
+/// Recale les longues voyelles avant une liquide ou une nasale sur la chute d'énergie
+/// du formant. Le WAV mono PCM16 du mixeur est lu par fenêtres de 10 ms autour du repère CTC.
+fn vowel_end(
+    file: &mut std::fs::File,
+    start: f64,
+    end: f64,
+    next: &Value,
+    vowel: char,
+) -> Option<f64> {
+    use std::io::{Read, Seek, SeekFrom};
+    if end - start < 0.6 || !next["phoneme"].as_str()?.starts_with(['ل', 'ن', 'م']) {
+        return None;
+    }
+    let limit = (next["end"].as_f64()? - if vowel == 'ا' { 0.2 } else { 0.11 }).min(end + 1.);
+    let first = ((end - 0.33) * 100.).round() as u64;
+    let frames = ((limit * 100.).floor() as u64).checked_sub(first)? + 11;
+    if !(22..=150).contains(&frames) {
+        return None;
+    }
+    // FFmpeg ajoute parfois un bloc LIST avant les données PCM.
+    file.rewind().ok()?;
+    let mut header = [0; 512];
+    file.read_exact(&mut header).ok()?;
+    let data = header.windows(4).position(|s| s == b"data")? + 8;
+    file.seek(SeekFrom::Start(data as u64 + first * 320)).ok()?;
+    let mut power = vec![0.];
+    for _ in 0..frames {
+        let mut bytes = [0; 320];
+        file.read_exact(&mut bytes).ok()?;
+        let sample = |i: usize| i16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]]) as f64;
+        // Le /a/ porte surtout dans le médium, le /i/ dans les harmoniques hautes.
+        let energy: f64 = (8..160)
+            .map(|i| {
+                let d = if vowel == 'ا' {
+                    sample(i) - sample(i - 8)
+                } else {
+                    sample(i) - 2. * sample(i - 1) + sample(i - 2)
+                };
+                d * d
+            })
+            .sum();
+        power.push(power.last()? + 10. * (1. + energy / 152.).log10());
+    }
+    let mut best = 4.;
+    let mut result = None;
+    for (i, w) in power.windows(23).enumerate() {
+        let at = (first as usize + i + 11) as f64 / 100.;
+        let drop = (w[10] - w[0] - w[22] + w[12]) / 10. - (at - end).abs() * 5.;
+        if drop > best {
+            best = drop;
+            result = Some(at);
+        }
+    }
+    result
+}
+
 /// Vérifie que le module installé prend en charge les mots ciblés, sans lancer le modèle.
 #[tauri::command]
 pub async fn recitation_engine_word_alignment_available(app: tauri::AppHandle) -> bool {
@@ -127,7 +207,8 @@ pub async fn recitation_engine_word_alignment_available(app: tauri::AppHandle) -
         return false;
     }
     #[cfg(not(target_os = "android"))]
-    let Ok(root) = resources::installed(&app).await else {
+    let Ok(root) = resources::installed(&app).await
+    else {
         return false;
     };
     tauri::async_runtime::spawn_blocking(move || {

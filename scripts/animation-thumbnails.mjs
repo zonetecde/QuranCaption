@@ -29,11 +29,12 @@ try {
 		const frames = Array.from({ length: 20 }, (_, i) => i * 50);
 		/** @param {string} id Catalogue key. @param {object} combo Authored motion and appearance. @param {boolean} arabic Sample script. @returns {Promise<void>} Render a one-second native strip. */
 		async function sample(id, combo, arabic) {
+			if (id === '11-20' && !arabic) return;
 			const values = {};
 			for (const [slot, animation] of Object.entries(combo.animations)) {
 				const group = effectGroups.find((g) => g.category === animationCategories[slot]);
 				// Keep the 20 samples in sync with the inspector, including the marker travel time.
-				if (animation.design) {
+				if (animation.design || id === '11-20') {
 					const words = arabic
 						? ['فَإِنَّ ', 'مَعَ ', 'ٱلۡعُسۡرِ ', 'يُسۡرًا']
 						: ['With ', 'hardship ', 'comes ', 'ease'];
@@ -80,7 +81,19 @@ try {
 										[1220, 2140],
 										[2140, 3000]
 									],
-									runs: words.map((text, i) => ({ text, words: [i] })),
+									runs:
+										id === '11-20'
+											? [
+													{
+														text: 'ٱلضَّآلِّينَ',
+														words: [0],
+														madds: [
+															[3, 0, 1520],
+															[6, 1850, 2750]
+														]
+													}
+												]
+											: words.map((text, i) => ({ text, words: [i] })),
 									ranges: [[0, 3000]],
 									background: []
 								}

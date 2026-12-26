@@ -248,7 +248,7 @@
 			>{/if}
 	{/if}
 	{#if !active}<button disabled={!remove} onclick={() => remove?.(job)}
-			><Icon name="X" />{$t.removeHistory()}</button
+			><Icon name="Minus" />{$t.removeHistory()}</button
 		>{/if}
 	{#if deleteFile}
 		<button onclick={deleteFile}><Icon name="Trash2" />{$t.deleteFile()}</button>

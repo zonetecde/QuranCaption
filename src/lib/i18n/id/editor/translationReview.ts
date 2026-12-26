@@ -44,6 +44,7 @@ export default {
 	fetchingTranslations: 'Mengambil terjemahan...',
 	successfullyFetched: 'Terjemahan berhasil diambil',
 	failedToFetchTranslations: 'Gagal mengambil terjemahan',
+	hideInEditor: 'Sembunyikan di editor',
 	showInEditor: 'Tampilkan di editor',
 	fetchButton: 'Ambil',
 	askAi: 'Tanya AI',

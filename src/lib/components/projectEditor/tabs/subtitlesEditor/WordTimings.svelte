@@ -558,8 +558,9 @@
 								<button
 									type="button"
 									class="word"
-									class:current={index === highlighted}
+									class:current={index === selected}
 									aria-pressed={index === selected}
+									aria-current={index === playingWord ? 'time' : undefined}
 									disabled={index > times.length}
 									onclick={() => {
 										choose(index);
@@ -678,7 +679,9 @@
 						{#each words as word, index (index)}
 							<button
 								type="button"
-								class:current={index === highlighted}
+								class:current={index === selected}
+								aria-pressed={index === selected}
+								aria-current={index === playingWord ? 'time' : undefined}
 								disabled={index > times.length}
 								onclick={() => choose(index)}
 							>
@@ -875,8 +878,14 @@
 		text-align: center;
 		font-size: 12px;
 	}
-	.current,
-	.word:hover:not(:disabled) {
+	.word:hover:enabled:not(.current) {
+		background: var(--bg-accent);
+	}
+	.word[aria-current='time'],
+	.word-list [aria-current='time'] .number {
+		box-shadow: inset 0 -3px var(--accent-primary);
+	}
+	.current {
 		background: var(--active-surface);
 	}
 	.word.current {

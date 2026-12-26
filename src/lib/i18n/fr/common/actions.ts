@@ -6,7 +6,7 @@ export default {
 	playhead: 'Position de lecture',
 	moveItemUp: 'Monter',
 	moveItemDown: 'Descendre',
-	removeFromHistory: 'Retirer de l’historique',
+
 	followPlayhead: 'Suivre la lecture',
 	shownResults: 'Résultats affichés',
 	aiApiError: 'Erreur API IA : {status}',

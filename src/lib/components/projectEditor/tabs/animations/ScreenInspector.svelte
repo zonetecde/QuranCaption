@@ -28,6 +28,7 @@
 	const id = $derived(
 		content.screenEffects[editor.stylesEditor.screenId] ? editor.stylesEditor.screenId : ids[0]
 	);
+	const position = $derived(globalState.overlayOrder.indexOf(id));
 	const fx = $derived(content.screenEffects[id]);
 	const flags = $derived(content.layerFlags[id]);
 	const defaults = $derived(fx && screenDefaults(fx.kind));
@@ -144,8 +145,8 @@
 			<div class="flex flex-wrap gap-1 my-2 items-center">
 				<strong class="grow text-sm">{$labels[fx.kind]()}</strong>
 				<StackActions
-					canUp={ids.indexOf(id) > 0}
-					canDown={ids.indexOf(id) < ids.length - 1}
+					canUp={position >= 0 && position < globalState.overlayOrder.length - 1}
+					canDown={position > 0}
 					move={(step) => moveOverlayLayer(content, id, step === 1 ? -1 : 1)}
 					duplicate={() => inspectScreen(project, addScreens(content, [fx]))}
 					remove={() => editScreen(content, id)}

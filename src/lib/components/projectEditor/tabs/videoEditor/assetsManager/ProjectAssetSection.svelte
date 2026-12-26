@@ -539,7 +539,7 @@
 		overflow-y: auto;
 		overflow-x: hidden;
 		overscroll-behavior: contain;
-		margin-inline: -8px;
+		margin-inline-start: -8px;
 		padding: 3px 0 10px;
 	}
 	.tiles {

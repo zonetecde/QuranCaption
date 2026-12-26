@@ -2665,6 +2665,10 @@ type RootTranslation = {
 		 */
 		failedToFetchTranslations: string;
 		/**
+		 * H​i​d​e​ ​i​n​ ​e​d​i​t​o​r
+		 */
+		hideInEditor: string;
+		/**
 		 * S​h​o​w​ ​i​n​ ​e​d​i​t​o​r
 		 */
 		showInEditor: string;
@@ -13598,10 +13602,6 @@ type RootTranslation = {
 		 */
 		moveItemDown: string;
 		/**
-		 * R​e​m​o​v​e​ ​f​r​o​m​ ​h​i​s​t​o​r​y
-		 */
-		removeFromHistory: string;
-		/**
 		 * F​o​l​l​o​w​ ​p​l​a​y​b​a​c​k
 		 */
 		followPlayhead: string;
@@ -23028,6 +23028,10 @@ export type TranslationFunctions = {
 		 * Failed to fetch translations
 		 */
 		failedToFetchTranslations: () => LocalizedString;
+		/**
+		 * Hide in editor
+		 */
+		hideInEditor: () => LocalizedString;
 		/**
 		 * Show in editor
 		 */
@@ -33767,10 +33771,6 @@ export type TranslationFunctions = {
 		 * Move down
 		 */
 		moveItemDown: () => LocalizedString;
-		/**
-		 * Remove from history
-		 */
-		removeFromHistory: () => LocalizedString;
 		/**
 		 * Follow playback
 		 */

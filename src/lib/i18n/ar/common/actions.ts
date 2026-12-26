@@ -6,7 +6,7 @@ export default {
 	playhead: 'موضع التشغيل الحالي',
 	moveItemUp: 'نقل لأعلى',
 	moveItemDown: 'نقل لأسفل',
-	removeFromHistory: 'إزالة من السجل',
+
 	followPlayhead: 'متابعة التشغيل',
 	shownResults: 'النتائج المعروضة',
 	aiApiError: 'خطأ في واجهة برمجة تطبيقات AI: {status}',

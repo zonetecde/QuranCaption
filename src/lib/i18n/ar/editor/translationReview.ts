@@ -44,6 +44,7 @@ export default {
 	fetchingTranslations: 'جارٍ جلب الترجمات...',
 	successfullyFetched: 'تم جلب الترجمات بنجاح',
 	failedToFetchTranslations: 'فشل جلب الترجمات',
+	hideInEditor: 'إخفاء في المحرر',
 	showInEditor: 'عرض في المحرر',
 	fetchButton: 'جلب',
 	askAi: 'اسأل الذكاء الاصطناعي',

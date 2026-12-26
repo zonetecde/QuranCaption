@@ -509,7 +509,8 @@
 		min-width: 0;
 	}
 	.asset-row {
-		padding: 6px 3px 6px 8px;
+		padding: 6px 3px;
+		padding-inline-start: 8px;
 	}
 	.primary {
 		text-align: start;
@@ -537,7 +538,7 @@
 	.thumb svg {
 		width: 92%;
 	}
-	.asset:hover {
+	.asset:hover:not(.selected) {
 		background: var(--bg-accent);
 	}
 	.selected {
@@ -589,7 +590,7 @@
 		margin-inline-start: 0;
 		inset-inline-end: 30px;
 	}
-	@media (pointer: coarse), (width<64rem) {
+	@media (any-pointer: coarse), (width<64rem) {
 		.check {
 			position: absolute;
 			inset-inline-start: 6px;
@@ -612,8 +613,12 @@
 			inset: auto;
 		}
 		.asset-row .icon-button {
-			width: 34px;
+			min-width: 40px;
+			min-height: 44px;
 			color: var(--accent-primary);
+		}
+		.tile .insert {
+			inset-inline-end: 46px;
 		}
 		.thumb {
 			width: 65px;

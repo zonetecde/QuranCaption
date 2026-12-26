@@ -116,6 +116,7 @@
 						<h3>{$labels.link()}</h3>
 						<ToolAction
 							icon="Link2"
+							navigate={false}
 							title={editor.isTranslationWbwMappingMode ? $labels.exit() : $labels.link()}
 							hint={$labels.linkHint()}
 							run={() => {

@@ -36,7 +36,7 @@
 		fetching = true;
 		try {
 			const count = await fetchCommunitySplits(project, edition);
-			if (count) toast.success($labels.filled() + ' · ' + count);
+			if (count) toast.success($labels.filled() + ' ' + count);
 			else toast($labels.noSplits());
 		} catch {
 			toast.error(
@@ -90,8 +90,9 @@
 		/>{:else}<Icon name="Languages" />{/if}
 	<button
 		class="description"
+		aria-expanded={expanded}
 		onclick={() => (expanded = !expanded)}
-		title={author + ' · ' + edition.name + ' · ' + Math.round(percentage) + '%'}
+		title={author + ' ' + edition.name + ' ' + Math.round(percentage) + '%'}
 	>
 		<b>{edition.language}</b>
 		<small>{author}</small>
@@ -105,19 +106,25 @@
 		>
 	{:else}
 		<button
-			aria-label={$LL.editor.showInEditor() + ' · ' + edition.language}
-			aria-pressed={edition.showInTranslationsEditor}
-			title={$LL.editor.showInEditor() + ' · ' + $labels.visible()}
+			aria-label={(edition.showInTranslationsEditor
+				? $LL.editor.hideInEditor()
+				: $LL.editor.showInEditor()) +
+				' ' +
+				edition.language}
+			title={edition.showInTranslationsEditor
+				? $LL.editor.hideInEditor()
+				: $LL.editor.showInEditor()}
 			onclick={() => void setShowInTranslationsEditor(!edition.showInTranslationsEditor)}
 			><Icon name={edition.showInTranslationsEditor ? 'Eye' : 'EyeOff'} size={16} /></button
 		>
-		<button aria-label={aiTitle + ' · ' + author} title={aiTitle} onclick={() => ai(edition)}
+		<button aria-label={aiTitle + ' ' + author} title={aiTitle} onclick={() => ai(edition)}
 			><Icon name="WandSparkles" size={16} /></button
 		>
 		<button
-			aria-label={$LL.common.actions() + ' · ' + author}
+			aria-label={$LL.common.details() + ' ' + author}
 			aria-expanded={expanded}
-			onclick={() => (expanded = !expanded)}><Icon name="Ellipsis" /></button
+			onclick={() => (expanded = !expanded)}
+			><Icon name={expanded ? 'ChevronUp' : 'ChevronDown'} /></button
 		>
 	{/if}
 </div>

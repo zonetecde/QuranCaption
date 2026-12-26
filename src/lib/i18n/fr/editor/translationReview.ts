@@ -44,6 +44,7 @@ export default {
 	fetchingTranslations: 'Récupération des traductions...',
 	successfullyFetched: 'Traductions récupérées avec succès',
 	failedToFetchTranslations: 'Échec de la récupération des traductions',
+	hideInEditor: 'Masquer dans l’éditeur',
 	showInEditor: 'Afficher dans l’éditeur',
 	fetchButton: 'Récupérer',
 	askAi: 'Demander à l’IA',

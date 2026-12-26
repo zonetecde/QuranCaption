@@ -6,7 +6,7 @@ export default {
 	playhead: 'Current playback position',
 	moveItemUp: 'Move up',
 	moveItemDown: 'Move down',
-	removeFromHistory: 'Remove from history',
+
 	followPlayhead: 'Follow playback',
 	shownResults: 'Visible results',
 	aiApiError: 'AI API error: {status}',

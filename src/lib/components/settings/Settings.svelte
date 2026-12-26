@@ -195,8 +195,12 @@
 	/** @returns {void} Revient à la liste avant de fermer sur téléphone. */
 	function back() {
 		if (query) query = '';
-		else if (mobile && !index) index = true;
-		else resolve(false);
+		else if (mobile && !index) {
+			index = true;
+			void tick().then(() =>
+				document.querySelector<HTMLElement>('.navrow[aria-current="page"]')?.focus()
+			);
+		} else resolve(false);
 	}
 	/** @param {KeyboardEvent} event Touche dans les paramètres. @returns {void} */
 	function keys(event: KeyboardEvent) {
@@ -250,7 +254,7 @@
 						<button
 							class="navrow"
 							class:don={id === 'support'}
-							aria-current={!mobile && id === root ? 'page' : undefined}
+							aria-current={id === root ? 'page' : undefined}
 							onclick={() => go(id)}
 						>
 							<svg width="17" height="17" aria-hidden="true"

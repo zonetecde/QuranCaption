@@ -433,7 +433,7 @@
 				<ExportControls {job} menu cancel={() => cancel(job)} />
 			{:else if removable(job)}
 				<hr />
-				<Item onclick={() => remove([job])}><Icon name="X" />{$t.removeHistory()}</Item>
+				<Item onclick={() => remove([job])}><Icon name="Minus" />{$t.removeHistory()}</Item>
 				{#if canDeleteFile(job)}
 					<Item onclick={() => deleteFile(job)}><Icon name="Trash2" />{$t.deleteFile()}</Item>
 				{/if}

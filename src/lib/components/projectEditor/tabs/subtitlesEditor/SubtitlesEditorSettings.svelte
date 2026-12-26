@@ -91,8 +91,16 @@
 	}
 </script>
 
-{#snippet action(icon: string, title: string, hint: string, run: () => void, disabled = false)}
-	<ToolAction {icon} {title} {hint} {run} {disabled} />
+{#snippet action(
+	icon: string,
+	title: string,
+	hint: string,
+	run: () => void,
+	disabled = false,
+	navigate = true,
+	destructive = false
+)}
+	<ToolAction {navigate} {destructive} {icon} {title} {hint} {run} {disabled} />
 {/snippet}
 {#snippet segmentTools()}
 	{#if hasNativeTiming()}{@render action(
@@ -162,7 +170,7 @@
 						'Clock',
 						$desk.wbw(),
 						missing
-							? missing + ' ' + $desk.missingCount() + ' · ' + $LL.editor.computeTimestamps()
+							? missing + ' ' + $desk.missingCount() + ' ' + $LL.editor.computeTimestamps()
 							: $desk.allTimed(),
 						() => (editor.tool = 'wbw')
 					)}
@@ -197,9 +205,11 @@
 							onDone();
 							void removeAllSubtitles();
 						},
-						track.isLocked() || !track.clips.length
+						track.isLocked() || !track.clips.length,
+						false,
+						true
 					)}
-					{@render action('Play', $desk.watch(), '', guide)}
+					{@render action('Play', $desk.watch(), '', guide, false, false)}
 				</section>
 			{:else if clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip}
 				<section>

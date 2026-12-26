@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LL from '$lib/i18n/i18n-svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import type { EffectGroup } from '$lib/editor/styles/styleEffects';
 	let {
 		items
@@ -15,18 +17,22 @@
 	} = $props();
 </script>
 
-<div class="categories">
+<div class="categories" use:choiceKeys>
 	{#each items as item (item.group.category)}
 		<button
 			type="button"
 			data-family={item.group.category}
 			class:enabled={item.enabled}
 			aria-pressed={item.selected}
+			aria-label={item.enabled
+				? (item.tooltip ?? item.title) + ' ' + $LL.common.enabled()
+				: undefined}
 			title={item.tooltip ?? item.title}
 			disabled={item.disabled}
 			onclick={item.onclick}
 		>
-			<span class="material-icons-outlined">{item.group.icon}</span>{item.title}</button
+			<span class="material-icons-outlined" aria-hidden="true">{item.group.icon}</span
+			>{item.title}</button
 		>
 	{/each}
 </div>

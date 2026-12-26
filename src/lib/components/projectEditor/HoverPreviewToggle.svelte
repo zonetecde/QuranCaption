@@ -12,6 +12,6 @@
 	{onclick}
 >
 	<span class="material-icons-outlined text-[18px]!" aria-hidden="true"
-		>{enabled ? 'visibility' : 'visibility_off'}</span
+		>{enabled ? 'play_circle' : 'pause_circle'}</span
 	>
 </button>

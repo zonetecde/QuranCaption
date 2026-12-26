@@ -6,7 +6,7 @@ export default {
 	playhead: 'Posisi pemutaran',
 	moveItemUp: 'Pindah ke atas',
 	moveItemDown: 'Pindah ke bawah',
-	removeFromHistory: 'Hapus dari riwayat',
+
 	followPlayhead: 'Ikuti pemutaran',
 	shownResults: 'Hasil yang ditampilkan',
 	aiApiError: 'Kesalahan API AI: {status}',

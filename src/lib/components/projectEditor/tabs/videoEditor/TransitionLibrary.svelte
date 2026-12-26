@@ -443,6 +443,11 @@
 		box-shadow: none;
 		color: #b9d1eb;
 	}
+	@container (width<235px) {
+		.modes :global(svg) {
+			display: none;
+		}
+	}
 	@container (width<265px) {
 		.modes button {
 			padding-inline: 4px;
@@ -461,7 +466,7 @@
 	}
 	@media (hover: hover) {
 		.effect-row:not(:hover, :focus-within) .row-action:last-child {
-			display: none;
+			opacity: 0;
 		}
 	}
 	@media (width<64rem) {

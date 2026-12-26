@@ -44,6 +44,7 @@ export default {
 	fetchingTranslations: 'Fetching translations...',
 	successfullyFetched: 'Successfully fetched translations',
 	failedToFetchTranslations: 'Failed to fetch translations',
+	hideInEditor: 'Hide in editor',
 	showInEditor: 'Show in editor',
 	fetchButton: 'Fetch',
 	askAi: 'Ask AI',

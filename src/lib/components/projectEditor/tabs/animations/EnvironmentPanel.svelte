@@ -202,32 +202,34 @@
 							: 100}
 				{#if ms || ['follow', 'depth'].includes(k) || (['panX', 'panY', 'zoom', 'brightness', 'blur', 'parallax', 'edgeBlur'].includes(k) ? env.mode === 2 && (k !== 'edgeBlur' || env.edge === 3) : env.kind !== 'staticScene' && (k !== 'opacity' || env.mode !== 0) && (env.kind !== 'darkness' || !['floor', 'reflection'].includes(k)))}
 					<div class="mt-2">{label}</div>
-					<NumberControl
-						historyLabel="edit environment"
-						inspectorLabel={label}
-						style={{
-							valueMin: k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
-							valueMax: max,
-							step: 1
-						}}
-						sliderMax={max}
-						unit={ms ? 'ms' : k === 'seed' ? '' : '%'}
-						value={env[k] ?? duration}
-						onChange={(v) => {
-							if (v !== '' && Number.isFinite(+v)) {
-								const n = Math.max(
-									k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
-									Math.min(max, Math.round(+v))
-								);
-								if (
-									(k === 'start' && n >= (env.end ?? duration)) ||
-									(k === 'end' && n <= env.start)
-								)
-									return;
-								set({ [k]: k === 'end' && n === duration ? null : n });
-							}
-						}}
-					/>
+					<div class="grid grid-cols-[minmax(0,1fr)_80px] items-center gap-2">
+						<NumberControl
+							historyLabel="edit environment"
+							inspectorLabel={label}
+							style={{
+								valueMin: k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
+								valueMax: max,
+								step: 1
+							}}
+							sliderMax={max}
+							unit={ms ? 'ms' : k === 'seed' ? '' : '%'}
+							value={env[k] ?? duration}
+							onChange={(v) => {
+								if (v !== '' && Number.isFinite(+v)) {
+									const n = Math.max(
+										k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
+										Math.min(max, Math.round(+v))
+									);
+									if (
+										(k === 'start' && n >= (env.end ?? duration)) ||
+										(k === 'end' && n <= env.start)
+									)
+										return;
+									set({ [k]: k === 'end' && n === duration ? null : n });
+								}
+							}}
+						/>
+					</div>
 				{/if}
 			{/each}
 			<button class="btn w-full my-2" onclick={() => set(environmentDefaults(env.kind))}

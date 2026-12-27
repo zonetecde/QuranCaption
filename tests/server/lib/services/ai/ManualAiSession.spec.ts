@@ -207,11 +207,9 @@ describe('manual AI response validation', () => {
 		await vi.waitFor(() => expect(session.steps).toHaveLength(1));
 		snapshot.mockReturnValue('changed');
 		submitResult(session, { segments: [] });
-		expect(session.steps[0].error).toBe('Source changed');
+		await expect(pending).rejects.toThrow('Source changed');
 		expect(validate).not.toHaveBeenCalled();
-		const rejection = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
-		session.cancel();
-		await rejection;
+		expect(session.active).toBe(false);
 	});
 
 	it('uses frontend API prompts verbatim without requesting a Rust prompt', async () => {

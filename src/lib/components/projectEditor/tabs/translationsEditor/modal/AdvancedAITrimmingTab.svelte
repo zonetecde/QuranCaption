@@ -2,9 +2,7 @@
 	import { taskMessages } from '$lib/i18n/tasks';
 
 	import { background } from '$lib/components/modals/background.svelte';
-	import { TrackType } from '$lib/classes/enums';
 	const task = background();
-	const origin = globalState.currentProject!;
 	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
@@ -15,7 +13,6 @@
 	import AiRunStatusCard from './shared/AiRunStatusCard.svelte';
 	import AiStreamingWorkerGrid from './shared/AiStreamingWorkerGrid.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
-	import { buildVerseRangeSliderOptions } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAdvancedTrimValidationSuccess,
@@ -24,6 +21,7 @@
 		estimateAdvancedTrimCost,
 		formatUsd,
 		runAdvancedTrimBatchStreaming,
+		trackTrimSources,
 		type AdvancedTrimBatch,
 		type AdvancedTrimCostEstimate,
 		type AdvancedTrimUsage,
@@ -81,11 +79,13 @@
 	const AI_TRANSLATION_WORKER_COUNT = 3;
 
 	let {
+		origin,
 		edition,
 		nav,
 		includeReviewed = $bindable(false),
 		isRunning = $bindable(false)
 	}: {
+		origin: Project;
 		nav?: Navigation;
 		edition: Edition;
 		includeReviewed: boolean;
@@ -93,6 +93,7 @@
 	} = $props();
 
 	let advancedCandidates: AdvancedTrimVerseCandidate[] = $state([]);
+	let unchanged: ReturnType<typeof trackTrimSources>;
 	let advancedBatches: AdvancedTrimBatch[] = $state([]);
 	let advancedEstimate: AdvancedTrimCostEstimate = $state({
 		batches: [],
@@ -104,8 +105,8 @@
 		reasoningNote: 'promptEstimate'
 	});
 
-	let selectedStartTimeMs: number = $state(0);
-	let selectedEndTimeMs: number = $state(0);
+	let selectedStartIndex = $state(0);
+	let selectedEndIndex = $state(0);
 	let maxBatchWords: number = $state(500);
 
 	let completedBatches: number = $state(0);
@@ -164,40 +165,13 @@
 		].slice(0, 80);
 	}
 
-	function getSelectionMaxDurationMs(): number {
-		return (
-			origin.content.timeline.getMediaTrack(TrackType.Audio)?.getDuration().ms ||
-			origin.content.timeline.getSubtitleTrack()?.getDuration().ms ||
-			0
-		);
-	}
-
-	function syncSelectionWindow(resetToFullRange: boolean = false): void {
-		const maxDuration = getSelectionMaxDurationMs();
-		if (resetToFullRange || selectedEndTimeMs <= 0 || selectedEndTimeMs > maxDuration) {
-			selectedStartTimeMs = 0;
-			selectedEndTimeMs = maxDuration;
-			return;
-		}
-
-		selectedStartTimeMs = Math.max(0, Math.min(selectedStartTimeMs, maxDuration));
-		selectedEndTimeMs = Math.max(selectedStartTimeMs, Math.min(selectedEndTimeMs, maxDuration));
-	}
-
-	function getSelectedVerseCount(): number {
-		return advancedCandidates.filter(
-			(candidate) =>
-				candidate.startTime <= selectedEndTimeMs && candidate.endTime >= selectedStartTimeMs
-		).length;
-	}
-
 	function refreshBatchPreview(): void {
 		advancedBatches = buildAdvancedTrimBatches(
-			advancedCandidates,
+			advancedCandidates.slice(selectedStartIndex, selectedEndIndex + 1),
 			aiSettings().advancedTrimModel,
 			aiSettings().advancedTrimReasoningEffort,
-			selectedStartTimeMs,
-			selectedEndTimeMs,
+			-Infinity,
+			Infinity,
 			maxBatchWords
 		);
 		advancedEstimate = estimateAdvancedTrimCost(
@@ -206,9 +180,11 @@
 		);
 	}
 
-	function refreshCandidates(resetRange: boolean, project: Project): void {
+	function refreshCandidates(project: Project): void {
 		advancedCandidates = buildAdvancedTrimVerseCandidates(edition, includeReviewed, project);
-		syncSelectionWindow(resetRange);
+		unchanged = trackTrimSources(project, edition, advancedCandidates);
+		selectedStartIndex = 0;
+		selectedEndIndex = Math.max(0, advancedCandidates.length - 1);
 		refreshBatchPreview();
 	}
 
@@ -216,7 +192,7 @@
 		const project = origin;
 		if (!project) return;
 		void includeReviewed;
-		untrack(() => refreshCandidates(true, project));
+		untrack(() => refreshCandidates(project));
 	});
 
 	function isBlockingError(message: string): boolean {
@@ -323,6 +299,11 @@
 		}));
 		if (batches.length === 0) {
 			toast.error($LL.translations.noEligibleVerseBatch());
+			return;
+		}
+		if (!unchanged(batches.flatMap((batch) => batch.verses))) {
+			// Ne pas élargir automatiquement la sélection après la réussite d'un lot.
+			toast.error($LL.editor.manualAi.sourceChanged());
 			return;
 		}
 		const analyticsWorkflow = AnalyticsService.trackTranslationStarted({
@@ -438,6 +419,7 @@
 
 						const validation = validateAdvancedTrimBatchResult(batch, response.parsed);
 						if (!isCurrent()) return;
+						if (!unchanged(batch.verses)) throw new Error($LL.editor.manualAi.sourceChanged());
 						const applyReport = applyAdvancedTrimValidationSuccess(
 							edition,
 							validation.validVerses,
@@ -691,11 +673,14 @@
 				<div class="space-y-4">
 					{#if getTotalVerses() > 1}
 						<VerseRangeSlider
-							verses={buildVerseRangeSliderOptions(advancedCandidates)}
+							verses={advancedCandidates.map(({ verseKey, subtitles }) => ({
+								key: verseKey,
+								surah: subtitles[0].surah
+							}))}
 							totalItems={getTotalVerses()}
-							selectedItems={getSelectedVerseCount()}
-							bind:startTimeMs={selectedStartTimeMs}
-							bind:endTimeMs={selectedEndTimeMs}
+							selectedItems={advancedEstimate.totalVerses}
+							bind:startIndex={selectedStartIndex}
+							bind:endIndex={selectedEndIndex}
 							title={$LL.tools.selectAyahRange()}
 							totalLabel={$LL.editor.eligibleVerses()}
 							selectionLabel={$LL.tools.selectAyahRangeHint()}

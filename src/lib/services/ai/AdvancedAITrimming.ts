@@ -415,6 +415,48 @@ export function buildAdvancedTrimVerseCandidates(
 		.sort((left, right) => left.index - right.index);
 }
 
+/**
+ * Capture les passages proposés et vérifie chaque lot indépendamment des autres éditions et lots.
+ * @param {Project} project Document propriétaire, même si l’éditeur change de projet.
+ * @param {Edition} edition Traduction à découper.
+ * @param {AdvancedTrimVerseCandidate[]} verses Occurrences proposées.
+ * @returns {(batch: AdvancedTrimVerseCandidate[]) => boolean} Vérification des sources et cibles du lot.
+ */
+export function trackTrimSources(
+	project: Project,
+	edition: Edition,
+	verses: AdvancedTrimVerseCandidate[]
+) {
+	/** @param {SubtitleClip} clip Segment à comparer. @returns {string} Données utilisées ou remplacées. */
+	function snapshot(clip: SubtitleClip): string {
+		return JSON.stringify([
+			clip.getVerseKey(),
+			clip.startWordIndex,
+			clip.endWordIndex,
+			clip.isFullVerse,
+			clip.isLastWordsOfVerse,
+			clip.text,
+			clip.wbwTranslation,
+			clip.translations[edition.name]?.toJSON()
+		]);
+	}
+	const inputs = new Map(
+		verses.flatMap((v) => v.subtitles).map((clip) => [clip.id, snapshot(clip)])
+	);
+	return (batch: AdvancedTrimVerseCandidate[]) => {
+		const resolve = taskTargets(project, getProjectSubtitleClips(project));
+		return batch.every(
+			({ verseKey, sourceTranslation, subtitles }) =>
+				project.content.projectTranslation.getVerseTranslation(edition, verseKey) ===
+					sourceTranslation &&
+				subtitles.every((clip) => {
+					const current = resolve(clip);
+					return current && snapshot(current) === inputs.get(clip.id);
+				})
+		);
+	};
+}
+
 export function buildAdvancedTrimBatches(
 	candidates: AdvancedTrimVerseCandidate[],
 	model: AdvancedTrimModel,

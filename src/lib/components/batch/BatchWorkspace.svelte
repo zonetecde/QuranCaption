@@ -82,6 +82,7 @@
 	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 	import { batchMessage, getBatchSegmentationError } from './batchProjectPresentation';
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import { CommunityDenied } from '$lib/services/ai/community';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import {
 		AnalyticsService,
@@ -544,6 +545,10 @@
 						);
 				} catch (e) {
 					results.push(item.projectName + ' · ' + String(e));
+					if (e instanceof CommunityDenied) {
+						queueError = e.message;
+						break;
+					}
 				}
 				refreshProjectRow(item);
 			}
@@ -1248,6 +1253,7 @@
 				community
 			);
 			batch = await BatchService.load(batch.id);
+			queueError = result.interruption ?? '';
 			const message = batchMessage('aiBatchOperationSummary', {
 				completed: result.completed,
 				skipped: result.skipped,
@@ -1299,6 +1305,7 @@
 			const result = await service.aiTrimEdition(batch, items, editionName, aiSettings, community);
 			batch = await BatchService.load(batch.id);
 			selectActiveTranslationEdition(editionName);
+			queueError = result.interruption ?? '';
 			const message = batchMessage('aiBatchOperationSummary', {
 				completed: result.completed,
 				skipped: result.skipped,

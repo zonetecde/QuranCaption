@@ -35,6 +35,7 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { transcribeProjectAudio } from '../speech/SpeechToTextService';
 import type { Project } from '$lib/classes/project/Project';
 import type Settings from '$lib/classes/settings/Settings.svelte';
+import { CommunityLimit } from '../ai/community';
 import { ManualAiSession } from '../ai/ManualAiSession.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -140,7 +141,7 @@ export async function editRow(
 			session
 		);
 		session?.finish();
-		if (session?.partial) throw new Error(get(LL).editor.manualAi.quota());
+		if (session?.partial) throw new CommunityLimit(get(LL).editor.manualAi.quota());
 		const count = applyReferenceAnnotations(
 			project,
 			plan,

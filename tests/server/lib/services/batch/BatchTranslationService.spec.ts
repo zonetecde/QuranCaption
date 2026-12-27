@@ -1,5 +1,6 @@
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CommunityLimit } from '$lib/services/ai/community';
 import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 
 const batchMocks = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ vi.mock('$lib/services/ai/AdvancedAITrimming', () => ({
 import {
 	Batch,
 	createDefaultBatchSegmentationState,
+	createDefaultBatchTranslationState,
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
 	type BatchProjectItem
@@ -520,6 +522,50 @@ describe('BatchTranslationService', () => {
 		expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(projects[0]);
 		expect(projectMocks.saveAndIndex).not.toHaveBeenCalledWith(projects[1]);
 		expect(globalState.currentProject).toBe(currentProject);
+	});
+
+	it.each([false, true])('queues 114 community projects with a hard limit=%s', async (limited) => {
+		vi.stubGlobal('localStorage', { getItem: () => '1' });
+		vi.spyOn(console, 'info').mockImplementation(() => undefined);
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const items = Array.from({ length: 114 }, (_, i) => createItem(i + 1));
+		for (const item of items) {
+			item.translations.edition = createDefaultBatchTranslationState({
+				editionName: edition.name,
+				editionAuthor: edition.author,
+				editionLanguage: edition.language
+			});
+		}
+		projectMocks.load.mockImplementation(async (id: number) => {
+			const project = createProject(id, async () => undefined);
+			project.content.projectTranslation.addedTranslationEditions.push(edition);
+			return project;
+		});
+		const verses = [{ verseKey: '1:1', segments: [] }];
+		aiTrimMocks.buildCandidates.mockImplementation((_, __, project) =>
+			project.detail.id <= 32 ? [] : verses
+		);
+		aiTrimMocks.buildBatches.mockReturnValue([{ request: { verses }, verses }]);
+		aiTrimMocks.apply.mockReturnValue({ appliedSegments: 1, errors: [] });
+		let peak = 0;
+		const request = vi
+			.spyOn(ManualAiSession.prototype, 'requestAll')
+			.mockImplementation(async () => {
+				if (limited) throw new CommunityLimit('quota');
+				return [{ validVerses: [{}], errors: [] }];
+			});
+		const result = await new BatchTranslationService({
+			onProgress: ({ active }) => (peak = Math.max(peak, active))
+		}).aiTrimEdition(new Batch('Batch', items, 10), items, edition.name, aiSettings, true);
+		expect(peak).toBe(2);
+		if (limited) {
+			expect(request.mock.calls.length).toBeLessThanOrEqual(2);
+			expect(result.interruption).toBe('quota');
+			expect(result.skipped + result.failed).toBe(114);
+		} else {
+			expect(result).toEqual({ completed: 82, failed: 0, skipped: 32 });
+			expect(projectMocks.saveAndIndex).toHaveBeenCalledTimes(82);
+		}
 	});
 
 	it.each([false, true])('AI-trims the selected edition using community=%s', async (community) => {

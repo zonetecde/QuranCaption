@@ -199,9 +199,79 @@ export function installation(): string {
 	return auth;
 }
 
+// Le chat et les outils partagent les mêmes places, tous projets confondus.
+export const COMMUNITY_CONCURRENCY = 2;
+let available = COMMUNITY_CONCURRENCY;
+const waiting = new Set<() => void>();
+
+/** @param {AbortSignal} signal Annulation de cette demande.
+ * @returns {Promise<void>} Attend une place dans l'ordre d'arrivée sans contacter le serveur. */
+async function acquireSlot(signal: AbortSignal): Promise<void> {
+	signal.throwIfAborted();
+	if (available > 0) {
+		available--;
+		return;
+	}
+	await new Promise<void>((resolve, reject) => {
+		/** @returns {void} Retire uniquement la demande annulée. */
+		function cancel() {
+			waiting.delete(start);
+			reject(signal.reason);
+		}
+		/** @returns {void} Reçoit la place libérée sans la remettre en concurrence. */
+		function start() {
+			waiting.delete(start);
+			signal.removeEventListener('abort', cancel);
+			resolve();
+		}
+		waiting.add(start);
+		signal.addEventListener('abort', cancel, { once: true });
+	});
+}
+
+/** @param {number} delay Délai en millisecondes.
+ * @param {AbortSignal} signal Annulation de cette demande.
+ * @returns {Promise<void>} Interrompt aussi l'attente entre deux requêtes. */
+function waitForRetry(delay: number, signal: AbortSignal): Promise<void> {
+	signal.throwIfAborted();
+	return new Promise<void>((resolve) => {
+		const timer = setTimeout(done, delay);
+		/** @returns {void} Libère la minuterie dès l'annulation. */
+		function done() {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', done);
+			resolve();
+		}
+		signal.addEventListener('abort', done, { once: true });
+	});
+}
+
+/**
+ * @param {Response} response Refus du serveur avant la prise en charge de la demande.
+ * @param {number} attempt Nombre d'attentes précédentes.
+ * @returns {Promise<number>} Délai en millisecondes, ou zéro pour un refus définitif.
+ */
+async function communityRetryDelay(response: Response, attempt: number): Promise<number> {
+	const data = await response
+		.clone()
+		.json()
+		.catch(() => null);
+	if (
+		data?.error !== 'quota' ||
+		!['capacity', 'concurrent', 'deployment', 'installation'].includes(data.reason)
+	)
+		return 0;
+	const retry = response.headers.get('Retry-After');
+	const until =
+		retry && /^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry ?? '');
+	const backoff = Math.min(1000 * 2 ** attempt, 10000) + Math.random() * 500;
+	return Math.max(backoff, (until || 0) - Date.now(), (Number(data.expires) || 0) - Date.now());
+}
+
 /** @param {CommunityRequest} input Instantané lié au fil.
  * @param {AbortSignal} signal Annulation explicite.
  * @param {(progress: CommunityProgress) => void} [onPending] Demande reçue.
+ * @param {boolean} [background] Erreurs affichées dans la tâche.
  * @returns {Promise<unknown>} Résultat complet à vérifier par le consommateur.
  */
 export async function community(
@@ -231,11 +301,14 @@ export async function community(
 	function stop() {
 		void fetch(url, { method: 'DELETE', headers }).catch(() => {});
 	}
+	await acquireSlot(signal);
 	signal.addEventListener('abort', stop, { once: true });
 	try {
 		let first = true;
+		let retries = 0;
+		const deadline = Date.now() + 240_000;
 		let failures = 0;
-		for (let i = 0; i < 240; i++) {
+		for (let polls = 0; polls < 240; ) {
 			signal.throwIfAborted();
 			let response;
 			try {
@@ -254,11 +327,20 @@ export async function community(
 			} catch {
 				signal.throwIfAborted();
 				if (++failures > 3) throw new Error(copy.network());
-				await new Promise((resolve) => setTimeout(resolve, 1500));
+				await waitForRetry(1500, signal);
 				continue;
+			}
+			// Seul un POST refusé peut attendre. Un lot déjà accepté reste en lecture seule.
+			if (first && response.status === 429) {
+				const delay = await communityRetryDelay(response, retries++);
+				if (delay > 0 && Date.now() + delay <= deadline) {
+					await waitForRetry(delay, signal);
+					continue;
+				}
 			}
 			const data = await communityResponse(input.task, response, background);
 			if (response.status === 202) {
+				polls++;
 				first = false;
 				const { progress } = data;
 				signal.throwIfAborted();
@@ -266,7 +348,7 @@ export async function community(
 					summary: typeof progress?.summary === 'string' ? progress.summary : undefined,
 					phase: progress?.phase
 				});
-				await new Promise((resolve) => setTimeout(resolve, 850));
+				await waitForRetry(850, signal);
 				continue;
 			}
 
@@ -290,6 +372,9 @@ export async function community(
 		throw new Error(copy.expired());
 	} finally {
 		signal.removeEventListener('abort', stop);
+		const next = waiting.values().next().value;
+		if (next) next();
+		else available++;
 		usageRevision.update((n) => n + 1);
 	}
 }

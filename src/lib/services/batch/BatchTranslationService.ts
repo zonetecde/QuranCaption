@@ -24,6 +24,7 @@ import {
 } from '../translations/TranslationFetchService';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 import type { AITranslationSettings } from '$lib/classes/settings/Settings.svelte';
+import { COMMUNITY_CONCURRENCY, CommunityDenied } from '../ai/community';
 import { ManualAiSession } from '../ai/ManualAiSession.svelte';
 import { lookupTrims, trimIdentity } from '../ai/trimCache';
 import {
@@ -65,6 +66,7 @@ export interface BatchTranslationQueueProgress {
 }
 
 export interface BatchTranslationRunResult {
+	interruption?: string;
 	completed: number;
 	failed: number;
 	skipped: number;
@@ -514,7 +516,13 @@ export class BatchTranslationService {
 			});
 		};
 		reportProgress();
-		await runBatchWorkerPool(items, BATCH_TRANSLATION_CONCURRENCY, async (item) => {
+		const concurrency = community ? COMMUNITY_CONCURRENCY : BATCH_TRANSLATION_CONCURRENCY;
+		await runBatchWorkerPool(items, concurrency, async (item) => {
+			if (result.interruption) {
+				result.skipped++;
+				reportProgress();
+				return;
+			}
 			active++;
 			reportProgress();
 			try {
@@ -597,6 +605,7 @@ export class BatchTranslationService {
 				});
 				result.completed++;
 			} catch (error) {
+				if (error instanceof CommunityDenied) result.interruption = error.message;
 				console.error('[Batch AI Split] Project failed', {
 					projectId: item.projectId,
 					projectName: item.projectName,
@@ -647,7 +656,13 @@ export class BatchTranslationService {
 			});
 		};
 		reportProgress();
-		await runBatchWorkerPool(items, BATCH_TRANSLATION_CONCURRENCY, async (item) => {
+		const concurrency = community ? COMMUNITY_CONCURRENCY : BATCH_TRANSLATION_CONCURRENCY;
+		await runBatchWorkerPool(items, concurrency, async (item) => {
+			if (result.interruption) {
+				result.skipped++;
+				reportProgress();
+				return;
+			}
 			active++;
 			reportProgress();
 			try {
@@ -777,6 +792,7 @@ export class BatchTranslationService {
 				});
 				result.completed++;
 			} catch (error) {
+				if (error instanceof CommunityDenied) result.interruption = error.message;
 				console.error('[Batch AI Trim] Project failed', {
 					projectId: item.projectId,
 					projectName: item.projectName,

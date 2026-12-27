@@ -26,7 +26,7 @@
 		type AdvancedTrimVerseCandidate,
 		type AdvancedTrimValidationSuccess
 	} from '$lib/services/ai/AdvancedAITrimming';
-	import { lookupTrims, trimIdentity } from '$lib/services/ai/trimCache';
+	import { linkPublishedTrims, lookupTrims, trimIdentity } from '$lib/services/ai/trimCache';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import toast from 'svelte-5-french-toast';
 	import AdvancedAITrimmingTab from './AdvancedAITrimmingTab.svelte';
@@ -192,6 +192,8 @@
 					})),
 					cached.size > 0
 				);
+				if (community && validated.length)
+					await linkPublishedTrims(edition, validated.flat(), session.signal);
 				const all = [...cached.values(), ...validated.flat()].sort(
 					(a, b) => a.candidate.index - b.candidate.index
 				);

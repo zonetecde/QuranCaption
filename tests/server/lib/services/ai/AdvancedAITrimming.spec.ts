@@ -1,7 +1,7 @@
 import { reserve, release, retained } from '$lib/editor/session/taskLocks';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	applyAdvancedTrimValidationSuccess,
@@ -11,6 +11,7 @@ import {
 	type AdvancedTrimVerseCandidate,
 	validateAdvancedTrimBatchResult
 } from '$lib/services/ai/AdvancedAITrimming';
+import { lookupTrims, linkPublishedTrims, reportTrim } from '$lib/services/ai/trimCache';
 import { Edition } from '$lib/classes/translations/Edition';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Project } from '$lib/classes/project/Project';
@@ -73,6 +74,84 @@ beforeEach(() => {
 });
 
 describe('AdvancedAITrimming batches', () => {
+	it('links only exact server results, persists the reference and reports no project content', async () => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const source = 'one two three';
+		const project = projectWithTranslation(edition, new VerseTranslation(source, 'to review'));
+		const track = project.content.timeline.getRecitationTrack();
+		const a = track.clips[0] as SubtitleClip;
+		a.isLastWordsOfVerse = false;
+		const b = new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'نص', [], false, true, {
+			[edition.name]: new VerseTranslation(source, 'to review')
+		});
+		track.clips.push(b);
+		const candidate = createCandidate(0, 3);
+		candidate.sourceTranslation = source;
+		candidate.subtitles = [a, b];
+		candidate.segments = candidate.subtitles.map((subtitle, i) => ({
+			i,
+			subtitle,
+			arabic: subtitle.text,
+			wordByWordEnglish: [],
+			needsAi: true,
+			lockedRange: null,
+			existingText: source
+		}));
+		const id = 'a'.repeat(64);
+		const signal = new AbortController().signal;
+		const fetch = vi.fn(async (_url: string, _opts: RequestInit) =>
+			Response.json([
+				{
+					id,
+					updated: 123,
+					reported: [0],
+					ranges: [
+						[0, 1],
+						[2, 2]
+					]
+				}
+			])
+		);
+		vi.stubGlobal('localStorage', { getItem: () => 'test' });
+		vi.stubGlobal('fetch', fetch);
+		try {
+			const hit = (await lookupTrims(edition, [{ verses: [candidate] }], signal, true)).get(0)!;
+			expect(hit.publication?.[0]?.reported).toBe(true);
+			const fresh: AdvancedTrimValidationSuccess = { candidate, result: hit.result };
+			const other: AdvancedTrimValidationSuccess = {
+				candidate,
+				result: {
+					verseKey: '1:1',
+					segments: [
+						{ i: 0, text: 'one' },
+						{ i: 1, text: 'two three' }
+					]
+				}
+			};
+			await linkPublishedTrims(edition, [fresh], signal);
+			await linkPublishedTrims(edition, [other], signal);
+			expect(fresh.publication).toBeDefined();
+			expect(other.publication).toBeUndefined();
+			applyAdvancedTrimValidationSuccess(edition, [fresh], project);
+			const t = b.translations[edition.name] as VerseTranslation;
+			expect(t.status).toBe('ai trimmed');
+			expect(t.publication).toMatchObject({ id, segment: 1, reported: false });
+			expect(t.toJSON()).toMatchObject({ publication: { id, segment: 1 } });
+			expect(VerseTranslation.fromJSON(t.toJSON())).toMatchObject({
+				publication: { id, segment: 1 }
+			});
+			await reportTrim(t.publication!);
+			expect(JSON.parse(String(fetch.mock.calls.at(-1)![1].body))).toEqual({
+				id,
+				updated: 123,
+				segment: 1
+			});
+			t.selectRange(source, 0, 1);
+			expect(t.publication).toBeUndefined();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 	it('rebinds only surviving local clips and ignores collisions with another project', () => {
 		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 		const project = projectWithTranslation(

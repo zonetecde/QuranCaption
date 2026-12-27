@@ -915,11 +915,22 @@ export function shiftTranslationAnnotations(
 }
 
 export class VerseTranslation extends Translation {
+	publication = $state<{
+		id: string;
+		updated: number;
+		segment: number;
+		reported: boolean;
+		start: number;
+		end: number;
+		arabicStart: number;
+		arabicEnd: number;
+	}>();
 	/** Copie une reprise sans partager les annotations modifiables.
 	 * @param {VerseTranslation} previous Traduction précédente.
 	 * @returns {void}
 	 */
 	copySelectionFrom(previous: VerseTranslation): void {
+		this.publication = undefined;
 		this.manuallyEdited = previous.manuallyEdited;
 		this.text = previous.text;
 		this.startWordIndex = previous.startWordIndex;
@@ -937,6 +948,7 @@ export class VerseTranslation extends Translation {
 	 * @returns {void}
 	 */
 	selectRange(source: string, start: number, end: number): void {
+		this.publication = undefined;
 		const text = sliceTranslationTrimUnits(source, start, end);
 		if (
 			!this.isBruteForce &&

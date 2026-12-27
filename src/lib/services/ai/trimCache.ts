@@ -9,10 +9,7 @@ import type {
 	AdvancedTrimVerseCandidate,
 	AdvancedTrimValidationSuccess
 } from './AdvancedAITrimming';
-import {
-	consentKey,
-	installation
-} from './community';
+import { consentKey, installation } from './community';
 
 /** @param {Edition} edition Édition active. @param {AdvancedTrimVerseCandidate} v Occurrence entière.
  * @returns {object|null} Identité commune sans projet, minutage, texte personnel ou identifiant local. */
@@ -46,11 +43,7 @@ export function trimIdentity(edition: Edition, v: AdvancedTrimVerseCandidate) {
 
 /** @param {object} data Charge validée. @param {AbortSignal} [signal] Arrêt. @param {boolean} standalone Consultation indépendante de l’IA.
  * @returns {Promise<unknown>} Un cache indisponible ne bloque pas la demande. */
-async function cache(
-	data: object,
-	signal?: AbortSignal,
-	standalone = false
-): Promise<unknown> {
+async function cache(data: object, signal?: AbortSignal, standalone = false): Promise<unknown> {
 	if (!standalone && !localStorage.getItem(consentKey)) return;
 	try {
 		const response = await fetch('https://api.qurancaption.com/community/trim/lookup', {
@@ -114,7 +107,7 @@ export async function lookupTrims(
 	for (let start = 0; start < eligible.length; start += 100) {
 		const group = eligible.slice(start, start + 100);
 		const reply = await cache(
-			{ verses: group.map((v) => trimIdentity(edition, v)) },
+			{ reportable: true, verses: group.map((v) => trimIdentity(edition, v)) },
 			signal,
 			standalone
 		);
@@ -124,9 +117,59 @@ export async function lookupTrims(
 			continue;
 		}
 		group.forEach((v, i) => {
-			const hit = cachedTrim(v, reply[i]);
+			const entry = reply[i];
+			const hit = cachedTrim(v, entry?.ranges ?? entry);
+			if (hit && /^[a-f0-9]{64}$/.test(entry.id) && Number.isSafeInteger(entry.updated)) {
+				hit.publication = v.subtitles.map((s, segment) => ({
+					id: entry.id,
+					updated: entry.updated,
+					segment,
+					reported: entry.reported?.includes(segment) === true,
+					start: entry.ranges[segment][0],
+					end: entry.ranges[segment][1],
+					arabicStart: s.startWordIndex,
+					arabicEnd: s.endWordIndex
+				}));
+			}
 			if (hit) found.set(v.index, hit);
 		});
 	}
 	return found;
+}
+
+/** @param {Edition} edition Édition active. @param {AdvancedTrimValidationSuccess[]} results Réponses du service communautaire.
+ * @param {AbortSignal} signal Annulation. @returns {Promise<void>} Lie uniquement les réponses effectivement publiées à l'identique. */
+export async function linkPublishedTrims(
+	edition: Edition,
+	results: AdvancedTrimValidationSuccess[],
+	signal: AbortSignal
+) {
+	const hits = await lookupTrims(edition, [{ verses: results.map((r) => r.candidate) }], signal);
+	for (const r of results) {
+		const match = hits.get(r.candidate.index);
+		if (!match || match.result.segments.length !== r.result.segments.length) continue;
+		if (
+			r.result.segments.every(({ i, text, start }) => {
+				const cached = match.result.segments[i];
+				return cached && cached.text === text && (start === undefined || start === cached.start);
+			})
+		)
+			r.publication = match.publication;
+	}
+}
+
+/** @param {NonNullable<VerseTranslation['publication']>} ref Référence et version du segment.
+ * @returns {Promise<number>} Statut du signalement, sans envoyer de données du projet. */
+export async function reportTrim({
+	id,
+	updated,
+	segment
+}: NonNullable<VerseTranslation['publication']>) {
+	const response = await fetch('https://api.qurancaption.com/community/trim/report', {
+		method: 'POST',
+		headers: { Authorization: 'Bearer ' + installation(), 'Content-Type': 'application/json' },
+		body: JSON.stringify({ id, updated, segment }),
+		signal: AbortSignal.timeout(10000)
+	});
+	return response.status;
 }

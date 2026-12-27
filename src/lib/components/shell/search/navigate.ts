@@ -508,6 +508,7 @@ export async function reveal(d: Destination): Promise<boolean> {
 			}
 			if (d.area === Tabs.Translations) {
 				editor.translationsEditor.hideSettings = false;
+				if (d.id === 'editor.translationDesk.reportIssue') selector = '.card button.report';
 				panelContext(project, 'translation-reading').collapsed = false;
 				panel = group === 'workspace' ? '' : group === 'tools' ? 'tools' : 'settings';
 				scope = display.compact && panel ? '.drawer' : panel ? '.panel-end' : '.panel-center';
@@ -662,6 +663,7 @@ export async function reveal(d: Destination): Promise<boolean> {
 			? d.path[2]
 			: (
 					{
+						'editor.translationDesk.reportIssue': ll.editor.translationDesk.communityStatus(),
 						'export.addSkip': ll.export.exportRange(),
 						'export.transparentExportFormat': ll.export.exportWithoutBackground(),
 						'export.desk.speed': ll.export.desk.encoder(),

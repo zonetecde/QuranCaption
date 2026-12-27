@@ -36,7 +36,7 @@ export async function fetchCommunitySplits(project: Project, edition: Edition) {
 	if (!hits.size) return 0;
 	const targets = [...hits.values()].flatMap(({ candidate }) => candidate.subtitles);
 	return editTranslations(project, 'fetch community translations', [edition.name], targets, () => {
-		for (const { candidate, result } of hits.values()) {
+		for (const { candidate, result, publication } of hits.values()) {
 			for (const { i, start, text } of result.segments) {
 				const t = candidate.subtitles[i].translations[edition.name] as VerseTranslation;
 				t.selectRange(
@@ -44,6 +44,7 @@ export async function fetchCommunitySplits(project: Project, edition: Edition) {
 					start!,
 					start! + getTranslationTrimUnits(text).length - 1
 				);
+				t.publication = publication?.[i];
 				t.status = 'community';
 				t.reviewReason = '';
 			}

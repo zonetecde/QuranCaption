@@ -1,5 +1,9 @@
 export default {
 	translationDesk: {
+		reportIssue: 'الإبلاغ عن مشكلة في هذه الترجمة',
+		reportSent: 'تم الإبلاغ عن الترجمة',
+		reportStale: 'تغيّر هذا التقسيم أو لم يعد متاحًا.',
+		reportFailed: 'تعذّر إرسال البلاغ. حاول مرة أخرى.',
 		communityStatus: 'المجتمع',
 		fetchCommunity: 'جلب الترجمات من المجتمع',
 		useCommunity: 'استخدام تقسيمات المجتمع',

@@ -552,7 +552,7 @@ describe('BatchTranslationService', () => {
 			.spyOn(ManualAiSession.prototype, 'requestAll')
 			.mockImplementation(async () => {
 				if (limited) throw new CommunityLimit('quota');
-				return [{ validVerses: [{}], errors: [] }];
+				return [{ validVerses: [{ candidate: verses[0] }], errors: [] }];
 			});
 		const result = await new BatchTranslationService({
 			onProgress: ({ active }) => (peak = Math.max(peak, active))
@@ -594,7 +594,10 @@ describe('BatchTranslationService', () => {
 		const trimBatch = { request: { verses: [] }, verses: [{ verseKey: '1:1', segments: [] }] };
 		aiTrimMocks.buildBatches.mockReturnValue([trimBatch]);
 		aiTrimMocks.run.mockResolvedValue({ parsed: { verses: [] } });
-		aiTrimMocks.validate.mockReturnValue({ validVerses: [{}], errors: [] });
+		aiTrimMocks.validate.mockReturnValue({
+			validVerses: [{ candidate: trimBatch.verses[0] }],
+			errors: []
+		});
 		aiTrimMocks.apply.mockReturnValue({
 			appliedSegments: 1,
 			alignedSegments: 0,
@@ -618,7 +621,11 @@ describe('BatchTranslationService', () => {
 		expect(request).toHaveBeenCalledTimes(community ? 1 : 0);
 		if (community) expect(request.mock.calls[0][0]).toBe('translation_trim');
 		expect(result).toEqual({ completed: 1, failed: 0, skipped: 1 });
-		expect(aiTrimMocks.apply).toHaveBeenCalledWith(edition, [{}], projects[0]);
+		expect(aiTrimMocks.apply).toHaveBeenCalledWith(
+			edition,
+			[{ candidate: trimBatch.verses[0] }],
+			projects[0]
+		);
 		expect(items[0].translations.edition.status).toBe('needs_review');
 		expect(items[0].translations.edition.error).toBeNull();
 		expect(warn).toHaveBeenCalledWith(

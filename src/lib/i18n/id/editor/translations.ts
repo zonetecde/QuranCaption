@@ -1,5 +1,9 @@
 export default {
 	translationDesk: {
+		reportIssue: 'Laporkan masalah pada terjemahan ini',
+		reportSent: 'Terjemahan dilaporkan',
+		reportStale: 'Pemenggalan ini telah berubah atau tidak lagi tersedia.',
+		reportFailed: 'Laporan gagal dikirim. Silakan coba lagi.',
 		communityStatus: 'Komunitas',
 		fetchCommunity: 'Ambil terjemahan dari komunitas',
 		useCommunity: 'Gunakan pembagian komunitas',

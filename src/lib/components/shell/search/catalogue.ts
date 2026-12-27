@@ -396,6 +396,10 @@ export function catalogue(
 		{ area: tr, group: 'workspace' },
 		'editor.translationDesk.focus editor.translationDesk.continuous'
 	);
+	section(
+		{ area: tr, group: 'workspace', kind: 'recitation' },
+		'editor.translationDesk.reportIssue'
+	);
 	section({ area: style, group: 'presets' }, 'editor.presetsLabel style.savePreset');
 	section({ area: style, group: 'merge' }, 'style.studio.merge', 'style.studio.textTab');
 	section({ area: style, group: 'elements' }, 'style.studio.elements');

@@ -1,5 +1,9 @@
 export default {
 	translationDesk: {
+		reportIssue: 'Signaler un problème avec cette traduction',
+		reportSent: 'Traduction signalée',
+		reportStale: 'Ce découpage a changé ou n’est plus disponible.',
+		reportFailed: 'Envoi du signalement impossible. Réessaie dans un instant.',
 		communityStatus: 'Communauté',
 		fetchCommunity: 'Récupérer les traductions de la communauté',
 		useCommunity: 'Utiliser les découpages communautaires',

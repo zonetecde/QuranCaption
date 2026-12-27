@@ -26,7 +26,7 @@ import { runBatchWorkerPool } from './BatchWorkerPool';
 import type { AITranslationSettings } from '$lib/classes/settings/Settings.svelte';
 import { COMMUNITY_CONCURRENCY, CommunityDenied } from '../ai/community';
 import { ManualAiSession } from '../ai/ManualAiSession.svelte';
-import { lookupTrims, trimIdentity } from '../ai/trimCache';
+import { linkPublishedTrims, lookupTrims, trimIdentity } from '../ai/trimCache';
 import {
 	applyAiSubtitleSplitValidationSuccess,
 	buildAiSubtitleSplitBatches,
@@ -754,6 +754,7 @@ export class BatchTranslationService {
 									})
 								).parsed
 							);
+					if (session) await linkPublishedTrims(edition, validation.validVerses, session.signal);
 					const applyReport = applyAdvancedTrimValidationSuccess(
 						edition,
 						validation.validVerses,

@@ -1,5 +1,9 @@
 export default {
 	translationDesk: {
+		reportIssue: 'Report an issue with this translation',
+		reportSent: 'Translation reported',
+		reportStale: 'This split has changed or is no longer available.',
+		reportFailed: 'Could not send your report. Please try again.',
 		communityStatus: 'Community',
 		fetchCommunity: 'Fetch translations from the community',
 		useCommunity: 'Use community splits',

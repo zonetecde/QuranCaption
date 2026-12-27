@@ -2250,6 +2250,22 @@ type RootTranslation = {
 		minimalQuran: string;
 		translationDesk: {
 			/**
+			 * R​e​p​o​r​t​ ​a​n​ ​i​s​s​u​e​ ​w​i​t​h​ ​t​h​i​s​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			reportIssue: string;
+			/**
+			 * T​r​a​n​s​l​a​t​i​o​n​ ​r​e​p​o​r​t​e​d
+			 */
+			reportSent: string;
+			/**
+			 * T​h​i​s​ ​s​p​l​i​t​ ​h​a​s​ ​c​h​a​n​g​e​d​ ​o​r​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​a​v​a​i​l​a​b​l​e​.
+			 */
+			reportStale: string;
+			/**
+			 * C​o​u​l​d​ ​n​o​t​ ​s​e​n​d​ ​y​o​u​r​ ​r​e​p​o​r​t​.​ ​P​l​e​a​s​e​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			reportFailed: string;
+			/**
 			 * C​o​m​m​u​n​i​t​y
 			 */
 			communityStatus: string;
@@ -23560,6 +23576,22 @@ export type TranslationFunctions = {
 		 */
 		minimalQuran: () => LocalizedString;
 		translationDesk: {
+			/**
+			 * Report an issue with this translation
+			 */
+			reportIssue: () => LocalizedString;
+			/**
+			 * Translation reported
+			 */
+			reportSent: () => LocalizedString;
+			/**
+			 * This split has changed or is no longer available.
+			 */
+			reportStale: () => LocalizedString;
+			/**
+			 * Could not send your report. Please try again.
+			 */
+			reportFailed: () => LocalizedString;
 			/**
 			 * Community
 			 */

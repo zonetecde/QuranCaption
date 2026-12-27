@@ -12,11 +12,14 @@
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import {
 		getTranslationTrimUnits,
+		sliceTranslationTrimUnits,
 		VerseTranslation
 	} from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import LL from '$lib/i18n/i18n-svelte';
+	import toast from 'svelte-5-french-toast';
+	import { reportTrim } from '$lib/services/ai/trimCache';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import TranslationWordSelector from './TranslationWordSelector.svelte';
 	import { labels, statuses } from '../../labels';
@@ -48,6 +51,57 @@
 			? (projectTranslation.versesTranslations[edition.name]?.[subtitle.getVerseKey()] ?? '')
 			: ''
 	);
+	const publication = $derived.by(() => {
+		const ref = verse?.publication;
+		if (
+			!ref ||
+			!verse ||
+			!(subtitle instanceof SubtitleClip) ||
+			edition.personal ||
+			verse.manuallyEdited ||
+			!['community', 'ai trimmed'].includes(verse.status)
+		)
+			return;
+		if (
+			ref.start !== verse.startWordIndex ||
+			ref.end !== verse.endWordIndex ||
+			ref.arabicStart !== subtitle.startWordIndex ||
+			ref.arabicEnd !== subtitle.endWordIndex ||
+			verse.text !== sliceTranslationTrimUnits(source, ref.start, ref.end)
+		)
+			return;
+		return ref;
+	});
+	let reporting = $state(false);
+	let sent = $state('');
+	const reportKey = $derived(
+		publication && [publication.id, publication.updated, publication.segment].join(':')
+	);
+	const reported = $derived(
+		!!publication &&
+			(publication.reported ||
+				sent === reportKey ||
+				localStorage.getItem('qc.report.' + reportKey) === '1')
+	);
+
+	/** @returns {Promise<void>} Signale la version affichée sans modifier le projet. */
+	async function report() {
+		if (!publication || !reportKey || reporting || reported) return;
+		const key = reportKey;
+		reporting = true;
+		try {
+			const status = await reportTrim(publication);
+			if (status === 409) return void toast.error($labels.reportStale());
+			if (status !== 200) throw new Error();
+			sent = key;
+			localStorage.setItem('qc.report.' + key, '1');
+			toast.success($labels.reportSent());
+		} catch {
+			toast.error($labels.reportFailed());
+		} finally {
+			reporting = false;
+		}
+	}
 	const mapping = $derived(
 		!!verse && project.projectEditorState.translationsEditor.isTranslationWbwMappingMode
 	);
@@ -220,6 +274,20 @@
 		>
 			<Icon name={t.isStatusComplete() ? 'Check' : 'Flag'} size={14} />{$statuses[t.status]}</button
 		>
+		{#if publication}
+			{@const hint = reported ? $labels.reportSent() : $labels.reportIssue()}
+			<button
+				class="report"
+				class:complete={reported}
+				title={hint}
+				aria-label={hint}
+				aria-busy={reporting}
+				disabled={reported || reporting}
+				onclick={report}
+			>
+				<Icon name={reported ? 'Check' : 'Flag'} size={15} />
+			</button>
+		{/if}
 	</header>
 	{#if t.reviewReason}<p class="text-xs text-secondary mb-2" dir="auto">{t.reviewReason}</p>{/if}
 	{#if verse && (mapping || (!editing && source))}
@@ -341,6 +409,14 @@
 	}
 	.manual span {
 		font-size: 15px;
+	}
+	.report {
+		background: transparent;
+		padding: 5px;
+	}
+	.report:enabled:hover {
+		color: var(--accent-primary);
+		background: var(--bg-accent);
 	}
 	.status {
 		background: none;

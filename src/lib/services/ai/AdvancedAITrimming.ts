@@ -100,6 +100,7 @@ export type AdvancedTrimVerseResult = {
 
 export type AdvancedTrimValidationSuccess = {
 	fromCommunity?: boolean;
+	publication?: VerseTranslation['publication'][];
 	candidate: AdvancedTrimVerseCandidate;
 	result: AdvancedTrimVerseResult;
 };
@@ -917,11 +918,19 @@ function applyAdvancedTrimValidationSuccessInternal(
 			const verseTranslation = verseTranslations[index];
 			if (!verseTranslation || !aiSegmentIndexes.has(index)) continue;
 
+			verseTranslation.publication = undefined;
 			if (erroredIndexes.has(index)) {
 				verseTranslation.isBruteForce = remapFailedIndexes.has(index);
 				verseTranslation.status = 'ai error';
 				erroredSegments++;
 			} else {
+				const ref = success.publication?.[index];
+				if (
+					ref &&
+					ref.start === verseTranslation.startWordIndex &&
+					ref.end === verseTranslation.endWordIndex
+				)
+					verseTranslation.publication = ref;
 				verseTranslation.status = success.fromCommunity ? 'community' : 'ai trimmed';
 				verseTranslation.reviewReason = '';
 				alignedSegments++;

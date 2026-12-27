@@ -9,7 +9,7 @@ import {
 import { editionInfo, presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
 import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import { readStyles } from '$lib/classes/styles/styleDocument';
-import { presetGroup } from '$lib/services/styles/StylePresetApplicationService';
+import { presetGroup } from '$lib/classes/styles/types';
 import {
 	library,
 	translationCatalog,

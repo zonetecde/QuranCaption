@@ -7,13 +7,12 @@ import { exists, mkdir, readFile, writeFile, readDir, remove, rename } from '@ta
 import { v4Path } from '$lib/platform/appData';
 import type { VideoStyleFileData, DimensionValue } from '$lib/classes/styles/types';
 import { validScreen } from '$lib/core/screenEffects';
-import { presetGroups } from '$lib/classes/styles/types';
+import { presetGroup, presetGroups } from '$lib/classes/styles/types';
 import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { readStyles, readText } from '$lib/classes/styles/styleDocument';
 import { validClipParameters, validTextFades } from '$lib/core/clipParameters';
 import QPCFontProvider from './FontProvider';
 import { unsupportedNativeCss } from '$lib/render/nativeCss';
-import { presetGroup } from './StylePresetApplicationService';
 
 type Data = Record<string, unknown>;
 const asset = /^[a-f0-9]{64}\.(png|webp|jpg|ttf|otf)$/;

@@ -142,14 +142,14 @@
 		}
 	}
 	let mounted = false;
-	let inWordList = $state(false);
+	let previewCovered = $state(false);
 	let restoreViewportAt: number | undefined;
 	let ready = $state(false);
 	let loading = $state(false);
 	let starting = $state(false);
 	$effect(() => {
 		if (
-			inWordList ||
+			previewCovered ||
 			error ||
 			(packBlocked && calligraphy === 'failed') ||
 			(!loading && !starting && !packBlocked)
@@ -396,7 +396,7 @@
 			playAfterHover = undefined;
 			const session = generation;
 			update = update.then(() => {
-				if (mounted && !inWordList && session === generation && !error)
+				if (mounted && !previewCovered && session === generation && !error)
 					return send('play', { time: timelineMsToSeconds(playAt) });
 			});
 		}
@@ -623,7 +623,7 @@
 	 * @returns {void}
 	 */
 	export function playFrom(positionMs: number): void {
-		if (!mounted || inWordList || restoreBeforePlaying(positionMs)) return;
+		if (!mounted || previewCovered || restoreBeforePlaying(positionMs)) return;
 		queuedSeek = undefined;
 		seeking = false;
 		void positionPlayer('play', timelineMsToSeconds(positionMs));
@@ -636,7 +636,7 @@
 	 * @returns {void}
 	 */
 	export function playRange(startMs: number, endMs: number): void {
-		if (!mounted || inWordList || endMs <= startMs) return;
+		if (!mounted || previewCovered || endMs <= startMs) return;
 		queuedSeek = undefined;
 		seeking = false;
 		playAfterHover = undefined;
@@ -648,7 +648,7 @@
 
 	/** Bascule la lecture depuis la barre V3. @returns {void} */
 	export function toggle(): void {
-		if (!mounted || inWordList || !submittedSources) return;
+		if (!mounted || previewCovered || !submittedSources) return;
 		if (packBlocked) {
 			if (status?.playing) void send('toggle');
 			return;
@@ -703,10 +703,15 @@
 			lastMeasure = performance.now();
 			const d = window.devicePixelRatio;
 			const r = preview.getBoundingClientRect();
-			// La liste masque la surface du lecteur sans quitter le projet.
-			if (mounted && !document.hidden && !r.width && preview.closest('.preview-area.listing')) {
-				if (inWordList) return;
-				inWordList = true;
+			// La liste des mots et le catalogue des traductions masquent temporairement le lecteur.
+			if (
+				mounted &&
+				!document.hidden &&
+				!r.width &&
+				preview.closest('.preview-area.listing, .translation-desk[inert]')
+			) {
+				if (previewCovered) return;
+				previewCovered = true;
 				viewRevision = 0;
 				invalidateGeometry();
 				playAfterHover = undefined;
@@ -718,7 +723,7 @@
 				}
 				return;
 			}
-			inWordList = false;
+			previewCovered = false;
 			const c = preview.parentElement!.getBoundingClientRect();
 			const section = globalState.getVideoPreviewState.isFullscreen
 				? c
@@ -813,14 +818,14 @@
 				restoreViewportAt = Infinity;
 				surfaceChanged();
 			} else if (
-				(!viewRevision && !inWordList) ||
+				(!viewRevision && !previewCovered) ||
 				dialogs.length ||
 				lastBackdrop ||
 				previewDrag ||
 				now - lastMeasure >= 100
 			)
 				update();
-			if (inWordList) {
+			if (previewCovered) {
 				raf = requestAnimationFrame(tick);
 				return;
 			}
@@ -911,7 +916,7 @@
 <span
 	bind:this={marker}
 	class:native={!ios}
-	class:ready={ready && !inWordList && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
+	class:ready={ready && !previewCovered && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
 	hidden
 ></span>
 {#if packBlocked && calligraphy === 'failed'}

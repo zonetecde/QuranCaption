@@ -206,9 +206,14 @@ test('opens the actual media in the native renderer and releases it on unmount',
 		.toContainEqual(['native_preview', { request: { action: 'stop' } }]);
 });
 
-test.each([false, true])(
-	'keeps the native player while the word list covers the preview (playing=%s)',
-	async (playing) => {
+test.each([
+	{ panel: 'word list', playing: false },
+	{ panel: 'word list', playing: true },
+	{ panel: 'translation catalog', playing: false },
+	{ panel: 'translation catalog', playing: true }
+])(
+	'keeps the native player while the $panel covers the preview (playing=$playing)',
+	async ({ panel, playing }) => {
 		createProject();
 		const { container, unmount } = render(VideoPreviewWorkspace, { showControls: false });
 		await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
@@ -229,8 +234,14 @@ test.each([false, true])(
 			await expect.poll(() => previewRequests().some((r) => r.action === 'play')).toBe(true);
 		}
 		const section = container.querySelector<HTMLElement>('#video-preview-section')!;
-		container.classList.add('preview-area', 'listing');
-		section.style.display = 'none';
+		if (panel === 'translation catalog') {
+			container.classList.add('translation-desk');
+			container.inert = true;
+			container.style.display = 'none';
+		} else {
+			container.classList.add('preview-area', 'listing');
+			section.style.display = 'none';
+		}
 		await new Promise((resolve) => setTimeout(resolve, 750));
 		expect(previewRequests().some((r) => r.action === 'stop')).toBe(false);
 		expect(previewRequests().some((r) => r.action === 'pause-at')).toBe(playing);
@@ -241,7 +252,9 @@ test.each([false, true])(
 		globalState.getTimelineState.movePreviewTo = 750;
 		await new Promise((resolve) => setTimeout(resolve, 100));
 		expect(previewRequests()).toHaveLength(count);
-		container.classList.remove('listing');
+		container.classList.remove('listing', 'translation-desk');
+		container.inert = false;
+		container.style.display = '';
 		section.style.display = '';
 		await expect
 			.poll(() => previewRequests())

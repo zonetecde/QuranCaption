@@ -1922,6 +1922,10 @@ it('keeps element settings expanded and inert until enabled without flashing the
 		await tick();
 		const panel = container.querySelector(`[data-category="${layer}"]`)!;
 		expect(panel.classList.contains('highlight')).toBe(false);
+		if (layer === 'overlay') {
+			panel.querySelector<HTMLElement>('details:last-of-type summary')!.click();
+			await expect.poll(() => panel.querySelector('[data-style="overlay-color"]')).toBeTruthy();
+		}
 		const child = panel.querySelector<HTMLElement>(`[data-style="${field}"]`)!;
 		expect(child.inert).toBe(true);
 		if (layer === 'surah-name') {

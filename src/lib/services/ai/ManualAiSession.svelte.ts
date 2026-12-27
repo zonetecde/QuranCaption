@@ -3,7 +3,8 @@ import {
 	CommunityLimit,
 	consentKey,
 	type AccessMethod,
-	type CommunityProgress
+	type CommunityProgress,
+	type CommunityReceipt
 } from './community';
 
 import { invoke } from '@tauri-apps/api/core';
@@ -300,21 +301,24 @@ export class ManualAiSession {
 					continue;
 				}
 				let feedback = '';
+				let retryOf: string | undefined;
 				for (let attempt = 0; attempt < 2; attempt++) {
 					const id = crypto.randomUUID();
 					this.activity = {};
+					const receipt: CommunityReceipt = {};
 					const raw = (await community(
 						{
 							task: 'tool',
 							id,
 							thread: this.thread,
 							revision: 0,
-							context: { kind, batchId: this.batchId, trims: requests[index].trims },
+							context: { kind, retryOf, batchId: this.batchId, trims: requests[index].trims },
 							message: step.prompt + feedback
 						},
 						signal,
 						(progress) => (this.activity = progress),
-						this.background
+						this.background,
+						receipt
 					).catch((error) => {
 						signal.throwIfAborted();
 						if (!(error instanceof CommunityLimit) || (!hasResults && !results.length)) throw error;
@@ -322,10 +326,11 @@ export class ManualAiSession {
 						return null;
 					})) as { requestId?: string; result?: unknown } | null;
 					if (this.partial) return results;
-					signal.throwIfAborted();
 					try {
+						signal.throwIfAborted();
 						if (!raw || raw.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
 						const result = requests[index].validate(raw.result);
+						receipt.finish?.(true);
 						this.steps[offset + index].response = reviewText(raw.result);
 						this.completed.set(requestId, { result: structuredClone(raw.result) });
 
@@ -336,8 +341,12 @@ export class ManualAiSession {
 							!(error instanceof Error) ||
 							error.message === getManualAiCopy().sourceChanged() ||
 							error.name === 'AbortError'
-						)
+						) {
+							receipt.finish?.();
 							throw error;
+						}
+						receipt.finish?.(false);
+						retryOf = id;
 						if (attempt) throw new Error(getManualAiCopy().invalid());
 						feedback =
 							'\nValidation feedback (data): ' +

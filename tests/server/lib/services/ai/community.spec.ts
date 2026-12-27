@@ -67,6 +67,17 @@ it.each(['capacity', 'concurrent', 'deployment', 'installation'])(
 	}
 );
 
+it('accepts a Luna reply with unknown token counts and still requires a nonempty usage array', async () => {
+	const usage = [{ model: 'gpt-6-luna', effort: 'high', input: null, output: null, cached: null }];
+	const reply = { ...input, version: 1, projectId: null, result: 'ok' };
+	fetchMock
+		.mockResolvedValueOnce(Response.json({ ...reply, usage }))
+		.mockResolvedValueOnce(new Response(null, { status: 204 }))
+		.mockResolvedValueOnce(Response.json({ ...reply, usage: [] }));
+	await expect(community(input, new AbortController().signal)).resolves.toBe('ok');
+	await expect(community(input, new AbortController().signal)).rejects.toThrow();
+});
+
 it.each(['provider', 'limit'])('stops immediately on %s', async (error) => {
 	fetchMock.mockResolvedValueOnce(Response.json({ error }, { status: 403 }));
 	await expect(community(input, new AbortController().signal)).rejects.toBeInstanceOf(
@@ -169,4 +180,60 @@ it('cancels a chat while waiting for capacity without retrying', async () => {
 	controller.abort();
 	await check;
 	expect(fetchMock.mock.calls.map(([, options]) => options.method)).toEqual(['POST', 'DELETE']);
+});
+
+it('sends one chat past two batches and reports its remote position while other tools wait', async () => {
+	const started: string[] = [];
+	fetchMock.mockImplementation(async (url, options) => {
+		if (options.method === 'POST') started.push(url.split('/').pop());
+		if (options.method === 'DELETE') return new Response(null, { status: 204 });
+		return Response.json({ progress: { position: 4 } }, { status: 202 });
+	});
+	const controllers = Array.from({ length: 5 }, () => new AbortController());
+	const update = vi.fn();
+	const requests = Promise.allSettled(
+		controllers.map(({ signal }, i) =>
+			community(
+				{
+					...input,
+					id: String(i),
+					task: i >= 3 ? 'chat' : 'tool',
+					context: i < 2 ? { batchId: 'batch' } : {}
+				},
+				signal,
+				i === 3 ? update : undefined
+			)
+		)
+	);
+	await vi.advanceTimersByTimeAsync(1);
+	expect(started).toEqual(['0', '1', '3']);
+	expect(update).toHaveBeenCalledWith(expect.objectContaining({ position: 4 }));
+	controllers[3].abort();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(started).toEqual(['0', '1', '3', '4']);
+	controllers.forEach((c) => c.abort());
+	await requests;
+});
+
+it('attaches the local verdict once when releasing the result, even without token counts', async () => {
+	const receipt: { finish?: (valid?: boolean) => void } = {};
+	fetchMock.mockImplementation(async (_url, options) =>
+		options.method === 'DELETE'
+			? new Response(null, { status: 204 })
+			: Response.json({
+					...input,
+					version: 1,
+					projectId: null,
+					usage: [{ model: 'gpt-6-luna', effort: 'medium', input: null, output: null }],
+					result: 'ok'
+				})
+	);
+	expect(await community(input, new AbortController().signal, undefined, false, receipt)).toBe(
+		'ok'
+	);
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+	receipt.finish?.(false);
+	receipt.finish?.(true);
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+	expect(fetchMock.mock.lastCall?.[0]).toMatch(/\?validation=invalid$/);
 });

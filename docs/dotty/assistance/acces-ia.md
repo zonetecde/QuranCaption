@@ -19,6 +19,14 @@ offered version before retrying.
 
 ### Waiting, retries and limits
 
+You can ask Dotty a question while a batch is running. When the batch occupies your usual slots, the
+app can send one additional chat request. The server may still queue it if the service is full, the
+extra slot is disabled, or your individual quota requires sequential processing. QC reports whether
+its checks accepted a reply so the service can track corrections without sending the reply again. A
+missing token count does not discard a valid answer. If you have an individual token limit, QC
+allows up to three unmetered calls per quota period. They appear as a separate call limit and reset
+with your daily or weekly token allowance. The measured token total excludes those calls.
+
 When the service is busy, **In queue** shows your current position in the chat, tool or batch. The
 number can change as interactive requests and older jobs gain priority. Processing starts
 automatically. Cancelling a queued request stops it before it uses a model call. Temporary

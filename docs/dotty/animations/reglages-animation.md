@@ -1,5 +1,8 @@
 # Animation Synchronization, Movement, and Appearance
 
+For vowel detection, manual timing handles, stretch speed and letter reveal, see
+[Madd Stretch](madd-stretch.md).
+
 In the inspector for an active animation, check its target and scope before adjusting movement.
 Fields vary by family, unit, text type, and variant.
 

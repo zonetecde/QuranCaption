@@ -1,6 +1,6 @@
 # Quran Caption V4 — software guide
 
-This table of contents brings together 107 guides in 11 sections. Workflows describe operations,
+This table of contents brings together 108 guides in 11 sections. Workflows describe operations,
 their requirements, and how to check the results. Catalogs detail the settings that vary by text,
 project type, platform, selection, or chosen effect.
 
@@ -24,14 +24,16 @@ project type, platform, selection, or chosen effect.
 - Distinguish between an available resource, an added edition, a passage with content, and the
   visible result. The same check applies to imported media: it must be placed before it appears at
   the playhead.
-- Guides begin with an explanation in French. Workflows adapted from the V4 user guide retain their
-  steps in English so you can find the commands in that interface. Reference tables pair French and
-  English labels. Adapt the instructions to the user’s language.
+- Answer in the user's language using the controls visible in their UI. For a relevant how-to,
+  include the most specific public guide and matching tutorial from the client handbook. The link
+  opens the article and the video can play inside the chat. Never guess a URL or an episode.
+- Use [Find a feature](projets/raccourcis.md) to locate a control. Check the target, scope and
+  prerequisites before telling someone to apply it.
 - Replacing an edition, regenerating, batch processing, or changing a duration can affect existing
   work. Check the scope and keep a copy if you need to preserve the previous result.
-- The reference point is V4 of the repository at revision `2c834bd91`. **V4 reference points** links
-  help locate related components, catalogs, and conditions. An option’s availability depends on the
-  version and project state. Catalog defaults may be overridden by a preset or local settings.
+- Check the current source for each workflow. **V4 reference points** links help locate related
+  components, catalogs, and conditions. An option’s availability depends on the version and project
+  state. Catalog defaults may be overridden by a preset or local settings.
 
 ## Getting started and production workflows
 
@@ -130,6 +132,8 @@ project type, platform, selection, or chosen effect.
 - [Entrance, exit, and loop movements](animations/catalogue-mouvement.md)
 - [Background, outline, and lighting animations](animations/catalogue-texte.md)
 - [Word-by-word animations and text echoes](animations/catalogue-mot-a-mot.md)
+- [Madd Stretch, phoneme analysis and vowel timing](animations/madd-stretch.md)
+
 - [Create and reuse an animated combination](animations/presets-animation.md)
 - [The fourteen text and screen combinations](animations/combinaisons.md)
 - [Distinguish text effects from screen effects](animations/effets.md)
@@ -138,14 +142,14 @@ project type, platform, selection, or chosen effect.
 - [Animate a 3D reading](animations/texte-3d.md)
 - [Choose the path for 3D text](animations/trajectoires-3d.md)
 - [Adjust 3D text, field by field](animations/reglages-3d.md)
-- [The fifteen 3D reading presets](animations/presets-3d.md)
+- [The 21 3D reading presets](animations/presets-3d.md)
 - [Make the 3D camera follow the reading](animations/suivi-lecture.md)
 - [Choose a scene, palette, and background mode](animations/environnements.md)
 - [The 63 3D settings and the no-setting mode](animations/catalogue-decors.md)
 - [Adjust the setting, lighting, and video background](animations/reglages-decor.md)
 - [Keep your video and add depth](animations/parallaxe.md)
 - [Move the background, text, or composition](animations/mouvements-camera.md)
-- [The seventeen camera movements](animations/catalogue-camera.md)
+- [Free Camera and the seventeen preset movements](animations/catalogue-camera.md)
 
 ## Assistance tools and background tasks
 

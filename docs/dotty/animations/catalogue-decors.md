@@ -1,8 +1,8 @@
 # The 63 3D Environments and the No Environment Mode
 
-In **Animations → 3D → Environment**, clear any favorites filter or search before concluding that an
-environment is missing. Categories scroll horizontally. **Aucun / None** keeps the option to adjust
-video parallax. To return to the untouched shot, use **Rétablir la vidéo originale**.
+In **Animations → Video → Environment**, clear any favorites filter or search before concluding that
+an environment is missing. Categories scroll horizontally. **Aucun / None** keeps the option to
+adjust video parallax. To return to the untouched shot, use **Rétablir la vidéo originale**.
 
 The color column shows the environment’s native tint before applying a custom palette. “Video mode”
 means fog can only be adjusted in that mode. A surface with a ground plane does not necessarily have

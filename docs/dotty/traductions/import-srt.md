@@ -1,5 +1,12 @@
 # Import an SRT translation and check the matches
 
+## Repetitions, formulas and new captions
+
+Check each occurrence against its own time window. A repeated verse can have different SRT text on
+each pass. A formula between recited passages separates the review sequence. A newly inserted
+subtitle can start blank in the SRT edition. Read the corresponding cue and supply any missing text
+before marking the passage reviewed.
+
 Compare the same excerpt in the video and the SRT before importing. A recitation of the same surah
 by another person will have different timings. Address timing differences and ambiguous matches
 before correcting the translated words.

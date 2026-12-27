@@ -14,8 +14,8 @@ Rules:
 
 - Write as little code as possible.
 - Reuse existing helpers, hooks, utilities, components, and patterns before creating anything new.
-- Use `$lib/components/shared/Select.svelte` for dropdown choices instead of native `<select>`.
-  Keep specialized pickers and free-text inputs when users need to enter their own values.
+- Use `$lib/components/shared/Select.svelte` for dropdown choices instead of native `<select>`. Keep
+  specialized pickers and free-text inputs when users need to enter their own values.
 - Do not introduce new abstractions unless they are strictly necessary.
 - Do not rename, move, or refactor unrelated code.
 - Keep the diff as small as possible.
@@ -70,6 +70,19 @@ Rules:
 - Stop at the requested scope. Do not add extra improvements.
 - Never create a Git commit unless the user explicitly asks for it.
 - When several solutions are possible, choose the most minimal one that is correct and maintainable.
+
+## Dotty documentation
+
+- Treat `docs/dotty/` as part of the feature. In the same change, update affected guides whenever
+  documented behavior, labels, paths, defaults or limitations change. Cover every new user-facing
+  feature in an existing guide or create a focused English guide and link it from the index. Remove
+  obsolete steps and references when a feature goes away.
+- Verify steps, prerequisites and platform differences against the current UI and implementation.
+  Use the visible control names and link the relevant source files with relative Markdown links.
+  Check the index, related guides and links before finishing.
+- When public guides or tutorials change, check the website navigation and the published
+  `https://videos.qurancaption.com/v4/catalog.json` against `src/lib/services/ai/guides.ts`. Keep
+  only confirmed page and episode pairs. Test the link and in-chat playback for changed pairs.
 
 ## Universal feature search (F1)
 

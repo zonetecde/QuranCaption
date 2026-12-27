@@ -18,6 +18,14 @@ before trying again.
    Caption backup. Use the detected Minbar source for speeches. On desktop, local projects can keep
    pointing to the existing media files.
 
+### Find local Minbar Studio and Minbar Caption presets
+
+During the initial settings import on desktop, Quran Caption also looks for compatible local video
+style presets in Minbar Studio and Minbar Caption. Keep those applications’ data folders available
+and check **My presets** in a speech project. Minbar preferences stay separate. Mobile does not scan
+the desktop folders. Retrying a project transfer does not repeat a completed
+[settings import](../../../src/lib/services/project/migration/settings.ts).
+
 ### Read the transfer summary
 
 In **Transfer summary**, look for items marked **To check** and expand their details. Look for

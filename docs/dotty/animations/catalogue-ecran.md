@@ -1,7 +1,7 @@
 # Screen Effects and Settings by Effect
 
-In **Animations → Effects → Screen**, add the effect, check the selected layer, and start with its
-intensity. Color and advanced sliders vary by type. The numbers in the table are the catalog’s
+In **Animations → Video → Screen effects**, add the effect, check the selected layer, and start with
+its intensity. Color and advanced sliders vary by type. The numbers in the table are the catalog’s
 initial values. Use them as reference points to restore a setting after making changes.
 
 ## Weather / Weather

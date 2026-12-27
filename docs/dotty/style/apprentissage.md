@@ -29,7 +29,7 @@ sentence translation.
 ### Check a longer verse
 
 1. Seek to a caption with several words and check the smallest type at actual playback size. If the
-   guides crowd the sentence translation, open **Layout** and give the rows more room.
+   guides crowd the sentence translation, open **Position and size** and give the rows more room.
 2. For an audience already comfortable reading Arabic, compare a version with **Phonetics** switched
    off and the word meanings enabled. Export a short sample and review it on the device your
    audience will use.

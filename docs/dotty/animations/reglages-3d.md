@@ -41,6 +41,24 @@ inherited values can change the visible initial state.
 | Cadrage automatique / Auto framing | Switch     | Enabled | Adjusts the text size and position to keep it in frame during playback.             |
 | Marge de sécurité / Safe margin    | 0 to 30    | 7       | Free space that auto framing leaves around the text.                                |
 
+## Depth
+
+Select the applied **3D Motion** effect and expand **Depth**. For the twelve
+[depth paths](trajectoires-3d.md), the trajectory already includes travel along the viewing axis.
+
+| Control         | Range    | Default | What changes                                                     |
+| --------------- | -------- | ------- | ---------------------------------------------------------------- |
+| Depth motion    | 0–200    | 0       | Adds travel to the original fifteen paths only.                  |
+| Entry depth     | 0–250    | 100     | Distance to the reading plane before the word is read.           |
+| Exit depth      | 0–250    | 100     | Travel away from the plane after reading.                        |
+| Depth spacing   | 0–250    | 100     | Distance between successive words along the viewing axis.        |
+| Camera crossing | Off / On | On      | Fade at the lens. Turn off to stop in front of it.               |
+| Reverse depth   | Off / On | Off     | Swap incoming and outgoing paths while preserving reading order. |
+| Depth fading    | 0–100    | 65      | Dim distant words.                                               |
+| Depth of field  | 0–6      | 1.5     | Blur away from the reading plane.                                |
+
+For a specific moment in a shot, [keyframe Free Camera](mouvements-camera.md) separately.
+
 ## Travel Time and Hold
 
 | FR / EN                                                   | Range     | Initial  | Effect                                                                                                        |

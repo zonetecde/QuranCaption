@@ -2,7 +2,7 @@
 
 In **Animations → Presets**, check the target, scope, and appearance to apply. The values describe
 the intended screen accent for the full look. The animation-only version preserves the existing
-appearance. See the [fifteen 3D reading scenes](presets-3d.md) separately.
+appearance. See the [21 3D reading scenes](presets-3d.md) separately.
 
 | Model FR           | Model EN      | Intended screen effect | Intensity | Speed |
 | ------------------ | ------------- | ---------------------- | --------- | ----- |

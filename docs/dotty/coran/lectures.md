@@ -4,6 +4,17 @@ A different word may be due to the reading or the segmentation. Compare the refe
 original audio before changing the reading. A mushaf layout and the text used for alignment serve
 different purposes. Never reconstruct a Quranic variant from memory.
 
+## Lifta Black and Minimal Quran
+
+In **Style**, target **Arabic** and choose the **Hafs** reading under **Quran → Riwayah**. Choose
+**Lifta Black** as the font. This font requires **Minimal Quran**, so its Mushaf selection is locked
+while it is active. To change the Mushaf, choose a different Arabic font first. Check local font
+overrides on selected clips. Switching away from the global Lifta Black font restores Uthmani before
+the new font's own requirements apply.
+
+[Font selection](../../../src/lib/services/styles/StyleMutationService.ts) and
+[effective Mushaf](../../../src/lib/classes/styles/StylesData.svelte.ts).
+
 ## Reference workflow in the English interface
 
 ### Match the project’s reading

@@ -8,7 +8,7 @@ order and duration.
 
 ### Set the canvas size and prevent overlapping subtitles
 
-Open **Style → Composition → General**. Choose landscape, portrait, square, or custom dimensions.
+Open **Style → Video → Composition**. Choose landscape, portrait, square, or custom dimensions.
 Select a quality and confirm the dimensions on the apply button. Check every layer after changing
 the ratio.
 
@@ -18,7 +18,7 @@ Turn off automatic separation only after checking long passages manually.
 
 ### Recreate the dark side of the frame
 
-In **Composition → Overlay**, enable the overlay, choose black, and start with a moderate opacity.
+In **Style → Video → Overlay**, enable the overlay, choose black, and start with a moderate opacity.
 Choose **Right Fade** to darken the text side of a shot. Adjust coverage to move the transition,
 intensity to deepen it, and softness to remove a visible edge. Invert it if the speaker is on the
 other side.
@@ -29,9 +29,9 @@ has not softened details you want to keep.
 
 ### Add an identifying element
 
-In **Style → Elements**, enable **Surah Name**, **Reciter Name**, or the relevant speaker label.
-Choose Arabic, Latin, or both, then adjust spacing, calligraphy, position, size, and opacity. Check
-the project’s reciter or speaker field if the label is wrong.
+In **Style → Video → Elements**, enable **Surah Name**, **Reciter Name**, or the relevant speaker
+label. Choose Arabic, Latin, or both, then adjust spacing, calligraphy, position, size, and opacity.
+Check the project’s reciter or speaker field if the label is wrong.
 
 Use **Ayah Container** for a decorative image behind the verse. Choose the image, fit or stretch it,
 and adjust its position. Use **Verse Number** for a separate number treatment and check the inline

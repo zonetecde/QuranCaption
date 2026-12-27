@@ -1,4 +1,4 @@
-# Choose the target, typography, position, and contrast
+# Style Arabic and translation text — color, typography, position and contrast
 
 Identify the text and scope before changing its style. Compare a short and a long line against light
 and dark backgrounds. If only one passage still looks different, check its local settings, word
@@ -8,10 +8,10 @@ styles, and animations. Preserve readability and Quranic marks.
 
 ### Choose the target and scope
 
-Open **Style**. The left Library holds presets, styles, and elements. In **Inspector**, select
-**Arabic**, a translation, or another text target. Use **Global** for all its subtitles. For a
-single exception, select the clips first, then choose **Selected Clips**. Check the count before
-changing a property.
+Open **Style**. Use the target picker below **Search settings** to select **Arabic**, an added
+translation or another text layer. The same picker is available in **Animations**. Use **Global**
+for all its subtitles. For a single exception, select the clips first, then choose **Selected
+Clips**. Check the count before changing a property.
 
 Ctrl-click compatible Arabic and translation clips and select **Selected Clips** to adjust them
 together. A local value can override the global setting. Reset that property on the selected clips
@@ -21,11 +21,21 @@ back to **Global** for the relevant track. Search the inspector to jump directly
 For a title or a custom text clip, use **Entire track** for the shared style or **Selected clip** to
 adjust that one item. Unlock the target layer if its controls are disabled.
 
+### Find a setting or open a preset
+
+Use **Search settings** for a property in the current library. Check the path under each result. Use
+**Presets** beside the search box for saved looks. Choose **Video → Composition** for the frame,
+**Video → Elements** for labels and **Video → Overlay** for shading. On compact screens, select a
+row to open the inspector. Use [F1](../projets/raccourcis.md) to search across workspaces.
+
+[Library and search](../../../src/lib/components/projectEditor/tabs/styleEditor/LibraryHeader.svelte)
+and [target picker](../../../src/lib/components/projectEditor/tabs/styleEditor/StyleTarget.svelte).
+
 ### Set typography
 
-1. Check **Show Subtitles** in the global style, then choose a **Font Family** under **Text →
-   Typography** that contains the glyphs you need. Try Madina Mushaf for the Arabic in this example.
-   Set **Font Size**, weight, italic, and text color.
+1. Check **Show Subtitles** in the global style, then choose a **Font Family** under **Font and
+   text** that contains the glyphs you need. Try Madina Mushaf for the Arabic in this example. Set
+   **Font Size**, weight, italic, and text color.
 2. For English, switch the target and try a smaller serif face. Use **Text Transform** for
    capitalization. Keep the text direction appropriate to each language.
 3. Increase line height until vowels and marks clear the line above. Word spacing separates words.
@@ -34,9 +44,9 @@ adjust that one item. Unlock the target layer if its controls are disabled.
 
 ### Fit and position
 
-Under **Layout**, adjust the box width and height, anchors, alignment, and position. The anchor is
-the point the box moves around as its size changes. Alignment places the text within it. For the
-example, put the Arabic on the dark right side and the English just below.
+Under **Position and size**, adjust the box width and height, anchors, alignment, and position. The
+anchor is the point the box moves around as its size changes. Alignment places the text within it.
+For the example, put the Arabic on the dark right side and the English just below.
 
 **Fit text to box** can reduce the rendered font size when a long caption would overflow. If
 increasing **Font Size** stops making a visible difference, widen the box, increase its height,
@@ -76,7 +86,7 @@ On the global **Arabic → Quran** target, set **Riwayah** to the reading you he
 colors. If its font download failed, select **Tajweed** again to retry or repair the resource in
 **Settings → Resources**. Return to the same verse to check the colors and glyphs.
 
-For a translation, select that language in the Inspector. Open **Text → Typography → Font Family →
+For a translation, select that language in the Inspector. Open **Font and text → Font Family →
 Import from file**. Choose a TTF, OTF, WOFF, or WOFF2 file. The editor selects the imported font.
 Check a line with accents or joined letters and play through a line break. If characters are
 missing, choose a font that includes them.

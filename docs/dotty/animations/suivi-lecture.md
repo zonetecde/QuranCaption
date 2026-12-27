@@ -11,7 +11,7 @@ first.
 Start with a visible Arabic track with word timings. Choose two verses with a short pause between
 them.
 
-1. Move the playhead inside the first caption. Open **Animations → 3D → Text**. Set the target to
+1. Move the playhead inside the first caption. Open **Animations → 3D Motion**. Set the target to
    **Arabic** and apply **Orbit**. Leave the translation flat so you can compare it with the moving
    Arabic.
 2. Start with **Rhythm** on **Automatic**. Check a short word and a long word. If the wrong word

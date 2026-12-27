@@ -28,8 +28,8 @@ link words.
 
 ### Show the active translation
 
-1. Choose **Exit linking**, then open **Animations → Effects → Text → Word by Word**. Select the
-   English edition in the inspector and apply **Moving Capsule**.
+1. Choose **Exit linking**, then open **Animations → Word by Word**. Select the English edition in
+   the inspector and apply **Moving Capsule**.
 2. Play the verse at normal speed. The highlight should move from “When” to “takes place,” then back
    to “the Inevitable Event”. If the correct phrase lights up early, adjust the Arabic timestamp in
    **Edit word timings**.

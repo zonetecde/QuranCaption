@@ -11,8 +11,8 @@ and margin. Also check the range fades and intensity keyframes.
 Choose a passage that crosses a cut between two backgrounds. Include bright details behind part of
 the text.
 
-1. In **Animations**, choose **Effects** and then **Screen**. Apply **Light Rays** and move **Source
-   X** and **Source Y** toward a bright part of your shot. Set the intensity low enough to preserve
+1. In **Animations**, choose **Video → Screen effects**. Apply **Light Rays** and move **Source X**
+   and **Source Y** toward a bright part of your shot. Set the intensity low enough to preserve
    recognizable details.
 2. Enable **Protect subtitles** and open **Advanced**. Adjust **Opacity**, **Strength** and
    **Margin** while checking a frame with small Arabic vowel marks. Leave a little space around the

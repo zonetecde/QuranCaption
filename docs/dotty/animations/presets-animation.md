@@ -15,8 +15,8 @@ applying another preset.
    duration** of 360 milliseconds. Enable **Once per ayah** so an entrance occurs at the first part
    of a split verse.
 2. Switch to **Out**, choose **Fade** again and set its duration to 230 milliseconds. Enable **Once
-   per ayah** for the exit as well so it plays on the last part. Check a short subtitle in **Active
-   animations** to make sure it spends enough time fully visible.
+   per ayah** for the exit as well so it plays on the last part. Check a short subtitle with **Show
+   timing** to make sure it spends enough time fully visible.
 
 ### Save the pair as a personal preset
 
@@ -41,7 +41,7 @@ and the scope before applying to more clips.
 ## Further reading
 
 - [The fourteen text and screen combinations](../animations/combinaisons.md)
-- [The fifteen 3D playback presets](../animations/presets-3d.md)
+- [The 21 3D playback presets](../animations/presets-3d.md)
 - [Combine entrance, loop, and exit](../animations/entree-boucle-sortie.md)
 - [Apply, save, share, or publish a style](../style/presets.md)
 

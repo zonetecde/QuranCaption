@@ -13,7 +13,7 @@ that you can judge the movement.
 
 1. Put a landscape on a visible video track. Choose a moment with a foreground object near a corner
    and a distant landmark, such as a tree and the opposite shore.
-2. Open **Animations → 3D → Environment**. Choose **None** for the scene, then set **Background
+2. Open **Animations → Video → Environment**. Choose **None** for the scene, then set **Background
    Mode** to **Use Video as Background**. With **Ambient motion** off and no 3D text, play the
    original shot once.
 

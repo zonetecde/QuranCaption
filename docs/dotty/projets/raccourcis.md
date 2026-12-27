@@ -4,6 +4,21 @@ Start in **Settings → Shortcuts**. Check the current binding, active panel, an
 field may intercept the keyboard. For a remapped key, rely on the user’s configuration. The tables
 below are default references.
 
+## Find a feature with F1
+
+Choose **Find a feature** in the title bar or press **F1** on desktop (unless reassigned). Search by
+the visible label, a synonym or the English name. The search runs offline. Read the path below each
+result. Select it or use the arrow keys and Enter. Escape closes the list. The editor opens the
+panel and highlights the control. You still choose whether to apply it.
+
+For a missing command, close other dialogs and check the project type, selected clip and active
+layer. To find a setting for a particular animation, select its text layer and applied animation. On
+touch screens use the search button and tap the destination.
+
+**V4 references** —
+[FeatureSearch.svelte](../../../src/lib/components/shell/search/FeatureSearch.svelte),
+[navigation](../../../src/lib/components/shell/search/navigate.ts).
+
 ## Reference workflow in the English interface
 
 ### Find or change a binding

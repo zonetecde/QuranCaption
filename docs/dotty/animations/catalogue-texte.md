@@ -1,6 +1,6 @@
 # Background, Outline, and Light Animations
 
-Select **Animations → Effects → Text** and the property to animate. If nothing seems to happen,
+Select **Animations → Animated effects** and the property to animate. If nothing seems to happen,
 check the target, effect state, color or thickness, playback duration, and other active treatments.
 Compare by isolating one family at a time.
 

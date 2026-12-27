@@ -4,6 +4,13 @@ A subtitle’s start and end times do not define the timings of its individual w
 missing timestamps and make sure the boundaries are in order. If highlighting is out of sync,
 correct the timing on one passage before trying another visual effect.
 
+## Keep gaps and distinguish word timing from vowel timing
+
+Listen across each pause. A gap between word markers can be deliberate. Cancel an interrupted drag
+and check the previous boundaries before editing again. Undo also updates the timing draft. In batch
+review, wait for the next project to open before making further changes. For an extension inside one
+word, edit the [Madd Stretch interval](../animations/madd-stretch.md) separately.
+
 ## Reference workflow in the English interface
 
 ### Get word timings for the recitation
@@ -26,9 +33,9 @@ to check that the boundaries still match.
 
 ### Highlight the current word with Moving Capsule
 
-Choose **Animations → Effects → Text → Word by Word**. Select the Arabic target and try **Moving
-Capsule**. Play the sentence. Adjust the effect’s timing and color until the highlight changes on
-the sound. For one passage only, switch from **Global** to **Selected Clips** first.
+Choose **Animations → Word by Word**. Select the Arabic target and try **Moving Capsule**. Play the
+sentence. Adjust the effect’s timing and color until the highlight changes on the sound. For one
+passage only, switch from **Global** to **Selected Clips** first.
 
 To move the translation highlight with the reciter, map the Arabic words in **Translations → Link
 words**. Export a short sample and check a repeated word, a long word and a pause.

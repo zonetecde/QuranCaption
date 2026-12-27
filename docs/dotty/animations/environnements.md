@@ -8,7 +8,7 @@ depth, and behavior during pauses. Some controls depend on the scene material.
 
 ### Put a verse inside a scene
 
-1. Pause on a verse with a readable translation. Open **Animations → 3D → Environment**. Choose
+1. Pause on a verse with a readable translation. Open **Animations → Video → Environment**. Choose
    **Architecture** and select **White Marble Mosque**.
 2. Set **Background Mode** to **Replace Background**. The arches should appear behind the verse.
    Your original clip remains in the timeline.
@@ -36,7 +36,7 @@ Background**, and adjust **Parallax**. Increase the parallax gradually and watch
 
 ### Follow the reading or move during pauses
 
-Under **3D → Text**, apply **Orbit** to Arabic. Return to **Environment** and choose **Arabic**
+Under **3D Motion**, apply **Orbit** to Arabic. Return to **Environment** and choose **Arabic**
 under **Reading track**. Increase **Camera tracking** to make the view respond more strongly to the
 text. A translation can drive the view if that edition is in the project and has its own 3D motion.
 

@@ -4,6 +4,19 @@ Under **Style**, select the track. First set the available reading and font, the
 length, size, and line height. Compare the symbols at the top and bottom. Quran-specific options do
 not apply to all texts.
 
+## Right-to-left translations and Urdu
+
+In **Style**, select the translation edition and check **Right-to-Left**. Compare the first line and
+punctuation using the intended font. A style preset preserves the edition’s direction, even when
+applied across a batch. For Urdu, check the joined lam-alef in preview before exporting. Keep the
+source text in reading order.
+
+[Preset application](../../../src/lib/services/styles/StylePresetApplicationService.ts),
+[imported direction](../../../src/lib/services/project/migration/convert.ts) and
+[glyph rendering](../../../src-tauri/src/render/text/glyphs.rs).
+
+## Controls
+
 The labels below reflect the interface groups and commands. The controls shown depend on the project
 type, target, and whether parent options are enabled.
 

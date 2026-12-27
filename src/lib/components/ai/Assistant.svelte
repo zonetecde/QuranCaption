@@ -29,6 +29,8 @@
 	import { encodeProject } from '$lib/editor/session/projectFile';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { destinations, settingsMenu } from './destinations';
+	import { openUrl } from '@tauri-apps/plugin-opener';
+	import { guideRoutes, handbook, replyGuide } from '$lib/services/ai/guides';
 	import { animationName, cameraCombinations } from '$lib/editor/styles/animations';
 	import { movements, environments } from '$lib/core/cameraMotion';
 	import { animationLabels } from '$lib/components/projectEditor/tabs/animations/animationLabels';
@@ -275,7 +277,7 @@
 		tip = '';
 		try {
 			const snapshot = owner ? encodeProject(owner) : undefined;
-			const routes = Array.from(destinations(owner).keys());
+			const routes = [...destinations(owner).keys(), ...guideRoutes];
 			const editor = owner?.projectEditorState;
 			const resources = owner
 				? translationResources(owner, globalState.settings?.savedVideoStylePresets ?? [])
@@ -286,6 +288,7 @@
 			};
 			const members = owner ? recipients(owner) : [];
 			const context = {
+				handbook,
 				batch:
 					members.length > 1
 						? {
@@ -810,6 +813,7 @@
 					{/if}
 					{#each current.messages as entry (entry.id)}
 						{@const reply = entry.reply}
+						{@const guide = replyGuide(reply.links)}
 						{@const editSummary = reply.proposal?.changes.some(
 							(c) => c.key === 'patch' || c.key === 'regroup'
 						)
@@ -819,11 +823,25 @@
 						<p dir="auto">
 							{#each (editSummary ?? reply.message).split('**') as part, i (i)}{#if i % 2}<b
 										>{part}</b
-									>{:else}{part}{/if}{/each}{#each reply.links.filter((link) => link.target !== 'help') as link, i (i)}<button
+									>{:else}{part}{/if}{/each}{#each reply.links.filter((link) => link.target !== 'help' && !link.target.startsWith('guide:')) as link, i (i)}<button
 									class="link"
 									onclick={() => navigate(link.target)}>{link.label} ↗</button
-								>{/each}
+								>{/each}{#if guide}<button class="link" onclick={() => openUrl(guide.url)}
+									>{$LL.home.documentation()} ↗</button
+								>{/if}
 						</p>
+						{#if guide?.media}
+							<!-- svelte-ignore a11y_media_has_caption (Les sous-titres sont disponibles sur la page du guide.) -->
+							<video
+								class="mt-2 aspect-video w-full max-w-lg rounded-lg bg-black"
+								controls
+								playsinline
+								preload="none"
+								aria-label={$LL.home.documentation()}
+								poster={guide.media + '.jpg'}
+								src={guide.media + '.mp4'}
+							></video>
+						{/if}
 						{#if reply.proposal && (entry.scope ?? current.scope) !== scope}
 							<div class="proposal">
 								{#if !editSummary}<p>{reply.proposal.summary}</p>{/if}

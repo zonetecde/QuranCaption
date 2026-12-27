@@ -8,9 +8,9 @@ Adjust subtitle protection independently of text color and layer placement.
 
 ### Animate a text property
 
-Open **Animations → Effects → Text**. Choose Background, Border, Outline, Line, Shadow, Glow, Neon,
-Filters or Word by Word. Select a design and check its inspector. Appearance settings change the
-look. Timing changes when it appears and fades.
+Open **Animations → Animated effects**. Choose Background, Border, Outline, Line, Shadow, Glow,
+Neon, or Filters. For spoken words, use **Text motion → Word by Word**. Appearance settings change
+the look. Timing changes when it appears and fades.
 
 Try a short underline in **Line**. Adjust thickness and offset before changing the motion duration.
 Recheck a long verse that shrinks to fit. Use the eye to compare, or choose **No animation** to
@@ -18,10 +18,10 @@ clear that effect family.
 
 ### Add light behind a recitation
 
-Choose **Effects → Screen → Light Rays**. Move **Source X** and **Source Y** toward the light source
-in the shot. Under **Advanced**, reduce **Opacity** until the white text remains clear. Turn on
-**Protect subtitles** to reveal **Strength** and **Margin** under **Advanced**. Increase the margin
-to cover nearby vowel marks. Compare the result on a frame with no captions.
+Choose **Video → Screen effects → Light Rays**. Move **Source X** and **Source Y** toward the light
+source in the shot. Under **Advanced**, reduce **Opacity** until the white text remains clear. Turn
+on **Protect subtitles** to reveal **Strength** and **Margin** under **Advanced**. Increase the
+margin to cover nearby vowel marks. Compare the result on a frame with no captions.
 
 ### Choose and mix effects
 

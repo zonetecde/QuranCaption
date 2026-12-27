@@ -1,3 +1,4 @@
+import { guideRoutes, handbook, replyGuide } from '$lib/services/ai/guides';
 import { transitionCatalog } from '$lib/core/transitions';
 import { scalar, screenPatch, excluded } from '$lib/services/ai/aiContract';
 import { Asset } from '$lib/classes/media/Asset.svelte';
@@ -39,6 +40,33 @@ import {
 import { createHash } from 'node:crypto';
 
 vi.mock('$lib/platform/appData', () => ({ v4Path: async (...parts: string[]) => parts.join('/') }));
+
+it('links only published guide and video pairs, including the two trimming methods', () => {
+	for (const [, ...targets] of handbook.tutorials) {
+		for (const target of targets) {
+			expect(guideRoutes).toContain(target);
+			expect(replyGuide([{ target }])?.media).toBeDefined();
+			expect(guideRoutes).toContain(target.slice(0, -3));
+		}
+	}
+	expect(replyGuide([{ target: 'guide:madd-stretch:52' }])).toEqual({
+		url: 'https://qurancaption.com/documentation/madd-stretch',
+		media: 'https://videos.qurancaption.com/v4/52-Madd-Stretch'
+	});
+	expect(replyGuide([{ target: 'guide:trimming:12' }])?.media).toMatch(/12-Trim-by-hand$/);
+	expect(
+		replyGuide([{ target: 'guide:trimming' }, { target: 'guide:trimming:13' }])?.media
+	).toMatch(/13-Trim-with-AI$/);
+	expect(replyGuide([{ target: 'guide:monitor' }])?.media).toBeUndefined();
+	for (const target of [
+		'guide:madd-stretch:13',
+		'guide:../other',
+		'https://example.org',
+		'settings'
+	])
+		expect(replyGuide([{ target }])).toBeUndefined();
+});
+
 beforeAll(() => {
 	initializeClassRegistry();
 	loadLocale('fr');

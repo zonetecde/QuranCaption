@@ -6,6 +6,13 @@ through the system picker and check the output folder before rendering.
 
 ## Reference workflow in the English interface
 
+### Find a style or animation on a small screen
+
+Choose the target below **Search settings** in **Style** or **Animations**. Tap a category to open
+its controls. Use the **Presets** button beside search for saved combinations. Hold a card to
+preview it or see actions for an applied item. Return to the list to change categories. **Find a
+feature** in the title bar can take you to the relevant panel.
+
 ### Install and prepare
 
 File pickers and available encoders vary by device. Open Google Play from the installation page.

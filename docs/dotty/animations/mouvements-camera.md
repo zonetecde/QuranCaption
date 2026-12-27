@@ -4,12 +4,31 @@ Decide what should stay fixed before choosing the target. Zooming the background
 still. Moving the composition can move the subtitles. Review the end of the range to avoid an abrupt
 return, and check the frame corners for empty edges.
 
+## Keyframe Free Camera and move through subtitles
+
+1. In **Animations → Video → Camera Motion**, choose **Text only** for an unlocked text layer or
+   **Entire composition** to move everything together. **Background only** keeps subtitles still.
+   Select **Free Camera**. Select the applied camera to edit an existing move.
+2. Set its active range under **Timing**. Place the playhead inside the range. Set the first
+   keyframe on **Position Z** at 0%. Move forward, add another keyframe and increase Z. The camera
+   crosses the text plane at 200%. To fly through it, finish beyond 200%. Negative Z pulls away.
+   Scrub across the crossing to check the cut.
+3. Use **Move in preview** for framing. Adjust X and Y, zoom, pivot, pitch, yaw, roll and **Field of
+   view (FOV)** as needed. Check the curves on the axes you changed and return to the first frame to
+   verify the start position.
+4. To fly through each subtitle as a reading effect, try [Fly Through](trajectoires-3d.md) instead.
+   Free Camera uses the keyframes you place. A 3D text path follows the reading rhythm.
+
+[Camera controls](../../../src/lib/components/projectEditor/tabs/animations/CameraPanel.svelte) and
+[axes and curves](../../../src/lib/core/cameraMotion.ts).
+
 ## Reference workflow in the English interface
 
 ### Zoom in while the subtitles stay still
 
 1. Open a project with a visible video and subtitles. Pause a few seconds before the end of a shot.
-   In **Animations → Camera**, choose **Background only** and select **Slow Zoom In**.
+   In **Animations → Video → Camera Motion**, choose **Background only** and select **Slow Zoom
+   In**.
 2. In the Inspector, open **Timing** and clear **Entire project**. A short blue block appears on the
    **Animations** track at the playhead. Drag its edges so it ends before the next shot.
 3. Start playback just before the block. The landscape should grow while the subtitle size stays
@@ -80,7 +99,7 @@ and last frame in the export format you plan to use.
 
 ## Further reading
 
-- [The seventeen camera movements](../animations/catalogue-camera.md)
+- [Free Camera and the seventeen preset movements](../animations/catalogue-camera.md)
 - [Animate a property and smooth keyframes](../montage/images-cles.md)
 - [Make the 3D camera follow playback](../animations/suivi-lecture.md)
 

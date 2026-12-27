@@ -27,6 +27,23 @@ Dotty can propose supported changes to styles, overlays, cuts, transitions, and 
 Check the target when mapping a preset to several translations. If you have edited the project since
 the suggestion, ask for a new proposal. A locked or missing target cannot be changed.
 
+### Find a guide or play a tutorial
+
+Ask how to carry out the task. For a matching public guide, use **Documentation** beside the answer.
+A matching episode appears below it. Use the player controls to start, pause or expand it. If the
+video cannot load, open the article. The handbook can have several episodes for one page. For
+example, manual trimming and AI trimming use different videos. Pick the one matching the method.
+
+[Public guide and tutorial catalogue](../../../src/lib/services/ai/guides.ts).
+
+### Inspect large changes
+
+For a project-wide question, specify the edition or scope. Dotty can inspect the complete project
+and prepare bulk changes through restricted scripts. Review the affected objects and the before and
+after values in the proposal, including JSON details for less common changes. Removing a translation
+affects that edition across the project. Apply only after reviewing the target. Use Undo in the
+project to revert the applied edit. A request to explain something needs no edit.
+
 ### Return to a conversation
 
 Use **Expand** for a longer answer and **Restore** to return to the dock. **History** includes

@@ -4,6 +4,25 @@ Distinguish between the number rendered in the Arabic line and the separate vers
 a name, disable its element. Keep project information if it remains useful for exports or the
 library.
 
+## Choose calligraphy and place the verse number
+
+- In **Style**, target **Arabic**, then **Quran → Verse Number**. Enable **Show Verse Number** and
+  use **Verse Number Style** to preview a marker. **Keep Verse Number with Last Word** is on by
+  default. It can extend past the subtitle width. Turn it off if that causes clipping. **Verse
+  Number on New Line** takes precedence.
+- For a surah heading, open the surah name element in the composition and choose **Calligraphy
+  Style**. For the reciter, check the project's identity and the Arabic design available for that
+  name. Expand the gallery for more choices. Additional artwork downloads on demand. If it cannot
+  load, retry with a connection or use an available built-in design.
+- In the format field, **First verse** and **Last verse** follow the current surah in the export
+  range. **Verse number** follows the current verse. In a gap it keeps the preceding verse or uses
+  the first verse before playback begins. Check the preview after changing the export range.
+
+[Calligraphy gallery](../../../src/lib/components/projectEditor/tabs/styleEditor/controls/CalligraphyControl.svelte),
+[reciter](../../../src/lib/components/projectEditor/tabs/styleEditor/controls/ReciterControl.svelte),
+[text tags](../../../src/lib/components/shared/QuranTextTags.svelte),
+[verse number options](../../../src/lib/components/projectEditor/tabs/styleEditor/styleDependencies.ts).
+
 The labels below correspond to interface groups and commands. The displayed controls depend on the
 project type, target, and whether parent options are enabled.
 

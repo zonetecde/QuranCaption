@@ -6,6 +6,13 @@ publishing. Removing an item from history and deleting the file are two separate
 
 ## Reference workflow in the English interface
 
+### Cancel safely
+
+Check the destination before rendering, especially when reusing a filename. Choose a separate output
+file from the input recording. After cancellation, check the export status and the destination
+before retrying. Keep original media and saved edits. For a finished video, open
+[YouTube publishing](youtube.md) to draft the title and description from the rendered ranges.
+
 ### Track a render
 
 Open **Exports Monitor → Queue** and select a job. Compare processed time, elapsed time and the

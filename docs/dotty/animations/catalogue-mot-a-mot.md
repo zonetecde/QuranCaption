@@ -4,6 +4,9 @@ To follow the recitation, check the timing of the words. For a translation, link
 words to the source. For an echo of the entire line, adjust the scale and offset while checking the
 edges. A graphic repetition of the text does not create a second translation.
 
+Use [Madd Stretch](madd-stretch.md) to extend a vowel inside a recited word. Its timing uses phoneme
+intervals. Use a word highlight for the spoken word as a whole.
+
 ## Word by Word
 
 | French Name                | English Name          |

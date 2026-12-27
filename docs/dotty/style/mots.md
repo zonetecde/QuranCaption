@@ -30,10 +30,10 @@ to select words. Restore the 3D view and check that the details remain visible a
 
 ### Check timing and changes
 
-In **Animations → Effects → Text → Word by Word**, compare **Current Word Only** with an effect that
-offers **Keep on past words**. Choose **Reveal Word Styles** to reveal manual styles as each word is
-recited. Replay at full speed. Editing translation text clears its word styles, so finalize the
-translation before styling it.
+In **Animations → Word by Word**, compare **Current Word Only** with an effect that offers **Keep on
+past words**. Choose **Reveal Word Styles** to reveal manual styles as each word is recited. Replay
+at full speed. Editing translation text clears its word styles, so finalize the translation before
+styling it.
 
 ## Further reading
 

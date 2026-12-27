@@ -27,6 +27,18 @@ exception specific to one recitation, return to **This project**.
 A skipped row, an error, and a result to review each require different follow-up. Check the summary
 before trying again. A task still in progress may prevent changes to the same projects.
 
+### If AI Trim Translations pauses
+
+Community AI shares two simultaneous requests across projects and tools. A large selection is
+processed in a queue. When the server reports temporary congestion or deployment before accepting a
+request, the current client can retry for up to four minutes. Once accepted, the app polls the same
+job. A server outage (HTTP 502 or 503) can still fail a row. Check the batch summary and the saved
+translation for that row before retrying. Select only unfinished projects and check **Apply to**
+again. Completed, saved projects keep their results.
+
+[Community request handling](../../../src/lib/services/ai/community.ts) and
+[access and quotas](../assistance/acces-ia.md).
+
 [Segmentation](../coran/segmentation.md),
 [translation retrieval](../traductions/recuperation-et-notes.md), and
 [output variants](variantes.md).

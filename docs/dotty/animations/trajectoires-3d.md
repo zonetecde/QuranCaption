@@ -1,6 +1,6 @@
 # Choosing the 3D Text Path
 
-In **Animations → 3D → Text**, select the text layer and scope, then choose a path. The
+In **Animations → 3D Motion**, select the text layer and scope, then choose a path. The
 path-specific settings change with the scene. If the selection includes multiple paths, isolate a
 clip to see the settings shared by its variant. Changing the text path and scrolling a parallax
 landscape are two separate actions.
@@ -22,6 +22,30 @@ landscape are two separate actions.
 | Parallaxe / Parallax                     | Spacing, Height, Depth                                              | Visually separate the planes without losing the active word.                            |
 | Arc panoramique / Panoramic arc          | Radius, Angle, Height, Curvature                                    | Check both ends of the arc on a vertical image.                                         |
 | Mise au point / Focus                    | Spacing, Depth                                                      | Keep one word sharp with enough context around it.                                      |
+
+## Twelve depth paths
+
+Choose one of these paths for the text. For a move between two hand-picked frames, use
+[Free Camera](mouvements-camera.md). Check a cut in motion, including the first and last words.
+
+| Path              | Controls            | What to check                                  |
+| ----------------- | ------------------- | ---------------------------------------------- |
+| From Infinity     | Height              | Where the arriving text settles                |
+| Through Camera    | Angle               | The angle as the words pass the lens           |
+| Fly Through       | Spacing             | Room between the words during the crossing     |
+| Into Infinity     | Height              | The direction of the retreat                   |
+| Depth Exchange    | Spacing, Angle      | Separation as words trade places               |
+| Hyperspace        | Radius, Angle       | Legibility near the center                     |
+| Depth Wave        | Height, Curvature   | The rise and fall across a long line           |
+| Magnetic Assembly | Spread, Random seed | Where the letters gather                       |
+| Depth Explosion   | Spread, Random seed | When the text disperses                        |
+| Rotating Gateway  | Angle, Spacing      | Clearance as the text turns                    |
+| Infinite Stairway | Height, Spacing     | Overlap between levels                         |
+| Breathing Depth   | Float amplitude     | Whether the depth pulse distracts from reading |
+
+These bring the number of 3D text paths to 27. The environment and its background mode are separate.
+Changing the export range should preserve the neighboring subtitles' transitions in the editor
+preview.
 
 ## If the words do not separate
 

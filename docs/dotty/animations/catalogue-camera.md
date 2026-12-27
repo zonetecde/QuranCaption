@@ -1,8 +1,11 @@
-# The Seventeen Camera Movements
+# Free Camera and the seventeen preset movements
 
-In **Animations → Camera**, choose the target for the new movement. For an existing movement, select
-its row in the active animations and check the target in the inspector. A camera applied to a
-translation does not automatically affect the source.
+Choose [Free Camera](mouvements-camera.md) to keyframe individual axes. For a ready-made motion, use
+one of the seventeen presets below.
+
+In **Animations → Video → Camera Motion**, choose the target for the new movement. For an existing
+movement, select its row in the active animations and check the target in the inspector. A camera
+applied to a translation does not automatically affect the source.
 
 | Movement FR / EN                  | Range when created             | Use                                                                               |
 | --------------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |

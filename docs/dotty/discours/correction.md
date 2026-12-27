@@ -1,5 +1,18 @@
 # Correct a Transcription, Then Rearrange the Sentences
 
+## Add Arabic vowel marks (tashkeel, harakat, تشكيل)
+
+In a Speech project open **Subtitles → Tools → AI tools → Add tashkeel (harakat)**. Unlock the
+speech track first. Choose **Community AI**, **Personal key** or **Copy and paste**. Check the
+Arabic subtitles and ordinary quotations when the result returns. This tool adds vowel marks while
+keeping letters, punctuation, existing marks and fragment order. It leaves identified Quran passages
+and translations alone. If nothing is eligible, check whether all Arabic text was marked as Quran.
+For wording changes use transcript correction separately.
+
+[Speech tools](../../../src/lib/components/projectEditor/tabs/speechSubtitles/SubtitlesEditorSettings.svelte),
+[dialog](../../../src/lib/components/modals/tools/SpeechTashkeelModal.svelte) and
+[validation](../../../src/lib/services/subtitles/SpeechTashkeel.ts).
+
 ## The words do not match what was spoken
 
 1. In the transcription inspector, open **Correct Transcription Errors**. Run the text analysis on

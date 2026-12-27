@@ -1,4 +1,4 @@
-# Manually split a translation, reuse an existing split, or use AI
+# Trim translations manually, reuse community splits, or trim with AI
 
 Splitting is necessary when a verse spans multiple Arabic subtitles. If the list is empty, check the
 edition, the verse text, its fragments, and the filter for items already reviewed. For a translation
@@ -51,6 +51,28 @@ verses, check for a split Arabic verse, an edition with text for that verse, and
 
 The three methods above are for an individual project. The batch translation tools offer **Community
 AI** and **Personal API Key**.
+
+### Check the selected range and changed translations
+
+Check the chosen occurrences, especially repeated verses. Only the selected passages should be sent.
+If you edited the translation during a Community AI run, compare the affected text before choosing
+**Apply AI changes**. Cancel to keep your edits. If the source cuts or targets have changed and a
+result can no longer be applied, reopen the tool and regenerate for the current range.
+
+### Report a community or AI split
+
+In **Translations**, look beside the status on the translation card. Choose the separate flag
+**Report an issue with this translation**. The status button itself changes the review state. The
+report sends a reference to the published split and leaves your project unchanged. A check mark
+indicates the report was sent. The same version cannot be reported twice.
+
+The flag requires a matching published Community or AI-trimmed segment. A personal edition, a manual
+edit, a different Arabic boundary or changed translated words can remove it. A message that the
+split changed means the published version is no longer current. Review the current result first.
+
+[Trim confirmation](../../../src/lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte)
+and
+[report button](../../../src/lib/components/projectEditor/tabs/translationsEditor/workspace/translation/Translation.svelte).
 
 ### Review and emphasize
 

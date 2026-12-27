@@ -8,7 +8,7 @@ and the frame boundaries.
 
 ### Set up the scene
 
-1. Go to **Animations → 3D → Text**, select Arabic and choose **Orbit**. Use **Selected Clips** for
+1. Go to **Animations → 3D Motion**, select Arabic and choose **Orbit**. Use **Selected Clips** for
    one verse or **Global** for the whole track. Leave the translation stationary for this exercise.
 2. Choose **Automatic** under **Rhythm**. Reliable word timings let the camera follow the
    recitation. A caption with missing or inconsistent timing can fall back to block motion. Select
@@ -16,6 +16,17 @@ and the frame boundaries.
    set **Words per group**.
 3. Reduce **Motion intensity** and adjust **Target size** until the word in focus is easy to read.
    Play the entire passage and check the first and last word.
+
+### Check a cut or a seek
+
+Preview from just before the cut and then seek directly into the next line. A visually merged
+caption follows its first clip. Setting a shorter export range preserves the surrounding transitions
+in the editor. In the rendered file, skipped captions are excluded from the move. A skip inside a
+single caption can preserve the transition. Compare the included ranges before changing the path.
+
+[Preview](../../../src/lib/components/projectEditor/videoPreview/NativePreview.svelte),
+[caption projection](../../../src/lib/render/nativeCaptions.ts) and
+[export ranges](../../../src/lib/services/export/prepareRender.ts).
 
 ### Control the camera
 
@@ -45,7 +56,7 @@ sample and check the diacritics at the intended viewing size.
 
 - [Choose a 3D text path](../animations/trajectoires-3d.md)
 - [Adjust 3D text, field by field](../animations/reglages-3d.md)
-- [The fifteen 3D reading presets](../animations/presets-3d.md)
+- [The 21 3D reading presets](../animations/presets-3d.md)
 - [Have the 3D camera follow the reading](../animations/suivi-lecture.md)
 - [Choose a scene, palette, and background mode](../animations/environnements.md)
 - [Move the background, text, or composition](../animations/mouvements-camera.md)

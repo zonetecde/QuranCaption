@@ -164,14 +164,19 @@
 					disabled={batch?.busy}
 					onclick={() => (kind = value)}
 				>
-					<span class="flex justify-between w-full text-secondary"
-						><Icon
-							name={value === 'speech' ? 'Mic' : 'BookOpen'}
-							size={20}
-						/>{#if kind === value}<span
-								class="material-icons-outlined text-accent-primary text-base!">check_circle</span
-							>{/if}</span
-					>
+					<span class="flex items-center justify-between w-full">
+						<img
+							src={value === 'speech' ? '/minbar-caption.png' : '/favicon.png'}
+							alt=""
+							width="28"
+							height="28"
+						/>
+						{#if kind === value}
+							<span class="material-icons-outlined text-accent-primary text-base!"
+								>check_circle</span
+							>
+						{/if}
+					</span>
 					<strong>{$LL.home[value]()}</strong><small
 						>{value === 'speech' ? $LL.home.speechHint() : $LL.home.recitationHint()}</small
 					>

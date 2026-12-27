@@ -98,6 +98,30 @@ fn nature_texture(gpu: &Gpu, atlas: image::RgbaImage) -> TextureView {
         .create_view(&Default::default())
 }
 
+// Même ordre que screenCatalogue. Chaque passe est spécialisée à sa première utilisation.
+const SCREEN_EFFECTS: [&str; 20] = [
+    "fxRain",
+    "fxGlass",
+    "fxSnow",
+    "fxFog",
+    "fxDust",
+    "fxStars",
+    "fxRays",
+    "fxBokeh",
+    "fxGrain",
+    "fxStaticTv",
+    "fxVhs",
+    "fxGlitch",
+    "fxFireflies",
+    "fxMeteors",
+    "fxLeaves",
+    "fxLeak",
+    "fxAurora",
+    "fxEmbers",
+    "fxHeat",
+    "fxArchive",
+];
+
 /// Le pilote compile seulement la famille effectivement demandée.
 fn fragment(p: &Params) -> &'static str {
     if p[11][0] == 1. {
@@ -126,7 +150,10 @@ fn fragment(p: &Params) -> &'static str {
     } else if p[3][0] < 0. {
         "backdrop"
     } else {
-        "fs"
+        SCREEN_EFFECTS
+            .get(p[3][0] as usize)
+            .copied()
+            .unwrap_or("fxRain")
     }
 }
 
@@ -245,6 +272,7 @@ impl Stage {
             }
             let buffer = Gpu::media_params(d, std::mem::size_of::<Params>() as u64);
             let source = &self.images[i % 2];
+            let screen = entry.starts_with("fx");
             let entries = [
                 BindGroupEntry {
                     binding: 0,
@@ -259,8 +287,8 @@ impl Stage {
                     resource: BindingResource::Sampler(&gpu.filter),
                 },
                 BindGroupEntry {
-                    binding: if entry == "fs" { 3 } else { 4 },
-                    resource: BindingResource::TextureView(if entry == "fs" {
+                    binding: if screen { 3 } else { 4 },
+                    resource: BindingResource::TextureView(if screen {
                         self.mask.as_ref().unwrap_or(source)
                     } else if back {
                         source
@@ -287,8 +315,7 @@ impl Stage {
                 _ => 4,
             };
             let group = bind(effect, count);
-            let mask =
-                (entry == "fs" && self.mask.is_some()).then(|| bind(&self.pipelines["halo"], 1));
+            let mask = (screen && self.mask.is_some()).then(|| bind(&self.pipelines["halo"], 1));
             self.slots.push(Slot {
                 entry,
                 buffer,

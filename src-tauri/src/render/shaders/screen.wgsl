@@ -96,10 +96,10 @@ fn sample_at(uv:vec2f,base:vec3f)->vec3f {
 fn water(p:vec2f, t:f32, moving:bool)->vec4f {
     let a=u.a;
     let b=u.b;
-    let scale=select(42.,12.,moving)/(.58+a.y);
+    let scale=select(38.,10.,moving)/(.53+1.23*a.y);
     var grid=p*scale;
     let col=hash(vec2f(grid.x,39));
-    let clock=t*(.16+.26*col)+col*8.;
+    let clock=t*(.15+.23*col)+col*8.;
     if moving {
         grid.y=grid.y*.165-clock+.115*sin(clock*6.28);
     }
@@ -112,7 +112,7 @@ fn water(p:vec2f, t:f32, moving:bool)->vec4f {
     if visible==0. {return vec4f(0.);}
     var d=f-(vec2f(hash(id+7.),hash(id+15.))-.5)*.54;
     var trail=0.;
-    let radius=(.046+.161*key*key)*(.35+.65*life);
+    let radius=(.043+.185*key*key)*(.35+.65*life);
     if moving {
         d.y=f.y*6.-1.9;
         d.x+=.12*b.y*sin(p.y*38.+8.*col)+.028*sin(p.y*116.+key*17.);
@@ -125,183 +125,292 @@ fn water(p:vec2f, t:f32, moving:bool)->vec4f {
         n=bead/max(.004,(.017+.04*hash(vec2f(col,beads+9.)))*trail);
         if trail<.12 { n=vec2f(2.); }
     }
-    n.y*=select(.96,.81,moving);
+    n.y*=select(.96,.78,moving);
     n.x*=1.+b.y*(.19*n.y+.055*sin(n.y*7.+key*8.));
     let wet=(1.-smoothstep(.82,1.,length(n)))*visible;
     return vec4f(clamp(n,vec2f(-1.),vec2f(1.))*wet,wet,trail*visible);
 }
 
-/// Réfraction en lentille, bords sombres, éclat du ciel et flou de la vitre.
+/// Deux échelles de condensation et une réfraction plus forte au pourtour de chaque lentille.
 fn glass(uv:vec2f,p:vec2f,aspect:vec2f,t:f32,base:vec3f)->vec3f {
     let fall=water(p,t,true);
     let small=water(p+17.,t,false)*(1.-fall.w);
     let drop=small*(1.-fall.z)+fall;
     let wet=drop.z;
     let n=drop.xy;
-    let blur=u.b.x*(1.-max(wet,drop.w))*.008/aspect;
-    let shift=-n*u.a.z*(.075+.13*fall.z)/aspect;
+    let r2=dot(n,n);
+    let mist=(1.-max(wet,fall.w))*(.62+.38*noise(p*6.+1.8));
+    let blur=u.b.x*mist*.011/aspect;
+    let shift=-n*u.a.z*(.06+.094*fall.z)*(.68+.59*r2)/aspect;
     var c=sample_at(uv+shift,base);
     if u.b.x>0. {
         c=(c*2.+sample_at(uv+shift+blur,base)+sample_at(uv+shift-blur,base)
           +sample_at(uv+shift+vec2f(-blur.x,blur.y),base)+sample_at(uv+shift+vec2f(blur.x,-blur.y),base))/6.;
     }
-    c=mix(c,u.tint.rgb,.18*u.b.w*(1.-max(wet,fall.w)));
-    let edge=smoothstep(.35,.91,length(n));
-    let sun=exp(-19.*dot(n+vec2f(.28,.48),n+vec2f(.28,.48)));
-    return c*(1.-wet*(.21+edge*.62))+wet*u.tint.rgb*u.b.z*(sun+edge*max(0.,n.y)*1.24+.14*(1.-n.y));
+    let frost=.79+.21*hash(p*370.);
+    c=mix(c,u.tint.rgb,.26*u.b.w*mist*frost);
+    let sun=n+vec2f(.28,.48);
+    let glint=exp2(-49.*dot(sun,sun));
+    let edge=smoothstep(.22,.91,r2);
+    let rim=(1.-smoothstep(.0,.17,abs(r2-.57)))*max(0.,n.y);
+    let light=glint+rim*.88+edge*max(0.,n.y)*.52+.08*(1.-n.y);
+    return c*(1.-wet*(.13+edge*.64))+wet*u.tint.rgb*u.b.z*light;
 }
 
-/// Trois plans en parallaxe. Les centres restent à l'intérieur des cellules en mouvement.
+/// Feuille courbée autour de la nervure, vue sur sa face ou sur sa tranche.
+fn autumn(d:vec2f, size:f32, phase:f32, hue:f32, z:f32)->vec3f {
+    let a=phase*(.24+u.a.w*1.78)+hue*6.;
+    let turn=cos(a*1.41+hue*12.);
+    var p=mat2x2f(cos(a),sin(a),-sin(a),cos(a))*d/size;
+    if abs(p.y)>1.3 {return vec3f(0.);}
+    p.x=(p.x+.18*(p.y*p.y-.4)*sin(a))/(.12+.39*abs(turn));
+    let x=abs(p.x);
+    let veins=abs(fract((p.y+.52*x)*4.5)-.5);
+    let w=(1.-p.y*p.y)*(.96+.29*p.y)*(.9+.28*veins);
+    let blur=.07+.14*z;
+    let blade=1.-smoothstep(-blur,blur,x-w);
+    let stem=(1.-smoothstep(.01,.08,x))*(1.-smoothstep(.2,.35,abs(p.y-.91)));
+    let shade=.74+.19*turn+.22*smoothstep(-.05,.05,p.x)+.21*stem;
+    let rib=.26*(1.-smoothstep(.0,.11,x))+.13*(1.-smoothstep(.0,.12,veins));
+    let dye=mix(vec3f(1.,.32,.13),vec3f(1.15,1.42,.65),hue);
+    return u.tint.rgb*dye*(shade+rib)*max(blade,stem*.69);
+}
+
+/// Plans décalés et vitesses étagées. L'empreinte reste dans sa cellule pendant le balancement.
 fn particles(p:vec2f,t:f32,k:i32,aspect:vec2f)->vec3f {
     let a=u.a;
     let b=u.b;
+    let px=1./min(u.rect.z,u.rect.w);
     var sum=vec3f(0.);
     for(var i=0;i<3;i++){
         let z=f32(i)*.5;
-
-        let speed=(.55+z*z*1.35);
+        let speed=.39+1.29*z*z;
         var q=p;
-        var scale=16.-z*7.;
-        var size=a.y;
+        var scale=17.-z*9.;
         var wind=a.z;
-        var count=a.x;
         var flutter=a.w;
+        var count=.67*a.x;
         switch k {
             case 0: {
-                let angle=(a.w-.5)*2.6;
+                let angle=(a.w-.5)*2.6+.028*z*sin(.83*t+z);
                 q=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle))*q;
                 q.y-=t*(.68+z*b.x*1.28);
                 q.x*=2.6;
-                scale=12.-z*5.;
+                scale=12.-z*6.;
+                count=a.x*.97;
             }
-            case 2: { q.y-=t*.087*speed; flutter=b.y; }
+            case 2: {q.y-=t*.091*speed; flutter=b.y; count=a.x*.92;}
             case 4: {
                 let angle=(b.y-.5)*6.283;
                 q+=vec2f(sin(angle),cos(angle))*t*.026*speed;
                 wind=b.w; flutter=b.x;
-                size=mix(a.y*.5,a.z,z);
             }
-            case 5: {scale=21.-10.*z;wind=.5;flutter=0.;}
-            case 7: {scale=6.-z*3.;q.y+=t*.035*speed;wind=b.y;flutter=.3;}
-            case 12: {scale=10.-z*4.;wind=.5;q.y+=t*.024*speed;}
-            case 14: {scale=9.-z*3.;q.y-=t*.113*speed;flutter=b.y;}
-            default: { q.y+=t*.14*speed; flutter=b.x; }
+            case 5: {scale=23.-z*14.;wind=.5;flutter=0.;}
+            case 7: {scale=6.7-z*3.8;q.y+=t*.039*speed;wind=b.y;flutter=.36;}
+            case 12: {scale=10.-z*5.;wind=.5;q.y+=t*.023*speed;}
+            case 14: {scale=10.4-z*6.2;q.y-=t*.113*speed;flutter=b.y;}
+            default: {q.y+=t*.151*speed;flutter=b.x;}
         }
-        if k!=0 {
+        if k!=0 && k!=5 {
             q.x-=t*speed*(wind-.5)*select(.14,.28,k==14);
-            q.x+=flutter*.019*sin(q.y*9.+t*.73+z*13.);
+            q.x+=flutter*(.013+.022*z)*sin(q.y*7.+t*.84+z*13.);
         }
         q=q*scale+z*107.;
-        // Décaler les rangées sans couper les halos au passage d’une cellule à la suivante.
-        if k==4 || k==5 || k==12 || k==17 {
-            q.x+=hash(vec2f(q.y,37.));
-        }
-        let key=hash(q);
-        if key>count*select(.91,.54,k==7 || k==12 || k==14 || k==5 || k==4 || k==17) {continue;}
-        let rnd=hash(q+17.);
-        let phase=rnd*63.+t*(.57+key);
+        // Décaler les rangées pour éviter que les particules se suivent en colonnes.
+        q.x+=hash(vec2f(q.y,37.));
+        let id=cellKey(q);
+        let key=cellValue(id);
+        if key>count {continue;}
+        let rnd=cellValue(id+73u);
+        let hue=cellValue(id+5689u);
+        let phase=rnd*63.+t*(.71+key*2.7);
         let pulse=.5+.5*sin(phase);
-        var d=fract(q)-.5+(vec2f(rnd,hash(q+23.))-.5)*select(.62,.27,k==7);
-        if k!=0 && k!=5 { d+=.1*flutter*vec2f(sin(phase),cos(phase*1.3)); }
-        let r=length(d);
-        let rad=(.012+.055*size)*(.48+rnd)*(.65+.62*z);
+        var d=fract(q)-.5;
+        let fade=1.-smoothstep(.415,.5,max(abs(d.x),abs(d.y)));
+        var spread=.56;
+        if k==7 {spread=.26;}
+        if k==14 || k==12 {spread=.34;}
+        d+=(vec2f(rnd,hue)-.5)*spread;
+        if k==0 {d.y*=.68;}
+        if k!=0 && k!=5 {
+            d+=select(.095,.15,k==12)*flutter*vec2f(sin(phase),cos(phase*1.31));
+        }
+        let r2=dot(d,d);
+        let pixel=px*scale;
+        let size=select(a.y,mix(a.y*.45,a.z,z),k==4);
+        let rad=(.009+.06*size)*(.43+hue)*(.65+.85*z);
         var v=0.;
         var color=u.tint.rgb;
         switch k {
             case 0: {
-                let h=.045+a.z*.27;
-                let width=.006+a.y*.036+b.y*.02;
-                v=(1.-smoothstep(0.,width,abs(d.x)))*(1.-smoothstep(.0,h,abs(d.y)))*(.4+rnd)*(.6+b.x*z);
+                let h=(.022+a.z*.215)*(.28+.72*rnd);
+                let width=(.004+a.y*.029)*(.55+.79*hue)+b.y*.023*z;
+                let blur=max(width,pixel*1.55);
+                let line=d.x+.115*d.y*(hue-.5);
+                let along=abs(d.y)/h;
+                v=exp2(-2.2*line*line/(blur*blur))*(1.-smoothstep(.09,1.,along))*
+                    (.41+.92*hue)*(.56+b.x*z)*width/blur*(.62+.49*pulse);
             }
             case 2: {
-                let radius=rad*(.58+a.w*z);
-                let blur=.3+z*z*b.x*2.;
-                v=(1.-smoothstep(radius*.5,radius*(1.+blur),r))*(.48+.38*rnd+.3*z)/(1.+blur*.3);
+                let size2=rad*(.6+a.w*z);
+                let focus=abs(hue-.38)+z*z;
+                let blur=.25+b.x*focus;
+                let radius=max(pixel*.6,size2*(1.+blur));
+                // Une petite zone nette au centre, des flocons diffus près de l'objectif.
+                let spin=vec2f(cos(phase),sin(phase));
+                let along=dot(d,spin);
+                let dist=r2+.64*along*along+.13*abs(d.x*d.y);
+                v=(1.-smoothstep(.04,1.,dist/(radius*radius)))*(.66+.62*rnd)/(1.+blur*.68);
+                if dist<radius*radius && hue>.52 {
+                    // Six branches pour les cristaux au point, fondues sur les plans flous.
+                    let f=abs(vec2f(along,dot(d,vec2f(-spin.y,spin.x))))/radius;
+                    let gap=min(f.y,abs(.866*f.x-.5*f.y));
+                    v*=1.-smoothstep(.025,.19+pixel/radius,gap)*.72*(1.-b.x);
+                }
             }
             case 5: {
-                let rays=exp(-min(abs(d.x),abs(d.y))*150.-r*17.);
-                v=(exp(-r*r/(rad*rad*.28))+a.w*.55*exp(-r*13.)+b.y*rays)
-                    *(1.-a.z+a.z*pulse)*(.3+rnd*rnd)*(1.-smoothstep(.36*b.x,max(.001,b.x),p.y/aspect.y));
+                let w=max(pixel*.62,rad*.52);
+                let r=sqrt(r2);
+                let star=exp2(-min(abs(d.x),abs(d.y))*158.-r*24.)*smoothstep(.66,.97,hue);
+                let twinkle=.56+.27*sin(phase)+.17*sin(phase*2.37+t);
+                v=(exp2(-2.*r2/(w*w))+a.w*.55*exp2(-r*20.)+b.y*star)
+                    *mix(1.,twinkle,a.z)*(.25+1.37*hue*hue)*(1.-smoothstep(.41*b.x,max(.001,b.x),p.y/aspect.y));
+                color*=mix(vec3f(1.,.81,.61),vec3f(.72,.89,1.),rnd);
             }
             case 7: {
-                let radius=(.03+.22*size)*(.58+rnd*.42)*(.6+z*b.x*.65);
-                let dist=r/radius;
-                v=(1.-smoothstep(.91-a.z*.54,1.+a.z*.33,dist))*(.39+a.w*exp(-abs(dist-.83)*9.));
-                color=mix(color,color.bgr,.4*rnd);
+                // Diaphragme décentré, bords en œil de chat et liseré chromatique.
+                let radius=(.041+.191*size)*(.54+hue*.52)*(.61+z*b.x*.76);
+                let off=p/aspect-.5;
+                let aperture=sqrt(r2+2.25*dot(d,off)*dot(d,off))/radius;
+                let blur=.045+a.z*(.21+.53*rnd);
+                let circle=1.-smoothstep(1.-blur,1.+blur,aperture);
+                let rim=exp2(-abs(aperture-.89)*(.99/blur+10.));
+                v=(.57*circle+a.w*.42*rim)*(.38+.81*rnd);
+                color=mix(color,color.bgr,.78*rnd*rnd)*vec3f(1.+.22*rim,1.,1.-.26*rim);
+            }
+            case 12: {
+                let life=.5+.5*sin(phase+1.3*sin(phase*1.75));
+                let flash=pow(life,1.1+3.*b.x);
+                let w=max(rad*.62,pixel);
+                let halo=exp2(-sqrt(r2)*15.);
+                v=(2.*exp2(-r2/(w*w))+a.z*halo*1.24)*(.11+flash*.98)
+                   *smoothstep(.0,.4,p.y/aspect.y-(1.-b.y)*.65);
+                color=mix(color*vec3f(.83,1.,.47),vec3f(1.,1.,.77),flash*.38);
             }
             case 14: {
-                let theta=phase*(.2+a.w*2.);
-                d=mat2x2f(cos(theta),sin(theta),-sin(theta),cos(theta))*d/(rad*(1.55+b.x*z));
-                d.x=d.x/(.26+.54*abs(cos(phase)))-.26*d.y*d.y;
-                let edge=abs(d.y)+abs(d.x)*1.48;
-                v=(1.-smoothstep(.82,1.06,edge))*(.86+.25*sign(d.x)+.18*pulse);
-                color=mix(color,vec3f(.7,.23,.08),rnd*.62);
+                if r2>.116 {continue;}
+                let length=(.055+.144*a.y)*(.66+.42*hue)*(.62+.92*b.x*z);
+                sum+=autumn(d,length,phase,hue,z)*fade;
+                continue;
+            }
+            case 17: {
+                let w=max(pixel*.66,rad*.44);
+                let trail=d.x+d.y*((wind-.5)*1.47+.62*sin(phase));
+                let length=w*(1.+b.y*(1.+6.*rnd));
+                let heat=(.22+.78*pulse)*(.53+.63*rnd);
+                v=(2.25*exp2(-2.*(trail*trail/(w*w)+d.y*d.y/(length*length)))+
+                    a.w*exp2(-sqrt(r2)*13.))*heat;
+                color*=vec3f(1.24,.39+1.05*rnd,.25+1.57*pulse);
             }
             default: {
-                var core=r;
-                if k==17 {core=length(d*vec2f(1.,.92-.68*b.y));}
-                let glow=select(a.w,a.z,k==12);
-                v=(1.4*exp(-core*core/(rad*rad*.4))+glow*.52*exp(-r*12.));
-                if k==12 {v*=pow(pulse,.6+b.x*2.)*smoothstep(.0,.32,p.y-(1.-b.y)*.55);}
-                if k==4 {v*=(.15+.62*pulse+z*b.z*.45)*(.24+.87*rnd);}
-                if k==17 {v*=.45+pulse*.65;color.g*=.6+rnd;}
+                let w=max(pixel*.65,rad*(.57+b.z*z*z*1.32));
+                v=(exp2(-r2/(w*w))+a.w*.71*exp2(-sqrt(r2)*20.))*
+                    (.24+.52*pulse+.26*rnd)/(1.+.8*b.z*z);
             }
         }
-        sum+=color*v*(1.-smoothstep(.36,.5,max(abs(d.x),abs(d.y)))*select(1.,0.,k==14));
+        sum+=color*v*fade;
     }
     return sum;
 }
 
-/// Bruit temporel, défauts de pellicule, dérive de synchronisation et ruptures de blocs.
+/// Grain d’émulsion, bruit de bande et usure de la copie. Le défilement suit l'horloge de l'effet.
 fn analog(uv:vec2f,p:vec2f,t:f32,k:i32,base:vec3f)->vec3f {
     let a=u.a;
     let b=u.b;
-    let frame=floor(t*23.);
-    let grain=hash(p*1080./(.65+a.x*2.7)+frame*83.)-.5;
-    let y=uv.y*490.;
+    let frame=floor(t*24.);
+    let id=cellKey(p*1080./(.61+a.x*2.35)+frame*83.);
+    let grain=(cellValue(id)+cellValue(id+3187u)-1.)*.72;
+    let y=uv.y*486.;
     let line=hash(vec2f(y,frame));
     let scan=.5+.5*cos(y*3.14159);
     let wave=sin(uv.y*13.-t*3.+u.fx.w);
-    if k==9 {return vec3f(.5+grain*(.5+a.y)-a.z*scan*.28+a.w*(line-.5)*.49+.12*wave);}
+    if k==9 {
+        let rf=noise(vec2f(uv.y*43.-t*8.,frame))-.5;
+        let bar=1.-smoothstep(.02,.16,abs(fract(uv.y-t*.27)-.5));
+        return vec3f(.49+grain*(.62+1.18*a.y)-a.z*scan*.28+
+            a.w*((line-.5)*.49+rf*.55+bar*.33)+.09*wave);
+    }
     if k==10 {
-        let band=pow(max(0.,cos(uv.y*5.+t*1.7)),64.);
-        let dx=a.y*(.003*wave+.004*(line-.5))+b.x*band*.025;
+        let band=1.-smoothstep(.0,.081,abs(fract(uv.y+t*.17)-.5));
+        let error=noise(vec2f(y*.059,t*6.))-.5;
+        let head=smoothstep(.95,.992,uv.y);
+        let dx=a.y*(.003*wave+.004*error+.0016*(line-.5))+b.x*(band*.016+head*(line-.5)*.044);
         let pos=uv+vec2f(dx,0.);
         let split=vec2f(a.z*.008,0.);
-        var c=sample_at(pos,base);
-        c.r=sample_at(pos+split,base).r;
-        c.b=sample_at(pos-split,base).b;
-        c=mix(c,vec3f(dot(c,vec3f(.3,.55,.15))),b.y*.56);
-        return (c*.93+.045)*(1.-scan*a.x*.39)+grain*a.w*.22+band*b.x*line*.44;
+        let c=sample_at(pos,base);
+        let luma=vec3f(.299,.587,.114);
+        let left=sample_at(pos+split,base);
+        let right=sample_at(pos-split,base);
+        // Le canal de couleur bave davantage que la luminance sur bande magnétique.
+        let smeared=vec3f(left.r,c.g,right.b);
+        let chroma=smeared-vec3f(dot(smeared,luma));
+        let worn=vec3f(dot(c,luma))+mix(c-vec3f(dot(c,luma)),chroma,.76)*(1.-b.y*.56);
+        return (worn*.91+.051)*(1.-scan*a.x*.31)+grain*a.w*.22+(band+head)*b.x*line*.34;
     }
     if k==11 {
         let clock=t*(.26+2.6*a.x)+.05;
         let burst=1.-smoothstep(.06+.55*a.y,.16+.55*a.y,fract(clock));
-        let id=floor(uv.y*(110.-b.x*99.));
-        let rand=hash(vec2f(id,floor(clock*9.)));
+        if burst==0. {return base;}
+        let tick=floor(clock*9.);
+        let block=floor(uv.y*(110.-b.x*99.));
+        let rand=hash(vec2f(block,tick));
+        let packet=hash(vec2f(floor(uv.x*9.),block+tick*17.));
         let gate=smoothstep(.22,.65,mix(.68,rand,b.w));
-        let dx=burst*gate*((rand-.5)*.24*a.w+wave*.042*b.z);
+        let damage=burst*gate;
+        let dx=damage*((rand-.5)*.24*a.w+wave*.042*b.z);
         let pos=uv+vec2f(dx,0.);
-        let split=vec2f(.032*a.z*burst*gate,0.);
+        let split=vec2f(.032*a.z*damage,0.);
         var c=sample_at(pos,base);
         c.r=sample_at(pos+split,base).r;
         c.b=sample_at(pos-split,base).b;
-        return c+grain*b.y*gate*burst*.47;
+        let tear=smoothstep(.69,.94,packet)*b.z*damage;
+        let cells=vec2f(160.,90.);
+        let tile=sample_at((floor(pos*cells)+.5)/cells,base);
+        return mix(c,tile.gbr,tear)+grain*b.y*damage*.4;
     }
     let old=k==19;
     let scratches=select(a.w,a.y,old);
     let fleck=p*89.+frame*11.;
-    let specks=step(1.-a.z*.023,hash(fleck))*exp(-length(fract(fleck)-.5)*7.);
-    let x=p.x*190.+floor(t*3.)*9.+sin(t*3.)*.52;
-    let scratch=step(1.-scratches*.095,hash(vec2f(x,19)))*exp(-abs(fract(x)-.5)*17.)*noise(vec2f(x*.12,y*.031+frame));
+    let specks=step(1.-a.z*.023,hash(fleck))*exp2(-length(fract(fleck)-.5)*9.);
+    let x=p.x*190.+floor(t*2.)*9.+sin(t*3.)*.52+.061*wave;
+    let scratch=step(1.-scratches*.095,hash(vec2f(x,19)))*exp2(-abs(fract(x)-.5)*19.)*noise(vec2f(x*.12,y*.031+frame));
     if old {
-        let pos=uv+vec2f(hash(vec2f(frame,0)),hash(vec2f(frame,4)))-.5;
-        let c=sample_at(mix(uv,pos,b.x*.009),base);
-        let luma=dot(c,vec3f(.3,.59,.11));
-        let tone=mix(c,vec3f(luma)*u.tint.rgb,a.x)+.052*a.x;
-        return tone*(1.-dot(uv-.5,uv-.5)*a.w*2.+b.y*.092*wave)+grain*.119+specks+scratch;
+        let weave=vec2f(hash(vec2f(frame,0)),hash(vec2f(frame,4)))-.5;
+        let c=sample_at(uv+weave*b.x*.009,base);
+        let luma=dot(c,vec3f(.299,.587,.114));
+        let silver=smoothstep(-.14,1.04,luma);
+        let tone=mix(c,vec3f(silver)*mix(u.tint.rgb,vec3f(1.),silver*.34),a.x)+.045*a.x;
+        let flicker=(.094*wave+.131*(hash(vec2f(frame,16))-.5))*b.y;
+        let aperture=1.-a.w*smoothstep(.028,.55,dot(uv-.5,uv-.5));
+        return tone*aperture*(1.+flicker)+grain*.127+specks+scratch;
     }
-    return base+grain*(.08+.36*a.y)+specks+scratch;
+    // Le grain argentique ressort surtout dans les tons intermédiaires.
+    let response=.23+3.08*base*(1.-base);
+    return base+grain*(.08+.36*a.y)*response+specks+scratch;
+}
+
+/// Voiles pliés superposés. Les brins les plus lumineux suivent le bord inférieur du rideau.
+fn curtain(x:f32,y:f32,t:f32,dye:vec3f)->vec3f {
+    let a=u.a;
+    let fold=sin(x*2.7+t*.62);
+    let s=x+fold*.36+.14*sin(x*5.7-t*.59);
+    let hem=y+a.z*(.16*sin(s+t*.44)+.058*fold+.041*sin(s*4.2-t*.32));
+    let up=-hem/(.04+a.y*.38);
+    let thread=noise(vec2f((s+.34*hem)*(12.+a.w*58.),t*.64));
+    let glow=exp2(-abs(up)*2.46)*smoothstep(-.089,.091,up);
+    let plume=glow*(.38+.96*thread*thread)*(.76+.24*cos(x*3.2+t));
+    let color=mix(dye,vec3f(.42,.27,.87),smoothstep(.15,.98,up));
+    return color*plume+dye*.19*exp2(-12.*abs(up));
 }
 
 /// Calcule la lumière ajoutée ou la couleur de remplacement pour un effet.
@@ -314,54 +423,78 @@ fn render(uv:vec2f,base:vec3f,k:i32,t:f32,aspect:vec2f)->vec3f {
     switch k {
         case 1: {return glass(uv,p,aspect,t,base);}
         case 3: {
-            let at=p*vec2f(2.,4.)/(.36+a.y)+vec2f((.5-b.y)*t*.37,-.036*t);
-            let near=cloud(at+cloud(at*1.3+t*.076)*b.x*2.);
-            let far=cloud(at*1.9+vec2f(.045*t,14.));
-            let v=mix(near,far,a.w*.59)*smoothstep(-.36,.47,uv.y-a.z+near*.52);
-            return tint*smoothstep(.22-a.x*.34,.97-a.x*.28,v);
+            // Les bancs traversent le premier plan plus vite que les nappes à l'horizon.
+            let flow=(.5-b.y)*t;
+            let at=p*vec2f(2.1,4.7)/(.34+a.y)+vec2f(flow*.39,-.034*t);
+            let wind=noise(at*.74+vec2f(.049*t,31.))-.5;
+            let q=at+vec2f(wind,-wind)*b.x*2.3;
+            let near=cloud(q);
+            let far=noise(at*.63+vec2f(.039*t-flow*.12,5.));
+            let bank=uv.y-a.z+wind*.26;
+            let height=smoothstep(-.39,.32,bank+near*.46);
+            let mist=smoothstep(.31-a.x*.37,.91-a.x*.29,near)*height;
+            return tint*mix(mist,far*smoothstep(-.48,.23,bank),a.w*.55);
         }
         case 6: {
             let delta=(uv-vec2f(a.x,a.y-.08))*aspect;
             let angle=atan2(delta.x,max(.001,delta.y));
             let beam=angle*(9.+b.x*53.)+sin(t*.38+seed)*b.y*3.;
-            let rays=mix(noise(vec2f(beam*.66,t*.21)),noise(vec2f(beam*.12,t*.08)),.3+.7*b.z);
-            let mist=.35+.95*cloud(p*3.+vec2f(.04*t,.12*t));
-            let cone=exp(-angle*angle/(.06+a.z*a.z*3.));
-            return tint*cone*exp(-length(delta)/(.12+a.w))*smoothstep(-.03,.04,delta.y)
-              *(.07+pow(rays,2.)*1.65)*mist*(.94+.06*sin(t+seed));
+            let bars=noise(vec2f(beam*.79,t*.19));
+            let veil=noise(vec2f(beam*.17,t*.073));
+            let rays=mix(bars,veil,.18+.69*b.z);
+            let length=length(delta);
+            let mist=.51+.88*noise(p*3.+vec2f(.048*t,.103*t));
+            let cone=exp2(-angle*angle/(.041+a.z*a.z*1.72));
+            let falloff=exp2(-length/(.08+a.w*.71))*smoothstep(-.02,.04,delta.y);
+            let shafts=.054+1.94*rays*rays*(.68+.54*veil);
+            return tint*cone*falloff*shafts*mist*(.95+.05*sin(t+seed));
         }
         case 8,9,10,11,19: {return analog(uv,p,t,k,base);}
         case 13: {
             let clock=t*(.14+a.x*.68)+.43;
             let key=hash(vec2f(clock,23));
-            let dir=normalize(vec2f(2.*a.z-1.,.34));
-            let start=vec2f(.08+.84*key,hash(vec2f(clock,8))*b.y*.65)*aspect;
-            let at=p-start-dir*(fract(clock)-.25);
-            let dist=abs(dot(at,vec2f(-dir.y,dir.x)));
+            let dir=normalize(vec2f(2.*a.z-1.,.34+.16*key));
+            let start=vec2f(.12+.76*key,hash(vec2f(clock,8))*b.y*.63)*aspect;
+            let age=fract(clock);
+            let at=p-start-dir*(age-.25);
+            let d=abs(dot(at,vec2f(-dir.y,dir.x)));
             let x=dot(at,dir);
-            let radius=.00065+a.w*.0025;
-            let line=exp(-dist/radius)+b.x*exp(-dist/(radius*4.));
-            return tint*line*exp(min(x,0.)/(.022+a.y*.16))*(1.-smoothstep(0.,radius,x))
-              *smoothstep(.0,.18,fract(clock))*(1.-smoothstep(.53,.81,fract(clock)));
+            let radius=.00034+a.w*.0021+.34/min(u.rect.z,u.rect.w);
+            let trail=exp2(min(x,0.)/(.019+a.y*.124));
+            let line=exp2(-d/radius)+b.x*.79*exp2(-d/(radius*4.));
+            let core=exp2(-length(at)/(radius*1.72));
+            let fire=vec3f(1.,.91,.73)*core*(1.+b.x*1.3);
+            return (fire+tint*line*trail*(1.-smoothstep(0.,radius,x)))*
+               smoothstep(.0,.14,age)*(1.-smoothstep(.5,.82,age));
         }
         case 15: {
-            let delta=(uv-a.xy)*aspect+vec2f(cos(t*.57+seed),sin(t*.4))*a.w*.32;
-            let r=length(delta*vec2f(1.6,.68))/(.18+a.z*1.5);
-            return mix(tint,vec3f(1.,.92,.55),exp(-r*r*9.))*exp(-r*r*(3.7-2.6*b.x))*(.7+.26*sin(t*.71+seed));
+            // Voile diffus, bord de pellicule brûlé et reflet secondaire décalé.
+            let flow=t*.53+seed;
+            let delta=(uv-a.xy)*aspect+vec2f(cos(flow),sin(t*.42)) * a.w*.27;
+            let width=.088+a.z*.98;
+            let angle=.26*sin(flow*.74);
+            let q=vec2f(delta.x+angle*delta.y,delta.y)/width;
+            let v=noise(q*.82+vec2f(.27*t,seed))-.5;
+            let r=abs(q.x+.34*v);
+            let hot=exp2(-r*r/(.007+.112*b.x))*exp2(-q.y*q.y*.46);
+            let edge=exp2(-abs(q.x-.43-v*.29)*(.8+6.*(1.-b.x))-q.y*q.y*.65);
+            let haze=exp2(-dot(q,q)*.86)*(.76+.53*v);
+            let burn=mix(tint,vec3f(1.,.88,.53),.61);
+            return (burn*hot*.81+tint*(haze+edge*.49)*vec3f(1.,.64,.46))*(.84+.16*sin(flow*1.7));
         }
         case 16: {
-            let x=p.x*3.+t*b.x*.24;
-            let y=uv.y-a.x+(noise(vec2f(x,t*.15))-.5)*a.z*.65;
-            let fold=noise(vec2f(x*5.,t*.3))*.055;
-            let strands=noise(vec2f(x*(16.+a.w*64.)+y*4.,t*.46));
-            let v=exp(-abs(y+fold)/(.03+a.y*.26))*smoothstep(-.04,.02,-y-fold)*(.41+.76*strands);
-            return mix(tint,vec3f(.45,.32,1.),smoothstep(.04,.31,-y))*v;
+            let x=p.x*3.1+seed+t*b.x*.18;
+            let y=uv.y-a.x;
+            let back=curtain(x*1.31+2.,y+.095,t*.61,tint.brg);
+            return curtain(x,y,t*.51,tint)*1.13+back*.56;
         }
         case 18: {
-            let q=(p+vec2f((.5-b.x)*t*.28,t*.066))*vec2f(11.,25.)/(.35+a.z);
-            let ripple=mix(noise(q),noise(q*2.4+t*.12),a.w);
-            let amount=exp(-abs(uv.y-a.x)*4.)*a.y*.024;
-            return sample_at(uv+vec2f(ripple-.5,noise(q*.6)-.5)*amount/aspect,base);
+            let q=(p+vec2f((.5-b.x)*t*.28,t*.093))*vec2f(11.,25.)/(.35+a.z);
+            let wave=noise(q);
+            let shimmer=noise(q*2.4+t*.12+wave*.83);
+            let amount=exp2(-abs(uv.y-a.x)*8.)*a.y*.046;
+            let offset=vec2f((wave-.5)*.51,mix(wave,shimmer,a.w)-.5);
+            return sample_at(uv+offset*amount/aspect,base);
         }
         default: {return particles(p,t,k,aspect);}
     }
@@ -3070,15 +3203,17 @@ fn outsideFrame(pixel:vec2f,uv:vec2f)->bool {
 }
 
 /// Modes normal, écran, addition et produit. Les distorsions lisent toujours le résultat inférieur.
-@fragment fn fs(@builtin(position) pos:vec4f)->@location(0) vec4f {
+fn composite(pos:vec4f,k:i32)->vec4f {
     let original=textureLoad(source,vec2i(pos.xy),0);
     let uv=(pos.xy-u.rect.xy)/u.rect.zw;
-    if outsideFrame(pos.xy,uv) {return original;}
+    // Avec les entrées spécialisées, DX12 peut rejeter toute l'image si ces tests sont réunis par ||.
+    if any(uv!=saturate(uv)) {return original;}
+    if any(pos.xy<u.clip.xy) {return original;}
+    if any(pos.xy>=u.clip.zw) {return original;}
     var opacity=u.fx.z;
     if u.options.y>0. {opacity*=1.-u.options.y*textureSampleLevel(protection,linear_filter,pos.xy/u.size.zw,0.).r;}
     if opacity<=0. {return original;}
     let base=encoded(original.rgb);
-    let k=i32(u.fx.x);
     let aspect=u.rect.zw/min(u.rect.z,u.rect.w);
     let c=render(uv,base,k,u.fx.y,aspect);
     let post=k==1 || (k>=8 && k<=11) || k>=18;
@@ -3096,3 +3231,63 @@ fn outsideFrame(pixel:vec2f,uv:vec2f)->bool {
     }
     return vec4f(final_color,1.);
 }
+
+/// Pluie inclinée.
+@fragment fn fxRain(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,0); }
+
+/// Gouttes réfractantes.
+@fragment fn fxGlass(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,1); }
+
+/// Neige en profondeur.
+@fragment fn fxSnow(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,2); }
+
+/// Bancs de brume.
+@fragment fn fxFog(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,3); }
+
+/// Suspension de poussière.
+@fragment fn fxDust(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,4); }
+
+/// Scintillement stellaire.
+@fragment fn fxStars(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,5); }
+
+/// Rayons diffusés.
+@fragment fn fxRays(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,6); }
+
+/// Disques de défocalisation.
+@fragment fn fxBokeh(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,7); }
+
+/// Grain argentique.
+@fragment fn fxGrain(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,8); }
+
+/// Parasites télévisuels.
+@fragment fn fxStaticTv(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,9); }
+
+/// Bande VHS.
+@fragment fn fxVhs(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,10); }
+
+/// Décrochage numérique.
+@fragment fn fxGlitch(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,11); }
+
+/// Lucioles.
+@fragment fn fxFireflies(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,12); }
+
+/// Étoile filante.
+@fragment fn fxMeteors(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,13); }
+
+/// Feuilles en rotation.
+@fragment fn fxLeaves(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,14); }
+
+/// Fuite de lumière.
+@fragment fn fxLeak(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,15); }
+
+/// Aurores polaires.
+@fragment fn fxAurora(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,16); }
+
+/// Braises ascendantes.
+@fragment fn fxEmbers(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,17); }
+
+/// Mirage thermique.
+@fragment fn fxHeat(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,18); }
+
+/// Pellicule ancienne.
+@fragment fn fxArchive(@builtin(position) pos:vec4f)->@location(0) vec4f { return composite(pos,19); }

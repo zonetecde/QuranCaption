@@ -327,6 +327,76 @@ describe('Batch review navigation', () => {
 		}
 	);
 
+	it.each([
+		['next', false],
+		['next', true],
+		['manifest', true],
+		['leave', false],
+		['leave', true]
+	] as const)(
+		'keeps a word timing draft opened during review navigation (%s, fails: %s)',
+		async (step, fails) => {
+			const current = createProject(1, 10);
+			const next = createProject(2, 10);
+			const batch = new Batch('Batch', [createItem(1, 1), createItem(2, 2)], 10);
+			batchMocks.load.mockResolvedValue(batch);
+			reviewMocks.reconcile.mockResolvedValue(false);
+			globalState.currentBatchId = 10;
+			globalState.currentProject = current;
+			startBatchReview(10, 1);
+			const requestClose = vi.fn(async () => false);
+			const waiting = Promise.withResolvers<void>();
+			const read =
+				step === 'next'
+					? projectMocks.load
+					: step === 'manifest'
+						? batchMocks.load
+						: batchMocks.loadUserBatchesDetails;
+			if (step === 'next') projectMocks.load.mockReturnValueOnce(waiting.promise.then(() => next));
+			else if (step === 'manifest')
+				batchMocks.load.mockReturnValueOnce(waiting.promise.then(() => batch));
+			else batchMocks.loadUserBatchesDetails.mockReturnValueOnce(waiting.promise.then(() => []));
+
+			const navigation = step === 'leave' ? leaveBatchReview('batch') : navigateBatchReview('next');
+			await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+			expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(current);
+			Object.assign(globalState.shared.wbwEdit, { active: true, requestClose });
+			if (fails) waiting.reject(new Error('read failure'));
+			else waiting.resolve();
+			await navigation;
+
+			expect(globalState.currentProject).toBe(current);
+			expect(globalState.shared.wbwEdit.requestClose).toBe(requestClose);
+			expect(requestClose).not.toHaveBeenCalled();
+			expect(globalState.shared.batchReview).toMatchObject({
+				active: true,
+				currentProjectId: 1,
+				isNavigating: false
+			});
+		}
+	);
+
+	it('leaves a review after an already open word timing panel agrees to close', async () => {
+		const current = createProject(1, 10);
+		batchMocks.load.mockResolvedValue(new Batch('Batch', [createItem(1, 1)], 10));
+		reviewMocks.reconcile.mockResolvedValue(false);
+		globalState.currentBatchId = 10;
+		globalState.currentProject = current;
+		startBatchReview(10, 1);
+		const requestClose = vi.fn(async () => {
+			Object.assign(globalState.shared.wbwEdit, { active: false, requestClose: null });
+			return true;
+		});
+		Object.assign(globalState.shared.wbwEdit, { active: true, requestClose });
+
+		await leaveBatchReview('batch');
+
+		expect(requestClose).toHaveBeenCalledOnce();
+		expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(current);
+		expect(globalState.currentProject).toBeNull();
+		expect(globalState.currentPage).toBe('batch-workspace');
+	});
+
 	it('manually verifies a resolved project before opening the next flagged one', async () => {
 		const first = createItem(1, 1);
 		const second = createItem(4, 2);

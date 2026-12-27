@@ -6,8 +6,7 @@ import {
 import { clearEdits, flushEdits } from './collective.svelte';
 import { reviewPreferences } from '$lib/editor/session/projectFile';
 
-import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
-import { projectTask } from '../providers/projectTask';
+import { saveForLeave } from '$lib/editor/session/saveBeforeLeave';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import { type Batch, type BatchProjectItem } from '$lib/classes/project/Batch';
 import { type Project } from '$lib/classes/project/Project';
@@ -287,8 +286,8 @@ async function saveAndReconcileCurrent(): Promise<{
 	)
 		throw new Error('INVALID_BATCH_REVIEW_SESSION');
 	await flushEdits();
-	if (!(await saveBeforeLeave(project))) return null;
-	const isCurrent = projectTask(project);
+	const isCurrent = await saveForLeave(project);
+	if (!isCurrent?.()) return null;
 	const batch = await BatchService.load(session.batchId);
 	if (!isCurrent()) return null;
 	const item = batch.projects.find((candidate) => candidate.projectId === project.detail.id);
@@ -391,7 +390,7 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 	session.isNavigating = true;
 	try {
 		const saved = await saveAndReconcileCurrent();
-		if (!saved || !current()) return;
+		if (!saved || !current() || !saved.isCurrent()) return;
 		const { batch, item, isCurrent } = saved;
 		const ordered = orderedReview(batch);
 		const remaining = ordered.filter((project) =>
@@ -439,7 +438,8 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 		if (currentTab && session.scope === 'batch') project.projectEditorState.currentTab = currentTab;
 		session.currentProjectId = target.projectId;
 	} catch {
-		if (current()) await abortInvalidSession(batchId, reviewMessage('reviewUnableToLoadProject'));
+		if (current() && !globalState.shared.wbwEdit.requestClose)
+			await abortInvalidSession(batchId, reviewMessage('reviewUnableToLoadProject'));
 	} finally {
 		globalState.shared.batchReview.isNavigating = false;
 	}
@@ -534,7 +534,8 @@ export async function leaveBatchReview(destination: 'batch' | 'home'): Promise<v
 		globalState.currentProject = null;
 		globalState.currentPage = destination === 'batch' ? 'batch-workspace' : 'home';
 	} catch {
-		if (current()) await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
+		if (current() && !globalState.shared.wbwEdit.requestClose)
+			await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
 	} finally {
 		globalState.shared.batchReview.isNavigating = false;
 	}

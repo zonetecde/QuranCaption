@@ -13,6 +13,7 @@ export default {
 		json: 'استيراد JSON',
 		request: 'طلب ترجمة',
 		search: 'ابحث عن لغة أو مؤلف',
+		emptyPreview: 'اختر ترجمة لمعاينتها.',
 		preview: 'معاينة المشروع',
 		more: 'تفاصيل الترجمة',
 		added: 'مضافة',

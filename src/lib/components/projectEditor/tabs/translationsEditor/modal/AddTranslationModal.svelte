@@ -519,8 +519,8 @@
 					bind:value={layout.catalogPreview}
 				/>
 				{#if previews.length}{@render preview()}{:else}<div class="right nothing">
-						<strong dir="auto">{project.detail.name}</strong>
-						<p><Icon name="Eye" /> {$l.preview()}</p>
+						<Icon name="Eye" size={22} />
+						<p class="text-center">{$l.emptyPreview()}</p>
 					</div>{/if}
 			{/if}
 		</div>

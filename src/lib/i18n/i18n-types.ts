@@ -12919,6 +12919,10 @@ type RootTranslation = {
 			 */
 			search: string;
 			/**
+			 * S​e​l​e​c​t​ ​a​ ​t​r​a​n​s​l​a​t​i​o​n​ ​t​o​ ​p​r​e​v​i​e​w​ ​i​t​.
+			 */
+			emptyPreview: string;
+			/**
 			 * P​r​o​j​e​c​t​ ​p​r​e​v​i​e​w
 			 */
 			preview: string;
@@ -34122,6 +34126,10 @@ export type TranslationFunctions = {
 			 * Search languages or authors
 			 */
 			search: () => LocalizedString;
+			/**
+			 * Select a translation to preview it.
+			 */
+			emptyPreview: () => LocalizedString;
 			/**
 			 * Project preview
 			 */

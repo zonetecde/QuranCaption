@@ -16,8 +16,8 @@ list. Refreshing leaves installed translations and project text intact. Offline,
 opens on **Installed**.
 
 1. Finish timing a few verses and open **Translations → Add Translation**. Search by language or
-   author. Use the eye to preview an edition alongside your project. Check the translator as well as
-   the language.
+   author. Select a translation to preview it, or use the eye to preview it without selecting it.
+   Check the translator as well as the language.
 2. Select one English edition and one French edition. **Install** downloads an edition for reuse.
    Use **Add translation** to include the selected installed editions in this project, or **Install
    & add** to download and add them together.

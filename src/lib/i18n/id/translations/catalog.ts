@@ -13,6 +13,7 @@ export default {
 		json: 'Impor JSON',
 		request: 'Minta edisi',
 		search: 'Cari bahasa atau penulis',
+		emptyPreview: 'Pilih terjemahan untuk melihat pratinjaunya.',
 		preview: 'Pratinjau proyek',
 		more: 'Detail edisi',
 		added: 'Ditambahkan',

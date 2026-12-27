@@ -13,6 +13,7 @@ export default {
 		json: 'Importer JSON',
 		request: 'Demander une édition',
 		search: 'Rechercher une langue ou un auteur',
+		emptyPreview: 'Sélectionnez une traduction pour la prévisualiser.',
 		preview: 'Aperçu du projet',
 		more: 'Détails de l’édition',
 		added: 'Ajoutée',

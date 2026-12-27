@@ -172,9 +172,7 @@
 							height="28"
 						/>
 						{#if kind === value}
-							<span class="material-icons-outlined text-accent-primary text-base!"
-								>check_circle</span
-							>
+							<span class="material-icons-outlined text-accent-primary text-base!">check_circle</span>
 						{/if}
 					</span>
 					<strong>{$LL.home[value]()}</strong><small

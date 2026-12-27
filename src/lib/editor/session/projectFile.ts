@@ -1,3 +1,4 @@
+import { resourceInfo } from '$lib/services/translations/translationCatalog.svelte';
 import { readCamera, readEnvironment } from '$lib/core/cameraMotion';
 import { readText, readStyles, saveStyles, saveText } from '$lib/classes/styles/styleDocument';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -173,6 +174,18 @@ function hydrateProject(value: ProjectFile): Project {
 	const { filters } = project.projectEditorState.translationsEditor;
 	if (project.kind === 'recitation') filters.community ??= !!filters.fetched;
 	const content = project.content;
+	// Corrige les crédits turcs sans toucher aux textes, aux clés ni aux bornes sauvegardées.
+	for (const entry of content.projectTranslation.addedTranslationEditions) {
+		const edition = entry.quranEdition ?? entry;
+		if (edition.personal || typeof edition.key !== 'string' || !edition.key.startsWith('qc-tur-'))
+			continue;
+		const item = resourceInfo(edition.key);
+		if (!item || item.version !== edition.version) continue;
+		const summary = project.detail.translations?.[entry.name];
+		if (summary && summary.label === edition.author) summary.label = item.author;
+		edition.author = item.author;
+		edition.title = item.title;
+	}
 	content.videoStyle.styles = styles;
 	getProjectSession(project);
 	return project;

@@ -34,6 +34,7 @@ export type Verse = { sura: number; aya: number; translation: string; footnotes:
 type LocalText = { version: string; verses: Verse[] };
 
 const legacySaheeh = 'qc-en-saheehinternational';
+const legacyElmalili = 'qc-tur-diyanetisleri1';
 const providers: Provider[] = ['enc', 'qc', 'packs'];
 const week = 7 * 24 * 60 * 60 * 1000;
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
@@ -83,7 +84,7 @@ export const translationCatalog = $state({
 	/** @param {string} id Identifiant sauvegardé. @returns {Edition|null} Édition d'un projet récent. */
 	getEdition(id: string): Edition | null {
 		// Les anciens projets conservent le texte et les indices de leur édition.
-		if (id === legacySaheeh) {
+		if (id === legacySaheeh || id === legacyElmalili) {
 			const item = library.installed[id]?.item ?? resourceInfo(id);
 			if (item) return asEdition(item);
 		}
@@ -133,7 +134,7 @@ function rebuild(): void {
 	const seen = new Set<string>();
 	for (const provider of providers) {
 		for (const item of library.catalogs[provider]?.items ?? []) {
-			if (!item.language || seen.has(item.id)) continue;
+			if (!item.language || seen.has(item.id) || item.id === legacyElmalili) continue;
 			if (item.id === legacySaheeh && seen.has('enc-english_saheeh')) continue;
 			seen.add(item.id);
 			const edition = asEdition(library.installed[item.id]?.item ?? item);

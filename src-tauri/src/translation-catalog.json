@@ -2355,8 +2355,8 @@
       },
       {
         "key": "tur-diyanetisleri",
-        "title": "Turkish · Diyanet Isleri · tur-diyanetisleri",
-        "author": "Diyanet Isleri · tur-diyanetisleri",
+        "title": "Turkish · Diyanet İşleri (Eski)",
+        "author": "Diyanet İşleri (Eski)",
         "version": "1.0",
         "language_iso_code": "tr",
         "direction": "ltr",
@@ -2366,9 +2366,21 @@
         "sha256": "f198527ef4ce4594655c2a57d7dba100d1e2a300effef82e0ea31dab62330531"
       },
       {
+        "key": "tur-diyanetisleri-yeni",
+        "title": "Turkish · Diyanet İşleri (Yeni)",
+        "author": "Diyanet İşleri (Yeni)",
+        "version": "1.0",
+        "language_iso_code": "tr",
+        "direction": "ltr",
+        "source": "https://github.com/emrehaskilic/Quran-Studies/blob/2297bc2f3952058581982da2b91c6a77ac89b9dd/data/translations/diyanet-yeni.json",
+        "rights": "© Diyanet İşleri Başkanlığı · Halil Altuntaş & Muzaffer Şahin · Redistributed with permission by Quran Caption. Some passages translate several verses together.",
+        "size": 1244504,
+        "sha256": "8895cfcdaf7d46f0e34ce6129d617b904cb0835b874618c423561d7bfefa4c6a"
+      },
+      {
         "key": "tur-diyanetisleri1",
-        "title": "Turkish · Diyanet Isleri · tur-diyanetisleri1",
-        "author": "Diyanet Isleri · tur-diyanetisleri1",
+        "title": "Turkish · Elmalılı Hamdi Yazır (Eski aktarım)",
+        "author": "Elmalılı Hamdi Yazır (Eski aktarım)",
         "version": "1.0",
         "language_iso_code": "tr",
         "direction": "ltr",
@@ -2403,8 +2415,8 @@
       },
       {
         "key": "tur-elmalilihamdiya",
-        "title": "Turkish · Elmalili Hamdi Yazir",
-        "author": "Elmalili Hamdi Yazir",
+        "title": "Turkish · Elmalılı Hamdi Yazır",
+        "author": "Elmalılı Hamdi Yazır",
         "version": "1.0",
         "language_iso_code": "tr",
         "direction": "ltr",
@@ -2415,8 +2427,8 @@
       },
       {
         "key": "tur-elmallsadelesti",
-        "title": "Turkish · Elmal L Sadelestirilmis · tur-elmallsadelesti",
-        "author": "Elmal L Sadelestirilmis · tur-elmallsadelesti",
+        "title": "Turkish · Elmalılı Hamdi Yazır (Sadeleştirilmiş 1)",
+        "author": "Elmalılı Hamdi Yazır (Sadeleştirilmiş 1)",
         "version": "1.0",
         "language_iso_code": "tr",
         "direction": "ltr",
@@ -2427,8 +2439,8 @@
       },
       {
         "key": "tur-elmallsadelesti1",
-        "title": "Turkish · Elmal L Sadelestirilmis · tur-elmallsadelesti1",
-        "author": "Elmal L Sadelestirilmis · tur-elmallsadelesti1",
+        "title": "Turkish · Elmalılı Hamdi Yazır (Sadeleştirilmiş 2)",
+        "author": "Elmalılı Hamdi Yazır (Sadeleştirilmiş 2)",
         "version": "1.0",
         "language_iso_code": "tr",
         "direction": "ltr",

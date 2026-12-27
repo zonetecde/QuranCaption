@@ -67,6 +67,7 @@ import { ayahRanges, nativeCaptions } from '$lib/render/nativeCaptions';
 import { generateSubtitles } from '$lib/services/export/subtitleContent';
 import { nativeMedia } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
+import { library, type Resource } from '$lib/services/translations/translationCatalog.svelte';
 import tutorial from '../../../../fixtures/projects/1774428451900961.json';
 
 vi.mock('$lib/services/project/projectThumbnail', () => ({
@@ -113,6 +114,35 @@ beforeEach(() => {
 	vi.restoreAllMocks();
 	globalState.userProjectsDetails = [];
 	globalState.currentProject = null;
+});
+
+it('refreshes Turkish credits only for matching versions and leaves saved splits intact', () => {
+	const copy = structuredClone(tutorial);
+	const pt = copy.content.projectTranslation;
+	const id = 'qc-tur-diyanetisleri1';
+	const old = pt.addedTranslationEditions[0];
+	Object.assign(old, { key: id, version: '1.0', author: 'Diyanet Isleri' });
+	const author = 'Elmalılı Hamdi Yazır (Eski aktarım)';
+	const saved = library.catalogs.qc;
+	try {
+		library.catalogs.qc = {
+			synced: 0,
+			items: [{ id, author, title: 'Turkish · ' + author, version: '1.0' } as Resource]
+		};
+		const project = decodeProject(copy);
+		const current = project.content.projectTranslation;
+		expect(current.addedTranslationEditions[0]).toMatchObject({ key: id, author });
+		expect(current.versesTranslations).toEqual(pt.versesTranslations);
+		expect(encodeProject(project).content.timeline).toEqual(
+			encodeProject(decodeProject(tutorial)).content.timeline
+		);
+		Object.assign(old, { version: '2.0' });
+		expect(decodeProject(copy).content.projectTranslation.addedTranslationEditions[0].author).toBe(
+			old.author
+		);
+	} finally {
+		library.catalogs.qc = saved;
+	}
 });
 
 it('preserves both halves, WBW, translations and editor preferences after undo, redo, save and reopen', async () => {

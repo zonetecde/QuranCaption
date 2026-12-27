@@ -692,7 +692,7 @@ fn active(base: &Path, id: &str) -> Result<(Item, PathBuf)> {
         return Err("id".into());
     }
     let dir = base.join(id);
-    let item: Item =
+    let mut item: Item =
         serde_json::from_slice(&fs::read(dir.join("current.json")).map_err(err)?).map_err(err)?;
     if item.id != id
         || item.sha256.len() != 64
@@ -705,6 +705,8 @@ fn active(base: &Path, id: &str) -> Result<(Item, PathBuf)> {
         if item.sha256 != pinned.sha256 || item.version != pinned.version {
             return Err("integrity".into());
         }
+        // Une correction de crédit ne nécessite pas de réinstaller un texte identique.
+        item = pinned;
     }
     let path = dir.join(&item.sha256);
     Ok((item, path))
@@ -1289,7 +1291,7 @@ mod tests {
     /// Vérifie les deux listes embarquées sans catalogue local ni connexion.
     #[test]
     fn pinned_translation_catalog() {
-        for (provider, count) in [("enc", 78), ("qc", 237)] {
+        for (provider, count) in [("enc", 78), ("qc", 238)] {
             let items = pinned_editions(provider).unwrap();
             assert_eq!(items.len(), count);
             for item in items {
@@ -1300,6 +1302,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Le crédit corrigé s'applique à l'installation existante, sans accepter un autre texte.
+    #[test]
+    fn installed_turkish_credit() {
+        let root = tempfile::tempdir().unwrap();
+        let id = "qc-tur-diyanetisleri";
+        let dir = root.path().join(id);
+        fs::create_dir(&dir).unwrap();
+        let receipt = dir.join("current.json");
+        let mut item = catalog_item(root.path(), "qc", id).unwrap();
+        item.author = "Diyanet Isleri".into();
+        save(&receipt, &serde_json::to_vec(&item).unwrap()).unwrap();
+        let (current, path) = active(root.path(), id).unwrap();
+        assert_eq!(current.author, "Diyanet İşleri (Eski)");
+        assert_eq!(path, dir.join(&item.sha256));
+        item.sha256 = "0".repeat(64);
+        save(&receipt, &serde_json::to_vec(&item).unwrap()).unwrap();
+        assert!(active(root.path(), id).is_err());
     }
 
     /// Vérifie que le miroir ne reçoit aucune requête lorsque GitHub répond correctement.

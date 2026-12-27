@@ -31,6 +31,8 @@ it('refreshes only packs and preserves pinned translations even after an integri
 	};
 	const enc = { ...row, id: 'enc-a' };
 	const qc = { ...row, id: 'qc-a', sha256: 'old' };
+	const retired = { ...qc, language: 'tr', id: 'qc-tur-diyanetisleri1' };
+	const yeni = { ...qc, language: 'tr', id: 'qc-tur-diyanetisleri-yeni' };
 	const qpc = { ...row, id: 'qpc2', language: '', sha256: 'cached' };
 	let qpc1 = { ...qpc, id: 'qpc1', sha256: 'previous' };
 	const installed: Record<string, unknown> = { qpc2: { bytes: 10, item: qpc } };
@@ -67,7 +69,7 @@ it('refreshes only packs and preserves pinned translations even after an integri
 								}))
 							]
 						: provider === 'qc'
-							? [qc]
+							? [qc, retired, yeni]
 							: [qpc, qpc1]
 			};
 		}
@@ -109,6 +111,10 @@ it('refreshes only packs and preserves pinned translations even after an integri
 		throw Error(command);
 	});
 	await localLibrary();
+	expect(translationCatalog.getEdition(retired.id)?.key).toBe(retired.id);
+	expect(translationCatalog.availableTranslations.Turkish.translations.map((e) => e.key)).toEqual([
+		yeni.id
+	]);
 	for (const [code, name, flag] of [
 		['aa', 'Afar', 'dj'],
 		['ff', 'Fulah', 'sn'],

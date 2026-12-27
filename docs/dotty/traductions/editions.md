@@ -23,6 +23,17 @@ for matching work. Subtitles that have not been edited are filled only when the 
 Arabic split match. Find the **Community** status in the review filters and compare the matched
 passages with the recording.
 
+### Turkish editions
+
+After updating Quran Caption, reopen the project to see corrected Turkish edition names. Existing
+text and word selections stay in place. **Elmalılı Hamdi Yazır (Eski aktarım)** identifies the older
+copy previously listed as **Diyanet Isleri · tur-diyanetisleri1**. It remains available in existing
+projects. For the standard spelling, add **Elmalılı Hamdi Yazır** as a separate edition.
+
+**Diyanet İşleri (Eski)** and **Diyanet İşleri (Yeni)** are separate translations. Choose **Add
+translation** to add Yeni. It translates some verses together, so check repeated text on adjacent
+subtitles, especially in Al-Fatihah.
+
 ### Compare the same verse in two languages
 
 Once a translation is available, check the review progress above the list. Choose **All** to see

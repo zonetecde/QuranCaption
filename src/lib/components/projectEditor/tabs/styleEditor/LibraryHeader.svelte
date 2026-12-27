@@ -2,12 +2,19 @@
 	import { ProjectEditorTabs as Tabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
-	import { isSubtitleLayer, inspector } from '$lib/editor/selection/textSelection.svelte';
+	import {
+		isSubtitleLayer,
+		inspector,
+		lastSubtitleLayer,
+		textSelection
+	} from '$lib/editor/selection/textSelection.svelte';
 	import {
 		availableEffects,
 		effectDisabled,
 		effectGroups,
-		effectScope
+		effectScope,
+		effectTargets,
+		type EffectGroup
 	} from '$lib/editor/styles/styleEffects';
 	import {
 		animationCategories,
@@ -27,6 +34,7 @@
 	import StyleTarget, { select } from './StyleTarget.svelte';
 	import { studioLabels as copy } from './studioLabels';
 	import type { StylePanel } from './styleEditorTypes';
+	import { advancedEffects } from './styleDependencies';
 	import EffectCategories from './EffectCategories.svelte';
 
 	let {
@@ -45,7 +53,10 @@
 	const compact = $derived(display.compact);
 	const family = $derived(studioFamily(project));
 	const video = $derived(animations ? family < -1 : layer === 'global');
-	const scope = $derived(animations ? animationScope(project, layer) : effectScope(project, layer));
+	const textLayer = $derived(layer === 'global' ? lastSubtitleLayer(project) : layer);
+	const scope = $derived(
+		animations ? animationScope(project, textLayer) : effectScope(project, textLayer)
+	);
 	const supported = $derived(availableEffects(scope));
 	const slots = $derived(animations ? animationSlots(scope) : []);
 	const motion = $derived(project.content.cameraMotion);
@@ -79,6 +90,7 @@
 					[Tabs.Style, Tabs.Animations].some((area) => area === item.area) &&
 					item.group &&
 					item.group !== 'preview' &&
+					(item.group !== 'merge' || panels.some((p) => p.id === 'merge')) &&
 					(!item.kind || item.kind === project.kind)
 			);
 	});
@@ -92,9 +104,10 @@
 					: state.currentPanel
 	);
 
-	/** @param {Destination} hit Résultat du catalogue F1. @returns {string} Motif d’indisponibilité pour la cible courante. */
-	function unavailable(hit: Destination): string {
-		const incompatible =
+	/** @param {Destination} hit Réglage ou carte. @returns {Promise<void>} Suit la navigation F1 sans appliquer le résultat. */
+	async function openResult(hit: Destination): Promise<void> {
+		if (requirement(hit)) return;
+		const text =
 			hit.area === Tabs.Style
 				? ['arabic', 'translation', 'words', 'effect'].includes(hit.group!)
 				: ![
@@ -105,11 +118,7 @@
 						'screen',
 						'screenControls'
 					].includes(hit.group!);
-		return video && incompatible ? $copy.chooseText() : requirement(hit);
-	}
-	/** @param {Destination} hit Réglage ou carte. @returns {Promise<void>} Suit la navigation F1 sans appliquer le résultat. */
-	async function openResult(hit: Destination): Promise<void> {
-		if (unavailable(hit)) return;
+		if (text && textSelection(project).layer === 'global') select(textLayer);
 		memory.query = '';
 		await reveal(hit);
 	}
@@ -118,6 +127,7 @@
 		const effect = effectGroups.some((g) => g.category === id);
 		const global = ['video', 'overlay', 'misc', 'elements'].includes(id);
 		if (global && layer !== 'global') select('global');
+		else if (!global && id !== 'presets' && video) select(textLayer);
 		project.projectEditorState.videoPreview.showLayers = false;
 		state.libraryTab = id === 'presets' || id === 'elements' ? id : 'effects';
 		if (effect) state.effectCategory = id;
@@ -125,7 +135,7 @@
 		state.searchQuery = '';
 		state.scrollPosition = 0;
 		inspector.effectKey = undefined;
-		panelContext(project, 'style-effects').query = '';
+		Object.assign(panelContext(project, 'style-effects'), { query: '', gallery: false });
 		if (compact) {
 			state.compactStyleTimeline = false;
 			state.compactStyleInspector = true;
@@ -133,10 +143,24 @@
 	}
 	/** @param {number} id Destination du panneau. @returns {void} Les scènes de texte et l'environnement ont leur propre entrée. */
 	function openMotion(id: number): void {
+		if (id >= -1 && textSelection(project).layer === 'global') select(textLayer);
 		browseAnimation(
 			id === -3 ? 13 : id === -4 ? 3 : id,
 			false,
 			id === -3 ? 'environment' : id === -4 ? 'screen' : 'text'
+		);
+	}
+	/** @param {EffectGroup} group Effet affiché. @returns {boolean} Un clip sélectionné personnalise cet effet. */
+	function hasLocalChange(group: EffectGroup): boolean {
+		if (!scope.clips.length) return false;
+		const { timing, advanced } = advancedEffects(group);
+		const keys = [...group.keys, ...timing, ...advanced];
+		return effectTargets(scope).some(({ styles, clips }) =>
+			keys.some(
+				(key) =>
+					styles?.hasOverrideForAny(clips, key) ||
+					clips.some((id) => styles?.overrideKeyframes[id]?.[key]?.length)
+			)
 		);
 	}
 	/** @param {number} id Famille. @returns {number} Nombre de variantes actives. */
@@ -157,7 +181,8 @@
 			? 'word-by-word-highlight'
 			: undefined}
 		{disabled}
-		aria-pressed={!disabled &&
+		aria-pressed={!compact &&
+			!disabled &&
 			!project.projectEditorState.videoPreview.showLayers &&
 			(animations ? family === id : selected === id)}
 		onclick={() => (typeof id === 'string' ? openStyle(id) : openMotion(id))}
@@ -169,6 +194,15 @@
 			>{/if}
 		<span aria-hidden="true" class="arrow material-icons-outlined">chevron_right</span>
 	</button>
+{/snippet}
+
+{#snippet presetRow()}
+	{@render row(
+		animations ? -1 : 'presets',
+		animations ? $copy.animationModels() : $copy.styleModels(),
+		'bookmark_border',
+		animations && !supportsAnimation(scope, 0)
+	)}
 {/snippet}
 
 {#snippet videoRows()}
@@ -200,23 +234,38 @@
 {/snippet}
 <aside class="catalogue">
 	<header>
-		<InspectorSearch
-			library
-			bind:query={memory.query}
-			label={$copy.searchSettings()}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') {
-					const match = results.find((hit) => !unavailable(hit));
-					if (match) void openResult(match);
-				}
-			}}
-		/>
+		<div class="flex items-stretch gap-2">
+			<InspectorSearch
+				library
+				bind:query={memory.query}
+				label={$copy.searchSettings()}
+				onkeydown={(e) => {
+					if (e.key === 'Enter') {
+						const match = results.find((hit) => !requirement(hit));
+						if (match) void openResult(match);
+					}
+				}}
+			/>
+			{#if !animations}
+				<button
+					type="button"
+					class="presets flex shrink-0 items-center gap-1.5 px-2.5 text-xs"
+					aria-pressed={state.libraryTab === 'presets' &&
+						(compact ? state.compactStyleInspector : inspector.open !== false)}
+					title={$copy.styleModels()}
+					onclick={() => openStyle('presets')}
+				>
+					<span class="material-icons-outlined text-[18px]!" aria-hidden="true">style</span>
+					{$LL.editor.presetsLabel()}
+				</button>
+			{/if}
+		</div>
 		<StyleTarget {layer} />
 	</header>
 	<div class="items" use:rememberScroll={memory}>
 		{#if query}
 			{#each results as hit (hit.id)}
-				{@const reason = unavailable(hit)}
+				{@const reason = requirement(hit)}
 				<button
 					type="button"
 					class="entry result"
@@ -241,54 +290,50 @@
 							id,
 							id === 13 ? $copy.scenes() : $familyNames[id],
 							['login', 'all_inclusive', 'logout', 'graphic_eq', 'filter_none', 'view_in_ar'][i],
-							video || !supportsAnimation(scope, id),
+							!supportsAnimation(scope, id),
 							count(id)
 						)}
 					{/each}
 				{:else}
-					{#each panels.filter((p) => !['essentials', 'layout', 'quran', 'effect', 'advanced', 'misc', 'overlay', 'video'].includes(p.id)) as panel (panel.id)}
+					{#each panels.filter((p) => !['essentials', 'layout', 'quran', 'effect', 'merge', 'misc', 'overlay', 'video'].includes(p.id)) as panel (panel.id)}
 						{@render row(panel.id, getPanelLabel!(panel), panel.icon)}
 					{/each}
 					{@render row(
 						'essentials',
 						$copy.fontText(),
 						'text_fields',
-						video || !panels.some((p) => p.id === 'essentials')
+						!video && !panels.some((p) => p.id === 'essentials')
 					)}
 					{@render row(
 						'layout',
 						$copy.positionSize(),
 						'open_with',
-						video || !panels.some((p) => p.id === 'layout')
+						!video && !panels.some((p) => p.id === 'layout')
 					)}
 					{#if project.kind === 'recitation' || panels.some((p) => p.id === 'quran')}
 						{@render row(
 							'quran',
 							$copy.quranTab(),
 							'menu_book',
-							video || !panels.some((p) => p.id === 'quran')
+							!video && !panels.some((p) => p.id === 'quran')
 						)}
 					{/if}
 					{@render row(
 						'word-by-word-highlight',
 						$LL.style.wordStyles.title(),
 						'spellcheck',
-						video || !isSubtitleLayer(project, layer)
+						!isSubtitleLayer(project, textLayer)
 					)}
-					{@render row(
-						'advanced',
-						getStyleName('custom-css', $LL),
-						'code',
-						video || !panels.some((p) => p.id === 'advanced')
-					)}
+					{#if panels.some((p) => p.id === 'merge')}
+						{@render row('merge', $copy.merge(), 'merge_type')}
+					{/if}
 				{/if}
 			</div>
 			<h3>{animations ? $copy.animatedEffects() : $copy.effects()}</h3>
 			<EffectCategories
 				items={effects.map((group) => {
 					const id = animationCategories.findIndex((c) => c === group.category);
-					const disabled =
-						video || (animations ? !supportsAnimation(scope, id) : !supported.includes(group));
+					const disabled = animations ? !supportsAnimation(scope, id) : !supported.includes(group);
 					const n = disabled ? 0 : animations ? count(id) : Number(!effectDisabled(scope, group));
 					return {
 						group,
@@ -298,23 +343,22 @@
 								: $copy[group.category as keyof typeof $copy](),
 						disabled,
 						enabled: n > 0,
+						local: !animations && n > 0 && hasLocalChange(group),
 						count: n,
-						selected: !disabled && (animations ? family === id : selected === group.category),
+						selected:
+							!compact && !disabled && (animations ? family === id : selected === group.category),
 						onclick: () => (animations ? openMotion(id) : openStyle(group.category))
 					};
 				})}
 			/>
 			{#if !compact || !video}{@render videoRows()}{/if}
 		{/if}
+		{#if compact}
+			<h3>{$LL.editor.presetsLabel()}</h3>
+			{@render presetRow()}
+		{/if}
 	</div>
-	<footer>
-		{@render row(
-			animations ? -1 : 'presets',
-			animations ? $copy.animationModels() : $copy.styleModels(),
-			'bookmark_border',
-			animations && (video || !supportsAnimation(scope, 0))
-		)}
-	</footer>
+	{#if !compact}<footer>{@render presetRow()}</footer>{/if}
 </aside>
 
 <style>
@@ -332,6 +376,23 @@
 		gap: 10px;
 		padding: var(--pad) var(--pad) 4px;
 		flex: none;
+	}
+	.presets {
+		border: 1px solid var(--border-color);
+		border-radius: var(--ui-radius);
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+	.presets[aria-pressed='true'] {
+		background: var(--accent-primary);
+		border-color: var(--accent-primary);
+		color: var(--text-on-accent);
+	}
+	@media (hover: hover) {
+		.presets[aria-pressed='false']:hover {
+			background: color-mix(in srgb, var(--bg-accent) 92%, var(--text-primary));
+			border-color: var(--accent-primary);
+		}
 	}
 	.items {
 		min-height: 0;
@@ -376,8 +437,10 @@
 		font-weight: 500;
 		overflow-wrap: anywhere;
 	}
-	.entry:enabled:hover {
-		background: var(--bg-accent);
+	@media (hover: hover) {
+		.entry:enabled:hover {
+			background: var(--bg-accent);
+		}
 	}
 	.entry > span:first-child {
 		color: var(--text-secondary);
@@ -471,9 +534,6 @@
 		.result {
 			background: none;
 			border-color: transparent;
-		}
-		footer {
-			padding-block: 6px;
 		}
 	}
 	@container (height < 285px) {

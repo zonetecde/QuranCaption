@@ -59,8 +59,67 @@
 <style>
 	.style-control-list {
 		display: grid;
-		gap: 8px;
+		gap: 0;
 		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.style-control-list :global(.style-control-direct) {
+		min-height: 42px;
+		border-bottom: 0;
+	}
+	.style-control-list :global(.style-control-direct-header) {
+		min-height: 42px;
+		padding: 4px 0;
+	}
+	.style-control-list :global(.style-control-direct-header .text-sm) {
+		font-size: 13px;
+		font-weight: 400;
+	}
+	.style-control-list :global(.style-heading > div:first-child) {
+		gap: 4px;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	@media (width < 64rem), (any-pointer: coarse) {
+		.style-control-list :global(.style-control-direct-header) {
+			flex-wrap: nowrap;
+		}
+		.style-control-list :global(.style-control-direct-header .style-info-trigger) {
+			display: none;
+		}
+		.style-control-list :global(.style-control-direct-header > div:last-child) {
+			gap: 2px;
+		}
+	}
+
+	.style-control-list :global(.style-heading > div:first-child > .material-icons-outlined) {
+		display: none;
+	}
+	.style-control-list :global(.style-control-direct-body) {
+		min-width: 0;
+		padding: 0 0 8px;
+	}
+	@container (width >= 350px) {
+		.style-control-list
+			:global(
+				.style-control-direct:is(.style-control-number, .inline-field):not(:has(.keyframe-nav))
+			) {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+			gap: 10px;
+			align-items: center;
+		}
+		.style-control-list
+			:global(:is(.style-control-number, .inline-field) .style-control-direct-body) {
+			padding: 0;
+		}
+		.style-control-list
+			:global(.style-control-number .style-control-direct-body input[type='number']) {
+			width: 67px;
+			padding-inline: 5px;
+			max-width: 40%;
+			text-align: end;
+		}
 	}
 	.focused {
 		outline: 1px solid var(--accent-primary);

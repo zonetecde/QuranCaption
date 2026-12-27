@@ -55,6 +55,7 @@
 		extensionKey ? globalState.settings!.persistentUiState.projectEditorLayout[extensionKey] : 0
 	);
 	let panelMenu = $state<ReturnType<typeof PanelMenu>>();
+	let styleEditor = $state<ReturnType<typeof StyleEditor>>();
 
 	const panelKey = $derived.by(() => {
 		const tab = globalState.currentProject?.projectEditorState.currentTab;
@@ -292,7 +293,7 @@
 	{/if}
 	{#if display.compact}
 		<div class="shrink-0 max-lg:order-last">
-			<Navigator />
+			<Navigator onReselect={styleEditor?.back} />
 		</div>
 	{/if}
 
@@ -311,7 +312,7 @@
 			<TranslationsEditor />
 		{/key}
 	{:else if isStyleWorkspace(globalState.currentProject!.projectEditorState.currentTab)}
-		<StyleEditor />
+		<StyleEditor bind:this={styleEditor} />
 	{:else if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Export}
 		<Export />
 	{/if}

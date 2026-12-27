@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import ColorControl from '../styleEditor/controls/ColorControl.svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
@@ -211,7 +212,7 @@
 			)}
 		<details open>
 			<InspectorHeading title={$labels.wholeSubtitle()} />
-			{#each colors as color, i}
+			{#each colors as color, i (i)}
 				<div class="field" data-field="echoColors">
 					<span>{$labels.echoColors()}{colors.length > 1 ? ' ' + (i + 1) : ''}</span>
 					<ColorControl
@@ -237,22 +238,23 @@
 			<div class="field" data-field="sync">
 				{@render caption('sync', $labels.sync(), $labels.syncHelp())}
 				{#if timedOnly}<span class="text-secondary">{$labels.word()}</span>{:else}
-					<select
+					<Select
 						id="{prefix}-sync"
 						value={sync}
-						onchange={(e) =>
+						options={[
+							{ value: 'fixed', label: $labels.fixed() },
+							{ value: 'clip', label: $labels.clip() },
+							...(ayah ? [{ value: 'ayah', label: $labels.ayah() }] : []),
+							...(scope.styles ? [{ value: 'word', label: $labels.word() }] : [])
+						]}
+						onChange={(value) =>
 							change({
-								sync: e.currentTarget.value as Animation['sync'],
+								sync: value as Animation['sync'],
 								wholeAyah: undefined,
-								delay: e.currentTarget.value === 'word' ? 0 : a.delay,
-								repeat: e.currentTarget.value === 'word' ? 1 : a.repeat
+								delay: value === 'word' ? 0 : a.delay,
+								repeat: value === 'word' ? 1 : a.repeat
 							})}
-					>
-						<option value="fixed">{$labels.fixed()}</option>
-						<option value="clip">{$labels.clip()}</option>
-						{#if ayah}<option value="ayah">{$labels.ayah()}</option>{/if}
-						{#if scope.styles}<option value="word">{$labels.word()}</option>{/if}
-					</select>{/if}
+					/>{/if}
 			</div>
 		{:else if supportsVariant(scope, family, a.variant)}
 			<MaddTiming {scope} minimum={a.maddMin ?? 500} enabled={a.enabled !== false} />
@@ -260,15 +262,16 @@
 			{@render number('maddMax', a.maddMax ?? 3, 10, 1000, 600)}
 			<div class="field" data-field="maddEnd">
 				{@render caption('maddEnd', $labels.maddEnd(), $labels.maddEndHelp())}
-				<select
+				<Select
 					id="{prefix}-maddEnd"
 					value={a.maddEnd ?? 'keep'}
-					onchange={(e) => change({ maddEnd: e.currentTarget.value as Animation['maddEnd'] })}
-				>
-					<option value="keep">{$labels.maddKeep()}</option>
-					<option value="shrink">{$labels.maddShrink()}</option>
-					<option value="next">{$labels.maddNext()}</option>
-				</select>
+					options={[
+						{ value: 'keep', label: $labels.maddKeep() },
+						{ value: 'shrink', label: $labels.maddShrink() },
+						{ value: 'next', label: $labels.maddNext() }
+					]}
+					onChange={(value) => change({ maddEnd: value as Animation['maddEnd'] })}
+				/>
 			</div>
 			{#if fields.maddReturn}
 				{@render number('maddReturn', a.maddReturn ?? 420, 20, 3000, 1000)}
@@ -524,17 +527,17 @@
 	}
 	.field {
 		display: grid;
-		grid-template-columns: minmax(0, 39%) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
 		align-items: center;
-		gap: 6px;
-		margin: 6px 0 10px;
+		gap: 10px;
+		padding-block: 4px;
 		overflow-wrap: break-word;
-		min-height: 28px;
+		min-height: 42px;
 	}
 	.numeric {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 80px;
-		gap: 7px;
+		grid-template-columns: minmax(0, 1fr) 67px;
+		gap: 10px;
 		align-items: center;
 	}
 	.segments {
@@ -574,6 +577,12 @@
 	.field[data-field='maddEnd'] {
 		grid-template-columns: minmax(0, 1fr);
 	}
+	@container (width < 340px) {
+		.field:has(.numeric) {
+			grid-template-columns: 1fr;
+			gap: 3px;
+		}
+	}
 	@container (max-width: 315px) {
 		.field[data-field='echoColors'] {
 			grid-template-columns: minmax(0, 1fr);
@@ -597,18 +606,7 @@
 			opacity: 0;
 		}
 	}
-	select {
-		background: var(--bg-primary);
-		color: var(--text-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 6px;
-		font-size: 12px;
-		min-width: 0;
-		height: 30px;
-		padding: 3px 6px;
-		width: 100%;
-		padding-inline-end: 18px;
-	}
+
 	.pivot {
 		width: 20px;
 		height: 17px;

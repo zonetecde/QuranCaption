@@ -50,8 +50,7 @@
 		groupTypography: true,
 		groupSpacing: true,
 		groupBasics: true,
-		groupVerseNumber: true,
-		'custom-css': true
+		groupVerseNumber: true
 	});
 	let folded = $state<boolean>();
 	$effect(() => {

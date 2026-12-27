@@ -61,6 +61,7 @@ export default {
 	subtitlesExportOption: 'Subtitles',
 	subtitlesExportDescription: 'Generate .srt / .vtt caption file',
 	youtubeChaptersOption: 'YouTube Chapters',
+	shortTabs: { chapters: 'Chapters', project: 'Project' },
 	youtubeChaptersDescription: 'Timestamped chapter list',
 	projectDataOption: 'Project Data',
 	projectDataDescription: 'Export project raw data',

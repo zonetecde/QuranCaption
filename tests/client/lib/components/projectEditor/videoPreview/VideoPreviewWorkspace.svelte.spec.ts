@@ -201,6 +201,53 @@ test('opens the actual media in the native renderer and releases it on unmount',
 		.toContainEqual(['native_preview', { request: { action: 'stop' } }]);
 });
 
+test.each([false, true])(
+	'keeps the native player while the word list covers the preview (playing=%s)',
+	async (playing) => {
+		createProject();
+		const { container, unmount } = render(VideoPreviewWorkspace, { showControls: false });
+		await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
+		const view = previewRequests().find((r) => r.action === 'view') as { viewRevision?: number };
+		const load = previewRequests().find((r) => r.action === 'load') as { revision?: number };
+		vi.mocked(invoke).mockResolvedValue({
+			duration: 2,
+			time: 0,
+			playing: false,
+			viewRevision: view.viewRevision,
+			presented: load.revision
+		});
+		container.style.backgroundColor = 'rgb(12, 16, 20)';
+		await expect.poll(() => getComputedStyle(container).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+		const player = globalState.getVideoPreviewState;
+		if (playing) {
+			player.playFrom(0);
+			await expect.poll(() => previewRequests().some((r) => r.action === 'play')).toBe(true);
+		}
+		const section = container.querySelector<HTMLElement>('#video-preview-section')!;
+		container.classList.add('preview-area', 'listing');
+		section.style.display = 'none';
+		await new Promise((resolve) => setTimeout(resolve, 750));
+		expect(previewRequests().some((r) => r.action === 'stop')).toBe(false);
+		expect(previewRequests().some((r) => r.action === 'pause-at')).toBe(playing);
+		expect(getComputedStyle(container).backgroundColor).toBe('rgb(12, 16, 20)');
+
+		const count = previewRequests().length;
+		player.togglePlayPause();
+		globalState.getTimelineState.movePreviewTo = 750;
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(previewRequests()).toHaveLength(count);
+		container.classList.remove('listing');
+		section.style.display = '';
+		await expect
+			.poll(() => previewRequests())
+			.toContainEqual(expect.objectContaining({ action: 'seek', time: 0.75 }));
+		expect(previewRequests().filter((r) => r.action === 'load')).toHaveLength(1);
+		expect(getComputedStyle(container).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+		unmount();
+		await expect.poll(() => previewRequests().some((r) => r.action === 'stop')).toBe(true);
+	}
+);
+
 test('ignores hidden calligraphy and releases preview priority when a visible pack fails', async () => {
 	useRealCaptions.enabled = true;
 	installPack.mockRejectedValueOnce(Error('offline'));

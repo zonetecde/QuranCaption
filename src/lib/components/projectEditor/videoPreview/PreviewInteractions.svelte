@@ -461,7 +461,7 @@
 		</div>
 	{/if}
 	{#if editor?.active && project && shown}
-		{#each shown.words as [key, [x, y, w, h], [a, b, c, d, e, f]]}
+		{#each shown.words as [key, [x, y, w, h], [a, b, c, d, e, f], perspective], i (i)}
 			{@const [, layer, , index, verse] = JSON.parse(key)}
 			<button
 				type="button"
@@ -474,9 +474,9 @@
 				disabled={wordsLocked(project, layer)}
 				style:width={w + 'px'}
 				style:height={h + 'px'}
-				style:transform={'matrix(' +
-					[a, b, c, d, e + a * x + c * y, f + b * x + d * y].join(',') +
-					')'}
+				style:transform={perspective
+					? `matrix(${a},${b},${c},${d},${e},${f}) matrix3d(1,0,0,${perspective[0]},0,1,0,${perspective[1]},0,0,1,0,0,0,0,1) translate(${x}px,${y}px)`
+					: 'matrix(' + [a, b, c, d, e + a * x + c * y, f + b * x + d * y].join(',') + ')'}
 				onclick={(event) => {
 					if (event.detail === 0) wordGesture(project!, [key], event.ctrlKey || event.metaKey);
 				}}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -83,6 +84,9 @@
 	const banner = globals(source)['ayah-container-image'];
 	const overlays = ['surah-name', 'reciter-name', 'ayah-container'].filter(
 		(id) => globals(source)['show-' + id]
+	);
+	const timingOptions = $derived(
+		(['entire', 'original', 'relative'] as const).map((value) => ({ value, label: $copy[value]() }))
 	);
 	const overlayTiming = $state<Record<string, string>>(
 		Object.fromEntries(
@@ -504,15 +508,19 @@
 									).find((r) => r.target === mapping[track.name])?.values['text-color'] ?? 'gray'
 								)}
 							></i>
-							<select
+							<Select
+								class="w-full"
+								value={mapping[track.name]}
 								disabled={!!layerFlags(project.content, track.name).locked}
-								bind:value={mapping[track.name]}
-							>
-								<option value="">{$copy.keep()}</option>
-								{#each source.translations as from}<option value={from.name}
-										>{from.language} {from.label}</option
-									>{/each}
-							</select></label
+								options={[
+									{ value: '', label: $copy.keep() },
+									...source.translations.map((from) => ({
+										value: from.name,
+										label: from.language + ' ' + from.label
+									}))
+								]}
+								onChange={(value) => (mapping[track.name] = value)}
+							/></label
 						>
 					{/each}
 				</section>
@@ -552,14 +560,14 @@
 									>{(range[0] / 1000).toFixed(1)}–{(range[1] / 1000).toFixed(1)} s</small
 								></label
 							>
-							{#if included.includes(id)}<select
-									aria-label={label(item)}
+							{#if included.includes(id)}<Select
+									class="w-full"
+									label={label(item)}
 									disabled={step === 2}
-									bind:value={timings[id]}
-									>{#each ['entire', 'original', 'relative'] as timing}<option value={timing}
-											>{$copy[timing as 'entire' | 'original' | 'relative']()}</option
-										>{/each}</select
-								>{/if}
+									value={timings[id]}
+									options={timingOptions}
+									onChange={(value) => (timings[id] = value)}
+								/>{/if}
 						{/each}
 					</section>
 				{/if}
@@ -598,11 +606,14 @@
 										: id === 'surah-name'
 											? $copy.surah()
 											: $copy.reciter()}
-									<select disabled={step === 2} bind:value={overlayTiming[id]}
-										>{#each ['entire', 'original', 'relative'] as timing}<option value={timing}
-												>{$copy[timing as 'entire' | 'original' | 'relative']()}</option
-											>{/each}</select
-									></label
+									<Select
+										class="w-full"
+										disabled={step === 2}
+										value={overlayTiming[id]}
+										options={timingOptions}
+										onChange={(value) => (overlayTiming[id] = value)}
+									/></label
+								>
 								>
 							{/if}
 						{/each}
@@ -785,8 +796,7 @@
 		background: #0d1219;
 	}
 	input:not([type='checkbox']),
-	textarea,
-	select {
+	textarea {
 		width: 100%;
 		padding: 7px;
 		background: var(--background-primary, #10161e);
@@ -796,10 +806,7 @@
 		margin-top: 4px;
 		font-size: 12px;
 	}
-	select {
-		min-width: 0;
-		margin: 0;
-	}
+
 	.row .material-icons-outlined,
 	input[type='checkbox'] {
 		flex: none;

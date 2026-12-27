@@ -1874,7 +1874,18 @@ it('offers independent word guides and a translation language in the Quran inspe
 	expect(panel.querySelectorAll('[data-style^="word-translation-"]')).toHaveLength(4);
 	expect(panel.querySelectorAll('[data-style^="word-phonetics-"]')).toHaveLength(0);
 	expect(phonetics.checked).toBe(false);
-	expect(panel.querySelectorAll('[data-style="word-translation-language"] option')).toHaveLength(7);
+	const language = panel.querySelector<HTMLButtonElement>(
+		'[data-style="word-translation-language"] .panel-select'
+	)!;
+	await userEvent.click(language);
+	const choices = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+	expect(choices).toHaveLength(7);
+	await userEvent.keyboard('fr');
+	expect(document.activeElement).toBe(choices[1]);
+	expect(choices[1].matches(':focus-visible')).toBe(true);
+	expect(language.value).toBe('English');
+	await userEvent.keyboard('{Escape}');
+	expect(language.value).toBe('English');
 	phonetics.click();
 	await tick();
 	expect(panel.querySelectorAll('[data-style^="word-phonetics-"]')).toHaveLength(3);
@@ -1942,7 +1953,7 @@ it('previews and applies line presets at the size of each selected subtitle', as
 	card.click();
 	await tick();
 	expect(ids.map((id) => styles.getEffectiveValue('line-background-height', id))).toEqual([84, 42]);
-	expect(card.ariaPressed).toBe('true');
+	expect(container.querySelector('[data-studio-selection] strong')?.textContent).toBe('Lagoon');
 	expect(styles.getEffectiveValue('line-background-enable')).toBe(false);
 	const padding = container.querySelector<HTMLInputElement>(
 		'[data-effect-property="line-background-padding"] input[type="number"]'
@@ -1962,19 +1973,20 @@ it('previews and applies line presets at the size of each selected subtitle', as
 	expect(ids.map((id) => styles.getEffectiveValue('line-background-padding', id))).toEqual([
 		60, 30
 	]);
-	const bars = container.querySelector<HTMLSelectElement>(
-		'[data-effect-property="line-background-3d"] select'
+	const bars = container.querySelector<HTMLButtonElement>(
+		'[data-effect-property="line-background-3d"] .panel-select'
 	)!;
 	expect(bars.value).toBe('visible-words');
-	bars.value = 'active-word';
-	bars.dispatchEvent(new Event('change', { bubbles: true }));
+	bars.click();
+	await tick();
+	document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')[1].click();
 	await tick();
 	expect(ids.map((id) => styles.getEffectiveValue('line-background-3d', id))).toEqual([
 		'active-word',
 		'active-word'
 	]);
 	expect(styles.getEffectiveValue('line-background-3d')).toBe('visible-words');
-	expect(card.ariaPressed).toBe('true');
+	expect(container.querySelector('[data-studio-selection]')).toBeTruthy();
 	expect(getProjectSession(project).history.undo()).toBe(true);
 	expect(styles.getEffectiveValue('line-background-3d', ids[0])).toBe('visible-words');
 	expect(getProjectSession(project).history.undo()).toBe(true);
@@ -2033,56 +2045,51 @@ it('previews and stacks independent effects, then edits selected clips without l
 	expect(effectPreview.value).toBeUndefined();
 	clay.click();
 	await tick();
-	expect(clay.getAttribute('aria-pressed')).toBe('true');
-	clay.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
-	await tick();
-	expect(container.querySelector('.card.none')?.ariaPressed).toBe('true');
-	expect(clay.ariaPressed).toBe('false');
+	/** @param {string} selector Choix du panneau. @returns {Promise<void>} Attend le changement de vue. */
+	async function choose(selector: string): Promise<void> {
+		container.querySelector<HTMLButtonElement>(selector)!.click();
+		await tick();
+	}
+	expect(container.querySelector('[data-studio-selection] strong')?.textContent).toBe('Terracotta');
+	await choose('[data-gallery]');
+	expect(container.querySelector('[title="Terracotta"]')?.ariaPressed).toBe('true');
+	await choose('.cards .deselect');
+	expect(container.querySelector('[title="Terracotta"]')?.ariaPressed).toBe('false');
 	expect(styles.getEffectiveValue('background-enable')).toBe(false);
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	await tick();
-	expect(clay.ariaPressed).toBe('true');
+	expect(container.querySelector('[data-studio-selection] strong')?.textContent).toBe('Terracotta');
+	await choose('[data-gallery]');
 	styles.setStyle('background-opacity', 0.3);
 	await tick();
-	const custom = container.querySelector<HTMLButtonElement>('.card.custom')!;
-	expect(custom.getAttribute('aria-pressed')).toBe('true');
-	const none = container.querySelector<HTMLButtonElement>('.card')!;
-	expect(none.classList.contains('none')).toBe(true);
-	none.click();
-	await tick();
-	expect(none.getAttribute('aria-pressed')).toBe('true');
-	expect(custom.getAttribute('aria-pressed')).toBe('false');
+	expect(container.querySelector('.card.custom')?.ariaPressed).toBe('true');
+	await choose('header input[type=checkbox]');
+	expect(container.querySelector('.card.custom')?.ariaPressed).toBe('false');
 	expect(styles.findStyle('background-enable')?.value).toBe(false);
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.3);
-	custom.click();
-	await tick();
-	expect(none.getAttribute('aria-pressed')).toBe('false');
-	expect(custom.getAttribute('aria-pressed')).toBe('true');
-	container.querySelector<HTMLButtonElement>('.card:not(.none)')!.click();
-	await tick();
-	expect(clay.getAttribute('aria-pressed')).toBe('false');
-	custom.click();
-	await tick();
+	await choose('.card.custom');
+	expect(container.querySelector('[data-studio-selection] strong')?.textContent).toBe('Custom');
+	await choose('[data-gallery]');
+	await choose('.cards .card');
+	await choose('[data-gallery]');
+	expect(container.querySelector('[title="Terracotta"]')?.ariaPressed).toBe('false');
+	await choose('.card.custom');
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.3);
-	expect(custom.getAttribute('aria-pressed')).toBe('true');
-	custom.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
-	await tick();
-	expect(none.ariaPressed).toBe('true');
-	custom.click();
-	await tick();
+	await choose('[data-gallery]');
+	await choose('.card.custom ~ .deselect');
+	expect(container.querySelector('.card.custom')?.ariaPressed).toBe('false');
+	await choose('.card.custom');
 	styles.setStyle('background-opacity', 0.55);
 	await tick();
-	none.click();
-	await tick();
-	custom.click();
-	await tick();
+	await choose('[data-studio-selection] input[type=checkbox]');
+	await choose('.card.custom');
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.55);
 	expect(styles.findStyle('background-enable')?.value).toBe(true);
 	container
 		.querySelector<HTMLButtonElement>('[title="Restore original preset Terracotta"]')!
 		.click();
 	await tick();
-	expect(clay.getAttribute('aria-pressed')).toBe('true');
+	expect(container.querySelector('[data-studio-selection] strong')?.textContent).toBe('Terracotta');
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.88);
 	menu.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
 	await tick();
@@ -2092,9 +2099,9 @@ it('previews and stacks independent effects, then edits selected clips without l
 	container.querySelector<HTMLButtonElement>('[title="Soft shadow"]')!.click();
 	await tick();
 	expect(menu.querySelectorAll('.categories .enabled')).toHaveLength(3);
-	container.querySelector<HTMLButtonElement>('.cards .deselect')!.click();
-	await tick();
-	expect(container.querySelector('.card.none')?.ariaPressed).toBe('true');
+	await choose('[data-gallery]');
+	await choose('.cards .deselect');
+	expect(container.querySelector('.cards .card[aria-pressed=true]')).toBeNull();
 	expect(styles.getEffectiveValue('shadow-enable')).toBe(false);
 	expect(styles.getEffectiveValue('outline-enable')).toBe(true);
 	expect(styles.getEffectiveValue('background-enable')).toBe(true);
@@ -2113,6 +2120,7 @@ it('previews and stacks independent effects, then edits selected clips without l
 	styles.setKeyframe('text-outline', 0, 7, [first.id]);
 	project.projectEditorState.timeline.cursorPosition = 300;
 	await tick();
+	if (container.querySelector('[data-gallery]')) await choose('[data-gallery]');
 	container.querySelector<HTMLButtonElement>('[title="Indigo"]')!.click();
 	expect(styles.overrideKeyframes[first.id]['text-outline']?.at(-1)).toEqual({
 		time: 300,

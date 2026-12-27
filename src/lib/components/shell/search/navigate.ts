@@ -1,5 +1,7 @@
 import { batchActionGroups, batchView } from '$lib/components/batch/batchView.svelte';
 import { tick } from 'svelte';
+import { studioLabels } from '$lib/components/projectEditor/tabs/styleEditor/studioLabels';
+import { styleMergeSelection } from '$lib/components/projectEditor/tabs/styleEditor/visualMergeStyleUtils';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { sceneCatalog, type EnvironmentKind } from '$lib/core/cameraMotion';
@@ -119,6 +121,7 @@ export function requirement(d: Destination): string {
 	}
 	if (d.kind && project?.kind !== d.kind) return t[d.kind]();
 	if (!project) return t.project();
+	if (d.group === 'merge' && !styleMergeSelection(project)) return get(studioLabels).mergeHint();
 	if (state.shared.wbwEdit.active || state.presetLibrary.publishMode) return t.busy();
 	if (d.id === 'editor.showTikTokOverlay' && !project.content.videoStyle.isPortrait())
 		return t.portrait();
@@ -195,7 +198,6 @@ function animation(d: Destination): string {
 			if (!match?.animation) continue;
 			selection.layer = layer;
 			browseAnimation(match.family, true, 'text');
-			animationFilters(project).query = '';
 			styles.compactAnimationInspector = true;
 			animationUi.variant = match.animation.variant;
 			return (
@@ -278,6 +280,11 @@ async function style(d: Destination): Promise<string> {
 	styles.compactStyleInspector = true;
 	transitionSelection.current = undefined;
 	inspector.effectKey = undefined;
+	if (group === 'merge') {
+		styles.libraryTab = 'effects';
+		styles.currentPanel = 'merge';
+		return '#style-panel-merge';
+	}
 	if (group === 'presets' || group === 'elements') {
 		if (group === 'elements') textSelection(project).layer = 'global';
 		styles.currentPanel = group;
@@ -288,7 +295,10 @@ async function style(d: Destination): Promise<string> {
 		if (group === 'words' || d.kind || !selected) textSelection(project).layer = 'arabic';
 		await tick();
 		if (project !== state.currentProject) return '';
-		panelContext(project, 'style-effects').query = '';
+		Object.assign(panelContext(project, 'style-effects'), {
+			query: '',
+			gallery: d.id.startsWith('look:')
+		});
 		styles.libraryTab = 'effects';
 		styles.currentPanel = 'effect';
 		styles.effectCategory = item ?? 'word-by-word-highlight';
@@ -453,16 +463,13 @@ export async function reveal(d: Destination): Promise<boolean> {
 			editor.videoPreview.showLayers = false;
 			if (d.area === Tabs.Animations) {
 				selector = animation(d);
-				if (d.item || group === 'screen') animationUi.expanded = true;
-				if (group?.endsWith('Controls') || selector.startsWith('[data-screen-field'))
+
+				if (group?.endsWith('Controls') || selector.startsWith('[data-screen-field')) {
 					scope = display.compact ? '.panel-start' : '.panel-end';
-				else if (selector) {
+					Object.assign(animationFilters(project), { query: '', gallery: false });
+				} else if (selector) {
 					filters = animationFilters(project);
-					const id =
-						group === 'screen' || group === 'motion' || group === 'environment'
-							? group + ':' + d.item
-							: d.item;
-					if (id && !state.settings!.animationFavorites.includes(id)) filters.favorites = false;
+					filters.gallery = true;
 				}
 			}
 			if (d.area === Tabs.Style) {
@@ -581,13 +588,6 @@ export async function reveal(d: Destination): Promise<boolean> {
 	const root = document.querySelector<HTMLElement>(scope) ?? document.body;
 	// Laisser d’abord la bibliothèque appliquer ses propres critères de recherche.
 	let target = selector ? document.querySelector<HTMLElement>(selector) : undefined;
-	if (!target && d.id.startsWith('look:')) {
-		document
-			.querySelector<HTMLButtonElement>('[data-expand-effects][aria-expanded=false]')
-			?.click();
-		await tick();
-		target = document.querySelector<HTMLElement>(selector);
-	}
 	if (!target && selector && filters?.query) {
 		filters.query = '';
 		await tick();

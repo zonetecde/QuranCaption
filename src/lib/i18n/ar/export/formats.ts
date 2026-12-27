@@ -61,6 +61,7 @@ export default {
 	subtitlesExportOption: 'ترجمات',
 	subtitlesExportDescription: 'قم بإنشاء ملف التسمية التوضيحية .srt / .vtt',
 	youtubeChaptersOption: 'يوتيوب الفصول',
+	shortTabs: { chapters: 'الفصول', project: 'المشروع' },
 	youtubeChaptersDescription: 'قائمة الفصول ذات الطابع الزمني',
 	projectDataOption: 'بيانات المشروع',
 	projectDataDescription: 'تصدير البيانات الخام للمشروع',

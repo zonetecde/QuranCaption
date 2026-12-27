@@ -10,6 +10,7 @@
 			title: string;
 			tooltip?: string;
 			enabled: boolean;
+			local: boolean;
 			count?: number;
 			selected: boolean;
 			disabled?: boolean;
@@ -24,9 +25,12 @@
 			type="button"
 			data-family={item.group.category}
 			class:enabled={item.enabled}
+			class:local={item.local}
 			aria-pressed={item.selected}
 			aria-label={item.enabled
-				? (item.tooltip ?? item.title) + ' ' + $LL.common.enabled()
+				? (item.tooltip ?? item.title) +
+					' ' +
+					(item.local ? $LL.style.localOverride() : $LL.common.enabled())
 				: undefined}
 			title={item.tooltip ?? item.title}
 			disabled={item.disabled}
@@ -66,8 +70,10 @@
 		opacity: 0.32;
 		cursor: default;
 	}
-	.categories button:enabled:hover {
-		background: var(--bg-accent);
+	@media (hover: hover) {
+		.categories button:enabled:hover {
+			background: var(--bg-accent);
+		}
 	}
 	b {
 		margin-inline-start: auto;
@@ -114,5 +120,8 @@
 		height: 5px;
 		width: 5px;
 		border-radius: 50%;
+	}
+	.enabled.local::after {
+		background: var(--color-amber-400);
 	}
 </style>

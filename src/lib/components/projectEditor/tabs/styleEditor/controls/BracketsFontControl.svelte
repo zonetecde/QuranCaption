@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import type { Style } from '$lib/classes/styles';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
@@ -9,13 +10,13 @@
 	}: { style: Style; value: StyleControlValue; onChange: ApplyStyleControlValue } = $props();
 </script>
 
-<select
+<Select
 	class="w-full"
-	style="font-family: 'QPC2BSML', serif;"
+	fontFamily="'QPC2BSML', serif"
 	value={String(value)}
-	onchange={(event) => onChange((event.target as HTMLSelectElement).value)}
->
-	{#each style.options || [] as option (`${option}`)}
-		<option value={option} style="font-family: 'QPC2BSML', serif;">{option}</option>
-	{/each}
-</select>
+	{onChange}
+	options={(style.options ?? []).map((option) => ({
+		value: String(option),
+		label: String(option)
+	}))}
+/>

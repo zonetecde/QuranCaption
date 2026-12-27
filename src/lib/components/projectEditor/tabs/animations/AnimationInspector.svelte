@@ -4,76 +4,75 @@
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import WordAppearance from '../styleEditor/WordAppearance.svelte';
 	import { tick, type Snippet } from 'svelte';
+	import { effectPreview, previewAnimation } from '../styleEditor/effectPreview.svelte';
 	import { effectResults } from '../styleEditor/styleDependencies';
 	import type { StyleName } from '$lib/classes/styles';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import Settings from '$lib/classes/settings/Settings.svelte';
-	import ModalManager from '$lib/components/modals/ModalManager';
+	import AnimationTimeline from './AnimationTimeline.svelte';
+	import StudioSelection from '../StudioSelection.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import { thumbnailSource } from '../styleEditor/effectThumbnail';
 
 	import { animationDesign, isMadd } from '$lib/classes/styles/definitions/animations';
 	import {
 		animationScope,
-		animationSlots,
 		animationGroups,
 		animationFields,
-		animationName,
-		animationVariant,
 		updateAnimation,
-		combinationPatch,
 		defaultAnimation,
-		inheritAnimation,
-		saveCombination
+		inheritAnimation
 	} from '$lib/editor/styles/animations';
 	import { property, effectDisabled } from '$lib/editor/styles/styleEffects';
 	import EffectControls from '../styleEditor/EffectControls.svelte';
 	import StyleControl from '../styleEditor/Style.svelte';
 
-	import { renderThumbnails } from '../styleEditor/effectThumbnail';
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
 	import CameraControls from './CameraControls.svelte';
 	import AnimationControls from './AnimationControls.svelte';
-	import AnimationTimeline from './AnimationTimeline.svelte';
+
 	import {
 		animationUi as ui,
 		animationFilters,
 		browseAnimation,
+		studioSlots,
 		preferredAnimation,
 		studioFamily
 	} from './animationUi.svelte';
 	import { animationLabels as labels, familyNames, fieldLabel } from './animationLabels';
 
-	let { layer, children }: { layer: string; children: Snippet<[boolean]> } = $props();
+	let {
+		layer,
+		children
+	}: { layer: string; children: Snippet<[boolean, boolean, boolean, string | undefined]> } =
+		$props();
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
 	const family = $derived(studioFamily(scope.project));
-	const slots = $derived(
-		family < -1
-			? []
-			: animationSlots(scope).map((slot) => {
-					const { family, animation } = slot;
-					const variant = animation && animationVariant(family, animation);
-					return {
-						...slot,
-						id: family + '-' + variant,
-						cut: variant === 'cut',
-						name:
-							variant != null
-								? animationName(family, variant)
-								: animation === null
-									? $LL.style.mixedValue()
-									: $LL.common.none()
-					};
-				})
-	);
-	const selected = $derived(
-		preferredAnimation(family < 0 ? slots : slots.filter((s) => s.family === family))
-	);
-	const settings = $derived(globalState.settings!);
-	let show = $state(true);
-	const familyId = $derived(selected?.id);
-	let saving = $state(false);
-	const memory = $derived(panelContext(scope.project, 'animation-inspector'));
+	const slots = $derived(family < -1 ? [] : studioSlots(scope, $LL));
+	const siblings = $derived(slots.filter((s) => s.family === family));
+	const selected = $derived(preferredAnimation(siblings));
+
+	/** @param {typeof siblings[number]} slot Applied animation to inspect. @returns {void} Restore both selection keys even when the panel was reopened. */
+	function selectSibling(slot: (typeof siblings)[number]): void {
+		ui.focused = slot.family;
+		ui.variant = slot.animation?.variant ?? -1;
+	}
+
 	const filters = $derived(animationFilters(scope.project));
+	const hasChoice = $derived(
+		family === -4
+			? Object.keys(scope.project.content.screenEffects).length > 0
+			: family === -3
+				? scope.project.content.environment.kind !== 'staticScene' ||
+					(scope.project.content.environment.mode === 2 && filters.gallery === false)
+				: family === -2
+					? scope.project.content.cameraMotion.length > 0
+					: !!selected?.animation && !selected.cut
+	);
+	const familyId = $derived(selected?.id);
+
+	const memory = $derived(panelContext(scope.project, 'animation-inspector'));
+
 	let panel = $state<HTMLDivElement>();
 	let focus = $state<StyleName>();
 	type Result = {
@@ -171,29 +170,29 @@
 			2000
 		);
 	}
-	/** @returns {Promise<void>} Save the current uniform slots and their native strip to preferences. */
-	async function save(): Promise<void> {
-		const owner = scope;
-		const name = (await ModalManager.inputModal($LL.style.presetName(), '', 56))?.trim();
-		if (!name || scope !== owner) return;
-		const preset = saveCombination(scope, name);
-		if (!preset) return;
-		saving = true;
-		try {
-			preset.thumbnail = await renderThumbnails(
-				combinationPatch(scope, preset, true),
-				Array.from({ length: 20 }, (_, i) => 50 * i)
-			);
-			settings.animationPresets.push(preset);
-			await Settings.save();
-			if (globalState.currentProject === owner.project) browseAnimation(-1);
-		} finally {
-			saving = false;
-		}
-	}
+	const editing = $derived(hasChoice && !filters.gallery && !filters.query.trim());
+	$effect(() => {
+		void family;
+		void editing;
+		return () => {
+			effectPreview.value = undefined;
+		};
+	});
+
+	let inspectorElement = $state<HTMLElement>();
+	$effect(() => {
+		void family;
+		void editing;
+		void layer;
+		void familyId;
+		inspectorElement?.closest('.motion-detail')?.scrollTo(0, 0);
+	});
 </script>
 
-<aside class="inspector flex flex-col bg-secondary text-primary text-xs">
+<aside
+	bind:this={inspectorElement}
+	class="inspector flex flex-col bg-secondary text-primary text-[13px]"
+>
 	<div class="studio-search">
 		<InspectorSearch
 			library
@@ -217,132 +216,131 @@
 			{/each}
 		</div>
 	{/if}
-	{@render children(!!results.length)}
-	{#if slots.length}<AnimationTimeline bind:show {scope} {slots} selected={selected?.id ?? ''}>
-			{#snippet saveButton()}<button
-					type="button"
-					class="material-icons-outlined"
-					disabled={saving ||
-						!slots.some((s) => s.animation) ||
-						slots.some((s) => s.animation === null)}
-					title={$LL.style.savePreset()}
-					onclick={save}>{saving ? 'hourglass_top' : 'bookmark_add'}</button
-				>{/snippet}
-		</AnimationTimeline>
-		{#if selected}
-			{@const { family, animation, local, cut, name } = selected}
-			<div
-				class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden border-t border-color"
-				bind:this={panel}
-				use:rememberScroll={memory}
-				data-slot={family}
-				data-variant={animation?.variant}
-				onwheel={(e) => {
-					const input = e.target;
-					if (
-						!(input instanceof HTMLInputElement) ||
-						input.type !== 'number' ||
-						input.disabled ||
-						input.readOnly ||
-						input.step === 'any' ||
-						!e.deltaY ||
-						e.ctrlKey
-					)
-						return;
-					e.preventDefault();
-					const previous = input.value;
-					if (e.deltaY < 0) input.stepUp();
-					else input.stepDown();
-					if (previous === input.value) return;
-					input.dispatchEvent(new Event('input', { bubbles: true }));
-					input.dispatchEvent(new Event('change', { bubbles: true }));
-				}}
-			>
-				<div class="flex items-center gap-1 px-(--studio-pad) py-2">
-					<span
-						class="rounded-md bg-primary text-accent px-1.5 py-1 max-w-[32%] truncate"
-						title={$familyNames[family]}>{$familyNames[family]}</span
+	{@render children(!!results.length, editing, hasChoice, selected?.name)}
+	{#if editing && selected}
+		{@const { family, animation, local, cut, name } = selected}
+		<div
+			class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+			bind:this={panel}
+			use:rememberScroll={memory}
+			data-slot={family}
+			data-variant={animation?.variant}
+			onwheel={(e) => {
+				const input = e.target;
+				if (
+					!(input instanceof HTMLInputElement) ||
+					input.type !== 'number' ||
+					input.disabled ||
+					input.readOnly ||
+					input.step === 'any' ||
+					!e.deltaY ||
+					e.ctrlKey
+				)
+					return;
+				e.preventDefault();
+				const previous = input.value;
+				if (e.deltaY < 0) input.stepUp();
+				else input.stepDown();
+				if (previous === input.value) return;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				input.dispatchEvent(new Event('change', { bubbles: true }));
+			}}
+		>
+			<div class="px-(--studio-pad)">
+				{#if animation}
+					<StudioSelection
+						title={family === 13 ? $studio.scenes() : $familyNames[family]}
+						{layer}
+						{name}
+						id={selected.id}
+						src={thumbnailSource(scope.layer, '/styles/animations/' + selected.id)}
+						strip
+						scene={family === 13 ? animation.variant : undefined}
+						multiple={family >= 2 && family !== 13}
+						open={() => (filters.gallery = true)}
+						index={siblings.indexOf(selected)}
+						count={siblings.length}
+						next={() => selectSibling(siblings[(siblings.indexOf(selected) + 1) % siblings.length])}
+						muted={selected.paused || animation.enabled === false}
+						locked={selected.paused}
+						toggle={() =>
+							updateAnimation(scope, family, {
+								...animation,
+								enabled: animation.enabled === false
+							})}
 					>
-					<strong class="flex-1 min-w-0 break-words px-1">{name}</strong>
-					{#if animation && !cut && family !== 13}<button
-							type="button"
-							class="material-icons-outlined"
-							title={$LL.common.reset()}
-							onclick={() =>
-								updateAnimation(scope, family, defaultAnimation(family, animation.variant))}
-							>restart_alt</button
-						>{/if}
-					<button
-						type="button"
-						class="material-icons-outlined"
-						title={$studio.seeEffects()}
-						onclick={() => browseAnimation(family)}>grid_view</button
-					>
-					{#if animation !== undefined}<button
-							type="button"
-							class="material-icons-outlined"
-							title={$LL.common.remove()}
-							onclick={() => updateAnimation(scope, family, undefined, animation?.variant)}
-							>delete_outline</button
-						>{/if}
-				</div>
-				<div class="px-(--studio-pad) pb-3">
-					{#if local}<button
-							class="mb-2 text-accent"
-							type="button"
-							onclick={() => inheritAnimation(scope, family)}>{$labels.inherit()}</button
-						>{/if}
-					{#key selected.id}
-						{#if family === 13}
-							<CameraControls {scope} />
-						{:else if selected.paused}
-							<button class="py-2 text-accent" type="button" onclick={() => browseAnimation(13)}
-								>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
+						{#snippet actions()}
+							{#each siblings as slot (slot.id)}
+								{#if slot !== selected}<Item onclick={() => selectSibling(slot)}>{slot.name}</Item
+									>{/if}
+							{/each}
+							{#if family === 13}<Item
+									onclick={() => {
+										if (effectPreview.value) effectPreview.value = undefined;
+										else previewAnimation(scope, 13);
+									}}>{effectPreview.value ? $labels.cameraEnd() : $labels.cameraCompare()}</Item
+								>{:else}<Item
+									onclick={() =>
+										updateAnimation(scope, family, defaultAnimation(family, animation.variant))}
+									>{$LL.common.reset()}</Item
+								>{/if}
+							<Item onclick={() => updateAnimation(scope, family, undefined, animation.variant)}
+								>{$LL.common.remove()}</Item
 							>
-						{:else if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
-						{#if animation && !animationDesign(family, animation.variant)}
-							{#if family === 11 && !isMadd(family, animation.variant)}
-								<details open class="border-t border-color">
+						{/snippet}
+					</StudioSelection>
+					<AnimationTimeline {scope} {slots} selected={selected.id} inline />
+				{/if}
+				{#if local}<button
+						class="mb-2 text-accent"
+						type="button"
+						onclick={() => inheritAnimation(scope, family)}>{$labels.inherit()}</button
+					>{/if}
+				{#key selected.id}
+					{#if family === 13}
+						<CameraControls {scope} />
+					{:else if selected.paused}
+						<button class="py-2 text-accent" type="button" onclick={() => browseAnimation(13)}
+							>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
+						>
+					{:else if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
+					{#if animation && !animationDesign(family, animation.variant)}
+						{#if family === 11 && !isMadd(family, animation.variant)}
+							<details open class="border-t border-color">
+								<InspectorHeading title={$studio.appearance()} />
+								<WordAppearance
+									variant={animation.variant}
+									look={animation.appearance}
+									{scope}
+									change={(patch) =>
+										updateAnimation(scope, family, {
+											...animation,
+											appearance: { ...animation.appearance, ...patch }
+										})}
+								/>
+							</details>
+						{:else if family !== 11 && animationGroups[family]}
+							{@const group = animationGroups[family]}
+							{@const toggle = property(scope, group.toggle)}
+							{#if toggle}
+								{@const disabled = effectDisabled(scope, group)}
+								<details open class="border-t border-color relative">
 									<InspectorHeading title={$studio.appearance()} />
-									<WordAppearance
-										variant={animation.variant}
-										look={animation.appearance}
-										{scope}
-										change={(patch) =>
-											updateAnimation(scope, family, {
-												...animation,
-												appearance: { ...animation.appearance, ...patch }
-											})}
-									/>
+									<div class="absolute end-0 top-1" data-effect-property={group.toggle}>
+										<StyleControl
+											style={toggle}
+											target={scope.styles?.target}
+											headerControl
+											disabled={false}
+											applyValueSimple={(v) => (toggle.value = v)}
+										/>
+									</div>
+									{#if !disabled || focus}<EffectControls {scope} {group} {disabled} {focus} />{/if}
 								</details>
-							{:else if family !== 11 && animationGroups[family]}
-								{@const group = animationGroups[family]}
-								{@const toggle = property(scope, group.toggle)}
-								{#if toggle}
-									{@const disabled = effectDisabled(scope, group)}
-									<details open class="border-t border-color relative">
-										<InspectorHeading title={$studio.appearance()} />
-										<div class="absolute end-0 top-1" data-effect-property={group.toggle}>
-											<StyleControl
-												style={toggle}
-												target={scope.styles?.target}
-												headerControl
-												disabled={false}
-												applyValueSimple={(v) => (toggle.value = v)}
-											/>
-										</div>
-										{#if !disabled || focus}<EffectControls
-												{scope}
-												{group}
-												{disabled}
-												{focus}
-											/>{/if}
-									</details>
-								{/if}{/if}{/if}
-					{/key}
-				</div>
+							{/if}{/if}{/if}
+				{/key}
 			</div>
-		{/if}
+		</div>
 	{/if}
 </aside>
 
@@ -374,11 +372,5 @@
 	button:disabled {
 		opacity: 0.4;
 		cursor: default;
-	}
-	.material-icons-outlined {
-		font-size: 17px;
-	}
-	button.material-icons-outlined {
-		padding: 4px;
 	}
 </style>

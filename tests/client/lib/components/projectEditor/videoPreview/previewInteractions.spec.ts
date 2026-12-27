@@ -162,6 +162,7 @@ test('paints the transformed word from the presented frame without seeking or dr
 	const project = new Project(new ProjectDetail('Words', ''), content);
 	globalState.currentProject = project;
 	const key = JSON.stringify([clip.id, 'arabic', '', 1]);
+	const near = JSON.stringify([clip.id, 'arabic', '', 0]);
 	const frame = {
 		sampleUs: 250000,
 		pauseAt: vi.fn(),
@@ -171,7 +172,10 @@ test('paints the transformed word from the presented frame without seeking or dr
 				width: 500,
 				height: 500,
 				layers: [],
-				words: [[key, [10, 20, 60, 30], [0, 1, -1, 0, 180, 90]]]
+				words: [
+					[key, [10, 20, 60, 30], [0, 1, -1, 0, 180, 90]],
+					[near, [-10, -5, 80, 40], [1, 0, 0, 1, 166, 115], [0.005, 0]]
+				]
 			},
 			{ rect: [0, 0, 500, 500], clip: [0, 0, 500, 500], size: [500, 500] },
 			1
@@ -200,4 +204,23 @@ test('paints the transformed word from the presented frame without seeking or dr
 	expect(frame.setPreviewDrag).not.toHaveBeenCalled();
 	expect(getProjectSession(project).history.undo()).toBe(true);
 	expect(readWord(project, key)?.color).toBeNull();
+
+	// Le mot au premier plan recouvre le bord droit du précédent.
+	const projected = view.container.querySelectorAll<HTMLButtonElement>('.native-word')[1];
+	const bounds = projected.getBoundingClientRect();
+	expect(bounds.left).toBeCloseTo(166 - 10 / 0.95);
+	expect(bounds.right).toBeCloseTo(166 + 70 / 1.35);
+	expect(document.elementFromPoint(158, 125)).toBe(projected);
+	editor.tool = 'select';
+	await userEvent.click(projected);
+	expect(editor.selected).toEqual([near]);
+	editor.tool = 'brush';
+	await userEvent.click(projected);
+	expect(readWord(project, near)?.color).toBe('#ff5252');
+	expect(readWord(project, key)?.color).toBeNull();
+	editor.tool = 'eraser';
+	await userEvent.click(projected);
+	expect(readWord(project, near)?.color).toBeNull();
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(readWord(project, near)?.color).toBe('#ff5252');
 });

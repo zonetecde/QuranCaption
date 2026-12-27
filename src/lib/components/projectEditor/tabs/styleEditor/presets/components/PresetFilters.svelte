@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { studioPresets as copy } from '$lib/i18n/studioPresets';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -30,16 +31,30 @@
 	</div>
 	{#if expanded && !ui.mine}
 		<div class="row">
-			<select aria-label={$LL.style.sortNewest()} bind:value={ui.selectedSort}
-				><option value="newest">{$LL.style.sortNewest()}</option><option value="most_liked"
-					>{$LL.style.sortMostLiked()}</option
-				><option value="most_downloaded">{$LL.style.sortMostDownloaded()}</option></select
-			>
-			{#if !ui.mine}<select aria-label={$LL.style.allTags()} bind:value={ui.selectedTag}
-					><option value="">{$LL.style.allTags()}</option>{#each ui.popularTags as tag}<option
-							value={tag.name}>{tag.name} ({tag.count})</option
-						>{/each}</select
-				>{/if}
+			<Select
+				class="flex-1"
+				label={$LL.style.sortNewest()}
+				value={ui.selectedSort}
+				options={[
+					{ value: 'newest', label: $LL.style.sortNewest() },
+					{ value: 'most_liked', label: $LL.style.sortMostLiked() },
+					{ value: 'most_downloaded', label: $LL.style.sortMostDownloaded() }
+				]}
+				onChange={(value) => (ui.selectedSort = value)}
+			/>
+			<Select
+				class="flex-1"
+				label={$LL.style.allTags()}
+				value={ui.selectedTag}
+				options={[
+					{ value: '', label: $LL.style.allTags() },
+					...ui.popularTags.map((tag) => ({
+						value: tag.name,
+						label: tag.name + ' (' + tag.count + ')'
+					}))
+				]}
+				onChange={(value) => (ui.selectedTag = value)}
+			/>
 		</div>
 	{/if}
 	<div class="row">
@@ -86,8 +101,7 @@
 	.material-icons-outlined {
 		font-size: 16px;
 	}
-	input,
-	select {
+	input {
 		min-width: 0;
 		width: 100%;
 		font-size: 12px;
@@ -111,9 +125,7 @@
 		font-size: 11px;
 		line-height: 1.3;
 	}
-	select {
-		flex: 1;
-	}
+
 	button {
 		font-size: 11px;
 		padding: 6px;

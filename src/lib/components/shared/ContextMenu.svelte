@@ -6,8 +6,11 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { currentMenu } from '$lib/components/shared/contextMenu';
 
-	let { children, matchTriggerWidth = false }: { children: Snippet; matchTriggerWidth?: boolean } =
-		$props();
+	let {
+		children,
+		matchTriggerWidth = false,
+		typeahead = false
+	}: { children: Snippet; matchTriggerWidth?: boolean; typeahead?: boolean } = $props();
 	type Anchor = { trigger: HTMLElement | null; x: number; y: number; keyboard: boolean };
 	let anchor = $state.raw<Anchor | null>(null);
 
@@ -51,7 +54,8 @@
 		const previous = trigger ?? document.activeElement;
 		const controller = new AbortController();
 		const { signal } = controller;
-		document.body.appendChild(node);
+		// Une boîte de dialogue modale rend inaccessibles les menus placés dans le reste de la page.
+		(trigger?.closest('dialog[open]') ?? document.body).appendChild(node);
 		trigger?.setAttribute('aria-expanded', 'true');
 		currentMenu.set(node);
 		const unsubscribe = currentMenu.subscribe((active) => {
@@ -94,6 +98,8 @@
 			close();
 		}
 
+		let prefix = '';
+		let lastKey = 0;
 		/** Parcourt les actions disponibles sans détourner les touches des champs intégrés.
 		 * @param {KeyboardEvent} event Touche reçue par le menu.
 		 * @returns {void}
@@ -104,19 +110,32 @@
 			if (
 				event.key === 'Escape' ||
 				(event.key === 'Tab' &&
-					!node.querySelector('input, select, textarea, [contenteditable=true]'))
+					(typeahead || !node.querySelector('input, select, textarea, [contenteditable=true]')))
 			) {
 				if (event.key === 'Escape') event.preventDefault();
 				close();
 				if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
 				return;
 			}
-			if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-			if (
-				event.target !== node &&
-				!(event.target instanceof Element && event.target.matches('[role=menuitem]'))
-			)
-				return;
+			const search = typeahead && event.target instanceof HTMLInputElement;
+			const typing =
+				typeahead &&
+				!search &&
+				event.key.length === 1 &&
+				event.key !== ' ' &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey;
+			if (search) {
+				if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
+			} else {
+				if (!typing && !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+				if (
+					event.target !== node &&
+					!(event.target instanceof Element && event.target.matches('[role=menuitem]'))
+				)
+					return;
+			}
 			event.preventDefault();
 			const menu =
 				event.target instanceof Element ? (event.target.closest('[role=menu]') ?? node) : node;
@@ -125,6 +144,18 @@
 			).filter((item) => item.closest('[role=menu]') === menu);
 			const index = items.findIndex((item) => item === document.activeElement);
 			if (!items.length) return;
+			if (typing) {
+				const letter = event.key.toLocaleLowerCase();
+				prefix = (event.timeStamp - lastKey < 800 ? prefix : '') + letter;
+				lastKey = event.timeStamp;
+				const match = items.find((item) =>
+					item.textContent?.trim().toLocaleLowerCase().startsWith(prefix)
+				);
+				match?.focus();
+				return;
+			}
+			prefix = '';
+			if (search && event.key === 'Enter') return items[0].click();
 			const last = items.length - 1;
 			let next = index + 1;
 			if (event.key === 'Home') next = 0;

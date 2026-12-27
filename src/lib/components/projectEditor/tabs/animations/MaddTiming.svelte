@@ -141,24 +141,19 @@
 <div class="mb-3 text-xs" data-field="maddCalculate">
 	{#await digest then hash}
 		{#if hash && clips.every((c) => c.madd?.key === maddKey(c, hash))}
-			<div class="rounded-lg border border-color bg-primary p-3 space-y-2.5">
-				<div class="flex items-center gap-2 font-semibold text-primary">
+			<div class="space-y-2 text-secondary">
+				<div class="flex items-center gap-1.5 text-primary">
 					<span class="material-icons-outlined text-teal-400" aria-hidden="true">check_circle</span>
-					<strong class="text-2xl tabular-nums">{count}</strong>
-					<span class="text-sm">{$labels.maddCount()}</span>
+					<strong class="tabular-nums">{count}</strong>
+					<span>{$labels.maddCount()}</span>
 				</div>
 				{#if !count}
 					<p>{$labels.maddEmpty()}</p>
 				{:else if !enabled}
 					<p>{$labels.maddPaused()}</p>
 				{:else if target}
-					<button
-						type="button"
-						class="btn-accent flex w-full flex-wrap items-center justify-center gap-2 rounded-md px-2 py-2.5 font-semibold"
-						onclick={preview}
-						data-field="maddPreview"
-					>
-						<span class="material-icons-outlined text-base" aria-hidden="true">visibility</span>
+					<button type="button" class="action" onclick={preview} data-field="maddPreview">
+						<span class="material-icons-outlined" aria-hidden="true">visibility</span>
 						{$labels.maddPreview()}
 						<bdi class="tabular-nums" dir="ltr"
 							>{new Duration(target.start).getFormattedTime(false, true)} – {new Duration(
@@ -173,10 +168,11 @@
 		{:else if busy?.options.tab === ProjectEditorTabs.Animations}
 			<p class="text-accent font-semibold" role="status">{$labels.maddRunning()}</p>
 		{:else}
+			<p class="mb-2 text-secondary">{$labels.maddHint()}</p>
 			<LocalEngineStatus bind:ready details />
 			{#if ready}
 				<button
-					class="btn-accent w-full min-h-11 px-4 py-2.5 font-semibold focus-visible:ring-2"
+					class="action"
 					type="button"
 					disabled={!!busy || track.isLocked() || !clips.length}
 					onclick={calculate}
@@ -184,32 +180,56 @@
 					{$labels.maddCalculate()}
 				</button>
 			{/if}
-			<p class="mt-2 text-secondary">{$labels.maddHint()}</p>
 		{/if}
 	{/await}
-	{#if recommend || otherReading}
-		<div class="mt-3 rounded-lg border border-amber-500/35 bg-amber-500/5 p-3">
-			<div class="flex items-start gap-2">
-				<span class="material-icons-outlined text-amber-500 text-base" aria-hidden="true"
-					>warning_amber</span
-				>
-				<div class="space-y-1">
-					<p class="text-primary font-semibold">{$labels.maddRecommended()}</p>
-					<p class="text-secondary">{otherReading ? $labels.maddReading() : $labels.maddFont()}</p>
-				</div>
+	{#if recommend}
+		<div class="mt-3 flex items-start gap-1.5 text-secondary">
+			<span class="material-icons-outlined" aria-hidden="true">info</span>
+			<div>
+				<p>{otherReading ? $labels.maddReading() : $labels.maddFont()}</p>
+				{#if !otherReading}
+					<div class="mt-1 flex flex-wrap items-center gap-1">
+						<span class="me-1">{$labels.maddRecommended()}</span>
+						<div class="flex gap-1">
+							{#each fonts as font (font)}
+								<button
+									type="button"
+									class="rounded-md bg-accent px-2 min-h-7 max-lg:min-h-10 text-accent enabled:hover:underline"
+									disabled={loading || !!busy}
+									onclick={() => chooseFont(font)}>{font}</button
+								>
+							{/each}
+						</div>
+					</div>
+				{/if}
 			</div>
-			{#if !otherReading}
-				<div class="mt-2.5 grid grid-cols-2 gap-2">
-					{#each fonts as font}
-						<button
-							type="button"
-							class="rounded-md border border-color bg-primary min-h-10 font-semibold text-accent hover:border-current disabled:opacity-50"
-							disabled={loading || !!busy}
-							onclick={() => chooseFont(font)}>{font}</button
-						>
-					{/each}
-				</div>
-			{/if}
 		</div>
 	{/if}
 </div>
+
+<style>
+	.action {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-height: 32px;
+		padding: 5px 10px;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-secondary));
+		color: var(--text-accent);
+		font-weight: 500;
+	}
+	.action:enabled:hover {
+		background: var(--bg-accent);
+	}
+	.material-icons-outlined {
+		font-size: 16px;
+	}
+	@media (width < 64rem), (any-pointer: coarse) {
+		.action {
+			min-height: 40px;
+		}
+	}
+</style>

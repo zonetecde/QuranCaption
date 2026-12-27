@@ -14,7 +14,7 @@
 	import { animationLabels } from '../animations/animationLabels';
 
 	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
-	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
+	import { selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
@@ -37,6 +37,7 @@
 		usesTimelineSelection,
 		textClipIds,
 		isSubtitleLayer,
+		lastSubtitleLayer,
 		textStyle
 	} from '$lib/editor/selection/textSelection.svelte';
 	import TransitionInspector from '../videoEditor/TransitionInspector.svelte';
@@ -47,7 +48,7 @@
 	} from '../../timeline/timelineAssetClipboard.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { studioLabels } from './studioLabels';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, setContext, untrack } from 'svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
@@ -68,12 +69,12 @@
 	const selection = $derived(project && textSelection(project));
 	const layer = $derived(selection?.layer);
 	const target = $derived(
-		compact
-			? animations && layer && !isSubtitleLayer(project!, layer) && !layer.startsWith('custom:')
-				? 'arabic'
-				: (layer ?? 'arabic')
-			: animations && layer === 'global'
-				? 'arabic'
+		animations && layer === 'global'
+			? lastSubtitleLayer(project!)
+			: compact
+				? animations && layer && !isSubtitleLayer(project!, layer) && !layer.startsWith('custom:')
+					? 'arabic'
+					: (layer ?? 'arabic')
 				: (layer ?? (media || transition ? 'global' : 'arabic'))
 	);
 	const listKey = $derived(compact ? 'compactWordList' : 'wordList');
@@ -93,12 +94,13 @@
 	const videoMotion = $derived(animations && project && studioFamily(project) < -1);
 	const layers = $derived(!!project?.projectEditorState.videoPreview.showLayers);
 	/** @returns {void} Retour au catalogue, sans modifier la sélection ou la portée des clips. */
-	function back(): void {
+	export function back(): void {
 		if (!project) return;
 		project.projectEditorState.videoPreview.showLayers = false;
 		styles[inspectorKey] = false;
 		styles[timelineKey] = false;
 	}
+	setContext('studio-back', back);
 	/** @returns {void} Affiche les calques près du lecteur, même si l’inspecteur était replié. */
 	function toggleLayers(): void {
 		if (!project) return;
@@ -128,7 +130,8 @@
 	});
 
 	let previousTarget: string | undefined;
-	$effect(() => {
+	// Synchroniser la cible avant que le panneau ne valide la rubrique demandée.
+	$effect.pre(() => {
 		if (!project) return;
 		const state = project.projectEditorState.stylesEditor;
 		const subtitle = isSubtitleLayer(project, target);
@@ -152,6 +155,7 @@
 			textSelection(project).layer = undefined;
 			return;
 		}
+		if (subtitle) textSelection(project).lastSubtitleLayer = target;
 		state.currentSelection = target === 'arabic' ? 'arabic' : subtitle ? 'translation' : 'global';
 		if (subtitle && target !== 'arabic') state.currentSelectionTranslation = target;
 		if (!subtitle && target !== 'global' && !untrack(() => state.scrollAndHighlight))
@@ -168,6 +172,9 @@
 		}
 	});
 	const showingTimeline = $derived(compact && timelineOpen);
+	$effect(() => {
+		if (showingTimeline && project) project.projectEditorState.videoPreview.showLayers = false;
+	});
 	const presetLibraryOpen = $derived(!animations && styles.libraryTab === 'presets');
 	const split = $derived(previewSplit(layout[splitKey], display.width, height));
 	/** Ouvre la librairie de presets. */
@@ -228,11 +235,12 @@
 		{#if animations && (videoMotion || mobile || (!media && !['overlay', 'video-frame'].includes(target)))}
 			<div class="motion-detail">
 				<AnimationInspector layer={target}>
-					{#snippet children(hasResults)}
-						{#key project && studioFamily(project)}
-							<AnimationLibrary layer={target} {hasResults} />
-						{/key}
-						{#if styles.animationTab === 'camera' && styles.environmentTab}
+					{#snippet children(hasResults, editing, hasChoice, name)}
+						{#if !editing}
+							{#key project && studioFamily(project)}
+								<AnimationLibrary layer={target} {hasResults} {hasChoice} {name} />
+							{/key}
+						{:else if styles.animationTab === 'camera' && styles.environmentTab}
 							<EnvironmentPanel controls />
 						{:else if styles.animationTab === 'cameraMotion'}
 							<CameraPanel layer={target} controls />
@@ -324,6 +332,50 @@
 			/>
 		{/if}
 		<section class="panel-center work-area relative flex-1 min-w-0 flex flex-col min-h-0">
+			<nav class="style-tools text-primary" aria-label={$touchTimeline.inspector()}>
+				{#if compact}
+					{@const title = animations ? $animationLabels.title() : $LL.editor.style()}
+					<strong class="px-2 text-sm">
+						{#if panelOpen || timelineOpen || layers}
+							<span use:androidBackButton={back}>{title}</span>
+						{:else}{title}{/if}
+					</strong>
+				{/if}
+				{#if (compact || !timelineOpen) && !videoMotion && !layers && project && usesTimelineSelection(project)}
+					<TextScope layer={target} selectionOnly={compact} />
+				{/if}
+				<div class="modes">
+					<button
+						type="button"
+						class="mode layers"
+						data-command="TOGGLE_LAYERS"
+						onclick={toggleLayers}
+						aria-pressed={layers}
+						title={shortcutTitle(
+							$LL.settings.shortcutAction.TOGGLE_LAYERS(),
+							globalState.settings?.shortcuts.VIDEO_PREVIEW.TOGGLE_LAYERS.keys
+						)}
+						aria-label={$LL.settings.shortcutAction.TOGGLE_LAYERS()}
+					>
+						<span class="material-icons-outlined">layers</span><span
+							>{$LL.settings.shortcutAction.TOGGLE_LAYERS()}</span
+						>
+					</button>
+					{#if compact}
+						<button
+							type="button"
+							class="mode"
+							data-studio-timeline
+							title={$LL.editor.timeline()}
+							aria-label={$LL.editor.timeline()}
+							aria-pressed={timelineOpen}
+							onclick={() => (styles[timelineKey] = !timelineOpen)}
+						>
+							<span class="material-icons-outlined">view_timeline</span>{$LL.editor.timeline()}
+						</button>
+					{/if}
+				</div>
+			</nav>
 			<div
 				class="preview-area workspace-viewer relative"
 				class:editing-words={!!words}
@@ -343,71 +395,6 @@
 			{#if project && animations && !timelineOpen}
 				<AnimationStack layer={target} />
 			{/if}
-			<nav class="style-tools text-primary" aria-label={$touchTimeline.inspector()}>
-				{#if compact && (panelOpen || timelineOpen || layers)}
-					<button
-						type="button"
-						class="mode back"
-						aria-label={$LL.common.back()}
-						onclick={back}
-						use:androidBackButton={back}
-					>
-						<Icon name="ArrowLeft" size={18} />{animations
-							? $animationLabels.title()
-							: $LL.editor.style()}
-					</button>
-				{:else if compact && project && !usesTimelineSelection(project)}
-					<strong class="px-2 text-sm"
-						>{animations ? $animationLabels.title() : $LL.editor.style()}</strong
-					>
-				{/if}
-				{#if !timelineOpen && !videoMotion && !layers && project && usesTimelineSelection(project)}
-					<TextScope layer={target} />
-				{/if}
-				<button
-					type="button"
-					class="mode layers"
-					data-command="TOGGLE_LAYERS"
-					onclick={toggleLayers}
-					aria-pressed={layers}
-					title={shortcutTitle(
-						$LL.settings.shortcutAction.TOGGLE_LAYERS(),
-						globalState.settings?.shortcuts.VIDEO_PREVIEW.TOGGLE_LAYERS.keys
-					)}
-					aria-label={$LL.settings.shortcutAction.TOGGLE_LAYERS()}
-				>
-					<span class="material-icons-outlined">layers</span>{#if !compact}<span
-							>{$LL.settings.shortcutAction.TOGGLE_LAYERS()}</span
-						>{/if}
-				</button>
-				{#if compact}
-					<button
-						type="button"
-						class="mode"
-						data-studio-timeline
-						title={$LL.editor.timeline()}
-						aria-label={$LL.editor.timeline()}
-						aria-pressed={timelineOpen}
-						onclick={() => (styles[timelineKey] = !timelineOpen)}
-					>
-						<span class="material-icons-outlined">view_timeline</span>
-					</button>
-					{#if timelineOpen}
-						<button
-							type="button"
-							class="material-icons size-11"
-							aria-label={$LL.common.selectAll()}
-							onclick={() => selectAllSubtitles(globalState.currentProject!)}>select_all</button
-						>
-						<button
-							type="button"
-							class="material-icons size-11"
-							aria-label={$LL.editor.clearSelection()}
-							onclick={() => clearSelection(globalState.currentProject!)}>deselect</button
-						>
-					{/if}
-				{/if}
-			</nav>
 		</section>
 		{#if !compact && project}
 			{#if right}
@@ -569,12 +556,7 @@
 		padding: 0;
 	}
 	.style-editor:not(.compact)
-		:global(
-			:is(.style-control-number, .inspector .inline-field):not(
-				.style-control-direct-mixed,
-				.style-control-direct-overridden
-			)
-		) {
+		:global(.style-control-direct:is(.style-control-number, .inspector .inline-field)) {
 		display: grid;
 		grid-template-columns: minmax(0, 1.1fr) minmax(98px, 1.4fr) auto;
 		align-items: center;
@@ -582,11 +564,7 @@
 	}
 	.style-editor:not(.compact)
 		:global(
-			:is(.style-control-number, .inspector .inline-field):not(
-					.style-control-direct-mixed,
-					.style-control-direct-overridden
-				)
-				> .style-heading
+			.style-control-direct:is(.style-control-number, .inspector .inline-field) > .style-heading
 		) {
 		display: contents;
 	}
@@ -654,13 +632,13 @@
 	.compact {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: var(--preview-height) auto auto minmax(0, 1fr) auto;
-		grid-template-areas: 'preview' 'divider' 'tools' 'editor' 'stack';
+		grid-template-rows: auto var(--preview-height) auto minmax(0, 1fr) auto;
+		grid-template-areas: 'tools' 'preview' 'divider' 'editor' 'stack';
 	}
 	.compact.landscape {
 		grid-template-columns: var(--preview-height) auto minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr) auto;
-		grid-template-areas: 'preview divider tools' 'preview divider editor' 'preview divider stack';
+		grid-template-areas: 'tools tools tools' 'preview divider editor' 'preview divider stack';
 	}
 	.compact :global([data-testid='style-preview-resizer']) {
 		grid-area: divider;
@@ -720,6 +698,27 @@
 	}
 	.compact .settings :global(.library .style-control-list) {
 		scroll-margin-top: 85px;
+	}
+	.compact
+		.settings
+		:global(
+			:is(.style-control-number, .inline-field):is(
+				.style-control-direct-overridden,
+				.style-control-direct-mixed
+			)
+		) {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 0;
+		padding-block-end: 8px;
+	}
+	.compact
+		.settings
+		:global(:is(.style-control-direct-overridden, .style-control-direct-mixed) .style-heading) {
+		flex-wrap: wrap;
+	}
+	.compact .settings :global(.style-control-direct button.reset) {
+		width: 2.25rem;
+		height: 2.25rem;
 	}
 	.compact .settings :global(.library > nav) {
 		position: sticky;
@@ -795,7 +794,7 @@
 		padding-inline: 10px;
 		min-width: 0;
 		background: var(--bg-secondary);
-		border-block: 1px solid var(--border-color);
+		border-block-end: 1px solid var(--border-color);
 		flex: none;
 	}
 	.style-tools .mode {
@@ -810,19 +809,18 @@
 		border-radius: 6px;
 		font-size: 12px;
 	}
-	.mode:hover,
+	.style-editor:not(.compact) .mode:hover,
 	.mode[aria-pressed='true'] {
 		background: var(--bg-accent);
 		color: var(--accent-primary);
 	}
-	.style-tools .layers {
+	.style-tools .modes {
+		display: flex;
+		gap: 4px;
 		margin-inline-start: auto;
 	}
 	.style-tools .material-icons-outlined {
 		font-size: 19px;
-	}
-	.style-tools .back {
-		color: var(--accent-primary);
 	}
 	.style-tools :global(.scope) {
 		min-width: 0;
@@ -834,25 +832,31 @@
 		min-height: 27px;
 	}
 	.compact .style-tools {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
 		padding-inline: 4px;
 	}
+	.compact .style-tools .modes {
+		grid-column: 3;
+	}
 	.compact .style-tools .mode {
-		min-height: 42px;
+		min-height: 44px;
 	}
 	.compact .style-tools :global(.scope button) {
 		font-size: 11px;
 		padding-inline: 4px;
 		min-height: 32px;
 	}
-	.compact .style-tools:has(:global(.scope)) .back {
-		font-size: 0;
-		gap: 0;
-	}
-	.back:dir(rtl) :global(svg) {
-		transform: rotate(180deg);
+	@media (width < 560px) {
+		.compact .style-tools .mode {
+			flex-direction: column;
+			font-size: 11px;
+			padding-inline: 4px;
+			gap: 1px;
+		}
 	}
 	.style-editor {
-		--studio-pad: clamp(9px, 4.7cqw, 16px);
+		--studio-pad: clamp(12px, 4.7cqw, 19px);
 	}
 	.panel-end {
 		container-type: size;
@@ -867,30 +871,26 @@
 	.compact :global(.studio-search) {
 		padding-block-start: 9px;
 	}
-	.style-editor :global(.studio-title) {
-		display: flex;
-		align-items: center;
-		min-height: 48px;
-		gap: 4px;
-		font-size: 16px;
-		line-height: 24px;
-		font-weight: 600;
-		border-bottom: 1px solid var(--border-color);
-	}
+
 	.style-editor :global(.studio-presets) {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		min-height: 40px;
-		font-size: 12px;
+		padding-bottom: 11px;
+		font-size: 13px;
 		line-height: 18px;
 		font-weight: 600;
 	}
 	.style-editor :global(.library .cards:not(.mixes) :is(.card .truncate, .tile .caption)) {
-		min-height: 36px;
+		min-height: 28px;
 		align-content: center;
 		line-height: 14px;
 		padding: 4px;
+	}
+	@container (width < 330px) {
+		.style-editor :global(.library .cards:not(.mixes) :is(.card .truncate, .tile .caption)) {
+			min-height: 36px;
+		}
 	}
 	@container (width < 310px) {
 		.style-editor :global(.library .cards:not(.mixes) :is(.card .truncate, .tile .caption)) {
@@ -934,10 +934,6 @@
 	}
 	.motion-detail :global(.library .tile button.sample) {
 		touch-action: manipulation;
-	}
-	.motion-detail :global(.inspector > .lanes) {
-		max-height: 160px;
-		overflow: auto;
 	}
 	.motion-detail :global(.camera .grid.grid-cols-2),
 	.motion-detail :global(.library section .grid.grid-cols-2) {

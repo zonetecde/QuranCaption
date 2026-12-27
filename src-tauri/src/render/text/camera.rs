@@ -888,7 +888,7 @@ impl Camera {
         s: &State,
         projection: Projection,
         quads: &mut [Instance],
-        frame: Option<&mut FrameGeometry>,
+        mut frame: Option<&mut FrameGeometry>,
     ) {
         let Projection {
             planes,
@@ -906,6 +906,7 @@ impl Camera {
         let mut hit = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for q in quads {
             let index = q[14][0] as usize;
+            let edit = q[14][1];
             q[14] = [0.; 4];
             let Some(([px, py], [sx, sy], u, v, alpha, [depth, defocus], _)) = planes[index] else {
                 q[3][3] = 0.;
@@ -940,6 +941,13 @@ impl Camera {
             }
             for (channel, delta) in q[3][..3].iter_mut().zip(lighting) {
                 *channel *= 1. + delta * (1. - depth.max(defocus));
+            }
+            if edit < 0. && q[3][3] > 0. {
+                if let (Some(frame), Some(key)) =
+                    (frame.as_deref_mut(), &s.r.runs[(-edit) as usize - 1].edit)
+                {
+                    frame.project_word(key, &s.r.id, q);
+                }
             }
             if index == active && !s.neighbor && (layout.is_none() || q[3][3] > 0.) {
                 if frame.is_some() {

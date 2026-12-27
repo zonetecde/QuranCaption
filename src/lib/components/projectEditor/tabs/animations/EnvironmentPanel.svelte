@@ -1,5 +1,7 @@
 <script lang="ts">
-	import GalleryLimit from './GalleryLimit.svelte';
+	import Select from '$lib/components/shared/Select.svelte';
+	import StudioSelection from '../StudioSelection.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
@@ -14,8 +16,7 @@
 	} from '$lib/core/cameraMotion';
 	import { animationLabels as labels } from './animationLabels';
 	import {
-		animationUi,
-		saveCamera,
+		favoriteRank,
 		screenLabels as common,
 		focusLibraryItem,
 		animationFilters
@@ -29,16 +30,15 @@
 	let {
 		controls = false,
 		query = '',
-		favorites = false,
+
 		clear
 	}: {
 		controls?: boolean;
 		query?: string;
 		clear?: () => void;
-		favorites?: boolean;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
-	const settings = $derived(globalState.settings!);
+
 	const content = $derived(project.content);
 	const env = $derived(content.environment);
 	const duration = $derived(content.timeline.getLongestTrackDuration().ms);
@@ -56,12 +56,17 @@
 	const memory = $derived(panelContext(project, 'environment-library'));
 	const category = $derived(memory.criteria ?? 'allScenes');
 	const choices = $derived(
-		environments.filter(
-			(kind) =>
-				(category === 'allScenes' || sceneCatalog[kind].category === category) &&
-				(!favorites || settings.animationFavorites.includes('environment:' + kind)) &&
-				$labels[kind]().toLocaleLowerCase().includes(query)
-		)
+		environments
+			.filter(
+				(kind) =>
+					(category === 'allScenes' || sceneCatalog[kind].category === category) &&
+					$labels[kind]().toLocaleLowerCase().includes(query)
+			)
+			.sort(
+				(a, b) =>
+					Number(b === 'staticScene') - Number(a === 'staticScene') ||
+					favoriteRank('environment:' + a) - favoriteRank('environment:' + b)
+			)
 	);
 	const defaults = $derived(environmentDefaults(env.kind));
 	const features = $derived(sceneCapabilities(env.kind));
@@ -161,11 +166,13 @@
 {#snippet backgroundMode()}
 	<label
 		>{$labels.backgroundMode()}
-		<select value={env.mode} onchange={(e) => set({ mode: +e.currentTarget.value })}>
-			<option value={0}>{$labels.replaceBackground()}</option><option value={1}
-				>{$labels.sceneOverlay()}</option
-			><option value={2}>{$labels.videoBackground()}</option></select
-		>
+		<Select
+			value={env.mode}
+			options={[$labels.replaceBackground(), $labels.sceneOverlay(), $labels.videoBackground()].map(
+				(label, value) => ({ label, value })
+			)}
+			onChange={(mode) => set({ mode })}
+		/>
 	</label>
 {/snippet}
 
@@ -205,13 +212,13 @@
 		project,
 		controls ? 'environment-inspector' : 'environment-library'
 	)}
-	class="min-h-0 overflow-y-auto p-3 text-xs bg-secondary text-primary"
+	class="min-h-0 overflow-y-auto px-(--studio-pad) pb-3 text-[13px] bg-secondary text-primary"
 	class:h-full={controls}
 >
 	{#if !controls}
-		{@render backgroundMode()}<GalleryLimit count={choices.length} />
+		{@render backgroundMode()}
 		<div class="grid grid-cols-2 gap-2">
-			{#each animationUi.expanded ? choices : choices.slice(0, 8) as kind (kind)}
+			{#each choices as kind (kind)}
 				{@const id = 'environment:' + kind}
 				{@const environment =
 					env.kind === kind
@@ -251,14 +258,14 @@
 					ondeselect={kind !== 'staticScene'
 						? () => {
 								set({ kind: 'staticScene' });
-								animationFilters(project).inspectorHint = 0;
+								if (env.mode !== 2) animationFilters(project).gallery = undefined;
 							}
 						: undefined}
 					combo={{ animations: {}, look: {}, camera: { environment } }}
 					onselect={() => {
 						const current = env.kind === kind;
 						if (!current) set(environment);
-						focusLibraryItem(project, current);
+						focusLibraryItem(project);
 					}}
 				/>
 			{:else}
@@ -276,32 +283,46 @@
 		</div>
 		<p class="text-secondary mt-3">{$labels.sceneHelp()}</p>
 	{:else}
-		<strong>{$labels[env.kind]()}</strong>
-		{#if env.kind !== 'staticScene' || env.mode === 2}<button
-				class="material-icons-outlined"
-				title={$LL.style.savePreset()}
-				onclick={() => saveCamera({ environment: env })}>bookmark_add</button
-			>{/if}
+		<StudioSelection
+			title={$labels.environment()}
+			name={env.kind === 'staticScene' ? $labels.videoBackground() : $labels[env.kind]()}
+			id={env.kind === 'staticScene' ? undefined : 'environment:' + env.kind}
+			src={env.kind === 'staticScene' ? undefined : '/styles/animations/thumb-' + env.kind + '.jpg'}
+			strip
+			open={() => (animationFilters(project).gallery = true)}
+		>
+			{#snippet actions()}
+				<Item onclick={() => set({ kind: 'staticScene', mode: 0 })}>{$LL.common.remove()}</Item>
+			{/snippet}
+		</StudioSelection>
 		{@render backgroundMode()}
 		{#if env.kind !== 'staticScene' || env.mode === 2}
 			{#if env.mode === 2}<label
 					>{$labels.camEdge()}
-					<select value={env.edge} onchange={(e) => set({ edge: +e.currentTarget.value })}>
-						{#each [$labels.camCrop(), $labels.camMirror(), $labels.camRepeat(), $common.blur(), $labels.camStretch(), $LL.common.none()] as label, i (i)}<option
-								value={i}>{label}</option
-							>{/each}
-					</select></label
+					<Select
+						value={env.edge}
+						options={[
+							$labels.camCrop(),
+							$labels.camMirror(),
+							$labels.camRepeat(),
+							$common.blur(),
+							$labels.camStretch(),
+							$LL.common.none()
+						].map((label, value) => ({ label, value }))}
+						onChange={(edge) => set({ edge })}
+					/></label
 				>
 				{#if env.edge === 0}<small>{$labels.edgeHelp()}</small>{/if}
 			{:else if env.mode === 1}
 				<label
-					>{$common.blend()}<select
+					>{$common.blend()}<Select
 						value={env.blend}
-						onchange={(e) => set({ blend: +e.currentTarget.value })}
-						><option value={0}>{$common.normal()}</option><option value={1}
-							>{$common.lighten()}</option
-						></select
-					></label
+						options={[$common.normal(), $common.lighten()].map((label, value) => ({
+							label,
+							value
+						}))}
+						onChange={(blend) => set({ blend })}
+					/></label
 				>
 			{/if}
 			{#if visible('follow')}
@@ -310,20 +331,28 @@
 					{#if env.pilot !== 'arabic' && !content.projectTranslation.addedTranslationEditions.some((e) => e.name === env.pilot)}<small
 							>{$labels.sceneFallback()}</small
 						>{/if}
-					<select value={env.pilot} onchange={(e) => set({ pilot: e.currentTarget.value })}>
-						<option value="arabic">{$LL.editor.arabic()}</option>
-						{#each content.projectTranslation.addedTranslationEditions as edition (edition.name)}<option
-								value={edition.name}>{edition.name}</option
-							>{/each}
-					</select></label
+					<Select
+						value={env.pilot}
+						placeholder={$LL.editor.arabic()}
+						options={[
+							{ value: 'arabic', label: $LL.editor.arabic() },
+							...content.projectTranslation.addedTranslationEditions.map(({ name }) => ({
+								value: name,
+								label: name
+							}))
+						]}
+						onChange={(pilot) => set({ pilot })}
+					/></label
 				>
 				<label
 					>{$labels.ambient()}
-					<select value={env.ambient} onchange={(e) => set({ ambient: +e.currentTarget.value })}>
-						<option value={0}>{$labels.ambientOff()}</option>
-						<option value={1}>{$labels.ambientAuto()}</option>
-						<option value={2}>{$labels.ambientAlways()}</option>
-					</select>
+					<Select
+						value={env.ambient}
+						options={[$labels.ambientOff(), $labels.ambientAuto(), $labels.ambientAlways()].map(
+							(label, value) => ({ label, value })
+						)}
+						onChange={(ambient) => set({ ambient })}
+					/>
 				</label>
 				<p class="text-secondary leading-relaxed">{$labels.ambientHelp()}</p>
 			{/if}
@@ -366,39 +395,39 @@
 							? 200
 							: 100}
 				{#if visible(k)}
-					<div class="mt-2">{label}</div>
-					<div class="grid grid-cols-[minmax(0,1fr)_80px] items-center gap-2">
-						<NumberControl
-							historyLabel="edit environment"
-							inspectorLabel={label}
-							style={{
-								valueMin: k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
-								valueMax: max,
-								step: 1
-							}}
-							sliderMax={max}
-							unit={ms ? 'ms' : k === 'seed' ? '' : '%'}
-							value={env[k] ?? duration}
-							onChange={(v) => {
-								if (v !== '' && Number.isFinite(+v)) {
-									const n = Math.max(
-										k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
-										Math.min(max, Math.round(+v))
-									);
-									if (
-										(k === 'start' && n >= (env.end ?? duration)) ||
-										(k === 'end' && n <= env.start)
-									)
-										return;
-									set({ [k]: k === 'end' && n === duration ? null : n });
-								}
-							}}
-						/>
-					</div>
-				{/if}
-			{/each}
-			<button class="btn w-full my-2" onclick={() => set(environmentDefaults(env.kind))}
-				>{$common.reset()}</button
+					<div class="setting">
+						<span>{label}</span>
+						<div class="grid grid-cols-[minmax(0,1fr)_67px] items-center gap-2">
+							<NumberControl
+								historyLabel="edit environment"
+								inspectorLabel={label}
+								style={{
+									valueMin: k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
+									valueMax: max,
+									step: 1
+								}}
+								sliderMax={max}
+								unit={ms ? 'ms' : k === 'seed' ? '' : '%'}
+								value={env[k] ?? duration}
+								onChange={(v) => {
+									if (v !== '' && Number.isFinite(+v)) {
+										const n = Math.max(
+											k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
+											Math.min(max, Math.round(+v))
+										);
+										if (
+											(k === 'start' && n >= (env.end ?? duration)) ||
+											(k === 'end' && n <= env.start)
+										)
+											return;
+										set({ [k]: k === 'end' && n === duration ? null : n });
+									}
+								}}
+							/>
+						</div>
+					</div>{/if}{/each}<button
+				class="btn w-full my-2"
+				onclick={() => set(environmentDefaults(env.kind))}>{$common.reset()}</button
 			>
 			<button
 				class="btn w-full"
@@ -410,14 +439,28 @@
 </section>
 
 <style>
+	.setting {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+		align-items: center;
+		gap: 10px;
+		min-height: 42px;
+	}
+	@container (width < 312px) {
+		.setting {
+			grid-template-columns: 1fr;
+			gap: 3px;
+			padding-block: 5px;
+		}
+	}
 	section {
 		container-type: inline-size;
 	}
 	@container (max-width: 280px) {
-		label:has(select) {
+		label:has(:global(.panel-select)) {
 			flex-wrap: wrap;
 		}
-		select {
+		label :global(.panel-select) {
 			width: 100%;
 		}
 	}
@@ -466,11 +509,5 @@
 		justify-content: space-between;
 		margin-block: 10px;
 		gap: 6px;
-	}
-	select {
-		min-width: 0;
-		padding: 6px;
-		background: var(--bg-primary);
-		color: inherit;
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import { rememberScroll } from '../../panelContext.svelte';
 	import { libraryPreview } from '../cardPreview';
@@ -39,25 +40,17 @@
 	} from '$lib/classes/styles/definitions/animations';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import Settings from '$lib/classes/settings/Settings.svelte';
-	import ModalManager from '$lib/components/modals/ModalManager';
-	import GalleryLimit from './GalleryLimit.svelte';
-	import { transitionLabels } from '$lib/i18n/touchTimeline';
-	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
-	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
+
+	import StudioHeading from '../StudioHeading.svelte';
 
 	import { effectGroups } from '$lib/editor/styles/styleEffects';
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
-	import {
-		effectPreview,
-		previewAnimation,
-		previewCombination
-	} from '../styleEditor/effectPreview.svelte';
+	import { effectPreview, previewCombination } from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
 	import {
 		animationFilters,
+		favoriteRank,
 		focusLibraryItem,
-		animationUi as ui,
 		browseAnimation,
 		screenLabels
 	} from './animationUi.svelte';
@@ -68,8 +61,12 @@
 	import AnimationCard from './AnimationCard.svelte';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
 
-	let { layer, hasResults }: { layer: string; hasResults: boolean } = $props();
-	const settings = $derived(globalState.settings!);
+	let {
+		layer,
+		hasResults,
+		hasChoice,
+		name
+	}: { layer: string; hasResults: boolean; hasChoice: boolean; name?: string } = $props();
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
 	const preferences = $derived(scope.project.projectEditorState.stylesEditor);
 	const motion = $derived(getAnimation(scope, 13));
@@ -110,7 +107,6 @@
 	/** @returns {void} Efface les critères du seul sous-onglet courant. */
 	function clearFilters(): void {
 		filters.query = '';
-		filters.favorites = false;
 	}
 	const query = $derived(filters.query.trim().toLocaleLowerCase());
 	const rtl = $derived(
@@ -118,40 +114,32 @@
 			!!scope.styles?.getEffectiveValue('text-direction', scope.clips[0])
 	);
 	const mixes = $derived([
-		...settings.animationPresets.map((combo, i) => ({
-			id: combo.id,
-			name: combo.name,
-			combo,
-			variant: i,
-			thumbnail: combo.thumbnail,
-			personal: true
-		})),
 		...combinations.map((combo, variant) => ({
 			id: 'scene-' + variant,
 			name: combinationName(variant),
 			combo: orientCombination(combo, (scope.styles && scope.project.kind === 'recitation') || rtl),
 			variant,
-			thumbnail: undefined,
-			personal: false
+			thumbnail: undefined
 		})),
 		...Object.entries(cameraCombinations).map(([k, combo], variant) => ({
 			id: 'camera-' + k,
 			name: $labels[k as keyof typeof cameraCombinations](),
 			combo,
 			variant,
-			thumbnail: undefined,
-			personal: false
+			thumbnail: undefined
 		}))
 	]);
 	const filtered = $derived(
-		mixes.filter(
-			(item) =>
-				matches(item.id, item.name) &&
-				(scope.styles ||
-					!Object.values(item.combo.animations)
-						.flatMap(animationList)
-						.some((a) => a.sync === 'word'))
-		)
+		mixes
+			.toSorted((a, b) => favoriteRank(a.id) - favoriteRank(b.id))
+			.filter(
+				(item) =>
+					item.name.toLocaleLowerCase().includes(query) &&
+					(scope.styles ||
+						!Object.values(item.combo.animations)
+							.flatMap(animationList)
+							.some((a) => a.sync === 'word'))
+			)
 	);
 	const source = $derived(filtered.find((item) => item.id === selected));
 	const content = $derived(scope.project.content);
@@ -205,62 +193,40 @@
 	]);
 	const groups = $derived.by(() => {
 		if (family === -1) return [];
-		const families =
-			family >= 3 && family <= 11 && (query || filters.favorites) ? effects : [family];
+		const families = family >= 3 && family <= 11 && query ? effects : [family];
 		return families
 			.flatMap((f) =>
 				Array.from({ length: f < 2 ? 4 : 1 }, (_, i) => {
 					const title = f < 2 ? categories[i] : $familyNames[f];
-					const variants: (number | 'cut')[] = Array.from(
-						{ length: f < 2 ? 8 : variantCount(f) },
-						(_, j) => 8 * i + j
-					)
+					const variants = Array.from({ length: f < 2 ? 8 : variantCount(f) }, (_, j) => 8 * i + j)
 						.sort((a, b) => Number(!!animationDesign(f, b)) - Number(!!animationDesign(f, a)))
 						.filter(
 							(v) =>
 								supportsVariant(scope, f, v) &&
-								matches(f + '-' + v, title + ' ' + animationName(f, v))
+								(title + ' ' + animationName(f, v)).toLocaleLowerCase().includes(query)
 						);
-					if (i === 0 && matches(f + '-cut', title + ' ' + animationName(f, 'cut')))
-						variants.unshift('cut');
 					return { family: f, title, variants };
 				})
 			)
 			.filter((g) => g.variants.length);
 	});
 
-	/** @param {string} id Catalogue key. @param {string} label Localized search field. @returns {boolean} */
-	function matches(id: string, label: string): boolean {
-		return (
-			(!filters.favorites || settings.animationFavorites.includes(id)) &&
-			label.toLocaleLowerCase().includes(query)
-		);
-	}
 	/** @param {Combination} combo Selected composition. @returns {void} Apply exactly the listed patch. */
 	function apply(combo: Combination): void {
 		effectPreview.value = undefined;
 		applyCombination(scope, combo, full);
-		focusLibraryItem(scope.project, false);
+		focusLibraryItem(scope.project);
 		selected = undefined;
-		ui.variant = -1;
 		const family = Object.keys(combo.animations).find((k) => supportsAnimation(scope, +k));
-		if (family !== undefined) ui.focused = Number(family);
+		if (family !== undefined) browseAnimation(Number(family), false, 'text');
 		else if (combo.camera?.cameraMotion?.length) {
 			browseAnimation(-2);
 			preferences.cameraIndex = scope.project.content.cameraMotion.length - 1;
 		} else if (combo.camera?.environment) {
-			browseAnimation(13);
-			preferences.environmentTab = true;
+			browseAnimation(13, false, 'environment');
 		}
 	}
-	/** @param {string} id Personal composition. @param {string} name Display name. @returns {Promise<void>} */
-	async function remove(id: string, name: string): Promise<void> {
-		selected = undefined;
-		if (!(await ModalManager.confirmModal($LL.common.delete() + ' “' + name + '” ?'))) return;
-		settings.animationPresets = settings.animationPresets.filter((p) => p.id !== id);
-		settings.animationFavorites = settings.animationFavorites.filter((i) => i !== id);
-		await Settings.save();
-	}
+
 	$effect(() => {
 		void scope;
 		void hover;
@@ -275,7 +241,7 @@
 	$effect(() => {
 		void family;
 		void query;
-		void filters.favorites;
+
 		if (list) {
 			list.scrollTop = 0;
 			if (display.compact) {
@@ -287,13 +253,27 @@
 				?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
 		}
 	});
-	let libraryWidth = $state(0);
-	const columns = $derived(libraryWidth >= 355 ? 4 : 3);
-	const limit = $derived(family === 13 ? 8 : columns * 2);
-	const variants = $derived(groups.flatMap((group) => group.variants));
-	const total = $derived(
-		family === -1 ? filtered.length : variants.filter((variant) => variant !== 'cut').length
+	const variants = $derived(
+		groups
+			.flatMap((g) =>
+				g.variants.map((variant) => ({ family: g.family, variant, id: g.family + '-' + variant }))
+			)
+			.sort((a, b) => favoriteRank(a.id) - favoriteRank(b.id))
 	);
+	const total = $derived(family === -1 ? filtered.length : variants.length);
+	const currentName = $derived.by(() => {
+		if (!hasChoice) return;
+		if (screen) {
+			const effect = content.screenEffects[preferences.screenId];
+			return effect && $screenLabels[effect.kind]();
+		}
+		if (tab === 4) {
+			const motion = content.cameraMotion[preferences.cameraIndex] ?? content.cameraMotion[0];
+			return motion && $labels[motion.kind]();
+		}
+		if (tab === 3 && preferences.environmentTab) return $labels[content.environment.kind]();
+		return name;
+	});
 	const heading = $derived(
 		screen
 			? $studio.screenEffects()
@@ -311,24 +291,23 @@
 
 <svelte:window onblur={() => (effectPreview.value = undefined)} />
 <aside
-	bind:clientWidth={libraryWidth}
 	class="library flex flex-col h-full min-h-0 overflow-hidden bg-secondary text-primary text-xs"
 >
-	<header class="studio-title mx-(--studio-pad)">
-		<strong class="grow min-w-0 truncate" title={heading}>{heading}</strong>
-		<FavoriteButton
-			label={$transitionLabels.favorites()}
-			active={filters.favorites}
-			onclick={() => (filters.favorites = !filters.favorites)}
+	<div class="mx-(--studio-pad)">
+		<StudioHeading
+			title={heading}
+			name={currentName}
+			layer={screen || tab === 4 || (tab === 3 && preferences.environmentTab) ? undefined : layer}
+			multiple={screen || tab === 4 || (family >= 2 && family !== 13)}
+			back={hasChoice ? () => focusLibraryItem(scope.project) : undefined}
 		/>
-		{#if !display.compact}<HoverPreviewToggle label={$studio.hoverPreview()} />{/if}
-	</header>
+	</div>
 	{#if tab === 3 && preferences.environmentTab}
-		<EnvironmentPanel clear={clearFilters} {query} favorites={filters.favorites} />
+		<EnvironmentPanel clear={clearFilters} {query} />
 	{:else if tab === 4}
-		<CameraPanel clear={clearFilters} {layer} {query} favorites={filters.favorites} />
+		<CameraPanel clear={clearFilters} {layer} {query} />
 	{:else if screen}
-		<ScreenLibrary clear={clearFilters} {query} favorites={filters.favorites} />
+		<ScreenLibrary clear={clearFilters} {query} />
 	{:else if available}
 		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>
 			{#if ((family >= 0 && family < 3) || family === 12) && motion && motion.enabled !== false}
@@ -367,32 +346,12 @@
 					{/each}
 				</div>
 			{/if}
-			{#if family === 13}
-				{@const scene = motion}
-
-				<div class="mx-3 mt-2 flex flex-wrap items-center gap-2">
-					<strong class="grow"
-						>{scene === null
-							? $LL.style.mixedValue()
-							: scene
-								? animationName(13, scene.variant)
-								: $labels.cameraNone()}</strong
-					>
-					{#if scope.clips.length}<button
-							type="button"
-							class="text-accent py-2"
-							onclick={() => inheritAnimation(scope, 13)}>{$labels.cameraInherit()}</button
-						>{/if}
-					<button
-						type="button"
-						class="camera-preview rounded-md bg-primary px-2 py-2"
-						aria-pressed={!!effectPreview.value}
-						onclick={() => {
-							if (effectPreview.value) effectPreview.value = undefined;
-							else previewAnimation(scope, 13);
-						}}>{effectPreview.value ? $labels.cameraEnd() : $labels.cameraCompare()}</button
-					>
-				</div>
+			{#if family >= 0 && scope.clips.length}
+				<button
+					type="button"
+					class="text-accent px-(--studio-pad) py-2 self-start"
+					onclick={() => inheritAnimation(scope, family)}>{$labels.inherit()}</button
+				>
 			{/if}
 			<div
 				class="min-h-0 flex-1 px-(--studio-pad) pb-3"
@@ -404,37 +363,28 @@
 				use:rememberScroll={filters}
 			>
 				{#if family === -1}
-					<GalleryLimit count={total} />
-					{#each [true, false] as personal (personal)}
-						{@const items = (ui.expanded ? filtered : filtered.slice(0, 8)).filter(
-							(i) => i.personal === personal
-						)}
-						{#if items.length}
-							{#if personal || settings.animationPresets.length}<h4>
-									{personal ? $labels.custom() : $labels.mix()}
-								</h4>{/if}
-							<div class="cards mixes">
-								{#each items as item (item.id)}
-									<AnimationCard
-										{scope}
-										family={-1}
-										{...item}
-										{full}
-										selected={selected === item.id}
-										onselect={() => {
-											replacements = {};
-											selected = item.id;
-										}}
-									/>
-								{/each}
-							</div>
-						{/if}
-					{/each}
+					<div class="cards mixes">
+						{#each filtered as item (item.id)}
+							<AnimationCard
+								{scope}
+								family={-1}
+								{...item}
+								{full}
+								selected={selected === item.id}
+								onselect={() => {
+									replacements = {};
+									selected = item.id;
+								}}
+							/>
+						{/each}
+					</div>
+
 					{#if !filtered.length && !hasResults}<EmptySearch filters clear={clearFilters} />{/if}
 				{:else if groups.length || !hasResults}
 					<div class="studio-presets">
-						<strong>{$transitionLabels.presets()}</strong>
-						<GalleryLimit count={total} hasMore={variants.length > limit} />
+						<strong>{total} {$studio.models()}</strong>{#if !display.compact && hover}<span
+								class="font-normal text-secondary">{$studio.hoverPreview()}</span
+							>{/if}
 					</div>
 					{#if !groups.length}
 						<EmptySearch filters clear={clearFilters} />
@@ -442,16 +392,14 @@
 						{#if family === 13 && display.compact}<p class="mb-2 text-secondary">
 								{$studio.holdPreview()}
 							</p>{/if}
-						<div class="cards" class:mixes={family === 13} style:--columns={columns}>
-							{#each groups as group, i (group.family + '-' + group.title)}
-								{@const remaining =
-									limit - groups.slice(0, i).reduce((sum, g) => sum + g.variants.length, 0)}
-								{#if ui.expanded && groups.length > 1}<h4>{group.title}</h4>{/if}
-								{#each ui.expanded ? group.variants : group.variants.slice(0, Math.max(0, remaining)) as variant (group.family + '-' + variant)}
-									<AnimationCard {scope} family={group.family} {variant} />
-								{/each}
+						<div class="cards">
+							{#each variants as item (item.id)}
+								<AnimationCard {scope} family={item.family} variant={item.variant} />
 							{/each}
 						</div>
+						{#if !query && (hasChoice || scope.clips.length > 0)}
+							<div class="clear-family"><AnimationCard {scope} {family} variant="cut" /></div>
+						{/if}
 					{/if}
 				{/if}
 				{#if display.compact && family !== 13 && (family === -1 ? filtered.length : groups.length)}
@@ -467,14 +415,11 @@
 					class="m-auto w-[min(28rem,92vw)] modal-surface p-5 text-sm"
 				>
 					<div class="-mx-5 -mt-5">
-						<ModalHeader icon="animation" title={chosen.name} close={() => (selected = undefined)}>
-							{#snippet actions()}{#if chosen.personal}<button
-										type="button"
-										title={$LL.common.delete()}
-										class="material-icons-outlined"
-										onclick={() => chosen && remove(chosen.id, chosen.name)}>delete_outline</button
-									>{/if}{/snippet}
-						</ModalHeader>
+						<ModalHeader
+							icon="animation"
+							title={chosen.name}
+							close={() => (selected = undefined)}
+						/>
 					</div>
 
 					<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
@@ -486,34 +431,36 @@
 						{#each missing as id (id)}
 							<label class="flex items-center justify-between gap-2 my-2">
 								<span class="truncate">{id || $labels.camText()}</span>
-								<select
-									class="bg-primary min-w-0 max-w-[65%] p-2"
+								<Select
+									class="max-w-[65%]"
 									value={replacements[id] ?? ''}
-									onchange={(e) => {
+									placeholder="—"
+									options={[
+										{
+											value: 'arabic',
+											label: $LL.editor.arabic(),
+											disabled: layerFlags(content, 'arabic').locked
+										},
+										...content.projectTranslation.addedTranslationEditions.map(({ name }) => ({
+											value: name,
+											label: name,
+											disabled: layerFlags(content, name).locked
+										})),
+										...(source?.combo.camera?.environment?.pilot === id
+											? []
+											: getCustomStyleClips(content).map((clip) => ({
+													value: 'custom:' + clip.id,
+													label: String(
+														clip.category?.getStyle('text')?.value || clip.category?.name || clip.id
+													),
+													disabled: layerFlags(content, 'custom:' + clip.id).locked
+												})))
+									]}
+									onChange={(value) => {
 										effectPreview.value = undefined;
-										replacements[id] = e.currentTarget.value;
+										replacements[id] = value;
 									}}
-								>
-									<option value="" disabled>—</option>
-									<option value="arabic" disabled={layerFlags(content, 'arabic').locked}
-										>{$LL.editor.arabic()}</option
-									>
-									{#each content.projectTranslation.addedTranslationEditions as edition (edition.name)}
-										<option value={edition.name} disabled={layerFlags(content, edition.name).locked}
-											>{edition.name}</option
-										>
-									{/each}
-									{#if source?.combo.camera?.environment?.pilot !== id}
-										{#each getCustomStyleClips(content) as clip (clip.id)}
-											{@const key = 'custom:' + clip.id}
-											<option value={key} disabled={layerFlags(content, key).locked}
-												>{String(
-													clip.category?.getStyle('text')?.value || clip.category?.name || clip.id
-												)}</option
-											>
-										{/each}
-									{/if}
-								</select>
+								/>
 							</label>
 						{/each}
 					{/if}
@@ -564,6 +511,19 @@
 </aside>
 
 <style>
+	.clear-family :global(.sample) {
+		margin-top: 10px;
+		display: flex;
+		align-items: center;
+		background: transparent;
+		border: 0;
+	}
+	.clear-family :global(.strip) {
+		width: 24px;
+		aspect-ratio: 1;
+		background: transparent;
+		font-size: 16px;
+	}
 	dialog {
 		color: var(--text-primary);
 	}
@@ -598,35 +558,24 @@
 	button {
 		cursor: pointer;
 	}
-	.material-icons-outlined {
-		font-size: 18px;
-	}
 	button:disabled {
 		opacity: 0.45;
 		cursor: default;
 	}
-	button:not(:disabled, .camera-preview):hover,
+	button:not(:disabled):hover,
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
-	}
-	h4 {
-		font-weight: 600;
-		margin-bottom: 8px;
 	}
 	div[inert] .cards {
 		opacity: 0.45;
 	}
 	.cards {
 		display: grid;
-		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-		gap: 7px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 10px 8px;
 		margin-bottom: 16px;
 	}
 	.cards.mixes {
 		grid-template-columns: repeat(auto-fill, minmax(min(103px, 100%), 1fr));
-	}
-	.cards h4 {
-		grid-column: 1 / -1;
-		margin-bottom: 0;
 	}
 </style>

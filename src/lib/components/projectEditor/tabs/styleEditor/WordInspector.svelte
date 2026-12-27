@@ -10,6 +10,9 @@
 	import { createTimelineDrag } from '../../timeline/timelineDrag';
 	import { wordLabels as copy } from './wordLabels';
 	import WordAppearance from './WordAppearance.svelte';
+	import StudioHeading from '../StudioHeading.svelte';
+
+	let { layer }: { layer: string } = $props();
 	const drag = createTimelineDrag();
 	let moving = $state<number>();
 	let destination = $state<number>();
@@ -68,14 +71,15 @@
 </script>
 
 <section class="pb-4 text-primary" data-word-inspector>
-	<header class="studio-title mb-3">
-		<strong class="grow"
-			>{editor.tool === 'eraser'
-				? $copy.eraser()
-				: selection.length
-					? $copy.title() + ' (' + selection.length + ')'
-					: $copy.brush()}</strong
-		>
+	<StudioHeading
+		{layer}
+		preview={false}
+		title={editor.tool === 'eraser'
+			? $copy.eraser()
+			: selection.length
+				? $copy.title() + ' (' + selection.length + ')'
+				: $copy.brush()}
+	>
 		{#if selection.length}
 			<button
 				type="button"
@@ -94,7 +98,7 @@
 				onclick={() => (editor.selected = [])}>close</button
 			>
 		{/if}
-	</header>
+	</StudioHeading>
 	{#if editor.tool !== 'eraser'}
 		{#if !selection.length}
 			<div class="flex rounded-lg bg-primary p-1 gap-1" data-brush-mode>

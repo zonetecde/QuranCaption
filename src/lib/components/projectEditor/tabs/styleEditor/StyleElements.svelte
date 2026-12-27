@@ -29,7 +29,7 @@
 			state.scrollPosition = 0;
 		}
 		selectPreviewLayer(project, id, project.projectEditorState.timeline.cursorPosition);
-		focusLibraryItem(project, true);
+		focusLibraryItem(project);
 	}
 </script>
 

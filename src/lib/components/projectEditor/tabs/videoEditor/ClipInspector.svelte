@@ -715,7 +715,7 @@
 		}
 	}
 	.inspector:where(:not(:has(:global([data-effect-group])))) :global {
-		header,
+		header:where(:not(.studio-title)),
 		.identity,
 		.property,
 		.options,
@@ -725,13 +725,13 @@
 			display: flex;
 			align-items: center;
 		}
-		header,
+		header:where(:not(.studio-title)),
 		.identity {
 			gap: 8px;
 			padding: 5px 10px;
 			min-height: 34px;
 		}
-		header {
+		header:where(:not(.studio-title)) {
 			font-size: 14px;
 			border-bottom: 1px solid var(--border-color);
 		}
@@ -790,7 +790,7 @@
 		.property:hover {
 			background: color-mix(in srgb, var(--text-secondary) 7%, transparent);
 		}
-		button:where(:not(.section-title, .targets > .target)) {
+		button:where(:not(.section-title, .panel-select, .targets > .target)) {
 			justify-content: center;
 			cursor: pointer;
 			min-width: var(--control);
@@ -798,7 +798,7 @@
 			border-radius: 4px;
 			color: var(--text-secondary);
 		}
-		button:where(:not(.section-title, .targets > .target)):enabled:hover,
+		button:where(:not(.section-title, .panel-select, .targets > .target)):enabled:hover,
 		button[aria-pressed='true'] {
 			color: var(--accent-primary);
 			background: color-mix(in srgb, var(--accent-primary) 12%, transparent);

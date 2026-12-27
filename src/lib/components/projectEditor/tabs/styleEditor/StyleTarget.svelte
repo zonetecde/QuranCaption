@@ -70,6 +70,7 @@
 </script>
 
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import StyleControl from './Style.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
@@ -173,17 +174,17 @@
 		{/each}
 	</div>
 	{#if !video && (mixed || (subtitle && layer !== 'arabic'))}
-		<select
-			class="edition"
-			aria-label={$LL.editor.selectTranslation()}
+		<Select
+			class="edition mt-[7px] w-full"
+			label={$LL.editor.selectTranslation()}
 			value={mixed ? '' : layer}
-			onchange={(e) => select(e.currentTarget.value)}
-		>
-			{#if mixed}<option value="" disabled>{label}</option>{/if}
-			{#each editions as edition (edition.name)}
-				<option value={edition.name}>{editionLabel(edition.language, edition.author)}</option>
-			{/each}
-		</select>
+			placeholder={mixed ? label : undefined}
+			options={editions.map((edition) => ({
+				value: edition.name,
+				label: editionLabel(edition.language, edition.author)
+			}))}
+			onChange={select}
+		/>
 	{:else if !video && !subtitle}
 		<div class="context">
 			<span class="truncate">{context}</span>
@@ -235,8 +236,10 @@
 		overflow-wrap: anywhere;
 		cursor: pointer;
 	}
-	.target:hover:enabled {
-		background: var(--bg-accent);
+	@media (hover: hover) {
+		.target:hover:enabled {
+			background: var(--bg-accent);
+		}
 	}
 	.target:disabled {
 		opacity: 0.42;
@@ -247,7 +250,7 @@
 		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
 		border-color: color-mix(in srgb, var(--accent-primary) 48%, transparent);
 	}
-	.edition,
+
 	.context {
 		display: flex;
 		align-items: center;

@@ -54,6 +54,7 @@ export type TextSelection = {
 	reveal?: string;
 	layer?: string;
 	dismissedLayer?: string;
+	lastSubtitleLayer?: string;
 	beforeComposition?: { layer?: string; clips: Selection | null };
 	local: boolean;
 	fittedFontSize?: number;
@@ -79,6 +80,12 @@ export function isSubtitleLayer(project: Project, id: string): boolean {
 		id === 'arabic' ||
 		project.content.projectTranslation.addedTranslationEditions.some((e) => e.name === id)
 	);
+}
+
+/** @param {Project} project Projet affiché. @returns {string} Dernière cible texte encore disponible avant le passage en vidéo. */
+export function lastSubtitleLayer(project: Project): string {
+	const layer = textSelection(project).lastSubtitleLayer;
+	return layer && isSubtitleLayer(project, layer) ? layer : 'arabic';
 }
 
 /** @param {Project} project Projet affiché. @param {string} id Calque natif.

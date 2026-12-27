@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InspectorSearch from '../InspectorSearch.svelte';
+	import StudioHeading from '../StudioHeading.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import RecitersManager from '$lib/classes/quran/Reciter';
 	import SpeakersManager from '$lib/classes/project/Speaker';
@@ -37,6 +38,7 @@
 	import type { Category, Style, StyleName } from '$lib/classes/styles';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
+	import { styleMergeSelection } from './visualMergeStyleUtils';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
 	import { effectResults, styleLabelId, isStyleInactive } from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
@@ -130,6 +132,40 @@
 		const group = availableEffects(scope).find((item) => item.category === state.effectCategory);
 		if (group) return { scope, group };
 	});
+	const visualMergeSelection = $derived(
+		studio && layer && isSubtitleLayer(project, layer) ? styleMergeSelection(project) : null
+	);
+	const editions = $derived(globalState.getProjectTranslation.addedTranslationEditions);
+	const activeVisualMergeGroupId = $derived.by(() => {
+		if (!visualMergeSelection || !layer) return null;
+		const group = globalState.getSubtitleTrack.getVisualMergeGroupForClipId(
+			visualMergeSelection.clips[0].id,
+			layer
+		);
+		return group?.clips.length === visualMergeSelection.clips.length ? group.groupId : null;
+	});
+
+	/**
+	 * Applique un merge visuel à la sélection courante.
+	 * @param {string} mode Mode de merge à appliquer.
+	 * @returns {void}
+	 */
+	function applyVisualMerge(mode: string): void {
+		globalState.getSubtitleTrack.applyVisualMerge(globalState.selectedStyleSubtitles, mode);
+		globalState.updateVideoPreviewUI();
+	}
+
+	/**
+	 * Retire le merge visuel actuellement sélectionné.
+	 * @returns {void}
+	 */
+	function unmergeSelectedVisualGroup(): void {
+		if (activeVisualMergeGroupId && layer) {
+			globalState.getSubtitleTrack.unmergeVisualGroup(activeVisualMergeGroupId, layer);
+			globalState.updateVideoPreviewUI();
+		}
+	}
+
 	const stylePanels = $derived(() => getStylePanels());
 	const inspectorResults = $derived.by(() => {
 		const query = libraryQuery;
@@ -289,6 +325,8 @@
 			});
 		if (!overlay && !custom && project.kind !== 'speech' && currentStyleTarget() === 'global')
 			availablePanels.push({ id: 'misc', icon: 'more_horiz', label: 'misc', categoryIds: [] });
+		if (visualMergeSelection)
+			availablePanels.push({ id: 'merge', icon: 'merge_type', label: 'merge', categoryIds: [] });
 		if (selectedEffect)
 			availablePanels.push({
 				id: 'effect',
@@ -364,8 +402,8 @@
 		}
 		if (panel.id === 'appearance' && layout) return $studioLabels.appearance();
 
-		if (panel.id === 'advanced') return getStyleName('custom-css', $LL);
 		if (panel.id === 'video') return $studioLabels.composition();
+		if (panel.id === 'merge') return $studioLabels.merge();
 		if (panel.id === 'misc') return $LL.style.hifzMode();
 		const LL_ = $LL;
 		const copy = (LL_.style as unknown as Record<string, (() => string) | undefined>)[panel.label];
@@ -843,6 +881,8 @@
 	 * @returns {boolean} `true` si le panneau contient un résultat.
 	 */
 	function panelHasSearchResult(panel: StylePanel): boolean {
+		if (panel.id === 'merge')
+			return $studioLabels.merge().toLowerCase().includes(styleSearchQuery());
 		if (layout && panel.id === 'layout') return !!layoutMatches;
 		if (panel.id === 'misc')
 			return ['hifz', $LL.style.hifzMode(), $LL.style.enableHifzMode()].some((label) =>
@@ -971,11 +1011,11 @@
 					{@const current = stylePanels().find(
 						(p) => p.id === globalState.getStylesState.currentPanel
 					)}
-					{#if current}<h2 class="studio-title">
-							<span class="material-icons-outlined text-accent">{current.icon}</span>{getPanelLabel(
-								current
-							)}
-						</h2>{/if}
+					{#if current}
+						<div class="px-(--studio-pad) shrink-0">
+							<StudioHeading title={getPanelLabel(current)} {layer} preview={false} />
+						</div>
+					{/if}
 				{/if}
 				<StyleEditorHeader
 					{layer}
@@ -1011,6 +1051,71 @@
 							>
 								{#if panel.id === 'effect' && selectedEffect}
 									<StyleLibrary layer={selectedEffect.scope.layer} />
+								{:else if panel.id === 'merge' && visualMergeSelection}
+									{@const targets = [
+										{
+											id: 'arabic',
+											label:
+												project.kind === 'speech' ? $LL.editor.mergeArabic() : $LL.editor.arabic(),
+											icon: 'text_fields'
+										},
+										...editions.map((e) => ({
+											id: e.name,
+											label: e.author || e.title || e.name,
+											icon: 'translate'
+										})),
+										{ id: '*', label: $LL.editor.mergeBoth(), icon: 'layers' }
+									]}
+									<div class="mx-(--studio-pad) flex flex-col gap-2">
+										<div class="mb-1 flex flex-col gap-1">
+											{#if !display.compact}
+												<span class="text-sm font-medium">
+													{$LL.editor.touchTimeline.selectedClips({
+														count: visualMergeSelection.clips.length
+													})}
+												</span>
+											{/if}
+											<span class="text-xs text-secondary"
+												>{$LL.editor.visualMergeDescription()}</span
+											>
+										</div>
+										{#each targets as target (target.id)}
+											<button
+												type="button"
+												class="flex items-center gap-3 border border-color text-sm disabled:opacity-50"
+												data-testid={target.id === 'arabic'
+													? 'Merge Arabic'
+													: target.id === '*'
+														? 'Merge Both'
+														: undefined}
+												data-merge-target={target.id}
+												disabled={target.id === '*'
+													? editions.some(
+															(e) => project.content.timeline.translations[e.name]?.locked
+														)
+													: project.content.timeline.translations[target.id]?.locked}
+												onclick={() => applyVisualMerge(target.id)}
+											>
+												<span class="material-icons-outlined text-lg text-accent"
+													>{target.icon}</span
+												>
+												<span class="flex-1 truncate text-start">{target.label}</span>
+												<span class="material-icons-outlined text-base text-secondary"
+													>merge_type</span
+												>
+											</button>
+										{/each}
+										{#if activeVisualMergeGroupId}
+											<button
+												type="button"
+												class="btn mt-2 flex items-center justify-center gap-2 text-sm"
+												onclick={unmergeSelectedVisualGroup}
+											>
+												<span class="material-icons-outlined text-base">call_split</span>
+												{$LL.editor.unmergeGroup()}
+											</button>
+										{/if}
+									</div>
 								{:else if panel.id === 'misc'}
 									<div class="flex items-center justify-between gap-3">
 										<div class="min-w-0">
@@ -1104,11 +1209,6 @@
 {/if}
 
 <style>
-	.studio-title {
-		margin-inline: var(--studio-pad);
-		gap: 9px;
-		flex-shrink: 0;
-	}
 	.studio {
 		border: 0;
 		box-shadow: none;
@@ -1123,6 +1223,15 @@
 	}
 	.studio .style-panel-content {
 		gap: 0;
+	}
+	#style-panel-merge button {
+		min-height: 44px;
+		padding: 10px 12px;
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--bg-accent) 60%, var(--bg-secondary));
+	}
+	#style-panel-merge button:enabled:hover {
+		background: var(--bg-accent);
 	}
 	.studio #style-panel-misc {
 		padding: 12px 16px;

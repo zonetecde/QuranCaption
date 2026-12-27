@@ -397,6 +397,7 @@ export function catalogue(
 		'editor.translationDesk.focus editor.translationDesk.continuous'
 	);
 	section({ area: style, group: 'presets' }, 'editor.presetsLabel style.savePreset');
+	section({ area: style, group: 'merge' }, 'style.studio.merge', 'style.studio.textTab');
 	section({ area: style, group: 'elements' }, 'style.studio.elements');
 	section({ area: style, group: 'misc', kind: 'recitation' }, 'style.hifzMode');
 	section(
@@ -435,7 +436,8 @@ export function catalogue(
 					: undefined;
 			const effect = effectGroups.find((g) => g.category === item);
 			const route: Route = { area: style, group: effect ? 'effect' : group, item, kind };
-			const name = getStyleName(styleLabelId(item, speech), ll);
+			const name =
+				item === 'custom-css' ? s.studio.fontText() : getStyleName(styleLabelId(item, speech), ll);
 			if (effect) {
 				add(route, 'effect:' + item, name, [s.studio.effects()]);
 				for (const preset of effect.presets)
@@ -502,7 +504,7 @@ export function catalogue(
 				{ area: anim, group: 'cameraControls', field },
 				'camera:' + field,
 				label('style.animationControls.camera' + field),
-				[a.cameraTab(), e.touchTimeline.inspector()]
+				[s.studio.scenes(), e.touchTimeline.inspector()]
 			);
 	}
 	for (const field of [
@@ -611,7 +613,7 @@ export function catalogue(
 			.slice(3, 12)
 			.map((k) => label('style.studio.' + (k === 'effects' ? 'filters' : k))),
 		a.wholeSubtitle(),
-		a.cameraTab()
+		s.studio.scenes()
 	];
 	animationVariantCounts.forEach((count, family) => {
 		for (let i = 0; i < count; i++)
@@ -773,7 +775,7 @@ export function catalogue(
 		let context = path.at(-1);
 		if (group === 'screenControls') context = copy.screenEffect();
 		else if (group === 'motionControls') context = copy.motion();
-		else if (group === 'cameraControls') context = a.cameraTab();
+		else if (group === 'cameraControls') context = s.studio.scenes();
 		else if (group === 'animationControls' && context === e.touchTimeline.inspector())
 			context = a.title();
 		else if (group === 'audio') context = ll.status.audio();

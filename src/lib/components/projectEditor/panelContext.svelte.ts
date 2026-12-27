@@ -10,7 +10,8 @@ type PanelContext = {
 	grid: boolean;
 	scroll: number;
 	criteria?: string;
-	inspectorHint: number;
+	/** true pour le catalogue, false pour les réglages, indéfini pour le choix automatique. */
+	gallery?: boolean;
 	limit?: number;
 	selected: number[];
 	follow: boolean;
@@ -32,7 +33,6 @@ export function panelContext(owner: object, key: string): PanelContext {
 		favorites: false,
 		grid: false,
 		scroll: 0,
-		inspectorHint: 0,
 		selected: [],
 		follow: true
 	});

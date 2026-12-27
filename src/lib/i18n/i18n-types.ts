@@ -12115,6 +12115,16 @@ type RootTranslation = {
 		 * Y​o​u​T​u​b​e​ ​C​h​a​p​t​e​r​s
 		 */
 		youtubeChaptersOption: string;
+		shortTabs: {
+			/**
+			 * C​h​a​p​t​e​r​s
+			 */
+			chapters: string;
+			/**
+			 * P​r​o​j​e​c​t
+			 */
+			project: string;
+		};
 		/**
 		 * T​i​m​e​s​t​a​m​p​e​d​ ​c​h​a​p​t​e​r​ ​l​i​s​t
 		 */
@@ -16345,7 +16355,7 @@ type RootTranslation = {
 			 */
 			maddEmpty: string;
 			/**
-			 * A​n​a​l​y​s​i​s​ ​r​u​n​s​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​ ​a​n​d​ ​k​e​e​p​s​ ​y​o​u​r​ ​e​d​i​t​s​.
+			 * F​i​n​d​ ​t​h​e​ ​l​o​n​g​ ​v​o​w​e​l​s​ ​(​m​a​d​d​)​ ​i​n​ ​y​o​u​r​ ​r​e​c​i​t​a​t​i​o​n​.​ ​A​n​a​l​y​s​i​s​ ​r​u​n​s​ ​l​o​c​a​l​l​y​ ​a​n​d​ ​k​e​e​p​s​ ​y​o​u​r​ ​e​d​i​t​s​.
 			 */
 			maddHint: string;
 			/**
@@ -16353,15 +16363,15 @@ type RootTranslation = {
 			 */
 			maddPreview: string;
 			/**
-			 * F​o​r​ ​b​e​s​t​ ​r​e​s​u​l​t​s​,​ ​c​h​o​o​s​e​ ​a​n​ ​o​f​f​i​c​i​a​l​l​y​ ​s​u​p​p​o​r​t​e​d​ ​f​o​n​t​.
+			 * T​o​ ​k​e​e​p​ ​t​h​e​ ​f​o​n​t​ ​c​o​n​s​i​s​t​e​n​t​,​ ​s​w​i​t​c​h​ ​t​o
 			 */
 			maddRecommended: string;
 			/**
-			 * Y​o​u​r​ ​f​o​n​t​ ​s​t​a​y​s​ ​s​e​l​e​c​t​e​d​.​ ​O​n​l​y​ ​w​o​r​d​s​ ​i​t​ ​c​a​n​n​o​t​ ​s​t​r​e​t​c​h​ ​u​s​e​ ​H​a​f​s​.
+			 * H​a​f​s​ ​i​s​ ​u​s​e​d​ ​o​n​l​y​ ​w​h​e​n​ ​y​o​u​r​ ​f​o​n​t​ ​c​a​n​’​t​ ​s​t​r​e​t​c​h​ ​a​ ​w​o​r​d​.
 			 */
 			maddFont: string;
 			/**
-			 * S​e​l​e​c​t​ ​t​h​e​ ​H​a​f​s​ ​r​e​a​d​i​n​g​ ​i​n​ ​S​t​y​l​e​ ​t​o​ ​u​s​e​ ​t​h​e​s​e​ ​f​o​n​t​s​.
+			 * T​o​ ​u​s​e​ ​H​a​f​s​ ​o​r​ ​L​i​f​t​a​ ​B​l​a​c​k​,​ ​s​e​l​e​c​t​ ​t​h​e​ ​H​a​f​s​ ​r​e​a​d​i​n​g​ ​i​n​ ​S​t​y​l​e​.
 			 */
 			maddReading: string;
 			/**
@@ -17149,7 +17159,7 @@ type RootTranslation = {
 			 */
 			spin: string;
 			/**
-			 * C​a​m​e​r​a
+			 * C​a​m​e​r​a​ ​M​o​t​i​o​n
 			 */
 			cameraMotion: string;
 			/**
@@ -18497,6 +18507,74 @@ type RootTranslation = {
 		};
 		studio: {
 			/**
+			 * A​d​d
+			 */
+			add: string;
+			/**
+			 * C​h​a​n​g​e
+			 */
+			change: string;
+			/**
+			 * S​e​l​e​c​t​ ​n​e​x​t
+			 */
+			selectNext: string;
+			/**
+			 * A​p​p​l​i​e​d
+			 */
+			applied: string;
+			/**
+			 * H​i​d​d​e​n
+			 */
+			hidden: string;
+			/**
+			 * p​r​e​s​e​t​s
+			 */
+			models: string;
+			/**
+			 * C​o​l​o​r​ ​a​n​d​ ​b​l​e​n​d​i​n​g
+			 */
+			colorBlend: string;
+			/**
+			 * T​i​m​i​n​g​ ​a​n​d​ ​f​a​d​e​s
+			 */
+			timingFades: string;
+			/**
+			 * D​e​p​t​h
+			 */
+			depthSection: string;
+			/**
+			 * V​i​e​w​p​o​i​n​t
+			 */
+			viewpoint: string;
+			/**
+			 * P​a​t​h
+			 */
+			trajectory: string;
+			/**
+			 * L​i​g​h​t​i​n​g​ ​a​n​d​ ​r​e​a​d​a​b​i​l​i​t​y
+			 */
+			lighting: string;
+			/**
+			 * C​r​e​a​t​e​ ​a​ ​c​u​s​t​o​m​ ​s​t​y​l​e
+			 */
+			createStyle: string;
+			/**
+			 * S​h​o​w​ ​t​i​m​i​n​g
+			 */
+			showTiming: string;
+			/**
+			 * H​i​d​e​ ​t​i​m​i​n​g
+			 */
+			hideTiming: string;
+			/**
+			 * M​o​t​i​o​n
+			 */
+			movement: string;
+			/**
+			 * L​a​y​o​u​t
+			 */
+			layout: string;
+			/**
 			 * S​h​o​w​ ​a​l​l
 			 */
 			showAll: string;
@@ -18517,7 +18595,7 @@ type RootTranslation = {
 			 */
 			animatedEffects: string;
 			/**
-			 * 3​D​ ​s​c​e​n​e​s
+			 * 3​D​ ​M​o​t​i​o​n
 			 */
 			scenes: string;
 			/**
@@ -18536,6 +18614,14 @@ type RootTranslation = {
 			 * S​e​a​r​c​h​ ​s​e​t​t​i​n​g​s
 			 */
 			searchSettings: string;
+			/**
+			 * M​e​r​g​e
+			 */
+			merge: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​t​ ​l​e​a​s​t​ ​t​w​o​ ​c​o​n​s​e​c​u​t​i​v​e​ ​s​u​b​t​i​t​l​e​s​ ​o​n​ ​t​h​e​ ​s​a​m​e​ ​t​r​a​c​k​.
+			 */
+			mergeHint: string;
 			/**
 			 * F​o​n​t​ ​a​n​d​ ​t​e​x​t
 			 */
@@ -33189,6 +33275,16 @@ export type TranslationFunctions = {
 		 * YouTube Chapters
 		 */
 		youtubeChaptersOption: () => LocalizedString;
+		shortTabs: {
+			/**
+			 * Chapters
+			 */
+			chapters: () => LocalizedString;
+			/**
+			 * Project
+			 */
+			project: () => LocalizedString;
+		};
 		/**
 		 * Timestamped chapter list
 		 */
@@ -37318,7 +37414,7 @@ export type TranslationFunctions = {
 			 */
 			maddEmpty: () => LocalizedString;
 			/**
-			 * Analysis runs on this device and keeps your edits.
+			 * Find the long vowels (madd) in your recitation. Analysis runs locally and keeps your edits.
 			 */
 			maddHint: () => LocalizedString;
 			/**
@@ -37326,15 +37422,15 @@ export type TranslationFunctions = {
 			 */
 			maddPreview: () => LocalizedString;
 			/**
-			 * For best results, choose an officially supported font.
+			 * To keep the font consistent, switch to
 			 */
 			maddRecommended: () => LocalizedString;
 			/**
-			 * Your font stays selected. Only words it cannot stretch use Hafs.
+			 * Hafs is used only when your font can’t stretch a word.
 			 */
 			maddFont: () => LocalizedString;
 			/**
-			 * Select the Hafs reading in Style to use these fonts.
+			 * To use Hafs or Lifta Black, select the Hafs reading in Style.
 			 */
 			maddReading: () => LocalizedString;
 			/**
@@ -38122,7 +38218,7 @@ export type TranslationFunctions = {
 			 */
 			spin: () => LocalizedString;
 			/**
-			 * Camera
+			 * Camera Motion
 			 */
 			cameraMotion: () => LocalizedString;
 			/**
@@ -39470,6 +39566,74 @@ export type TranslationFunctions = {
 		};
 		studio: {
 			/**
+			 * Add
+			 */
+			add: () => LocalizedString;
+			/**
+			 * Change
+			 */
+			change: () => LocalizedString;
+			/**
+			 * Select next
+			 */
+			selectNext: () => LocalizedString;
+			/**
+			 * Applied
+			 */
+			applied: () => LocalizedString;
+			/**
+			 * Hidden
+			 */
+			hidden: () => LocalizedString;
+			/**
+			 * presets
+			 */
+			models: () => LocalizedString;
+			/**
+			 * Color and blending
+			 */
+			colorBlend: () => LocalizedString;
+			/**
+			 * Timing and fades
+			 */
+			timingFades: () => LocalizedString;
+			/**
+			 * Depth
+			 */
+			depthSection: () => LocalizedString;
+			/**
+			 * Viewpoint
+			 */
+			viewpoint: () => LocalizedString;
+			/**
+			 * Path
+			 */
+			trajectory: () => LocalizedString;
+			/**
+			 * Lighting and readability
+			 */
+			lighting: () => LocalizedString;
+			/**
+			 * Create a custom style
+			 */
+			createStyle: () => LocalizedString;
+			/**
+			 * Show timing
+			 */
+			showTiming: () => LocalizedString;
+			/**
+			 * Hide timing
+			 */
+			hideTiming: () => LocalizedString;
+			/**
+			 * Motion
+			 */
+			movement: () => LocalizedString;
+			/**
+			 * Layout
+			 */
+			layout: () => LocalizedString;
+			/**
 			 * Show all
 			 */
 			showAll: () => LocalizedString;
@@ -39490,7 +39654,7 @@ export type TranslationFunctions = {
 			 */
 			animatedEffects: () => LocalizedString;
 			/**
-			 * 3D scenes
+			 * 3D Motion
 			 */
 			scenes: () => LocalizedString;
 			/**
@@ -39509,6 +39673,14 @@ export type TranslationFunctions = {
 			 * Search settings
 			 */
 			searchSettings: () => LocalizedString;
+			/**
+			 * Merge
+			 */
+			merge: () => LocalizedString;
+			/**
+			 * Select at least two consecutive subtitles on the same track.
+			 */
+			mergeHint: () => LocalizedString;
 			/**
 			 * Font and text
 			 */

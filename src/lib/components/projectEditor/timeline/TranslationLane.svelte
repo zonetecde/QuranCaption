@@ -104,7 +104,11 @@
 					class:joined-right={joinedRight}
 					class:active={(clip.audioClipId != null &&
 						isTimelineClipSelected(track, clip.audioClipId)) ||
-						(video ? highlighted.has(source.id) : selected && source.id === active)}
+						(video
+							? highlighted.has(source.id)
+							: tools?.multiple
+								? isTimelineClipSelected(track, source.id)
+								: selected && source.id === active)}
 					title={text + ' · ' + $labels.timingSource()}
 					data-timeline-selectable-clip
 					data-edit-clip={source.id}
@@ -118,10 +122,11 @@
 					onclick={(event) => {
 						if (event.target instanceof Element && event.target.closest('.timeline-grip')) return;
 						if (
-							video &&
-							(isAndroid ||
-								!(source instanceof PredefinedSubtitleClip) ||
-								!(event instanceof PointerEvent && event.pointerType === 'touch'))
+							(event instanceof PointerEvent && event.pointerType === 'touch' && tools?.multiple) ||
+							(video &&
+								(isAndroid ||
+									!(source instanceof PredefinedSubtitleClip) ||
+									!(event instanceof PointerEvent && event.pointerType === 'touch')))
 						) {
 							selectTimelineClip(
 								track,

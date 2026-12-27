@@ -60,7 +60,10 @@
 			inspector.open = true;
 			if (display.compact) globalState.getStylesState.compactStyleInspector = true;
 			globalState.getStylesState.libraryTab = 'effects';
-			panelContext(globalState.currentProject!, 'style-effects').query = '';
+			Object.assign(panelContext(globalState.currentProject!, 'style-effects'), {
+				query: '',
+				gallery: false
+			});
 			globalState.getStylesState.effectCategory = result.group.category;
 			inspector.effectKey = result.key;
 			globalState.getStylesState.searchQuery = '';

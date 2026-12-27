@@ -28,9 +28,8 @@ describe('BatchDetailCard', () => {
 			}
 		});
 
-		const card = component.container.querySelector('[data-batch-card="123"]') as HTMLButtonElement;
-		expect(card).not.toBeNull();
-		await card.click();
+		expect(component.container.querySelector('[data-batch-card="123"]')).not.toBeNull();
+		await component.getByRole('button', { name: /Complete Quran$/ }).click();
 		expect(globalState.currentBatchId).toBe(123);
 		expect(globalState.currentPage).toBe('batch-workspace');
 	});

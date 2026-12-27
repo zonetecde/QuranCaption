@@ -15,6 +15,8 @@ afterEach(cleanup);
 
 it.each([1280, 390])('searches and chooses an option from the keyboard at %i px', async (width) => {
 	await page.viewport(width, 844);
+	// Le menu se ferme sur resize. Laisser le navigateur terminer le changement de taille.
+	await new Promise(requestAnimationFrame);
 	const onChange = vi.fn();
 	const options = [
 		{ value: 'zero', label: 'Zero' },
@@ -36,7 +38,9 @@ it.each([1280, 390])('searches and chooses an option from the keyboard at %i px'
 	await expect.element(trigger).toHaveFocus();
 	await expect.element(search).not.toBeInTheDocument();
 
-	await userEvent.keyboard('{Enter}7{ArrowDown}');
+	await userEvent.keyboard('{Enter}');
+	await expect.element(search).toHaveFocus();
+	await userEvent.keyboard('7{ArrowDown}');
 	await expect.element(page.getByRole('menuitem', { name: 'Option 7' })).toHaveFocus();
 	await userEvent.keyboard('{Enter}');
 	expect(onChange).toHaveBeenCalledExactlyOnceWith('7');

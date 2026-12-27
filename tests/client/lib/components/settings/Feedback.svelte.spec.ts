@@ -40,6 +40,7 @@ beforeEach(() => {
 afterEach(async () => {
 	cleanup();
 	vi.restoreAllMocks();
+	vi.useRealTimers();
 	globalState.settings = original;
 	ui.settingsTab = tab;
 	ui.openSettingsSectionDirectly = direct;
@@ -111,11 +112,14 @@ test('isolates drafts, focuses invalid email and confirms a changed retry withou
 });
 
 test('shares concurrent donation requests across mounts and recovers after expiry and failure', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date(2099, 0, 15, 12));
 	const now = Date.now();
-	const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
 	const send = vi
 		.spyOn(globalThis, 'fetch')
-		.mockImplementation(async () => Response.json({ goal: 250, currentAmount: 12 }));
+		.mockImplementation(async () =>
+			Response.json({ goal: 250, currentAmount: 12, updatedAt: new Date().toISOString() })
+		);
 	render(DonationProgressBar, { inline: true });
 	render(DonationProgressBar);
 	await Promise.all([donationProgress(), donationProgress()]);
@@ -125,7 +129,7 @@ test('shares concurrent donation requests across mounts and recovers after expir
 	expect(send).toHaveBeenCalledTimes(1);
 	await donationProgress('minbar-caption');
 	expect(send).toHaveBeenCalledTimes(2);
-	clock.mockReturnValue(now + 300000);
+	vi.setSystemTime(now + 300000);
 	send.mockRejectedValueOnce(Error('offline'));
 	await expect(donationProgress()).rejects.toThrow('offline');
 	await donationProgress();
@@ -169,6 +173,8 @@ test('preserves input on a compact RTL form when a request fails', async () => {
 	cleanup();
 	await ModalManager.settingsModal();
 	const reopened = render(SettingsModal, { resolve: vi.fn() });
+	reopened.container.dir = 'rtl';
+	await reopened.getByRole('button', { name: 'اقتراح فكرة', exact: true }).click();
 	expect(reopened.container.querySelector('textarea')?.value).toBe('فكرة');
 	await expect
 		.element(reopened.getByRole('alert'))
@@ -277,7 +283,9 @@ test('aligns About actions, opens only an offered update above settings and resu
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
 	VersionService.latestUpdate = null;
 	await transfer.click();
-	await expect.element(view.getByRole('button', { name: 'Transfer all (1)' })).toBeVisible();
+	await expect
+		.element(view.getByRole('button', { name: 'Transfer all projects (1)' }))
+		.toBeVisible();
 	expect(scan).toHaveBeenCalledOnce();
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
 	await expect

@@ -260,6 +260,7 @@ test('coordinates home and monitor prompts and restores a draft after completion
 }, 45000);
 
 test('deduplicates requests, expires at the month boundary and rejects invalid goals and offline responses', async () => {
+	await page.viewport(1440, 900);
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(2099, 0, 31, 23, 59, 59));
 	const fetcher = vi

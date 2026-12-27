@@ -73,12 +73,10 @@ test('keeps the actual run total when batch preferences change during a session'
 		feature: 'correction',
 		total: 11
 	});
-	await expect
-		.element(summary.getByText('Requests for this run : 11', { exact: true }))
-		.toBeVisible();
+	const total = summary.getByText('11', { exact: true });
+	await expect.element(summary.getByText('Requests for this run')).toBeVisible();
+	await expect.element(total).toBeVisible();
 	globalState.settings!.aiTranslationSettings.analysisBatchSize = 250;
-	await expect
-		.element(summary.getByText('Requests for this run : 11', { exact: true }))
-		.toBeVisible();
+	await expect.element(total).toBeVisible();
 	expect(summary.container.textContent).not.toContain('≈');
 });

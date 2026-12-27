@@ -5740,6 +5740,30 @@ async function openPanelFixture(
 	await tick();
 	return container;
 }
+
+it('keeps the active timing draft when search targets another tab', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, false, 1440);
+	const { enterManualWordByWordEdit } = await import('$lib/services/translations/WbwHelper');
+	const { prepare, reveal } = await import('$lib/components/shell/search/navigate');
+	const card = prepare('en', false, false).entries.find((d) => d.id === 'motion:freeCamera')!;
+	const project = globalState.currentProject!;
+	const clip = globalState.getSubtitleClips[0] as SubtitleClip;
+	expect(await enterManualWordByWordEdit(clip)).toBe(true);
+	await tick();
+	const cut = root.querySelector<HTMLButtonElement>('.cut')!;
+	cut.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+	await tick();
+	const discard = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(true);
+	expect(await reveal(card)).toBe(false);
+	expect(discard).not.toHaveBeenCalled();
+	expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
+	expect(globalState.shared.wbwEdit.active).toBe(true);
+	expect(await globalState.shared.wbwEdit.requestClose!()).toBe(true);
+	expect(discard).toHaveBeenCalledOnce();
+	expect(await reveal(card)).toBe(true);
+	expect(globalState.shared.wbwEdit.active).toBe(false);
+});
+
 /** @param {HTMLElement} root Éditeur. @param {string} label Commande de la sélection. @returns {Promise<void>} Exécute une action du menu. */
 async function studioAction(root: HTMLElement, label: string): Promise<void> {
 	await pressPanel(root, '[data-studio-selection] [aria-haspopup="menu"]');

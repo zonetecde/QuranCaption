@@ -181,7 +181,7 @@ export function catalogue(
 	section({ area: 'home', group: 'migration' }, 'home.migration.entry');
 	section(
 		{ area: 'monitor' },
-		'exporterMonitor.queue exporterMonitor.history exporterMonitor.parallelVideoExports exporterMonitor.openExportFolder'
+		'exporterMonitor.queue exporterMonitor.history exporterMonitor.youtubeGenerate exporterMonitor.parallelVideoExports exporterMonitor.openExportFolder'
 	);
 	section(
 		{ area: 'shell' },

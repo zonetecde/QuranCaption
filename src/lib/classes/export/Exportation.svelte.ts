@@ -67,6 +67,7 @@ export default class Exportation extends SerializableBase {
 	androidFolder = '';
 	sourceName = '';
 	sourceSpeaker = '';
+	youtubePassages?: string[];
 	batch?: BatchOutput;
 	failureStage?: ExportState;
 	sourceKind = '';

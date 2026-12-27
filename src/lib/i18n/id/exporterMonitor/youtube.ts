@@ -1,4 +1,9 @@
 export default {
+	youtubeGenerate: 'Buat judul dan deskripsi dengan AI',
+	youtubeNoPassages: 'Tidak ada subtitel untuk ekspor ini. Periksa proyek sumber.',
+	youtubeRestore: 'Pulihkan teks sebelumnya',
+	youtubeFromSource:
+		'Menggunakan subtitel terkini dari proyek sumber pada rentang waktu yang diekspor.',
 	youtubePublish: 'Publikasikan ke YouTube',
 	youtubePublishing: 'Mengunggah ke YouTube',
 	youtubePublished: 'Dipublikasikan di YouTube',

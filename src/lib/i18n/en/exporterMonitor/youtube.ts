@@ -1,4 +1,8 @@
 export default {
+	youtubeGenerate: 'Generate title and description with AI',
+	youtubeNoPassages: 'No subtitles found for this export. Check the source project.',
+	youtubeRestore: 'Restore previous text',
+	youtubeFromSource: 'Uses the source project’s current subtitles within the exported time ranges.',
 	youtubePublish: 'Publish to YouTube',
 	youtubePublishing: 'Uploading to YouTube',
 	youtubePublished: 'Published on YouTube',

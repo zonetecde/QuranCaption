@@ -1,4 +1,8 @@
 export default {
+	youtubeGenerate: 'Générer le titre et la description avec l’IA',
+	youtubeNoPassages: 'Aucun sous-titre trouvé pour cet export. Vérifie le projet source.',
+	youtubeRestore: 'Rétablir le texte précédent',
+	youtubeFromSource: 'Utilise les sous-titres actuels du projet source sur les plages exportées.',
 	youtubePublish: 'Publier sur YouTube',
 	youtubePublishing: 'Envoi vers YouTube',
 	youtubePublished: 'Publié sur YouTube',

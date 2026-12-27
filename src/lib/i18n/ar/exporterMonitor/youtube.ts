@@ -1,4 +1,8 @@
 export default {
+	youtubeGenerate: 'إنشاء العنوان والوصف بالذكاء الاصطناعي',
+	youtubeNoPassages: 'لم نجد نصوصًا لهذا التصدير. تحقّق من المشروع الأصلي.',
+	youtubeRestore: 'استعادة النص السابق',
+	youtubeFromSource: 'تُستخدم النصوص الحالية للمشروع الأصلي ضمن الفترات التي تم تصديرها.',
 	youtubePublish: 'نشر على يوتيوب',
 	youtubePublishing: 'تحميل على يوتيوب',
 	youtubePublished: 'نشرت على موقع يوتيوب',

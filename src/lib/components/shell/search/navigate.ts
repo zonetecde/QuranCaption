@@ -389,7 +389,8 @@ export async function reveal(d: Destination): Promise<boolean> {
 					: '';
 	} else if (d.area === 'monitor') {
 		scope = '[aria-labelledby="export-monitor-title"]';
-		if (d.id === 'exporterMonitor.history') panel = 'history';
+		if (d.id === 'exporterMonitor.history' || d.id === 'exporterMonitor.youtubeGenerate')
+			panel = 'history';
 		if (d.id === 'exporterMonitor.queue') panel = 'queue';
 	} else if (d.area === 'batch') {
 		if (d.item) {

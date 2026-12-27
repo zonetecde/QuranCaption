@@ -20970,6 +20970,22 @@ type RootTranslation = {
 		 */
 		memoryHelp: string;
 		/**
+		 * G​e​n​e​r​a​t​e​ ​t​i​t​l​e​ ​a​n​d​ ​d​e​s​c​r​i​p​t​i​o​n​ ​w​i​t​h​ ​A​I
+		 */
+		youtubeGenerate: string;
+		/**
+		 * N​o​ ​s​u​b​t​i​t​l​e​s​ ​f​o​u​n​d​ ​f​o​r​ ​t​h​i​s​ ​e​x​p​o​r​t​.​ ​C​h​e​c​k​ ​t​h​e​ ​s​o​u​r​c​e​ ​p​r​o​j​e​c​t​.
+		 */
+		youtubeNoPassages: string;
+		/**
+		 * R​e​s​t​o​r​e​ ​p​r​e​v​i​o​u​s​ ​t​e​x​t
+		 */
+		youtubeRestore: string;
+		/**
+		 * U​s​e​s​ ​t​h​e​ ​s​o​u​r​c​e​ ​p​r​o​j​e​c​t​’​s​ ​c​u​r​r​e​n​t​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​i​n​ ​t​h​e​ ​e​x​p​o​r​t​e​d​ ​t​i​m​e​ ​r​a​n​g​e​s​.
+		 */
+		youtubeFromSource: string;
+		/**
 		 * P​u​b​l​i​s​h​ ​t​o​ ​Y​o​u​T​u​b​e
 		 */
 		youtubePublish: string;
@@ -42021,6 +42037,22 @@ export type TranslationFunctions = {
 		 * Not enough memory to export. Lower the resolution, remove background video or close other applications.
 		 */
 		memoryHelp: () => LocalizedString;
+		/**
+		 * Generate title and description with AI
+		 */
+		youtubeGenerate: () => LocalizedString;
+		/**
+		 * No subtitles found for this export. Check the source project.
+		 */
+		youtubeNoPassages: () => LocalizedString;
+		/**
+		 * Restore previous text
+		 */
+		youtubeRestore: () => LocalizedString;
+		/**
+		 * Uses the source project’s current subtitles within the exported time ranges.
+		 */
+		youtubeFromSource: () => LocalizedString;
 		/**
 		 * Publish to YouTube
 		 */

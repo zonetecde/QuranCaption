@@ -1,5 +1,6 @@
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { promptSession, beginQueue } from '$lib/services/app/promptSession.svelte';
+import { youtubePassages } from './youtubeMetadata';
 import { outputDimensions, retainedRanges, promotionDuration } from './exportRanges';
 import { durationMs, toSeconds } from '$lib/core/time';
 import { isAndroid, isIOS } from '$lib/platform/capabilities';
@@ -223,6 +224,8 @@ export default class ExportService {
 					? promotionDuration(duration)
 					: 0);
 			exportation.intervals = intervals;
+			if (project.kind === 'recitation')
+				exportation.youtubePassages = youtubePassages(subtitleClips, intervals);
 		}
 		exportation.startAnalytics({
 			preset: project.projectEditorState.stylesEditor?.activeLocalPresetId != null,

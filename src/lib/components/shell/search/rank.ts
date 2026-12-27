@@ -56,6 +56,8 @@ const aliases: Record<string, string> = {
 		'pexels pinterest pixabay banques images wallpapers background fonds arriere plan خلفيات صور',
 	'editor.showTikTokOverlay': 'tiktok shorts reels safe zone marges',
 	'export:subtitles': 'srt vtt json exporter sous titres captions subtitle file traductions',
+	'exporterMonitor.youtubeGenerate':
+		'youtube title description ai titre ia judul deskripsi عنوان وصف يوتيوب',
 	'export:chapters': 'youtube timestamps chapitres horodatage فصول',
 	'export:thumbnail': 'miniature couverture vignette youtube cover صورة مصغرة',
 	'export.desk.fps': 'framerate frame rate images seconde fluidite ips frequence اطارات',

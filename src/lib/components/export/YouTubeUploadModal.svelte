@@ -1,8 +1,14 @@
 <script lang="ts">
+	import 'material-icons/iconfont/material-icons.css';
 	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import type Exportation from '$lib/classes/export/Exportation.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import AiWaiting from '$lib/components/ai/AiWaiting.svelte';
+	import CommunityBalance from '$lib/components/ai/CommunityBalance.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
+	import { consentKey } from '$lib/services/ai/community';
+	import { youtubeDraft, youtubePassages } from '$lib/services/export/youtubeMetadata';
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -58,6 +64,10 @@
 	let isConnecting = $state(false);
 	let isInsertingChapters = $state(false);
 	let isUploading = $state(false);
+	const ai = new ManualAiSession('community', 'youtube_metadata');
+	let consent = $state(false);
+	let aiError = $state('');
+	let previous = $state<{ title: string; description: string }>();
 	let progress = $state(0);
 	let stage = $state<UploadProgress['stage']>('preparing');
 	let error = $state('');
@@ -67,6 +77,7 @@
 	const canUpload = $derived(
 		auth.connected &&
 			!isUploading &&
+			!ai.active &&
 			title.trim().length > 0 &&
 			title.trim().length <= 100 &&
 			description.length <= 1500 &&
@@ -267,6 +278,56 @@
 		return known[raw] ? message(known[raw]) : raw;
 	}
 
+	/** @returns {Promise<void>} Propose un brouillon à partir des seules plages de cet export. */
+	async function generate(): Promise<void> {
+		if (ai.active || isUploading || isInsertingChapters || result) return;
+		if (ai.needsConsent) {
+			consent = true;
+			return;
+		}
+		aiError = '';
+		ai.start();
+		const signal = ai.signal;
+		try {
+			let passages = exportation.youtubePassages;
+			if (!passages && exportation.sourceProjectId != null) {
+				const { ProjectService } = await import('$lib/services/project/ProjectService');
+				const source = globalState.currentProject;
+				const project =
+					source?.detail.id === exportation.sourceProjectId
+						? source
+						: await ProjectService.load(exportation.sourceProjectId).catch(() => null);
+				signal.throwIfAborted();
+				if (project) {
+					const ranges = exportation.intervals?.length
+						? exportation.intervals
+						: [{ start: exportation.videoStartTime, end: exportation.videoEndTime || Infinity }];
+					passages = youtubePassages(project.content.timeline.getSubtitleTrack().clips, ranges);
+				}
+			}
+			if (!passages?.length) {
+				aiError = message('youtubeNoPassages');
+				return;
+			}
+			const speaker = exportation.sourceSpeaker?.trim();
+			const payload = JSON.stringify({
+				language: $locale,
+				kind: exportation.sourceKind,
+				speaker: speaker && !/^(?:not set|unknown speaker)$/i.test(speaker) ? speaker : undefined,
+				passages
+			});
+			const draft = await ai.request(ai.action, {}, youtubeDraft, payload);
+			signal.throwIfAborted();
+			previous = { title, description };
+			title = draft.title;
+			description = draft.description;
+		} catch (cause) {
+			if (!signal.aborted) aiError = formatError(cause);
+		} finally {
+			if (!signal.aborted) ai.finish();
+		}
+	}
+
 	onMount(() => {
 		let unlisten: UnlistenFn | null = null;
 		const defaults = globalState.settings?.defaultValuesSettings;
@@ -279,7 +340,10 @@
 			onUpdate({ status: 'uploading', progress });
 		}).then((stop) => (unlisten = stop));
 		void refreshAuth().catch((authError) => (error = formatError(authError)));
-		return () => unlisten?.();
+		return () => {
+			ai.cancel();
+			unlisten?.();
+		};
 	});
 </script>
 
@@ -340,13 +404,73 @@
 			{/if}
 		</div>
 
+		{#if !result}
+			<div class="space-y-2">
+				{#if ai.active}
+					<div class="flex items-start justify-between gap-3">
+						<AiWaiting startedAt={ai.startedAt} activity={ai.activity} />
+						<button type="button" class="btn px-3 py-2 text-sm" onclick={() => ai.cancel()}
+							>{$LL.editor.manualAi.stop()}</button
+						>
+					</div>
+				{:else if consent}
+					<p class="text-secondary text-sm">{$LL.editor.manualAi.privacy()}</p>
+					<button
+						type="button"
+						class="btn-accent px-3 py-2"
+						onclick={() => {
+							localStorage.setItem(consentKey, '1');
+							ai.selectMethod('community');
+							consent = false;
+							void generate();
+						}}>{$LL.editor.manualAi.accept()}</button
+					>
+					<button type="button" class="btn px-3 py-2" onclick={() => (consent = false)}
+						>{$LL.common.cancel()}</button
+					>
+				{:else}
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<button
+							type="button"
+							class="flex items-center gap-2 rounded-lg border border-accent-primary/30 bg-accent-primary/10 px-3 py-2 text-sm font-medium text-accent-primary hover:bg-accent-primary/20 disabled:opacity-50"
+							disabled={isUploading || isInsertingChapters}
+							onclick={generate}
+						>
+							<span class="material-icons text-lg" aria-hidden="true">auto_fix_high</span>
+							{message('youtubeGenerate')}
+						</button>
+						{#if previous}
+							<button
+								type="button"
+								class="flex items-center gap-1 text-xs text-secondary hover:text-primary"
+								disabled={isUploading || isInsertingChapters}
+								onclick={() => {
+									if (!previous) return;
+									({ title, description } = previous);
+									previous = undefined;
+								}}
+								><span class="material-icons text-base" aria-hidden="true">undo</span>{message(
+									'youtubeRestore'
+								)}</button
+							>
+						{/if}
+					</div>
+					{#if !exportation.youtubePassages}
+						<p class="text-thirdly text-xs">{message('youtubeFromSource')}</p>
+					{/if}
+				{/if}
+				{#if !ai.needsConsent}<CommunityBalance action={ai.action} />{/if}
+				{#if aiError}<p class="text-danger-color text-sm" role="alert">{aiError}</p>{/if}
+			</div>
+		{/if}
+
 		<label class="block space-y-2">
 			<span class="text-thirdly text-xs font-medium uppercase">{message('youtubeTitle')}</span>
 			<input
 				class="border-color bg-accent text-primary focus:border-accent-primary w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition-colors"
 				maxlength="100"
 				bind:value={title}
-				disabled={isUploading}
+				disabled={isUploading || ai.active}
 			/>
 			<span class="text-thirdly block text-end text-xs">{title.length}/100</span>
 		</label>
@@ -359,7 +483,7 @@
 				<button
 					type="button"
 					class="text-accent-secondary hover:text-primary flex items-center gap-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-					disabled={isUploading || isInsertingChapters}
+					disabled={isUploading || isInsertingChapters || ai.active}
 					onclick={insertYouTubeChapters}
 				>
 					<span class="material-icons text-sm">playlist_add</span>
@@ -370,11 +494,11 @@
 			</div>
 			<textarea
 				id="youtube-upload-description"
-				class="bg-accent text-primary min-h-40! w-full resize-y rounded-lg border px-3 py-2.5 text-sm outline-none transition-colors
+				class="bg-accent text-primary min-h-40! max-h-96 field-sizing-content w-full resize-y rounded-lg border px-3 py-2.5 text-sm outline-none transition-colors
 				{description.length > 1500 ? 'border-danger-color' : 'border-color focus:border-accent-primary'}"
-				maxlength="5000"
+				maxlength="1500"
 				bind:value={description}
-				disabled={isUploading}
+				disabled={isUploading || ai.active}
 			></textarea>
 			<span
 				class="block text-end text-xs {description.length > 1500

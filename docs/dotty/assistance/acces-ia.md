@@ -12,9 +12,9 @@ Open a supported text task and choose **Community AI**. Read the data notice and
 range. A task sends its selected batches. Chat uses broader project context. Review sensitive
 material before continuing.
 
-The administrator sets the model and reasoning effort separately for each community tool. **Trim
-with AI** defaults to GPT-6.1 Terra with medium effort. Older versions that only accept Luna keep
-using it. These settings do not affect a personal API key or copy and paste.
+The server chooses the model and reasoning effort for each community tool. Administrators can change
+either setting without requiring an app update. These choices do not affect personal API keys or
+copy and paste.
 
 Choose **Accept and continue** after reviewing the notice. In **Remaining**, check today’s and this
 week’s allowances and the **Resets** time. The app can show allowances for the current tool, chat,

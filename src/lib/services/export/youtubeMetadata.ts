@@ -30,7 +30,7 @@ export function youtubePassages(clips: readonly unknown[], intervals: TimeRange[
 	return speech.filter((_, i) => i % step === 0).map((text) => text.slice(0, 500));
 }
 
-/** @param {unknown} raw Proposition reçue de Luna.
+/** @param {unknown} raw Proposition reçue du service communautaire.
  * @returns {{title:string,description:string}} Champs complets validés ensemble avant insertion. */
 export function youtubeDraft(raw: unknown): { title: string; description: string } {
 	const data = raw as { title?: unknown; description?: unknown };

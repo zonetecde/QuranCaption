@@ -44,7 +44,6 @@ it.each(['capacity', 'concurrent', 'deployment', 'installation'])(
 					...input,
 					version: 1,
 					projectId: null,
-					usage: [{ model: 'gpt-6-luna', effort: 'high' }],
 					result: 'ok'
 				})
 			)
@@ -67,47 +66,56 @@ it.each(['capacity', 'concurrent', 'deployment', 'installation'])(
 	}
 );
 
-it('accepts a Luna reply with unknown token counts and still requires a nonempty usage array', async () => {
-	const usage = [{ model: 'gpt-6-luna', effort: 'high', input: null, output: null, cached: null }];
-	const reply = { ...input, version: 1, projectId: null, result: 'ok' };
-	fetchMock
-		.mockResolvedValueOnce(Response.json({ ...reply, usage }))
-		.mockResolvedValueOnce(new Response(null, { status: 204 }))
-		.mockResolvedValueOnce(Response.json({ ...reply, usage: [] }));
-	await expect(community(input, new AbortController().signal)).resolves.toBe('ok');
+it.each([undefined, null, [], [{ unexpected: 'ignored' }]].map((usage) => ({ usage })))(
+	'uses only the result and ignores optional provider metadata %j',
+	async ({ usage }) => {
+		fetchMock
+			.mockResolvedValueOnce(
+				Response.json({ ...input, version: 1, projectId: null, usage, result: 'ok' })
+			)
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		await expect(community(input, new AbortController().signal)).resolves.toBe('ok');
+		expect(JSON.parse(fetchMock.mock.calls[0][1].body).context.resultOnly).toBe(true);
+	}
+);
+
+it.each([
+	{ id: 'another' },
+	{ projectId: 7 },
+	{ revision: 1 },
+	{ thread: 'another' },
+	{ result: null }
+])('rejects mismatched identifiers or missing results %j', async (change) => {
+	fetchMock.mockResolvedValueOnce(
+		Response.json({ ...input, version: 1, projectId: null, result: 'ok', ...change })
+	);
 	await expect(community(input, new AbortController().signal)).rejects.toThrow();
 });
 
-it.each([
-	['gpt-6.1-terra', 'medium'],
-	['gpt-6.3-astra', 'ultra'],
-	['gpt-6-luna', 'max'],
-	['future-model', 'future-effort']
-])('announces model support and accepts %s with %s effort', async (model, effort) => {
-	fetchMock
-		.mockResolvedValueOnce(
-			Response.json({
-				...input,
-				version: 1,
-				projectId: null,
-				usage: [{ model, effort }],
-				result: 'ok'
-			})
-		)
-		.mockResolvedValueOnce(new Response(null, { status: 204 }));
-	await expect(community(input, new AbortController().signal)).resolves.toBe('ok');
-	expect(JSON.parse(fetchMock.mock.calls[0][1].body).context.modelUsage).toBe(2);
+it('honours the server lifetime beyond 240 polls without submitting a second generation', async () => {
+	fetchMock.mockImplementation(async (_url, options) => {
+		if (options.method === 'DELETE') return new Response(null, { status: 204 });
+		if (fetchMock.mock.calls.length <= 245)
+			return Response.json({ remainingMs: 300000 }, { status: 202 });
+		return Response.json({ ...input, version: 1, projectId: null, result: 'done' });
+	});
+	const pending = community(input, new AbortController().signal);
+	await vi.advanceTimersByTimeAsync(210000);
+	await expect(pending).resolves.toBe('done');
+	expect(fetchMock.mock.calls.filter(([, o]) => o.method === 'POST')).toHaveLength(1);
 });
 
-it.each([{ model: '', effort: 'medium' }, { model: 'gpt-6.1-terra', effort: ' ' }, null])(
-	'rejects invalid provider metadata %j',
-	async (call) => {
-		fetchMock.mockResolvedValueOnce(
-			Response.json({ ...input, version: 1, projectId: null, usage: [call], result: 'ok' })
-		);
-		await expect(community(input, new AbortController().signal)).rejects.toThrow();
-	}
-);
+it('stops polling an expired task even if the server still responds with pending', async () => {
+	fetchMock.mockImplementation(async (_url, options) =>
+		options.method === 'DELETE'
+			? new Response(null, { status: 204 })
+			: Response.json({ remainingMs: 1500 }, { status: 202 })
+	);
+	const check = expect(community(input, new AbortController().signal)).rejects.toThrow();
+	await vi.advanceTimersByTimeAsync(1800);
+	await check;
+	expect(fetchMock.mock.calls.at(-1)?.[1].method).toBe('DELETE');
+});
 
 it.each(['provider', 'limit'])('stops immediately on %s', async (error) => {
 	fetchMock.mockResolvedValueOnce(Response.json({ error }, { status: 403 }));
@@ -147,7 +155,6 @@ it('shares two slots between chat and tools and cancels queued requests locally'
 			id,
 			version: 1,
 			projectId: null,
-			usage: [{ model: 'gpt-6-luna', effort: 'high' }],
 			result: id
 		});
 	});
@@ -255,7 +262,6 @@ it('attaches the local verdict once when releasing the result, even without toke
 					...input,
 					version: 1,
 					projectId: null,
-					usage: [{ model: 'gpt-6-luna', effort: 'medium', input: null, output: null }],
 					result: 'ok'
 				})
 	);

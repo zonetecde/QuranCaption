@@ -316,7 +316,7 @@ export async function community(
 			...input.context,
 			...native,
 			version: native.version ?? input.context.version,
-			modelUsage: 2
+			resultOnly: true
 		},
 		version: 1,
 		consent: true
@@ -341,8 +341,8 @@ export async function community(
 		let retries = 0;
 		const deadline = Date.now() + 240_000;
 		let failures = 0;
-		const queueDeadline = Date.now() + 10 * 60_000;
-		for (let polls = 0; polls < 240; ) {
+		let pendingUntil: number | undefined;
+		for (;;) {
 			signal.throwIfAborted();
 			let response;
 			try {
@@ -380,11 +380,16 @@ export async function community(
 					Number.isSafeInteger(progress?.position) && progress.position > 0
 						? Number(progress.position)
 						: undefined;
-				if (position && Date.now() >= queueDeadline) {
+				// L’API fixe la durée totale de la tâche. Un délai de secours couvre les anciens serveurs.
+				pendingUntil ??=
+					Date.now() +
+					(Number.isSafeInteger(data.remainingMs) && data.remainingMs >= 0
+						? Number(data.remainingMs)
+						: 15 * 60_000);
+				if (Date.now() >= pendingUntil) {
 					stop();
 					throw new Error(copy.expired());
 				}
-				if (!position) polls++;
 				if (batch) {
 					batchPositions.update((positions) => {
 						if (position) positions.set(input.id, position);
@@ -408,16 +413,7 @@ export async function community(
 				data.thread !== input.thread ||
 				data.revision !== input.revision ||
 				data.projectId !== (input.project?.detail.id ?? null) ||
-				// Le serveur valide les combinaisons. Un nouveau modèle ne doit pas nécessiter de mise à jour.
-				!Array.isArray(data.usage) ||
-				!data.usage.length ||
-				!data.usage.every(
-					(call: { model: string; effort: string }) =>
-						typeof call?.model === 'string' &&
-						/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(call.model) &&
-						typeof call.effort === 'string' &&
-						/^[a-z][a-z0-9_-]{0,31}$/i.test(call.effort)
-				)
+				data.result == null
 			)
 				throw new Error(copy.invalid());
 			signal.throwIfAborted();
@@ -433,7 +429,6 @@ export async function community(
 			} else stop();
 			return data.result;
 		}
-		throw new Error(copy.expired());
 	} finally {
 		signal.removeEventListener('abort', stop);
 		if (batch)

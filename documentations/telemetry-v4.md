@@ -65,6 +65,13 @@ télémétrie secondaire et la file hors connexion.
 
 ## Transport
 
+Chaque installation dispose de 100 unités sur 60 secondes glissantes. Chaque tentative HTTP coûte au
+minimum une unité, y compris les relances. Chaque événement récent d’un même lot compte séparément.
+Une reprise d’événements vieux d’au moins une minute coûte une unité par lot. Si la tentative
+suivante dépasse le plafond, le client purge la file et coupe tous les envois PostHog sans
+réactivation automatique. Le verrou local `qc.metrics.4.guard` persiste au redémarrage. Il est
+indépendant du choix de désactivation de l’utilisateur.
+
 [File locale](../src/lib/services/app/analyticsOutbox.ts) de 200 événements maximum sur sept jours,
 envois par douze, reprise en ligne avec temporisation, UUID conservé à chaque essai. Les plus
 anciens peuvent être perdus en cas de saturation. La désactivation locale purge les envois en

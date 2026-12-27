@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { outbox } from '$lib/services/app/analyticsOutbox';
+import { optedOut, outbox } from '$lib/services/app/analyticsOutbox';
 import {
 	AnalyticsService,
 	isMainAnalyticsSurface,
@@ -204,6 +204,83 @@ describe('analytics surface and queue', () => {
 		AnalyticsService.track('project_opened');
 
 		expect(internals.eventQueue.map((event) => event.properties?.app_locale)).toEqual(['fr', 'id']);
+	});
+});
+
+describe('PostHog delivery circuit breaker', () => {
+	const map = new Map<string, string>();
+	const send = vi.fn();
+	beforeEach(() => {
+		map.clear();
+		vi.useFakeTimers();
+		const storage = {
+			getItem: (k: string) => map.get(k) ?? null,
+			setItem: (k: string, v: string) => map.set(k, v),
+			removeItem: (k: string) => map.delete(k)
+		};
+		vi.stubGlobal('localStorage', storage);
+		vi.stubGlobal('sessionStorage', storage);
+		vi.stubGlobal('navigator', { onLine: true });
+		vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+		vi.stubGlobal('document', { cookie: '' });
+		vi.stubGlobal('fetch', send.mockReset().mockResolvedValue({ ok: true }));
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('cuts off mixed batches at 100 events and stays blocked across restarts', async () => {
+		const push = outbox('public', 'https://example.test', {});
+		for (let i = 0; i < 120; i++) push(i % 2 ? 'error_diagnostic' : 'app_opened', {});
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(100);
+		expect(map.has('qc.metrics.4')).toBe(false);
+		expect(optedOut('public')).toBe(true);
+		const calls = send.mock.calls.length;
+		await vi.advanceTimersByTimeAsync(86400000);
+		push('video_exported', {});
+		outbox('public', 'https://example.test', {})('app_opened', {});
+		window.dispatchEvent(new Event('pagehide'));
+		window.dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(send).toHaveBeenCalledTimes(calls);
+	});
+
+	it('stops before request 101 even on failing requests and forced flushes', async () => {
+		send.mockRejectedValue(Error('offline'));
+		outbox('public', 'https://example.test', {})('app_opened', {});
+		for (let i = 0; i < 110; i++) {
+			window.dispatchEvent(new Event('online'));
+			await vi.advanceTimersByTimeAsync(1);
+		}
+		expect(send).toHaveBeenCalledTimes(100);
+		expect(optedOut('public')).toBe(true);
+	});
+
+	it('shares the rolling window across restarts and expires attempts at 60 seconds', async () => {
+		const push = outbox('public', 'https://example.test', {});
+		for (let i = 0; i < 100; i++) push('app_opened', {});
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(optedOut('public')).toBe(false);
+		const next = outbox('public', 'https://example.test', {});
+		for (let i = 0; i < 13; i++) next('app_opened', {});
+		await vi.advanceTimersByTimeAsync(400);
+		expect(JSON.parse(send.mock.calls.at(-1)![1].body).batch).toHaveLength(12);
+		window.dispatchEvent(new Event('pagehide'));
+		expect(optedOut('public')).toBe(true);
+	});
+
+	it('drains an old offline backlog without permanently disabling analytics', async () => {
+		Object.assign(navigator, { onLine: false });
+		const push = outbox('public', 'https://example.test', {});
+		for (let i = 0; i < 200; i++) push('app_opened', {});
+		await vi.advanceTimersByTimeAsync(61000);
+		expect(send).not.toHaveBeenCalled();
+		Object.assign(navigator, { onLine: true });
+		window.dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(40000);
+		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(200);
+		expect(optedOut('public')).toBe(false);
 	});
 });
 

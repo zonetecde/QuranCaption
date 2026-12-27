@@ -2,6 +2,9 @@ import { allowed, catalogue, versionPattern, schema, type EventName } from './an
 import type { UnknownRecord } from '$lib/types/common';
 
 const key = 'qc.metrics.4';
+const guard = key + '.guard';
+const limit = 100;
+const minute = 60_000;
 const ttl = 7 * 86400000;
 type Item = { event: EventName; timestamp: string; uuid: string; properties: UnknownRecord };
 const id = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
@@ -9,6 +12,7 @@ const id = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 export function optedOut(token: string) {
 	try {
 		return (
+			localStorage.getItem(guard) === 'blocked' ||
 			[localStorage, sessionStorage].some((s) => s.getItem('__ph_opt_in_out_' + token) === '0') ||
 			document.cookie.split(';').some((c) => c.trim() === '__ph_opt_in_out_' + token + '=0')
 		);
@@ -45,6 +49,7 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	} catch {}
 	let timer: number | undefined,
 		busy = false,
+		blocked = false,
 		retry = 2000;
 	/** @returns {void} Keep memory-only delivery if storage becomes full. */
 	function save() {
@@ -59,6 +64,33 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 			for (const k of [key, key + '.session', key + '.id']) localStorage.removeItem(k);
 		} catch {}
 	}
+	/**
+	 * Reserve the next batch before fetch, sharing the rolling budget across restarts.
+	 * @returns {Item[]} Empty when delivery must stop on this installation.
+	 */
+	function reserveBatch(): Item[] {
+		const now = Date.now();
+		try {
+			const saved = JSON.parse(localStorage.getItem(guard) ?? '[]');
+			const recent: number[] = saved.filter((t: number) => Number.isFinite(t) && now - t < minute);
+			if (recent.length < limit) {
+				const chunk = queue.slice(0, Math.min(12, limit - recent.length));
+				// Charge at least one request per retry, without treating old offline events as a new burst.
+				const cost = Math.max(
+					1,
+					chunk.filter((i) => now - Date.parse(i.timestamp) < minute).length
+				);
+				localStorage.setItem(guard, JSON.stringify(recent.concat(Array(cost).fill(now))));
+				return chunk;
+			}
+			localStorage.setItem(guard, 'blocked');
+		} catch {
+			// Fail closed if the rolling budget cannot be read or persisted.
+		}
+		blocked = true;
+		clear();
+		return [];
+	}
 	/** @param {number} delay Retry delay in ms. @returns {void} Coalesce synchronous events. */
 	function schedule(delay = 400) {
 		if (!busy && timer === undefined && queue.length)
@@ -66,7 +98,7 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	}
 	/** @returns {Promise<void>} Reconstruct the payload instead of trusting persisted JSON. */
 	async function flush() {
-		if (busy) return;
+		if (busy || blocked) return;
 		window.clearTimeout(timer);
 		timer = undefined;
 		if (optedOut(token)) {
@@ -76,8 +108,9 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 		queue = queue.filter((i) => Date.parse(i.timestamp) > Date.now() - ttl);
 		save();
 		if (!queue.length || !navigator.onLine) return;
+		const chunk = reserveBatch();
+		if (!chunk.length) return;
 		busy = true;
-		const chunk = queue.slice(0, 12);
 		try {
 			const batch = chunk.map(({ event, uuid, timestamp, properties: p }) => ({
 				event,
@@ -141,6 +174,7 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	window.addEventListener('pagehide', () => void flush());
 	schedule();
 	return (event: EventName, props: UnknownRecord) => {
+		if (blocked) return;
 		if (optedOut(token)) {
 			clear();
 			return;

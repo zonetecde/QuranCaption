@@ -1,3 +1,4 @@
+import { estimateTokenCost } from './tokenCost';
 import { taskTargets } from '$lib/editor/session/projectSession';
 import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import LL from '$lib/i18n/i18n-svelte';
@@ -49,37 +50,6 @@ export type {
 const MAX_BATCH_WORDS = 500;
 const APPROX_SYSTEM_PROMPT_CHARS = 5600;
 const PUNCTUATION_ONLY_REGEX = /^[^\p{L}\p{N}\s]+$/u;
-
-const MODEL_PRICING: Record<
-	string,
-	{
-		inputPerMillionUsd: number;
-		outputPerMillionUsd: number;
-	}
-> = {
-	'gpt-5.4': {
-		inputPerMillionUsd: 2.5,
-		outputPerMillionUsd: 15
-	},
-	'gpt-5.4-mini': {
-		inputPerMillionUsd: 0.75,
-		outputPerMillionUsd: 4.5
-	},
-	'gpt-5.4-nano': {
-		inputPerMillionUsd: 0.2,
-		outputPerMillionUsd: 1.25
-	}
-};
-
-/**
- * Convertit une taille approximative de prompt en tokens facturables.
- *
- * @param {number} charCount Nombre de caractères du prompt.
- * @returns {number} Estimation du nombre de tokens.
- */
-function charsToTokens(charCount: number): number {
-	return Math.max(1, Math.ceil(charCount / 4));
-}
 
 /**
  * Indique si deux plages temporelles se croisent.
@@ -207,28 +177,12 @@ function estimateBatchCost(
 			return total + Math.max(48, segment.w.length * 24 + 24);
 		}, 48) + 48;
 
-	const estimatedInputTokens = charsToTokens(APPROX_SYSTEM_PROMPT_CHARS + serializedInput.length);
-	const estimatedOutputTokens = charsToTokens(serializedOutputCharBudget);
-	const pricing = MODEL_PRICING[model];
-	const reasoningMultiplier =
-		reasoningEffort === 'high'
-			? 1.5
-			: reasoningEffort === 'medium'
-				? 1.25
-				: reasoningEffort === 'low'
-					? 1.1
-					: 1;
-	const estimatedCostUsd = pricing
-		? ((estimatedInputTokens / 1_000_000) * pricing.inputPerMillionUsd +
-				(estimatedOutputTokens / 1_000_000) * pricing.outputPerMillionUsd) *
-			reasoningMultiplier
-		: 0;
-
-	return {
-		estimatedInputTokens,
-		estimatedOutputTokens,
-		estimatedCostUsd
-	};
+	return estimateTokenCost(
+		model,
+		reasoningEffort,
+		APPROX_SYSTEM_PROMPT_CHARS + serializedInput.length,
+		serializedOutputCharBudget
+	);
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { AdvancedTrimReasoningEffort } from './AIReasoning';
+import { estimateTokenCost } from './tokenCost';
 import { taskTargets } from '$lib/editor/session/projectSession';
 import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import LL from '$lib/i18n/i18n-svelte';
@@ -21,7 +23,7 @@ import {
 } from '$lib/editor/translations/translationEdits';
 
 export type AdvancedTrimModel = string;
-export type AdvancedTrimReasoningEffort = 'none' | 'low' | 'medium' | 'high';
+export type { AdvancedTrimReasoningEffort } from './AIReasoning';
 
 export type AdvancedTrimSegment = {
 	i: number;
@@ -145,27 +147,6 @@ export type AdvancedTrimCostEstimate = {
 const MAX_BATCH_WORDS = 500;
 const APPROX_SYSTEM_PROMPT_CHARS = 4000;
 
-const MODEL_PRICING: Record<
-	string,
-	{
-		inputPerMillionUsd: number;
-		outputPerMillionUsd: number;
-	}
-> = {
-	'gpt-5.4': {
-		inputPerMillionUsd: 2.5,
-		outputPerMillionUsd: 15
-	},
-	'gpt-5.4-mini': {
-		inputPerMillionUsd: 0.75,
-		outputPerMillionUsd: 4.5
-	},
-	'gpt-5.4-nano': {
-		inputPerMillionUsd: 0.2,
-		outputPerMillionUsd: 1.25
-	}
-};
-
 function splitWords(text: string): string[] {
 	return getTranslationTrimUnits(text).map((unit) => unit.text);
 }
@@ -186,10 +167,6 @@ function tokenizeForCoverage(text: string): string[] {
 	return splitWords(text)
 		.map((token) => normalizeCoverageToken(token))
 		.filter(Boolean);
-}
-
-function charsToTokens(charCount: number): number {
-	return Math.max(1, Math.ceil(charCount / 4));
 }
 
 /**
@@ -335,28 +312,12 @@ function estimateBatchCost(
 			return total + Math.ceil(sourceChars * 1.25) + jsonOverhead;
 		}, 24) + 32;
 
-	const estimatedInputTokens = charsToTokens(APPROX_SYSTEM_PROMPT_CHARS + serializedInput.length);
-	const estimatedOutputTokens = charsToTokens(serializedOutputCharBudget);
-	const pricing = MODEL_PRICING[model];
-	const reasoningMultiplier =
-		reasoningEffort === 'high'
-			? 1.5
-			: reasoningEffort === 'medium'
-				? 1.25
-				: reasoningEffort === 'low'
-					? 1.1
-					: 1;
-	const estimatedCostUsd = pricing
-		? ((estimatedInputTokens / 1_000_000) * pricing.inputPerMillionUsd +
-				(estimatedOutputTokens / 1_000_000) * pricing.outputPerMillionUsd) *
-			reasoningMultiplier
-		: 0;
-
-	return {
-		estimatedInputTokens,
-		estimatedOutputTokens,
-		estimatedCostUsd
-	};
+	return estimateTokenCost(
+		model,
+		reasoningEffort,
+		APPROX_SYSTEM_PROMPT_CHARS + serializedInput.length,
+		serializedOutputCharBudget
+	);
 }
 
 function isVerseAlreadyReviewed(subtitles: SubtitleClip[], edition: Edition): boolean {

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { AdvancedTrimReasoningEffort } from '../ai/AdvancedAITrimming';
+import type { AdvancedTrimReasoningEffort } from '../ai/AIReasoning';
 import type { Provider } from './request';
 
 export type AiInput<Batch> = {

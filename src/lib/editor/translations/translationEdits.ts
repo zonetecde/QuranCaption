@@ -104,7 +104,7 @@ export function reviewTranslation(
 	let from = current;
 	for (let i = index + 1; i < clips.length; i++) {
 		const next = clips[i];
-		if (!(next instanceof SubtitleClip)) continue;
+		if (!(next instanceof SubtitleClip)) break;
 		if (next.getVerseKey() !== clip.getVerseKey()) break;
 		const target = next.translations[edition.name];
 		if (

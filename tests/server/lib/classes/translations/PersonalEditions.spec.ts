@@ -84,6 +84,28 @@ it('keeps manual tracks empty, separates fragments and preserves edits after reo
 	);
 });
 
+it('keeps an imported SRT local to the original clips when a new verse is added', async () => {
+	const project = await setup('recitation');
+	const name = 'captions.srt';
+	const edition = new Edition('srt-test', name, name, 'English', 'ltr', 'srt-import', '', '', '');
+	project.content.projectTranslation.addedTranslationEditions.push(edition);
+	project.content.timeline.getRecitationTrack().clips = [
+		new SubtitleClip(0, 1000, 1, 4, 0, 0, 'test', [], false, false, {
+			[name]: new VerseTranslation('From the file', 'fetched')
+		})
+	];
+	const reopened = decodeProject(encodeProject(project));
+	const draft = reopened.content.projectTranslation.prepareClipTranslations();
+	const next = await draft.getTranslations(1, 6, true);
+
+	expect(next[name]).toMatchObject({ text: '', status: 'to translate', isBruteForce: true });
+	expect(draft.versesTranslations[name]).toBeUndefined();
+	expect(
+		(reopened.content.timeline.getRecitationTrack().clips[0] as SubtitleClip).translations[name]
+			.text
+	).toBe('From the file');
+});
+
 it('rejects a late lock before committing any track', async () => {
 	const p = await setup('recitation');
 	vi.spyOn(p.content.videoStyle, 'prepareStylesForEdition').mockImplementation(async () => {

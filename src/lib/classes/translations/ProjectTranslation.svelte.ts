@@ -1012,6 +1012,13 @@ export class ProjectTranslation extends SerializableBase {
 		const translations: { [key: string]: VerseTranslation } = {};
 		if (this.addedTranslationEditions.length > 0) {
 			for (const translationEdition of this.addedTranslationEditions) {
+				if (translationEdition.source === 'srt-import') {
+					// Le fichier SRT traduit des plages de temps, sans texte de référence par verset.
+					const manual = new VerseTranslation('', 'to translate');
+					manual.isBruteForce = true;
+					translations[translationEdition.name] = manual;
+					continue;
+				}
 				const source = this.#source ?? this;
 				if (translationEdition.includeNotes) this.verseNotes[translationEdition.name] ??= {};
 				const stored = source.versesTranslations[translationEdition.name]?.[surah + ':' + verse];

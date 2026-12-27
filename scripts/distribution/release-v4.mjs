@@ -180,6 +180,25 @@ export async function fileEvidence(path) {
 }
 
 /**
+ * Retrouve la sortie Tauri correspondant au paquet à publier.
+ * @param {string} bundle Dossier des sorties de compilation.
+ * @param {string} name Nom public du paquet.
+ * @param {string} version Version attendue.
+ * @returns {string} Chemin du paquet d'origine.
+ */
+export function desktopPackage(bundle, name, version) {
+	// Les outils linuxdeploy sont eux-mêmes des AppImage dans le dossier de compilation.
+	if (name.endsWith('.AppImage'))
+		return one(join(bundle, 'appimage'), `Quran Caption_${version}_amd64.AppImage`);
+	const suffix = name.endsWith('.app.tar.gz') ? '.app.tar.gz' : name.slice(name.lastIndexOf('.'));
+	const path = one(bundle, suffix);
+	if (!basename(path).includes(`_${version}_`) && suffix !== '.app.tar.gz') {
+		throw new Error(`Unexpected installer filename: ${basename(path)}`);
+	}
+	return path;
+}
+
+/**
  * Vérifie la version des installateurs et prépare les fichiers d'une cible.
  * @param {{version: string}} release Version attendue.
  * @param {string} target Cible desktop.
@@ -191,16 +210,7 @@ async function stageDesktop({ version }, target, output) {
 	const bundle = join('src-tauri', 'target', config.rust, 'release', 'bundle');
 	mkdirSync(output, { recursive: true });
 	const staged = Object.fromEntries(
-		config.files.map((name) => {
-			const suffix = name.endsWith('.app.tar.gz')
-				? '.app.tar.gz'
-				: name.slice(name.lastIndexOf('.'));
-			const path = one(bundle, suffix);
-			if (!basename(path).includes(`_${version}_`) && suffix !== '.app.tar.gz') {
-				throw new Error(`Unexpected installer filename: ${basename(path)}`);
-			}
-			return [name, path];
-		})
+		config.files.map((name) => [name, desktopPackage(bundle, name, version)])
 	);
 	let packagedVersion;
 	if (target === 'windows') {

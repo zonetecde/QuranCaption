@@ -12,7 +12,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { transferDesktop, configureVersion, encryptAndroid, plan } from './release-v4.mjs';
+import {
+	transferDesktop,
+	configureVersion,
+	desktopPackage,
+	encryptAndroid,
+	plan
+} from './release-v4.mjs';
 
 const sha = 'a'.repeat(40);
 const selection = {
@@ -58,6 +64,24 @@ test('rejects a moving source, invalid versions and ambiguous selections', () =>
 	]) {
 		assert.throws(() => plan({ ...selection, ...values }));
 	}
+});
+
+test('selects only the requested Linux AppImage alongside linuxdeploy tools', (context) => {
+	const bundle = mkdtempSync(join(tmpdir(), 'qc-release-linux-'));
+	context.after(() => rmSync(bundle, { recursive: true, force: true }));
+	const dir = join(bundle, 'appimage');
+	mkdirSync(dir);
+	const name = 'QuranCaption.Linux.AppImage';
+	const file = 'Quran Caption_4.1.0_amd64.AppImage';
+	for (const tool of ['linuxdeploy-x86_64.AppImage', 'linuxdeploy-plugin-appimage-x86_64.AppImage'])
+		writeFileSync(join(dir, tool), '');
+	writeFileSync(join(dir, file), 'installer');
+	writeFileSync(join(dir, file + '.sig'), 'signature');
+	assert.equal(desktopPackage(bundle, name, '4.1.0'), join(dir, file));
+	assert.throws(() => desktopPackage(bundle, name, '4.1.1'), /found 0/);
+	mkdirSync(join(dir, 'duplicate'));
+	writeFileSync(join(dir, 'duplicate', file), 'other installer');
+	assert.throws(() => desktopPackage(bundle, name, '4.1.0'), /found 2/);
 });
 
 test('stamps the release version and code using copies of the real tracked configs', (context) => {

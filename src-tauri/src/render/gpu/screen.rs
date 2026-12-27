@@ -104,8 +104,13 @@ fn fragment(p: &Params) -> &'static str {
         return match p[3][2] as u32 {
             0 => "camera",
             2 | 10 | 12..=21 => "architecture",
+            22 => "plants",
+            23 => "blossoms",
+            24 => "canes",
             25 | 26 | 30 | 31 => "fields",
-            22..=31 => "plants",
+            27 => "woods",
+            28 => "firs",
+            29 => "oasis",
             5 | 38 | 39 => "cloudScenes",
             32 | 40 => "polarScenes",
             3 | 4 | 33 | 35 => "skyScenes",
@@ -277,7 +282,8 @@ impl Stage {
             };
             let count = match entry {
                 "backdrop" => 3,
-                "plants" | "fields" | "waterScenes" => 5,
+                "plants" | "blossoms" | "canes" | "woods" | "firs" | "oasis" | "fields"
+                | "waterScenes" => 5,
                 _ => 4,
             };
             let group = bind(effect, count);
@@ -581,7 +587,9 @@ fn screen_environment_resizes() {
         let encoder = gpu.draw(&target, &view, layers, 100., 0.).unwrap();
         gpu.queue.submit([encoder.finish()]);
     };
-    for kind in [0, 62, 2, 6, 3, 5, 32, 34, 41, 53, 56, 25, 22] {
+    for kind in [
+        0, 62, 2, 6, 3, 5, 32, 34, 41, 53, 56, 25, 23, 24, 27, 28, 29, 22,
+    ] {
         let start = std::time::Instant::now();
         let captions = serde_json::from_value(json!([{
             "start":0,"end":1000,"size":[960,540],"output":[96,54],"rows":[{"id":"global"}],

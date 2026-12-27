@@ -250,7 +250,6 @@ export const sceneCatalog = {
 		category: 'abstractScenes',
 		tint: '#abb9cf',
 		floor: true,
-		depth: false,
 		seed: false,
 		fog: 'off'
 	},
@@ -301,7 +300,7 @@ export const sceneCatalog = {
 	floatingRings: { id: 50, category: 'abstractScenes', tint: '#e6abff' },
 	inkInWater: { id: 51, category: 'abstractScenes', tint: '#607eff' },
 	dreamscape: { id: 52, category: 'abstractScenes', tint: '#f4b3e4' },
-	rainyWindow: { id: 53, category: 'waterScenes', tint: '#71a9e8', fog: 'video', depth: false },
+	rainyWindow: { id: 53, category: 'waterScenes', tint: '#71a9e8', fog: 'video' },
 	mirrorLake: {
 		id: 54,
 		category: 'waterScenes',

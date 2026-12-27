@@ -16,6 +16,18 @@ decision. Automatic checking relies on ranges comparable to the source. It does 
 coverage of free-form text. For a partial verse, account for the boundaries actually recited. A
 repeated occurrence may need its own review.
 
+## Report a published split
+
+In **Translations**, use the flag beside **AI trimmed** or **Community** to **Report an issue with
+this translation**. Only splits linked to a published version have a flag.
+
+When you change the words or boundaries of a published **AI trimmed** result, Quran Caption sends a
+low-priority notice with the segment reference. Your replacement text stays on your device. Marking
+a line **Reviewed** alone sends nothing. You can still flag the original AI split after reviewing it
+until the
+[translation card](../../../src/lib/components/projectEditor/tabs/translationsEditor/workspace/translation/Translation.svelte)
+reloads. An explicit report takes priority over the automatic notice.
+
 ## Assisted review
 
 **Review translations with AI** searches the project translations for obvious issues with meaning,

@@ -159,16 +159,16 @@ export async function linkPublishedTrims(
 }
 
 /** @param {NonNullable<VerseTranslation['publication']>} ref Référence et version du segment.
+ * @param {'flag' | 'edit'} kind Signalement explicite ou modification du découpage.
  * @returns {Promise<number>} Statut du signalement, sans envoyer de données du projet. */
-export async function reportTrim({
-	id,
-	updated,
-	segment
-}: NonNullable<VerseTranslation['publication']>) {
+export async function reportTrim(
+	{ id, updated, segment }: NonNullable<VerseTranslation['publication']>,
+	kind: 'flag' | 'edit' = 'flag'
+) {
 	const response = await fetch('https://api.qurancaption.com/community/trim/report', {
 		method: 'POST',
 		headers: { Authorization: 'Bearer ' + installation(), 'Content-Type': 'application/json' },
-		body: JSON.stringify({ id, updated, segment }),
+		body: JSON.stringify({ id, updated, segment, kind: kind === 'edit' ? kind : undefined }),
 		signal: AbortSignal.timeout(10000)
 	});
 	return response.status;

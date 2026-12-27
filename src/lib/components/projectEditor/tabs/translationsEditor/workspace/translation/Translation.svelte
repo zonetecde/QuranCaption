@@ -51,7 +51,7 @@
 			? (projectTranslation.versesTranslations[edition.name]?.[subtitle.getVerseKey()] ?? '')
 			: ''
 	);
-	const publication = $derived.by(() => {
+	const currentPublication = $derived.by(() => {
 		const ref = verse?.publication;
 		if (
 			!ref ||
@@ -72,6 +72,32 @@
 			return;
 		return ref;
 	});
+	// La carte seule garde le lien vers la réponse IA initiale après une correction.
+	let originalAi = $state.raw<{
+		target: VerseTranslation;
+		ref: NonNullable<VerseTranslation['publication']>;
+		source: string;
+	}>();
+	$effect.pre(() => {
+		if (verse?.status === 'ai trimmed' && currentPublication)
+			originalAi = { target: verse, ref: currentPublication, source };
+		else if (!verse || !['reviewed', 'to review'].includes(verse.status)) originalAi = undefined;
+	});
+	const previousAi = $derived(
+		originalAi &&
+			originalAi.target === verse &&
+			originalAi.source === source &&
+			!edition.personal &&
+			subtitle instanceof SubtitleClip &&
+			originalAi.ref.arabicStart === subtitle.startWordIndex &&
+			originalAi.ref.arabicEnd === subtitle.endWordIndex
+			? originalAi.ref
+			: undefined
+	);
+	const publication = $derived(
+		currentPublication ?? (t.status === 'reviewed' ? previousAi : undefined)
+	);
+	let notified = '';
 	let reporting = $state(false);
 	let sent = $state('');
 	const reportKey = $derived(
@@ -153,7 +179,26 @@
 
 	/** @param {string} title Libellé de la commande. @param {() => void} apply Modification locale. @returns {void} */
 	function edit(title: string, apply: () => void): void {
-		if (!locked) getProjectSession(project).history.track(title, apply);
+		if (locked) return;
+		const ref = t.status !== 'community' && !reported ? publication : undefined;
+		const key = reportKey;
+		const text = t.text,
+			start = verse?.startWordIndex,
+			end = verse?.endWordIndex;
+		getProjectSession(project).history.track(title, apply);
+		if (
+			!ref ||
+			!key ||
+			notified === key ||
+			!verse ||
+			(text === t.text && start === verse.startWordIndex && end === verse.endWordIndex)
+		)
+			return;
+		// Une seule notification par segment, même en saisie libre. Le texte reste local.
+		notified = key;
+		void reportTrim(ref, 'edit').catch(() => {
+			if (notified === key) notified = '';
+		});
 	}
 	/** @param {number} index Position dans la traduction. @returns {boolean} Appartenance au lien ou à la sélection. */
 	function selected(index: number): boolean {

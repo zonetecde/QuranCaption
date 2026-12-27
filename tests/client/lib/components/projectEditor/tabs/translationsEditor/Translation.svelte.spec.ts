@@ -1,3 +1,9 @@
+import { tick } from 'svelte';
+import { setLocale } from '$lib/i18n/i18n-svelte';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import TranslationWordSelector from '$lib/components/projectEditor/tabs/translationsEditor/workspace/translation/TranslationWordSelector.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -19,6 +25,89 @@ describe('translation editor card', () => {
 		cleanup();
 		globalState.currentProject = null;
 	});
+
+	test.each(['ai trimmed', 'community', 'review first'] as const)(
+		'reports edits only for published AI splits (%s)',
+		async (scenario) => {
+			const status = scenario === 'review first' ? 'ai trimmed' : scenario;
+			loadLocale('en');
+			setLocale('en');
+			const edition = new Edition('', 'english', 'Author', 'English', 'ltr', '', '', '', '');
+			const translation = new VerseTranslation('Original', status);
+			const ref = {
+				id: crypto.randomUUID().replaceAll('-', '').repeat(2),
+				updated: 123,
+				segment: 0
+			};
+			translation.publication = {
+				...ref,
+				start: 0,
+				end: 0,
+				arabicStart: 0,
+				arabicEnd: 0,
+				reported: false
+			};
+			const subtitle = new SubtitleClip(0, 1000, 1, 1, 0, 0, 'verse', [], true, true, {
+				[edition.name]: translation
+			});
+			const track = new SubtitleTrack();
+			track.clips = [subtitle];
+			const project = new Project(
+				new ProjectDetail('Test', 'test'),
+				new ProjectContent(new Timeline([track]))
+			);
+			project.content.projectTranslation.addedTranslationEditions = [edition];
+			project.content.projectTranslation.versesTranslations[edition.name] = {
+				[subtitle.getVerseKey()]: 'Original words'
+			};
+			globalState.currentProject = project;
+			const { container, unmount } = render(Translation, { edition, subtitle });
+			const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(Response.json({ reported: true }));
+			try {
+				expect(container.querySelector('.report')).not.toBeNull();
+				if (scenario === 'review first') {
+					container.querySelector<HTMLButtonElement>('.status')!.click();
+					await tick();
+					expect(translation.status).toBe('reviewed');
+					expect(container.querySelector('.report')).not.toBeNull();
+				}
+				if (scenario === 'ai trimmed') {
+					container.querySelector<HTMLButtonElement>('[data-word-index="1"]')!.click();
+					await tick();
+					expect(translation.text).toBe('Original words');
+					expect(translation.publication).toBeUndefined();
+				} else {
+					container.querySelector<HTMLButtonElement>('.manual')!.click();
+					await tick();
+					expect(fetch).not.toHaveBeenCalled();
+					const field = container.querySelector('textarea')!;
+					for (const text of ['Changed', 'Changed again']) {
+						field.value = text;
+						field.dispatchEvent(new Event('input', { bubbles: true }));
+						await tick();
+					}
+				}
+				expect(translation.status).toBe('reviewed');
+				const flag = container.querySelector<HTMLButtonElement>('.report');
+				if (status === 'community') {
+					expect(fetch).not.toHaveBeenCalled();
+					expect(flag).toBeNull();
+					return;
+				}
+				expect(fetch).toHaveBeenCalledTimes(1);
+				expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ ...ref, kind: 'edit' });
+				flag!.click();
+				await vi.waitFor(() => expect(flag!.title).toBe('Translation reported'));
+				expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual(ref);
+				await unmount();
+				expect(
+					render(Translation, { edition, subtitle }).container.querySelector('.report')
+				).toBeNull();
+			} finally {
+				fetch.mockRestore();
+			}
+		}
+	);
 
 	test('selects a touch range and ignores scrolling', () => {
 		const target = document.createElement('div');

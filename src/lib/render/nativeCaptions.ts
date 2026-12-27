@@ -491,6 +491,7 @@ const runStyles = [
 	'verse-number-style',
 	'verse-number-use-text-color',
 	'verse-number-new-line',
+	'verse-number-keep-with-word',
 	'show-decorative-brackets',
 	'decorative-brackets-font-family',
 	'salawat-as-symbol',

@@ -7,6 +7,7 @@ export default {
 		'show-verse-number': 'إظهار رقم الآية',
 		'verse-number-use-text-color': 'استخدام لون النص القرآني',
 		'verse-number-new-line': 'رقم الآية على السطر الجديد',
+		'verse-number-keep-with-word': 'إبقاء رقم الآية بجانب الكلمة الأخيرة',
 		'text-direction': 'من اليمين إلى اليسار',
 		'show-decorative-brackets': 'بين قوسين الزخرفية',
 		'decorative-brackets-font-family': 'نمط الأقواس الزخرفية',

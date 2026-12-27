@@ -232,6 +232,7 @@ impl Cache {
             1.
         };
         let speech = s.on("speech");
+        let keep_number = s.r.id == "arabic" && !speech && s.on("verse-number-keep-with-word");
         let id = key((
             s.r.geometry,
             s.r.animated_layout
@@ -242,6 +243,7 @@ impl Cache {
             reveal,
             only,
             link_number,
+            keep_number,
             if varying { s.active + 1 } else { 0 },
             s.r.id == "arabic",
         ));
@@ -540,7 +542,10 @@ impl Cache {
                     0.
                 };
                 if !line.words.is_empty()
-                    && (*nl || (*sp || *after_hyphen) && line.width + gap + width > limit + 0.01)
+                    && (*nl
+                        || (*sp || *after_hyphen)
+                            && !(keep_number && s.r.runs[parts[index].0].verse)
+                            && line.width + gap + width > limit + 0.01)
                 {
                     let mut next = Line::default();
                     // Garder le mot et le numéro ensemble si la paire tient sur la ligne suivante.
@@ -584,7 +589,20 @@ impl Cache {
             if max_lines > 0 && count > max_lines {
                 return Some(FontSizeLimit::Lines(max_lines));
             }
-            if fit && lines.iter().any(|line| line.width > measure_width + 0.01) {
+            // Seul le numéro accolé peut déborder sans réduire la taille du texte.
+            if fit
+                && lines.iter().any(|line| {
+                    let width = match line.words.as_slice() {
+                        [.., word, number]
+                            if keep_number && s.r.runs[parts[number.index].0].verse =>
+                        {
+                            word.x + word.width
+                        }
+                        _ => line.width,
+                    };
+                    width > measure_width + 0.01
+                })
+            {
                 return Some(FontSizeLimit::Box);
             }
             if !fit || height <= 0. {

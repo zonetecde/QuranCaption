@@ -581,6 +581,7 @@
 				[
 					'riwayah',
 					'verse-number-new-line',
+					'verse-number-keep-with-word',
 					'basmala-style',
 					'basmala-scale',
 					'istiadha-style',
@@ -659,7 +660,11 @@
 			target !== 'arabic-quran'
 		)
 			return true;
-		if (style.id === 'verse-number-new-line' && selection !== 'arabic') return true;
+		if (
+			['verse-number-new-line', 'verse-number-keep-with-word'].includes(style.id) &&
+			selection !== 'arabic'
+		)
+			return true;
 
 		if (
 			style.id === 'decorative-brackets-font-family' &&
@@ -673,6 +678,7 @@
 				'show-subtitles',
 				'show-verse-number',
 				'verse-number-new-line',
+				'verse-number-keep-with-word',
 				'show-decorative-brackets',
 				'mushaf-style',
 				'decorative-brackets-font-family',

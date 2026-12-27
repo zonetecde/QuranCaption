@@ -7,6 +7,7 @@ export default {
 		'show-verse-number': 'Tampilkan nomor ayat',
 		'verse-number-use-text-color': 'Gunakan warna teks Al-Qur’an',
 		'verse-number-new-line': 'Nomor ayat di baris baru',
+		'verse-number-keep-with-word': 'Pertahankan nomor ayat di samping kata terakhir',
 		'text-direction': 'Kanan ke kiri',
 		'show-decorative-brackets': 'Tanda kurung dekoratif',
 		'decorative-brackets-font-family': 'Gaya tanda kurung dekoratif',

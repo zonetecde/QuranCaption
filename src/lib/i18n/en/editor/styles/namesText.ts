@@ -7,6 +7,7 @@ export default {
 		'show-verse-number': 'Show Verse Number',
 		'verse-number-use-text-color': 'Use Quran Text Color',
 		'verse-number-new-line': 'Verse Number on New Line',
+		'verse-number-keep-with-word': 'Keep Verse Number with Last Word',
 		'text-direction': 'Right-to-Left',
 		'show-decorative-brackets': 'Decorative Brackets',
 		'decorative-brackets-font-family': 'Decorative Brackets Style',

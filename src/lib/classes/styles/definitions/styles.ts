@@ -51,6 +51,7 @@ export default [
 						'verse-number-use-text-color',
 						'verse-number-color',
 						'verse-number-new-line',
+						'verse-number-keep-with-word',
 						'verse-number-format',
 						'verse-number-position',
 						'verse-number-numeral-system'
@@ -104,6 +105,15 @@ export default [
 				value: false,
 				valueType: 'boolean',
 				icon: 'keyboard_return'
+			},
+			{
+				id: 'verse-number-keep-with-word',
+				name: 'Keep Verse Number with Last Word',
+				description:
+					'Keep the verse number next to the last Arabic word, even if it exceeds the subtitle width.',
+				value: true,
+				valueType: 'boolean',
+				icon: 'link'
 			},
 			{
 				id: 'salawat-as-symbol',

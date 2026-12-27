@@ -94,6 +94,7 @@ export function isStyleInactive(
 			'verse-number-use-text-color',
 			'verse-number-color',
 			'verse-number-new-line',
+			'verse-number-keep-with-word',
 			'verse-number-format',
 			'verse-number-position',
 			'verse-number-numeral-system'
@@ -101,6 +102,8 @@ export function isStyleInactive(
 		!isFeatureEnabled('show-verse-number')
 	)
 		return true;
+
+	if (id === 'verse-number-keep-with-word') return values('verse-number-new-line').every(Boolean);
 
 	if (id === 'verse-number-color' && (target === 'arabic' || target === 'arabic-quran'))
 		return values('verse-number-use-text-color').every(Boolean);

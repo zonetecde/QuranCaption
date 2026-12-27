@@ -7,6 +7,7 @@ export default {
 		'show-verse-number': 'Afficher le numéro de verset',
 		'verse-number-use-text-color': 'Utiliser la couleur du texte coranique',
 		'verse-number-new-line': 'Numéro de verset sur une nouvelle ligne',
+		'verse-number-keep-with-word': 'Garder le numéro de verset avec le dernier mot',
 		'text-direction': 'De droite à gauche',
 		'show-decorative-brackets': 'Parenthèses décoratives',
 		'decorative-brackets-font-family': 'Style des parenthèses',

@@ -38,6 +38,9 @@ export default {
 		reasoningSummary: 'Ringkasan penalaran',
 		noProject: 'Tanpa proyek',
 		apply: 'Terapkan',
+		trimConflict:
+			'Anda telah mengubah takarir atau terjemahan setelah mengirim permintaan. Menerapkan semua perubahan AI akan menimpa suntingan Anda pada terjemahan terkait. Pilih Batal untuk mempertahankan versi saat ini.',
+		applyAiChanges: 'Terapkan perubahan AI',
 		decline: 'Tolak',
 		tools: 'Alat',
 		expand: 'Perbesar',

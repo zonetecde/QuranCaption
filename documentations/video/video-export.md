@@ -35,7 +35,9 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
    23 Mo par minute de sortie. FFmpeg applique les fondus de sortie et encode le MP4 avec AAC.
    L'export est terminé après fermeture du flux, validation de l'encodeur et publication du fichier.
 5. `render_progress` retourne des millièmes, convertis en pourcentage par le coordinateur.
-   `cancel_export` pose le drapeau du travail. Le moniteur reçoit le résultat final ou l'erreur. Les
+   `cancel_export` renvoie `false` si la réservation a été retirée avant démarrage, `true` si le
+   moteur a accepté l’arrêt et `null` lorsqu’il est trop tard. Dès le début de la publication, le
+   moniteur attend le chemin définitif ou l’erreur, même en cas de demande d’annulation. Les
    fichiers temporaires privés de vidéo et de PCM sont supprimés en sortie de portée.
 
 ## Adaptations natives

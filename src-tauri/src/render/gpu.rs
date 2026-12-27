@@ -1080,6 +1080,30 @@ fn preview_geometry_matches_export() {
     assert_eq!(frames[2][3]["transform"][5], 460.);
     assert_eq!(frames[3], json!([]));
 
+    // Le numéro peut déborder sans réduire le texte. Le saut de ligne explicite reste prioritaire.
+    for (keep, suffix, lines) in [(true, " ١", 1.), (false, " ١", 2.), (true, "\n١", 2.)] {
+        let scene = json!({
+            "start":0,"end":300,"size":[608,1080],"output":[1080,1920],
+            "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,300]],
+                "styles":{"font-size":60,"line-height":1.2,"width":9,"fit-text-to-box":true,
+                          "verse-number-keep-with-word":keep,"text-color":"#ffffff"},
+                "runs":[{"font":"Hafs","text":"ا"},{"font":"Hafs","text":suffix,"verse":true}]}]
+        });
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(scene).unwrap()])
+            .unwrap();
+        let frame = preview
+            .frame(&atlas, 10., 0., Some(&mut geometry), upload())
+            .unwrap();
+        assert_eq!(
+            frame,
+            export.frame(&atlas, 10., 0., None, upload()).unwrap()
+        );
+        let layer = &serde_json::to_value(&geometry).unwrap()["layers"][0];
+        assert_eq!(layer["fittedFontSize"], 60.);
+        assert_eq!(layer["frame"][3], 72. * lines);
+    }
+
     // Une transformation autour du coin supérieur gauche conserve la césure et déplace la collision.
     let mut transformed = input.clone();
     transformed["rows"][2] = json!({

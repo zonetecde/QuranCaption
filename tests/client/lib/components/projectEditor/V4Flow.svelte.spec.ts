@@ -1608,7 +1608,7 @@ it('edits word appearance, fades and capsule movement without changing word sync
 		const verse = Array.from(fields.querySelectorAll('label'))
 			.find((label) => label.textContent?.includes('Also apply to verse number'))
 			?.querySelector('input');
-		if (variant === 6) expect(verse).toBeUndefined();
+		if (variant === 6 || variant === 13) expect(verse).toBeUndefined();
 		else {
 			expect(verse?.checked).toBe(false);
 			verse!.click();
@@ -4903,6 +4903,45 @@ async function panelAction(root: HTMLElement, end: boolean, close = false): Prom
 	await tick();
 }
 
+it.each(['fr', 'id', 'en', 'ar'] as const)(
+	'keeps the project and export buttons reachable on narrow screens in %s',
+	async (lang) => {
+		await page.viewport(360, 800);
+		await prepareEditor();
+		loadLocale(lang);
+		setLocale(lang);
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		const { container } = render(TitleBar);
+		container.classList.add('editor-shell', 'flex', 'flex-col', 'overflow-hidden');
+		container.dataset.display = 'mobile';
+		container.dir = lang === 'ar' ? 'rtl' : 'ltr';
+		container.lang = lang;
+		try {
+			const toggle = container.querySelector<HTMLButtonElement>('#export-mode')!;
+			const menu = container.querySelector<HTMLButtonElement>('.name')!;
+			for (const width of [360, 320, 390, 420]) {
+				await page.viewport(width, 800);
+				await document.fonts.ready;
+				await userEvent.click(menu);
+				expect(menu.getAttribute('aria-expanded')).toBe('true');
+				await userEvent.click(menu);
+				for (const tab of [ProjectEditorTabs.Export, ProjectEditorTabs.VideoEditor]) {
+					const box = toggle.getBoundingClientRect();
+					expect(box.left).toBeGreaterThanOrEqual(0);
+					expect(box.right).toBeLessThanOrEqual(width);
+					expect(menu.offsetWidth).toBeGreaterThanOrEqual(28);
+					await userEvent.click(toggle);
+					expect(project.projectEditorState.currentTab).toBe(tab);
+				}
+			}
+		} finally {
+			setLocale('en');
+		}
+	}
+);
+
 it('keeps edit and export framing separate and restores auto fit on request', async () => {
 	await page.viewport(1440, 900);
 	await prepareEditor();
@@ -5740,6 +5779,30 @@ async function openPanelFixture(
 	await tick();
 	return container;
 }
+
+it('keeps the active timing draft when search targets another tab', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, false, 1440);
+	const { enterManualWordByWordEdit } = await import('$lib/services/translations/WbwHelper');
+	const { prepare, reveal } = await import('$lib/components/shell/search/navigate');
+	const card = prepare('en', false, false).entries.find((d) => d.id === 'motion:freeCamera')!;
+	const project = globalState.currentProject!;
+	const clip = globalState.getSubtitleClips[0] as SubtitleClip;
+	expect(await enterManualWordByWordEdit(clip)).toBe(true);
+	await tick();
+	const cut = root.querySelector<HTMLButtonElement>('.cut')!;
+	cut.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+	await tick();
+	const discard = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(true);
+	expect(await reveal(card)).toBe(false);
+	expect(discard).not.toHaveBeenCalled();
+	expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
+	expect(globalState.shared.wbwEdit.active).toBe(true);
+	expect(await globalState.shared.wbwEdit.requestClose!()).toBe(true);
+	expect(discard).toHaveBeenCalledOnce();
+	expect(await reveal(card)).toBe(true);
+	expect(globalState.shared.wbwEdit.active).toBe(false);
+});
+
 /** @param {HTMLElement} root Éditeur. @param {string} label Commande de la sélection. @returns {Promise<void>} Exécute une action du menu. */
 async function studioAction(root: HTMLElement, label: string): Promise<void> {
 	await pressPanel(root, '[data-studio-selection] [aria-haspopup="menu"]');
@@ -6469,6 +6532,47 @@ it.each([390, 1440])(
 		expect(history.mutation).toBe(before);
 	}
 );
+
+it('seeks to and inspects a stacked animation on keyboard or assistive activation', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Animations);
+	const project = globalState.currentProject!;
+	const scope = animationScope(project, 'arabic');
+	const clip = project.content.timeline.getRecitationTrack().clips[0];
+	const timeline = project.projectEditorState.timeline;
+	timeline.cursorPosition = clip.startTime + 200;
+	applyAnimation(scope, 5, {
+		...defaultAnimation(5, 1),
+		sync: 'fixed',
+		delay: 50,
+		additional: [{ ...defaultAnimation(5, 5), sync: 'fixed', delay: 100 }]
+	});
+	await tick();
+	await pressPanel(root, '[data-family="background"]');
+	await pressPanel(root, '.stack .duration');
+	const history = getProjectSession(project).history;
+	const before = history.mutation;
+	const first = root.querySelector<HTMLButtonElement>(
+		'[data-row="5"][data-animation="5-1"] .seek'
+	)!;
+	const second = root.querySelector<HTMLButtonElement>(
+		'[data-row="5"][data-animation="5-5"] .seek'
+	)!;
+	expect(first).toBeTruthy();
+	expect(second).toBeTruthy();
+	second.focus({ preventScroll: true });
+	await userEvent.keyboard('{Enter}');
+	expect(timeline.cursorPosition).toBe(clip.startTime + 100);
+	expect(root.querySelector('[data-slot="5"]')?.getAttribute('data-variant')).toBe('5');
+	first.click();
+	await tick();
+	expect(timeline.cursorPosition).toBe(clip.startTime + 50);
+	expect(root.querySelector('[data-slot="5"]')?.getAttribute('data-variant')).toBe('1');
+	second.focus({ preventScroll: true });
+	await userEvent.keyboard(' ');
+	expect(timeline.cursorPosition).toBe(clip.startTime + 100);
+	expect(root.querySelector('[data-slot="5"]')?.getAttribute('data-variant')).toBe('5');
+	expect(history.mutation).toBe(before);
+});
 
 it.each([390, 1810])(
 	'opens the selected preset and switches stacked effects directly at %i px',

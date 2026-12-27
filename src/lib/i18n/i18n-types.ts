@@ -4976,6 +4976,14 @@ type RootTranslation = {
 			 */
 			apply: string;
 			/**
+			 * Y​o​u​ ​e​d​i​t​e​d​ ​s​u​b​t​i​t​l​e​s​ ​o​r​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​f​t​e​r​ ​s​e​n​d​i​n​g​ ​t​h​i​s​ ​r​e​q​u​e​s​t​.​ ​A​p​p​l​y​i​n​g​ ​a​l​l​ ​A​I​ ​c​h​a​n​g​e​s​ ​w​i​l​l​ ​o​v​e​r​w​r​i​t​e​ ​y​o​u​r​ ​e​d​i​t​s​ ​t​o​ ​t​h​e​ ​a​f​f​e​c​t​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​s​.​ ​C​a​n​c​e​l​ ​t​o​ ​k​e​e​p​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​v​e​r​s​i​o​n​.
+			 */
+			trimConflict: string;
+			/**
+			 * A​p​p​l​y​ ​A​I​ ​c​h​a​n​g​e​s
+			 */
+			applyAiChanges: string;
+			/**
 			 * D​e​c​l​i​n​e
 			 */
 			decline: string;
@@ -5938,6 +5946,10 @@ type RootTranslation = {
 			 */
 			'verse-number-new-line': string;
 			/**
+			 * K​e​e​p​ ​V​e​r​s​e​ ​N​u​m​b​e​r​ ​w​i​t​h​ ​L​a​s​t​ ​W​o​r​d
+			 */
+			'verse-number-keep-with-word': string;
+			/**
 			 * R​i​g​h​t​-​t​o​-​L​e​f​t
 			 */
 			'text-direction': string;
@@ -6899,6 +6911,10 @@ type RootTranslation = {
 			 * A​l​w​a​y​s​ ​p​l​a​c​e​ ​t​h​e​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​o​n​ ​a​ ​n​e​w​ ​l​i​n​e
 			 */
 			'verse-number-new-line': string;
+			/**
+			 * K​e​e​p​ ​t​h​e​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​n​e​x​t​ ​t​o​ ​t​h​e​ ​l​a​s​t​ ​A​r​a​b​i​c​ ​w​o​r​d​,​ ​e​v​e​n​ ​i​f​ ​i​t​ ​e​x​c​e​e​d​s​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​w​i​d​t​h​.
+			 */
+			'verse-number-keep-with-word': string;
 			/**
 			 * S​e​t​ ​t​h​e​ ​t​e​x​t​ ​d​i​r​e​c​t​i​o​n​ ​t​o​ ​R​i​g​h​t​-​t​o​-​L​e​f​t
 			 */
@@ -26204,6 +26220,14 @@ export type TranslationFunctions = {
 			 */
 			apply: () => LocalizedString;
 			/**
+			 * You edited subtitles or translations after sending this request. Applying all AI changes will overwrite your edits to the affected translations. Cancel to keep the current version.
+			 */
+			trimConflict: () => LocalizedString;
+			/**
+			 * Apply AI changes
+			 */
+			applyAiChanges: () => LocalizedString;
+			/**
 			 * Decline
 			 */
 			decline: () => LocalizedString;
@@ -27166,6 +27190,10 @@ export type TranslationFunctions = {
 			 */
 			'verse-number-new-line': () => LocalizedString;
 			/**
+			 * Keep Verse Number with Last Word
+			 */
+			'verse-number-keep-with-word': () => LocalizedString;
+			/**
 			 * Right-to-Left
 			 */
 			'text-direction': () => LocalizedString;
@@ -28127,6 +28155,10 @@ export type TranslationFunctions = {
 			 * Always place the verse number on a new line
 			 */
 			'verse-number-new-line': () => LocalizedString;
+			/**
+			 * Keep the verse number next to the last Arabic word, even if it exceeds the subtitle width.
+			 */
+			'verse-number-keep-with-word': () => LocalizedString;
 			/**
 			 * Set the text direction to Right-to-Left
 			 */

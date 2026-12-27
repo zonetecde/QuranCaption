@@ -62,15 +62,18 @@ async function syncAndroidExportNotificationCancellation(): Promise<void> {
 		const cancelled = await invoke<boolean>('is_android_export_notification_cancelled', {
 			exportId
 		});
-		if (cancelled) {
-			cancellationRequested = true;
-			await invoke('cancel_export', { exportId });
-		}
+		if (cancelled) await cancelFromNotification();
 	} catch (error) {
 		console.warn('Unable to read Android export cancellation:', error);
 	} finally {
 		notificationCancellationCheckRunning = false;
 	}
+}
+
+/** @returns {Promise<void>} Seul un arrêt accepté doit remplacer une erreur de publication. */
+async function cancelFromNotification(): Promise<void> {
+	if (!cancellationRequested && (await invoke('cancel_export', { exportId })) !== null)
+		cancellationRequested = true;
 }
 
 /**
@@ -103,10 +106,7 @@ async function flushAndroidExportNotificationUpdates(): Promise<void> {
 				progress: update.progress,
 				state: update.state
 			});
-			if (cancelled && !cancellationRequested) {
-				cancellationRequested = true;
-				await invoke('cancel_export', { exportId });
-			}
+			if (cancelled) await cancelFromNotification();
 		}
 	} catch (error) {
 		console.warn('Unable to update Android export notification:', error);

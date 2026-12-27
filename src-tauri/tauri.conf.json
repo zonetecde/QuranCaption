@@ -1,7 +1,7 @@
 {
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"productName": "Quran Caption",
-	"version": "4.0.4",
+	"version": "4.0.5",
 	"identifier": "com.qurancaption",
 	"build": {
 		"frontendDist": "../build",
@@ -127,7 +127,7 @@
 			}
 		},
 		"android": {
-			"versionCode": 4000004
+			"versionCode": 4000005
 		}
 	},
 	"plugins": {

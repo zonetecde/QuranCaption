@@ -415,6 +415,48 @@ export function buildAdvancedTrimVerseCandidates(
 		.sort((left, right) => left.index - right.index);
 }
 
+/**
+ * Capture les passages proposés et vérifie chaque lot indépendamment des autres éditions et lots.
+ * @param {Project} project Document propriétaire, même si l’éditeur change de projet.
+ * @param {Edition} edition Traduction à découper.
+ * @param {AdvancedTrimVerseCandidate[]} verses Occurrences proposées.
+ * @returns {(batch: AdvancedTrimVerseCandidate[]) => boolean} Vérification des sources et cibles du lot.
+ */
+export function trackTrimSources(
+	project: Project,
+	edition: Edition,
+	verses: AdvancedTrimVerseCandidate[]
+) {
+	/** @param {SubtitleClip} clip Segment à comparer. @returns {string} Données utilisées ou remplacées. */
+	function snapshot(clip: SubtitleClip): string {
+		return JSON.stringify([
+			clip.getVerseKey(),
+			clip.startWordIndex,
+			clip.endWordIndex,
+			clip.isFullVerse,
+			clip.isLastWordsOfVerse,
+			clip.text,
+			clip.wbwTranslation,
+			clip.translations[edition.name]?.toJSON()
+		]);
+	}
+	const inputs = new Map(
+		verses.flatMap((v) => v.subtitles).map((clip) => [clip.id, snapshot(clip)])
+	);
+	return (batch: AdvancedTrimVerseCandidate[]) => {
+		const resolve = taskTargets(project, getProjectSubtitleClips(project));
+		return batch.every(
+			({ verseKey, sourceTranslation, subtitles }) =>
+				project.content.projectTranslation.getVerseTranslation(edition, verseKey) ===
+					sourceTranslation &&
+				subtitles.every((clip) => {
+					const current = resolve(clip);
+					return current && snapshot(current) === inputs.get(clip.id);
+				})
+		);
+	};
+}
+
 export function buildAdvancedTrimBatches(
 	candidates: AdvancedTrimVerseCandidate[],
 	model: AdvancedTrimModel,
@@ -708,15 +750,19 @@ function getAiSegment(
  * @param {Edition} edition Edition de traduction a modifier.
  * @param {AdvancedTrimValidationSuccess[]} validVerses Versets valides renvoyes par la validation.
  * @param {Project} project Projet destinataire.
+ * @param {boolean} [overwrite] Remplacer après confirmation uniquement les cibles encore présentes.
  * @returns {AdvancedTrimApplyReport} Rapport d'application des trims.
  */
 export function applyAdvancedTrimValidationSuccess(
 	edition: Edition,
 	validVerses: AdvancedTrimValidationSuccess[],
-	project: Project
+	project: Project,
+	overwrite = false
 ): AdvancedTrimApplyReport {
-	const background = retained(project.detail.id) === project;
-	const live = background ? taskTargets(project, getProjectSubtitleClips(project)) : undefined;
+	const live =
+		overwrite || retained(project.detail.id) === project
+			? taskTargets(project, getProjectSubtitleClips(project))
+			: undefined;
 	return applyTask(project, () =>
 		editTranslations(
 			project,

@@ -451,6 +451,11 @@ export class ManualAiSession {
 						this.pending.delete(index);
 						resolve(result);
 					} catch (error) {
+						if (error instanceof Error && error.message === getManualAiCopy().sourceChanged()) {
+							this.pending.delete(index);
+							reject(error);
+							return;
+						}
 						step.error = error instanceof Error ? error.message : getManualAiCopy().invalidJson();
 					}
 				}

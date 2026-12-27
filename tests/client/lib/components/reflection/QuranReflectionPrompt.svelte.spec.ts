@@ -64,8 +64,8 @@ test.each(['private', 'public'] as const)(
 			],
 			multiSurah: false
 		};
-		vi.spyOn(window, 'confirm').mockReturnValue(true);
-		const { container } = render(QuranReflectionPrompt, {
+		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+		const { container, getByText } = render(QuranReflectionPrompt, {
 			job: { exportId: 42, reflectionContext: context } as Exportation,
 			writing: true,
 			write: vi.fn(),
@@ -77,6 +77,8 @@ test.each(['private', 'public'] as const)(
 		area.value = 'Preserved reflection';
 		area.dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
+		expect(mocks.createNote).not.toHaveBeenCalled();
+		expect(mocks.publishNote).not.toHaveBeenCalled();
 		const text =
 			mode === 'private' ? get(LL).export.reflectionPrivate() : get(LL).export.reflectionPublic();
 		const submit = Array.from(container.querySelectorAll('button')).find((button) =>
@@ -86,9 +88,7 @@ test.each(['private', 'public'] as const)(
 		await vi.waitFor(() => expect(container.querySelector('.text-red-400')).not.toBeNull());
 		await tick();
 		expect(failingRequest).toHaveBeenCalledTimes(1);
-		expect(
-			mocks.track.mock.calls.filter(([event]) => event === 'reflection_submit_failed')
-		).toHaveLength(0);
+		expect(mocks.track).toHaveBeenCalledWith('reflection_finished', { outcome: 'failed' });
 		expect(JSON.parse(localStorage.getItem('v4/reflection/42')!)).toMatchObject({
 			draft: 'Preserved reflection',
 			action: null,
@@ -98,15 +98,23 @@ test.each(['private', 'public'] as const)(
 			'Preserved reflection'
 		);
 
+		if (mode === 'public') {
+			confirm.mockReturnValueOnce(false);
+			submit.click();
+			await tick();
+			expect(confirm).toHaveBeenCalledTimes(2);
+			expect(mocks.createNote).toHaveBeenCalledTimes(1);
+			expect(mocks.publishNote).toHaveBeenCalledTimes(1);
+		}
 		submit.click();
-		await vi.waitFor(() =>
-			expect(mocks.track).toHaveBeenCalledWith(
-				mode === 'private' ? 'reflection_private_saved' : 'reflection_public_published',
-				expect.any(Object)
-			)
-		);
+		const success =
+			mode === 'private'
+				? get(LL).export.reflectionPrivateSuccess()
+				: get(LL).export.reflectionPublicSuccess();
+		await expect.element(getByText(success)).toBeVisible();
 		expect(failingRequest).toHaveBeenCalledTimes(2);
 		expect(mocks.createNote).toHaveBeenCalledTimes(mode === 'private' ? 2 : 1);
+		expect(mocks.publishNote).toHaveBeenCalledTimes(mode === 'private' ? 0 : 2);
 		expect(localStorage.getItem('v4/reflection/42')).toBeNull();
 	}
 );

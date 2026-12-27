@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '$lib/classes/project/Project';
 import { reviewTranslation } from '$lib/editor/translations/translationEdits';
-import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { Edition } from '$lib/classes/translations/Edition';
 import { coverage, translationRows } from '$lib/editor/translations/coverage';
@@ -74,8 +74,8 @@ describe('verse coverage', () => {
 	});
 });
 
-/** @param {SubtitleClip[]} clips Passages ordonnés. @returns {Project} Projet minimal pour tester la propagation. */
-function recitation(...clips: SubtitleClip[]): Project {
+/** @param {(SubtitleClip | PredefinedSubtitleClip)[]} clips Passages ordonnés. @returns {Project} Projet minimal pour tester la propagation. */
+function recitation(...clips: (SubtitleClip | PredefinedSubtitleClip)[]): Project {
 	const track = { clips, locked: false };
 	return {
 		kind: 'recitation',
@@ -138,6 +138,36 @@ describe('reviewing consecutive translations', () => {
 		});
 		expect((b.translations.en as VerseTranslation).wbwRanges).not.toBe(first.wbwRanges);
 		expect(c.translations.en.text).toBe('two three four');
+	});
+	it('does not propagate a reviewed translation across a recitation formula', () => {
+		const first = part(0, 1, 0, 1);
+		const formula = new PredefinedSubtitleClip(1000, 1500, 'Basmala');
+		const repeated = part(0, 1, 2, 4);
+		first.translations.en.status = repeated.translations.en.status = 'to review';
+		const before = repeated.translations.en.toJSON();
+
+		reviewTranslation(recitation(first, formula, repeated), first, en);
+
+		expect(first.translations.en.status).toBe('reviewed');
+		expect(repeated.translations.en.toJSON()).toEqual(before);
+	});
+	it('reviews an SRT cue without copying its text to a repeated verse', () => {
+		const edition = new Edition('srt-test', 'SRT', '', 'English', 'ltr', 'srt-import', '', '', '');
+		const first = part(0, 1, 0, 1);
+		const repeated = part(0, 1, 0, 1);
+		const next = new VerseTranslation('', 'to translate');
+		next.isBruteForce = true;
+		first.translations[edition.name] = new VerseTranslation('From the file', 'fetched');
+		repeated.translations[edition.name] = next;
+
+		reviewTranslation(recitation(first, repeated), first, edition);
+
+		expect(first.translations[edition.name].status).toBe('reviewed');
+		expect(repeated.translations[edition.name]).toMatchObject({
+			text: '',
+			status: 'to translate',
+			isBruteForce: true
+		});
 	});
 	it.each(['reviewed', 'completed by default', 'ai trimmed', 'fetched'] as const)(
 		'protects a %s neighbor',

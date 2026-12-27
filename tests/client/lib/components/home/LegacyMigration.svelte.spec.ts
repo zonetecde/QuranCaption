@@ -91,8 +91,7 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 			await expect
 				.element(screen.getByRole('radio', { name: copy.recentPreviews() }))
 				.toBeChecked();
-			await screen.getByRole('button', { name: copy.previewHint() }).hover();
-			await expect.element(screen.getByRole('tooltip')).toBeVisible();
+			await expect.element(screen.getByText(copy.previewHint(), { exact: true })).toBeVisible();
 			await screen.getByRole('radio', { name: copy.noPreviews() }).click();
 		}
 		await button.click();

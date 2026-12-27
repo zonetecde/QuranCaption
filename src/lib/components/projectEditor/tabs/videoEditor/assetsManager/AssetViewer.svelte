@@ -428,6 +428,7 @@
 	{#if asset.type === AssetType.Video && asset.hasTimelineAudio()}
 		<li role="presentation" class="p-2">
 			<Select
+				inMenu
 				label={$LL.editor.addToTimeline()}
 				class="w-full"
 				bind:value={streams}

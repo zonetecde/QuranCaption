@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Select from '$lib/components/shared/Select.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { workspaceWidths } from '$lib/constants/projectEditor';
+	import { SUBTITLE_PLAYBACK_SPEEDS, workspaceWidths } from '$lib/constants/projectEditor';
 	import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -11,7 +11,6 @@
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -289,6 +288,19 @@
 			times[index].end = Math.min(duration, Math.max(seconds, start + gap));
 		} else times = moveWordBoundary(times, index, seconds, duration);
 		dirty = true;
+	}
+
+	/** @returns {() => void} Restaure le brouillon tel qu'il était avant le déplacement d'une borne. */
+	function snapshotDraft(): () => void {
+		const snapshot = { times: $state.snapshot(times), firstStart, selected, dirty, waitingForLast };
+		/** Rétablit les bornes, la sélection et l'état de modification. @returns {void} */
+		return () => {
+			times = snapshot.times;
+			firstStart = snapshot.firstStart;
+			selected = snapshot.selected;
+			dirty = snapshot.dirty;
+			waitingForLast = snapshot.waitingForLast;
+		};
 	}
 
 	/** Réinitialise la sélection normale sur la plage du sous-titre. @returns {void} */
@@ -712,6 +724,7 @@
 			{reference}
 			{seek}
 			{adjust}
+			{snapshotDraft}
 			select={(i) => choose(i, false)}
 			{undo}
 		/>

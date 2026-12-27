@@ -140,7 +140,8 @@
 			decide?.(false);
 			return;
 		}
-		controller?.abort();
+		if (task.active) task.stop();
+		else controller?.abort();
 		if (!running) close();
 		else cancelling = true;
 	}
@@ -326,7 +327,7 @@
 		close={() => (task.active ? task.hide() : back())}
 	/>
 	<nav>
-		{#each [copy.config(), copy.analysis(), copy.summary()] as name, i}<span
+		{#each [copy.config(), copy.analysis(), copy.summary()] as name, i (i)}<span
 				class:active={step === i}
 				class:done={i < step}><b>{i < step ? '✓' : i + 1}</b> {name}</span
 			>{/each}
@@ -339,14 +340,14 @@
 				>
 			</div>
 			<div class="strip">
-				{#each draft.clips as clip}<span
+				{#each draft.clips as clip (clip.id)}<span
 						class:alert={isClipPendingVerification(clip)}
 						class:coverage={clip.needsCoverageReview}
 						style:flex={clip.endTime - clip.startTime}
 						>{clip instanceof SubtitleClip ? clip.surah + ':' + clip.verse : '·'}</span
 					>{/each}
 			</div>
-			{#each issues as clip}
+			{#each issues as clip (clip.id)}
 				<div class="issue border-color">
 					<strong
 						>{clip instanceof SubtitleClip
@@ -365,7 +366,7 @@
 					<time>{new Duration(clip.startTime).getFormattedTime(false)}</time>
 				</div>
 			{/each}
-			{#each draft.rejected as rejected}<p class="text-yellow-400">
+			{#each draft.rejected as rejected, i (i)}<p class="text-yellow-400">
 					{copy.rejected()}
 					{new Duration((rejected.time_from ?? 0) * 1000).getFormattedTime(false)}
 					{rejected.error ?? ''}
@@ -508,7 +509,7 @@
 				{#if mode === 'api'}
 					<HuggingFaceAccountSettings badge />
 					<small>
-						QUD Technologies Quranic Universal Aligner
+						QUD Technologies&ensp;Quranic Universal Aligner
 						<button
 							type="button"
 							class="text-accent-primary hover:underline"
@@ -531,7 +532,7 @@
 					<p class="privacy">{copy.private()} {copy.notice()}</p>
 					<small class={mobile ? 'repositories' : 'flex! flex-wrap items-center gap-x-2'}>
 						<span>GitHub</span>
-						{#each ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust'] as repo}
+						{#each ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust'] as repo (repo)}
 							<button
 								type="button"
 								class="text-accent-primary hover:underline"

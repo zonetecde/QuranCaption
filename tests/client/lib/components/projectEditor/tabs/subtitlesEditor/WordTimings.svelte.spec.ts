@@ -1,10 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
+import { tick } from 'svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { ProjectEditorTabs } from '$lib/classes/enums';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Quran } from '$lib/classes/quran/Quran';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -42,6 +47,62 @@ afterEach(() => {
 	globalState.currentProject = null;
 	globalState.settings = undefined;
 });
+
+it.each([false, true])(
+	'restores the word gap and pending changes after an interrupted waveform drag (dirty: %s)',
+	async (dirty) => {
+		loadLocale('en');
+		setLocale('en');
+		const clip = new SpeechClip(0, 2000, 'one two', {}, false, null, {
+			source: 'manual',
+			timeFrom: 0,
+			timeTo: 2,
+			words: [
+				{ word: 'one', start: 0, end: 1 },
+				{ word: 'two', start: 1.2, end: 2 }
+			]
+		});
+		const content = await ProjectContent.getDefaultProjectContent('speech');
+		content.timeline.getSubtitleTrack().clips = [clip];
+		const project = new Project(
+			new ProjectDetail('Waveform', '', undefined, undefined, null, null, 'speech'),
+			content
+		);
+		globalState.settings = new Settings();
+		globalState.currentProject = project;
+		const initial = clip.alignmentMetadata;
+		expect(await enterManualWordByWordEdit(clip)).toBe(true);
+		const { container } = render(WordTimings);
+		container.style.height = '100vh';
+		const cuts = container.querySelectorAll<HTMLButtonElement>('.cut');
+		if (dirty) {
+			cuts[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+			await tick();
+		}
+		const segments = container.querySelectorAll<HTMLElement>('.segment');
+		const bounds = container.querySelector('.strip')!.getBoundingClientRect();
+		expect(parseFloat(segments[1].style.left)).toBeCloseTo(60);
+		const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true, bubbles: true };
+		cuts[1].dispatchEvent(
+			new PointerEvent('pointerdown', { ...touch, clientX: bounds.left + bounds.width * 0.5 })
+		);
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...touch, clientX: bounds.left + bounds.width * 0.7 })
+		);
+		await tick();
+		expect(parseFloat(segments[1].style.left)).toBeCloseTo(70);
+		document.dispatchEvent(new PointerEvent('pointercancel', touch));
+		await tick();
+
+		expect.soft(parseFloat(segments[1].style.left)).toBeCloseTo(60);
+		expect(parseFloat(cuts[1].style.left)).toBeCloseTo(50);
+		expect(parseFloat(segments[0].style.left)).toBeCloseTo(dirty ? 2.5 : 0);
+		expect(clip.alignmentMetadata).toEqual(initial);
+		const confirm = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(false);
+		expect(await globalState.shared.wbwEdit.requestClose!()).toBe(!dirty);
+		expect(confirm).toHaveBeenCalledTimes(dirty ? 1 : 0);
+	}
+);
 
 it.each([
 	{ width: 1440, touch: false },

@@ -7,6 +7,8 @@ export default {
 		'verse-number-use-text-color':
 			'يأخذ رقم الآية لون النص القرآني. عطّل هذا الخيار لاختيار لون آخر.',
 		'verse-number-new-line': 'ضع دائما رقم الآية على سطر جديد',
+		'verse-number-keep-with-word':
+			'أبقِ رقم الآية بجانب آخر كلمة عربية حتى لو تجاوز السطر عرض الترجمة.',
 		'text-direction': 'اضبط اتجاه النص من اليمين إلى اليسار',
 		'show-decorative-brackets': 'لف نص الترجمة العربية بأقواس مزخرفة',
 		'decorative-brackets-font-family':

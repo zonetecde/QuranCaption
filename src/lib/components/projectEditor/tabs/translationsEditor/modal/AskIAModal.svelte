@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { taskMessages } from '$lib/i18n/tasks';
 	import { background } from '$lib/components/modals/background.svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	const task = background();
 	const origin = globalState.currentProject!;
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
@@ -14,13 +15,13 @@
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
 	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
-	import { buildVerseRangeSliderOptions } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAdvancedTrimValidationSuccess,
 		buildAdvancedTrimBatches,
 		buildAdvancedTrimVerseCandidates,
+		trackTrimSources,
 		validateAdvancedTrimBatchResult,
 		type AdvancedTrimVerseCandidate,
 		type AdvancedTrimValidationSuccess
@@ -50,22 +51,13 @@
 	let sourceProject: Project | null = null;
 
 	let disposed = false;
-	// Les horaires peuvent se chevaucher : le slider et les lots suivent les mêmes versets.
+	// Chaque candidat représente déjà une occurrence, y compris les reprises consécutives.
 	const rangeVerses = $derived(
-		buildVerseRangeSliderOptions(candidates).map(({ key, surah }) => ({ key, surah }))
+		candidates.map(({ verseKey, subtitles }) => ({ key: verseKey, surah: subtitles[0].surah }))
 	);
-	const selectedVerseKeys = $derived(
-		new Set(rangeVerses.slice(selectedStartIndex, selectedEndIndex + 1).map((verse) => verse.key))
-	);
+	const selected = $derived(candidates.slice(selectedStartIndex, selectedEndIndex + 1));
 	const batches = $derived(
-		buildAdvancedTrimBatches(
-			candidates.filter((candidate) => selectedVerseKeys.has(candidate.verseKey)),
-			'',
-			'none',
-			-Infinity,
-			Infinity,
-			maxBatchWords
-		)
+		buildAdvancedTrimBatches(selected, '', 'none', -Infinity, Infinity, maxBatchWords)
 	);
 
 	$effect(() => {
@@ -95,24 +87,43 @@
 		close();
 	}
 
-	/** Vérifie le verrou explicite sans invalider les changements indépendants. @returns {void} */
-	function assertSourceUnchanged(): void {
-		if (task.stopped || !sourceProject) throw new DOMException('', 'AbortError');
-		const lock = translationLock(sourceProject, [edition.name]);
-		if (lock) throw new Error(lock);
-	}
-
 	/** Prépare les lots puis applique les traductions après validation de toutes les réponses. @returns {Promise<void>} */
 	async function preparePrompts(): Promise<void> {
 		if (preparing || applying || !origin) return;
 		sourceProject = origin;
 		error = translationLock(sourceProject, [edition.name]);
 		if (error) return;
-		candidates = buildAdvancedTrimVerseCandidates(edition, includeReviewed, sourceProject);
-		const runBatches = [...batches];
+		// Une occurrence devenue inéligible ne doit pas faire envoyer sa voisine à sa place.
+		const ids = new Set(selected.map((verse) => verse.subtitles[0].id));
+		const requested = buildAdvancedTrimVerseCandidates(
+			edition,
+			includeReviewed,
+			sourceProject
+		).filter((verse) => ids.has(verse.subtitles[0].id));
+		if (requested.length !== selected.length) {
+			error = copy.sourceChanged();
+			return;
+		}
+		const runBatches = buildAdvancedTrimBatches(
+			requested,
+			'',
+			'none',
+			-Infinity,
+			Infinity,
+			maxBatchWords
+		);
 		if (!runBatches.length) {
 			error = $LL.translations.noEligibleVerseBatch();
 			return;
+		}
+		const community = session.method === 'community';
+		const unchanged = trackTrimSources(sourceProject, edition, requested);
+		/** @param {AdvancedTrimVerseCandidate[]} [verses] Lot à vérifier. @returns {void} */
+		function assertCanApply(verses = requested): void {
+			if (disposed || task.stopped || !sourceProject) throw new DOMException('', 'AbortError');
+			const lock = translationLock(sourceProject, [edition.name]);
+			if (lock) throw new Error(lock);
+			if (!community && !unchanged(verses)) throw new Error(copy.sourceChanged());
 		}
 		error = '';
 		if (
@@ -140,11 +151,10 @@
 			session.start();
 			session.totalSteps = runBatches.length;
 			try {
-				const community = session.method === 'community';
 				const cached = community
 					? await lookupTrims(edition, runBatches, session.signal)
 					: new Map<number, AdvancedTrimValidationSuccess>();
-				assertSourceUnchanged();
+				if (community) assertCanApply();
 				const pending = cached.size
 					? buildAdvancedTrimBatches(
 							runBatches.flatMap((b) => b.verses).filter((v) => !cached.has(v.index)),
@@ -169,7 +179,7 @@
 						 * @returns {AdvancedTrimValidationSuccess[]} Traductions validées pour le lot.
 						 */
 						validate: (parsed: unknown) => {
-							assertSourceUnchanged();
+							assertCanApply(batch.verses);
 							const validation = validateAdvancedTrimBatchResult(batch, parsed);
 							if (
 								validation.errors.length ||
@@ -193,9 +203,20 @@
 							)
 						: undefined
 				);
-				assertSourceUnchanged();
+				assertCanApply();
+				// Seuls les résultats disponibles sont concernés si la réponse est partielle.
+				const overwrite = community && !unchanged(all.map(({ candidate }) => candidate));
+				if (overwrite) {
+					if (
+						!(await ModalManager.confirmModal(copy.trimConflict(), false, {
+							confirm: copy.applyAiChanges()
+						}))
+					)
+						throw new DOMException('', 'AbortError');
+					assertCanApply();
+				}
 				session.finish();
-				await applyTranslations(all);
+				await applyTranslations(all, overwrite);
 				AnalyticsService.trackTranslationUsage(workflow, 'completed', {
 					item_count: all.length,
 					completed_count: all.length
@@ -223,14 +244,22 @@
 	/**
 	 * Applique tous les lots validés dans l'historique existant.
 	 * @param {AdvancedTrimValidationSuccess[]} results Traductions validées.
+	 * @param {boolean} overwrite L’utilisateur a confirmé le remplacement des modifications.
 	 * @returns {Promise<void>}
 	 */
-	async function applyTranslations(results: AdvancedTrimValidationSuccess[]): Promise<void> {
+	async function applyTranslations(
+		results: AdvancedTrimValidationSuccess[],
+		overwrite: boolean
+	): Promise<void> {
 		if (!session.ready || applying) throw new DOMException('', 'AbortError');
 		applying = true;
 		try {
-			assertSourceUnchanged();
-			const report = applyAdvancedTrimValidationSuccess(edition, results, sourceProject!);
+			const report = applyAdvancedTrimValidationSuccess(
+				edition,
+				results,
+				sourceProject!,
+				overwrite
+			);
 			if (report.erroredSegments) {
 				task.partial = report.appliedSegments > 0;
 				task.error = report.errors[0] || taskMessages($LL.editor).taskFailed();
@@ -277,7 +306,7 @@
 				<VerseRangeSlider
 					verses={rangeVerses}
 					totalItems={candidates.length}
-					selectedItems={selectedVerseKeys.size}
+					selectedItems={selected.length}
 					bind:startIndex={selectedStartIndex}
 					bind:endIndex={selectedEndIndex}
 					title={$LL.tools.selectAyahRange()}
@@ -328,7 +357,13 @@
 		{#if error}<p role="alert" class="px-5 pb-4 text-sm text-red-400">{error}</p>{/if}
 	{:else}
 		<div class="p-5 max-sm:p-3">
-			<AdvancedAITrimmingTab {edition} {nav} bind:includeReviewed bind:isRunning={apiRunning} />
+			<AdvancedAITrimmingTab
+				{origin}
+				{edition}
+				{nav}
+				bind:includeReviewed
+				bind:isRunning={apiRunning}
+			/>
 		</div>
 	{/if}
 </TranslationsEditorModalShell>

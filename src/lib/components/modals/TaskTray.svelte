@@ -7,7 +7,7 @@
 	import { tasks, type ToolTask } from './background.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
+	import { saveForLeave } from '$lib/editor/session/saveBeforeLeave';
 	import { openProject } from '$lib/editor/session/openProject';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
@@ -91,7 +91,7 @@
 		for (const other of tasks.items) if (other !== task && !other.minimized) other.hide();
 		const active = globalState.currentProject;
 		if (active !== project) {
-			if (active && !(await saveBeforeLeave(active))) return;
+			if (active && !(await saveForLeave(active))?.()) return;
 			if (!(await openProject(project.detail.id))) return;
 		}
 		const current = globalState.currentProject;

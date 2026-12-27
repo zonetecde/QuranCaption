@@ -65,6 +65,7 @@ type CaptionSource = SceneSource & {
 	pilotCategories?: { id: string; styles: Style[] }[];
 	merges: Map<string, { group: VisualMergeGroup<TimedSubtitle>; row: Layer }>;
 	animated: Set<string>;
+	staticValues: Map<string, Values>;
 	localTranslations: Set<string>;
 	ayahs: Map<number, [number, number]>;
 	end: number;
@@ -490,6 +491,7 @@ const runStyles = [
 	'verse-number-style',
 	'verse-number-use-text-color',
 	'verse-number-new-line',
+	'verse-number-keep-with-word',
 	'show-decorative-brackets',
 	'decorative-brackets-font-family',
 	'salawat-as-symbol',
@@ -549,6 +551,12 @@ export function listCaptionRuns(
 function values(source: CaptionSource, row: Layer, clip: number | undefined, time: number): Values {
 	const target = row.id;
 	const styles = source.project.content.videoStyle.getStylesOfTarget(target);
+	const shared =
+		!source.preview &&
+		!source.animated.has(target) &&
+		(clip === undefined || !styles.overrides[clip]);
+	const cached = shared && source.staticValues.get(target);
+	if (cached) return Object.assign(row.styles, cached);
 	const result = row.styles;
 	for (const category of source.pilotCategories ?? styles.categories)
 		for (const item of category.styles) {
@@ -581,6 +589,8 @@ function values(source: CaptionSource, row: Layer, clip: number | undefined, tim
 					? styles.getEffectiveVisibilityOpacity(k, clip, time)
 					: styles.getEffectiveValue(k, clip, time);
 		}
+	// Les numéros, le CSS et les styles de discours modifient ensuite chaque calque séparément.
+	if (shared) source.staticValues.set(target, { ...result });
 	return result;
 }
 
@@ -600,7 +610,9 @@ function layers(
 	size: number[],
 	pilotOnly: boolean
 ): Layer[] {
-	const rows: Layer[] = pilotOnly ? [] : nativeDecorations(source, time, active);
+	// Dans un silence, réutiliser le curseur sauf à la borne ambiguë d'un clip de durée nulle.
+	const context = source.verseIndex === -1 && bg?.startTime !== time ? bg : active;
+	const rows: Layer[] = pilotOnly ? [] : nativeDecorations(source, time, context);
 	for (const id of targets) {
 		// Les intervalles sont visités dans l'ordre. Seul le dernier groupe de chaque piste est utile.
 		const key = active && 'visualMerges' in active && active.visualMerges[id];
@@ -924,6 +936,7 @@ export function nativeCaptions(
 		ayahs: ayahRanges(subs),
 		merges: new Map(),
 		animated: new Set(),
+		staticValues: new Map(),
 		localTranslations: new Set(
 			projectTranslation.addedTranslationEditions
 				.filter((e) => e.source === 'srt-import')

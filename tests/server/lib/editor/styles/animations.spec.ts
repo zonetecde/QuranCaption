@@ -1146,6 +1146,18 @@ it('links Arabic verse numbers to the text color by default and preserves a sepa
 	}
 });
 
+it('keeps the Arabic verse number with the last word by default and allows normal wrapping', () => {
+	const { project } = target();
+	const arabic = project.content.videoStyle.getStylesOfTarget('arabic');
+	expect(arabic.getEffectiveValue('verse-number-new-line')).toBe(false);
+	for (const keep of [true, false]) {
+		if (!keep) arabic.setStyle('verse-number-keep-with-word', false);
+		const frame = nativeCaptions(project, 30, [1000, 1100])[0];
+		const row = frame.rows.find((row) => row.id === 'arabic')!;
+		expect(row.styles['verse-number-keep-with-word']).toBe(keep);
+	}
+});
+
 it('styles each displayed number separately and shares the final word timing without adding a word', () => {
 	const { project } = target();
 	const { timeline, videoStyle, projectTranslation } = project.content;

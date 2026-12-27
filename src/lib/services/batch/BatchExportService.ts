@@ -24,7 +24,7 @@ import {
 	DEFAULT_RECITATION_MINIMUM_SILENCE_MS
 } from '$lib/classes/project/ProjectEditorState.svelte';
 
-import ExportQueue from '../export/ExportQueue';
+import ExportQueue, { exportMediaTracks } from '../export/ExportQueue';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 
 /**
@@ -171,10 +171,17 @@ export async function inspectBatchExportEligibility(
 					exportation.isOnGoing() &&
 					(!runId || exportation.batch?.runId !== runId)
 			);
+			// Le fond aléatoire masque les anciennes pistes vidéo uniquement si un dossier est configuré.
+			const replaceVideo =
+				settings.addRandomBackground &&
+				!settings.exportWithoutBackground &&
+				globalState.settings?.exportSettings.randomBackgroundFolder.trim();
 			const usedAssetIds = new Set(
-				project.content.timeline.tracks.flatMap((track) =>
-					track.clips.filter((clip) => clip instanceof AssetClip).map((clip) => clip.assetId)
-				)
+				exportMediaTracks(project)
+					.filter((track) => !replaceVideo || track.type !== TrackType.Video)
+					.flatMap((track) =>
+						track.clips.filter((clip) => clip instanceof AssetClip).map((clip) => clip.assetId)
+					)
 			);
 			const usedAssets = project.content.assets.filter((asset) => usedAssetIds.has(asset.id));
 			let reason: BatchExportEligibilityReason | null = null;

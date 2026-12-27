@@ -18,8 +18,33 @@ import {
 	type ExportCancelSource
 } from '$lib/classes/export/Exportation.svelte';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
+import type { StyleName } from '$lib/classes/styles/types';
+import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+import {
+	getOverlayLayerOrder,
+	getOverlayLayerZIndex
+} from '$lib/services/styles/OverlayLayerService';
 import ExportService, { type AddExportOptions } from './ExportService';
+
+/** Sélectionne les pistes lues par le moteur, y compris avec un fond transparent.
+ * @param {Project} project Révision à publier.
+ * @returns {import('$lib/classes/timeline/tracks').Track[]} Pistes audio et vidéo incluses.
+ */
+export function exportMediaTracks(project: Project) {
+	const { content, projectEditorState } = project;
+	const order = projectEditorState.export.exportWithoutBackground
+		? getOverlayLayerOrder(content)
+		: null;
+	return content.timeline.tracks.filter(
+		(track) =>
+			!track.hidden &&
+			(track.type === TrackType.Audio ||
+				(track.type === TrackType.Video &&
+					(!order || getOverlayLayerZIndex('track:' + track.id, order) > 0)))
+	);
+}
 
 /** Références de la composition figée, hors médias inutilisés de la bibliothèque.
  * @param {Project} project Révision à publier.
@@ -27,17 +52,29 @@ import ExportService, { type AddExportOptions } from './ExportService';
  */
 export function mediaPaths(project: Project): string[] {
 	const paths = new Set<string>();
-	for (const track of project.content.timeline.tracks) {
-		if (track.hidden) continue;
+	for (const track of exportMediaTracks(project)) {
 		for (const clip of track.clips) {
 			if (clip instanceof AssetClip) paths.add(project.content.getAssetById(clip.assetId).filePath);
 		}
 	}
-	const banner = project.content.videoStyle
-		.getStylesOfTarget('global')
-		?.findStyle('ayah-container-image');
-	for (const image of [banner?.value, ...(banner?.keyframes ?? []).map((frame) => frame.value)]) {
-		if (typeof image === 'string' && image) paths.add(image);
+	const global = project.content.videoStyle.getStylesOfTarget('global');
+	/** @param {StyleName} id Style du bandeau. @returns {unknown[]} Valeurs possibles pendant le rendu. */
+	const values = (id: StyleName) => {
+		const style = global?.findStyle(id);
+		return style ? [style.value, ...style.keyframes.map((frame) => frame.value)] : [];
+	};
+	if (
+		!project.content.layerFlags['ayah-container']?.hidden &&
+		values('show-ayah-container').some(Boolean) &&
+		(values('always-show').some(Boolean) ||
+			(!project.content.timeline.getCustomClipTrack()?.hidden &&
+				values('ayah-container-time-ranges').some(
+					(value) => normalizeTimedOverlayRanges(value).length
+				)))
+	) {
+		for (const image of values('ayah-container-image')) {
+			if (typeof image === 'string' && image) paths.add(image);
+		}
 	}
 	return [...paths].filter(Boolean);
 }
@@ -242,7 +279,10 @@ export default class ExportQueue {
 	private static async openExportWindow(exportId: string) {
 		if (isIOS) {
 			const { exportVideo } = await import('$lib/platform/ios/record');
-			await exportVideo(Number(exportId));
+			if (!ExportService.findExportById(Number(exportId))?.isOnGoing()) return;
+			// L'enregistreur iOS libère lui-même les médias après la dernière lecture.
+			this.draining.add(exportId);
+			await exportVideo(Number(exportId)).finally(() => this.draining.delete(exportId));
 			return;
 		}
 		if (isAndroid) {
@@ -284,18 +324,23 @@ export default class ExportQueue {
 		item: Exportation,
 		source: ExportCancelSource = 'export_monitor'
 	): Promise<void> {
-		if (!item.isOnGoing()) return;
+		if (!item.isOnGoing() || item.publishing) return;
 		const exportId = String(item.exportId);
-		const active = !isIOS && (await invoke<boolean>('cancel_export', { exportId }));
-		if (!item.isOnGoing()) return;
+		const active = !isIOS && (await invoke<boolean | null>('cancel_export', { exportId }));
+		// Sur Android, la notification peut avoir retiré la réservation avant le début du rendu.
+		const preparing = isAndroid && item.currentState === ExportState.Initializing;
+		if ((active === null && !preparing) || !item.isOnGoing()) return;
 		item.currentState = ExportState.Canceled;
 		item.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
+		if (isIOS && this.draining.has(exportId)) return;
 		if (active) {
 			if (!isAndroid && item.exportKind === ExportKind.Video) this.draining.add(exportId);
 			return;
 		}
 		try {
 			if (isAndroid && globalState.uiState.activeExportId === exportId) {
+				// Fermer le coordinateur sans réutiliser son service pendant l'arrêt.
+				this.draining.add(exportId);
 				globalState.uiState.activeExportId = null;
 				await invoke('stop_android_export_foreground_service', { exportId });
 			} else if (!isAndroid && !isIOS) {
@@ -305,7 +350,7 @@ export default class ExportQueue {
 		} catch (error) {
 			console.error(error);
 		} finally {
-			await ExportService.cleanup(item.exportId);
+			await ExportService.cleanup(item.exportId).finally(() => this.draining.delete(exportId));
 		}
 	}
 }

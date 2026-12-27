@@ -143,11 +143,13 @@ pub(crate) fn finished(id: &str) {
 
 /// Abandonne une demande avant rendu sans interrompre les lecteurs natifs actifs.
 #[tauri::command]
-pub fn release_export_media(export_id: String) {
+pub fn release_export_media(export_id: String) -> bool {
     let mut media = MEDIA.lock().unwrap();
     if media.jobs.get(&export_id).is_some_and(|job| !job.running) {
         media.jobs.remove(&export_id);
+        return true;
     }
+    false
 }
 
 /// Maintient le chemin indisponible jusqu'à la fin effective de la suppression.

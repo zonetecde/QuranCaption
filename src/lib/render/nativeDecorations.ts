@@ -221,7 +221,7 @@ export function decorationRanges(
  * Traduit les décorations en calques natifs dans le repère logique du projet.
  * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
- * @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined} clip Sous-titre affiché.
+ * @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined} clip Sous-titre de contexte.
  * @returns {Layer[]} Calques avec leurs plages de visibilité et leur ordre de composition.
  */
 export function nativeDecorations(
@@ -290,7 +290,7 @@ export function nativeDecorations(
 				: undefined;
 	const surah = reference?.surah ?? 0;
 	const hasSurah = surah > 0 && surah <= 114;
-	const range = hasSurah ? source.bounds.getRangeForSurah(surah) : undefined;
+	const range = needsSurah && hasSurah ? source.bounds.getRangeForSurah(surah) : undefined;
 	const tags = range
 		? {
 				surah,

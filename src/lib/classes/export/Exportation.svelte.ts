@@ -77,6 +77,7 @@ export default class Exportation extends SerializableBase {
 	// Origine de la progression vidéo hors pauses et initialisation.
 	videoPhaseStart: number | null = null;
 	manualPause = $state(false);
+	publishing = false;
 	pausedAt = $state<number | null>(null);
 	pausedMs = $state(0);
 	intervals: { start: number; end: number }[] = [];
@@ -181,6 +182,7 @@ export default class Exportation extends SerializableBase {
 		const data = super.toJSON();
 		delete data.exportLogs;
 		delete data.manualPause;
+		delete data.publishing;
 		delete data.pausedAt;
 		delete data.pausedMs;
 		delete data.videoPhaseStart;

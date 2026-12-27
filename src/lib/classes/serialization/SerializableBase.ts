@@ -81,8 +81,16 @@ export class SerializableBase {
 
 	/**
 	 * Serialise recursivement un objet, en ajoutant __className pour tous les objets SerializableBase.
+	 * @param {unknown} obj Valeur à sérialiser.
+	 * @param {ReadonlySet<string>} [excluded] Champs transitoires du document.
+	 * @param {WeakMap<object, [string, PropertyDescriptor][]>} prototypeGetters Accesseurs réutilisés pour cet instantané.
+	 * @returns {unknown} Valeurs sérialisables.
 	 */
-	private static serializeObject(obj: unknown, excluded?: ReadonlySet<string>): unknown {
+	private static serializeObject(
+		obj: unknown,
+		excluded?: ReadonlySet<string>,
+		prototypeGetters = new WeakMap<object, [string, PropertyDescriptor][]>()
+	): unknown {
 		if (obj === null || obj === undefined) {
 			return obj;
 		}
@@ -92,7 +100,7 @@ export class SerializableBase {
 		}
 
 		if (Array.isArray(obj)) {
-			return obj.map((item) => SerializableBase.serializeObject(item, excluded));
+			return obj.map((item) => SerializableBase.serializeObject(item, excluded, prototypeGetters));
 		}
 
 		if (obj instanceof Date) {
@@ -136,7 +144,7 @@ export class SerializableBase {
 					continue;
 				const value = instance[key];
 				if (typeof value !== 'function') {
-					result[key] = SerializableBase.serializeObject(value, excluded);
+					result[key] = SerializableBase.serializeObject(value, excluded, prototypeGetters);
 				}
 			}
 		}
@@ -144,12 +152,15 @@ export class SerializableBase {
 		if (obj instanceof SerializableBase) {
 			let proto: object | null = Object.getPrototypeOf(instance);
 			while (proto && proto !== Object.prototype) {
-				const descriptors = Object.getOwnPropertyDescriptors(proto);
+				let getters = prototypeGetters.get(proto);
+				if (!getters) {
+					getters = Object.entries(Object.getOwnPropertyDescriptors(proto)).filter(
+						([key, descriptor]) => key !== 'constructor' && descriptor.get
+					);
+					prototypeGetters.set(proto, getters);
+				}
 
-				for (const [key, descriptor] of Object.entries(descriptors)) {
-					if (key === 'constructor' || typeof descriptor.value === 'function') {
-						continue;
-					}
+				for (const [key, descriptor] of getters) {
 					if (
 						ignoredProperties?.has(key) ||
 						(obj instanceof SerializableBase && excluded?.has(key))
@@ -160,7 +171,7 @@ export class SerializableBase {
 						try {
 							const value = descriptor.get.call(instance);
 							if (value !== undefined && typeof value !== 'function') {
-								result[key] = SerializableBase.serializeObject(value, excluded);
+								result[key] = SerializableBase.serializeObject(value, excluded, prototypeGetters);
 							}
 						} catch (_error) {
 							if (excluded) throw _error;

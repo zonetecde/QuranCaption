@@ -22,14 +22,14 @@ type Output = {
  * @param {Media} media Pistes du montage.
  * @param {Captions} captions Texte et animations.
  * @param {Output} output Réglages vidéo.
- * @param {(ms: number) => void} progress Suivi et annulation.
+ * @param {(ms: number, publishing?: boolean) => void} progress Suivi et dernière annulation avant publication.
  * @returns {Promise<void>} Fin de l'écriture du fichier.
  */
 export async function record(
 	media: Media,
 	captions: Captions,
 	output: Output,
-	progress: (ms: number) => void
+	progress: (ms: number, publishing?: boolean) => void
 ) {
 	if (
 		output.alpha ||
@@ -119,8 +119,8 @@ export async function record(
 			fps: output.fps,
 			fpsDenominator: output.fpsDenominator
 		});
-		progress(elapsed);
 		if (!output.overwrite && (await exists(output.path))) throw Error('EXPORT_FILE_EXISTS');
+		progress(elapsed, true);
 		await rename(mixed, output.path);
 	} finally {
 		if (recorder && recorder.state !== 'inactive') recorder.stop();
@@ -142,11 +142,14 @@ export async function exportVideo(exportId: number) {
 	if (!job) throw Error('EXPORT_MISSING');
 	try {
 		const project = await ExportService.loadProject(exportId);
+		if (!job.isOnGoing()) return;
 		const { media, captions, output } = await prepareRender(project, job, job.finalFilePath);
+		if (!job.isOnGoing()) return;
 		const duration = output.ranges.reduce((n, r) => n + r.end - r.start, 0);
 		let last = -300;
-		await record(media, captions, output, (ms) => {
+		await record(media, captions, output, (ms, publishing) => {
 			if (!job.isOnGoing()) throw Error('EXPORT_CANCELLED');
+			if (publishing) job.publishing = true;
 			if (ms - last < 250) return;
 			last = ms;
 			applyExportProgress({

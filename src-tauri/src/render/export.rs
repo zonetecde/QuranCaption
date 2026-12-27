@@ -27,8 +27,21 @@ struct Job {
     cancel: Arc<AtomicBool>,
     done: AtomicU32,
     pause: Arc<reservations::ExportPause>,
+    publishing: Mutex<bool>,
 }
 static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(Default::default);
+
+impl Job {
+    /// Arbitre la dernière annulation avant la publication, sans verrou pendant la copie.
+    fn begin_publication(&self) -> Result<(), String> {
+        let mut publishing = self.publishing.lock().unwrap();
+        if self.cancel.load(Ordering::Acquire) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        *publishing = true;
+        Ok(())
+    }
+}
 
 #[derive(Deserialize)]
 struct Range {
@@ -65,18 +78,40 @@ pub struct Output {
     overwrite: bool,
 }
 
-/// Annule uniquement le traitement identifié dans le moniteur.
+/// Renvoie vrai pour un moteur actif, faux avant démarrage et rien si le résultat est déjà engagé.
 #[tauri::command]
-pub fn cancel_export(export_id: String) -> bool {
+pub fn cancel_export(export_id: String) -> Option<bool> {
     let jobs = JOBS.lock().unwrap();
     if let Some(job) = jobs.get(&export_id) {
+        let publishing = job.publishing.lock().unwrap();
+        if *publishing {
+            return None;
+        }
         job.cancel.store(true, Ordering::Release);
         job.pause.set(false);
-        return true;
+        return Some(true);
     }
     // Fermer la réservation sous le verrou du démarrage interdit tout lancement tardif.
-    reservations::release_export_media(export_id);
-    false
+    reservations::release_export_media(export_id).then_some(false)
+}
+
+/// Une annulation et une publication ne peuvent jamais être acceptées toutes les deux.
+#[test]
+fn cancellation_stops_at_publication() {
+    let id = "publication-test".to_string();
+    reservations::reserve_export_media(id.clone(), vec![], "publication-test.mp4".into()).unwrap();
+    assert_eq!(cancel_export(id.clone()), Some(false));
+    let job = Arc::new(Job::default());
+    JOBS.lock().unwrap().insert(id.clone(), job.clone());
+    assert_eq!(cancel_export(id.clone()), Some(true));
+    assert_eq!(job.begin_publication().unwrap_err(), "EXPORT_CANCELLED");
+    let job = Arc::new(Job::default());
+    JOBS.lock().unwrap().insert(id.clone(), job.clone());
+    job.begin_publication().unwrap();
+    assert_eq!(cancel_export(id.clone()), None);
+    assert!(!job.cancel.load(Ordering::Acquire));
+    JOBS.lock().unwrap().remove(&id);
+    assert_eq!(cancel_export(id), None);
 }
 
 /// Renvoie l'avancement en millièmes sans transférer d'images à l'interface.
@@ -539,9 +574,7 @@ fn run(
     }
     drop(input);
     encoder.finish()?;
-    if job.cancel.load(Ordering::Acquire) {
-        return Err("EXPORT_CANCELLED".into());
-    }
+    job.begin_publication()?;
     #[cfg(desktop)]
     if out.overwrite {
         std::fs::rename(&temp.0, &base).map_err(err)?;

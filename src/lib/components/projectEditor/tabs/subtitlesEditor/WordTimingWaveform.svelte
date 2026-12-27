@@ -22,6 +22,7 @@
 		reference,
 		seek,
 		adjust,
+		snapshotDraft,
 		select,
 		undo
 	}: {
@@ -37,6 +38,7 @@
 		reference: string;
 		seek: (seconds: number) => void;
 		adjust: (index: number, seconds: number) => void;
+		snapshotDraft: () => () => void;
 		select: (index: number) => void;
 		undo: () => void;
 	} = $props();
@@ -97,21 +99,24 @@
 	});
 
 	/**
-	 * Suit la borne de son mot pendant un glissement. L'annulation rend le timing initial.
+	 * Suit la borne de son mot pendant un glissement. L'annulation rétablit le brouillon.
 	 * @param {PointerEvent} event Appui sur la coupe.
 	 * @param {number} index Position du mot dans le brouillon.
 	 * @returns {void}
 	 */
 	function dragBoundary(event: PointerEvent, index: number): void {
-		const initial = boundaries[index + 1];
+		let restore: (() => void) | undefined;
 		drag(event, {
 			keepCursor: true,
-			start: () => select(Math.max(0, index)),
+			start: () => {
+				restore = snapshotDraft();
+				select(Math.max(0, index));
+			},
 			move: (move) => {
 				const rect = strip.getBoundingClientRect();
 				if (rect.width > 0) adjust(index, ((move.clientX - rect.left) / rect.width) * duration);
 			},
-			cancel: () => adjust(index, initial)
+			cancel: () => restore?.()
 		});
 	}
 

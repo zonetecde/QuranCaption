@@ -507,6 +507,27 @@ export async function buildManualWordByWordDraftWords(
 			}));
 	}
 
+	return draftWithClipTimings(clip, expectedWords);
+}
+
+/**
+ * Restaure les timings du brouillon courant après navigation dans l'historique.
+ * @returns {void}
+ */
+export function syncManualWordByWordDraftTimings(): void {
+	const clip = getActiveManualWordByWordClip();
+	if (!clip) return;
+	const wbwEdit = globalState.shared.wbwEdit;
+	wbwEdit.draftWords = draftWithClipTimings(clip, wbwEdit.draftWords);
+}
+
+/** @param {SubtitleClip | SpeechClip} clip Segment source.
+ * @param {ManualWordByWordDraftWord[]} expectedWords Mots du brouillon.
+ * @returns {ManualWordByWordDraftWord[]} Mots recalés sur les timings du clip. */
+function draftWithClipTimings(
+	clip: SubtitleClip | SpeechClip,
+	expectedWords: ManualWordByWordDraftWord[]
+): ManualWordByWordDraftWord[] {
 	const existingWords = clip.alignmentMetadata?.words ?? [];
 	if (existingWords.length !== expectedWords.length) {
 		const clipDurationS = getSubtitleClipDurationSeconds(clip);

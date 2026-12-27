@@ -10,7 +10,7 @@
 	}: {
 		text: string;
 		yesNo?: boolean;
-		alternative?: { confirm: string; label: string; choose: () => void };
+		alternative?: { confirm: string } | { confirm: string; label: string; choose: () => void };
 		resolve: (result: boolean) => void;
 	} = $props();
 </script>
@@ -45,7 +45,7 @@
 		>
 			{yesNo ? $LL.common.no() : $LL.common.cancel()}
 		</button>
-		{#if alternative}<button
+		{#if alternative && 'choose' in alternative}<button
 				class="btn px-4"
 				onclick={() => {
 					alternative.choose();

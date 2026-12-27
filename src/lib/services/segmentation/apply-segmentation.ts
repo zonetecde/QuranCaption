@@ -684,7 +684,7 @@ export async function applySegmentationResponseToProject(
 	// Parcours des segments pour construire les templates
 	for (let segmentIndex = 0; segmentIndex < orderedSegments.length; segmentIndex += 1) {
 		if (segmentIndex > 0 && segmentIndex % UI_YIELD_INTERVAL === 0) await yieldToUi();
-		if (params.previewClips && !isCurrent()) return { status: 'cancelled' };
+		if (!isCurrent()) return { status: 'cancelled' };
 		const segment = orderedSegments[segmentIndex];
 		if (params.localOptions) segment.segment ??= segmentIndex;
 		if (segment.error) {

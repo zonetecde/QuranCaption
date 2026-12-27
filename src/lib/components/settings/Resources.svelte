@@ -57,7 +57,7 @@
 				<div>
 					<bdi>{label}</bdi>
 					{catalog?.items.length ?? 0}
-					{copy.synced()}
+					{key === 'qc' ? copy.updated() : copy.synced()}
 					{catalog?.synced ? new Date(catalog.synced).toLocaleString($locale) : '—'}
 					{#if library.failures[key]}<span class="text-red-400" role="alert"
 							>{media.error.network()}</span
@@ -75,7 +75,8 @@
 	{#each ids as id (id)}
 		{@const installed = library.installed[id]}
 		{@const item = resourceInfo(id)}
-		{@const entry = installed?.item ?? item}
+		{@const entry =
+			item && installed?.item?.sha256 === item.sha256 ? item : (installed?.item ?? item)}
 		<article class="space-y-2 rounded-xl border border-color bg-primary p-4">
 			<h4 class="font-semibold"><bdi>{names[id] ?? entry?.title ?? id}</bdi></h4>
 			{#if entry?.author}<p class="text-xs text-secondary break-words">

@@ -23,15 +23,15 @@ occupent 32 864 479 octets en source. Ils incluent Hafs, les données de base du
 sourates, les petites polices de Basmala et IndoPak, l’interface et ses illustrations. Les
 ressources Python et l’alignement local sont inchangés depuis l’étape précédente.
 
-| Ressource                                                     | Transfert initial sans cache | Déclenchement                                                    |
-| ------------------------------------------------------------- | ---------------------------: | ---------------------------------------------------------------- |
-| Catalogue QuranEnc, catalogue Quran Caption, manifeste GitHub |       94 204 + 5 097 + 787 o | Initialisation, puis contrôle tous les sept jours ou sur demande |
-| QPC V2, tables et 604 pages                                   |                 98 145 004 o | Premier lancement                                                |
-| QPC V1 et tables                                              |                 48 349 456 o | Première utilisation                                             |
-| QPC V4 Tajweed                                                |                167 022 403 o | Sur demande, 604 pages pour permettre le hors ligne              |
-| Warsh, Qaloon, Shouba, Doori, Soosi, Bazzi et Qumbul          |                  4 783 398 o | Première autre lecture, polices et correspondances comprises     |
-| Mot à mot en sept langues                                     |                  2 348 153 o | Première utilisation                                             |
-| Traductions et tafsir                                         |         Variable par édition | Première sélection uniquement                                    |
+| Ressource                                                     | Transfert initial sans cache | Déclenchement                                                |
+| ------------------------------------------------------------- | ---------------------------: | ------------------------------------------------------------ |
+| Catalogue QuranEnc, catalogue Quran Caption, manifeste GitHub |       94 204 + 5 097 + 787 o | Mesure initiale, voir ci-dessous pour la fréquence actuelle  |
+| QPC V2, tables et 604 pages                                   |                 98 145 004 o | Premier lancement                                            |
+| QPC V1 et tables                                              |                 48 349 456 o | Première utilisation                                         |
+| QPC V4 Tajweed                                                |                167 022 403 o | Sur demande, 604 pages pour permettre le hors ligne          |
+| Warsh, Qaloon, Shouba, Doori, Soosi, Bazzi et Qumbul          |                  4 783 398 o | Première autre lecture, polices et correspondances comprises |
+| Mot à mot en sept langues                                     |                  2 348 153 o | Première utilisation                                         |
+| Traductions et tafsir                                         |         Variable par édition | Première sélection uniquement                                |
 
 Lors de cette mesure, le démarrage ajoutait **98 245 092 octets** à l’installateur. Avec celui-ci,
 compter 135 166 659 octets, 210 619 614 avec FFmpeg et FFprobe, ou 278 614 393 avec également yt-dlp
@@ -48,12 +48,15 @@ L’ouverture du modal ne déclenche aucun téléchargement. **Paramètres → R
 versions, tailles et dates, permet l’actualisation, la réparation et la suppression des
 téléchargements facultatifs.
 
-Les entrées QuranEnc sans CSV exploitable ou avec des métadonnées invalides sont ignorées. Une
-réponse vide ou contenant moins de la moitié des éditions précédentes ne remplace pas le catalogue
-QuranEnc. Si une édition Quran Caption a changé derrière son URL stable, l’application actualise le
-catalogue et retente une fois le transfert seulement si l’empreinte a changé. Les drapeaux de
-[FlagCDN](https://flagcdn.com/) sont embarqués dans `static/ui/flags`. `translationFlags.json`
-associe les langues à ces images. Un globe représente les autres langues.
+Au démarrage, l’application revalide `qc-catalog.json` auprès de `/translations` par ETag. Une
+actualisation manuelle redemande la liste complète. La date affichée change à la réception d’une
+nouvelle liste valide. Hors ligne, la dernière liste reste disponible sans expiration et la fenêtre
+s’ouvre sur les éditions installées. Le catalogue embarqué sert de secours. Les crédits et la
+visibilité suivent l’administration. Les éditions embarquées gardent leurs empreintes et leurs
+versions, y compris les CSV QuranEnc. Les nouvelles éditions sont vérifiées par empreinte lors du
+téléchargement. Les drapeaux de [FlagCDN](https://flagcdn.com/) sont embarqués dans
+`static/ui/flags`. `translationFlags.json` associe les langues à ces images. Un globe représente les
+autres langues.
 
 `src-tauri/src/quran_resources.rs` utilise `app_local_data_dir()/quran-resources`. Une demande
 simultanée pour la même ressource partage son transfert. Les fichiers sont vérifiés avant le
@@ -72,12 +75,12 @@ police absente.
 
 ## Publier une édition
 
-- [QuranEnc](https://quranenc.com/en/home/api/) fournit directement le
-  [catalogue](https://quranenc.com/api/v1/translations/list/) et les CSV versionnés. Conserver
-  l’en-tête, le texte et les notes. Pour une republication, mentionner l’éditeur, QuranEnc.com et la
-  version, conserver le contenu original et signaler les anomalies à la source. Une adaptation de
-  projet ne doit pas être présentée comme une édition officielle. L’application n’ajoute pas
-  automatiquement de générique à une vidéo.
+- [QuranEnc](https://quranenc.com/en/home/api/) est la source d’origine pour le
+  [catalogue](https://quranenc.com/api/v1/translations/list/) et les CSV versionnés. L’application
+  utilise le miroir figé de Quran Caption. Conserver l’en-tête, le texte et les notes. Pour une
+  republication, mentionner l’éditeur, QuranEnc.com et la version, conserver le contenu original et
+  signaler les anomalies à la source. Une adaptation de projet ne doit pas être présentée comme une
+  édition officielle. L’application n’ajoute pas automatiquement de générique à une vidéo.
 - Pour une édition complémentaire, vérifier la provenance et les droits, puis ouvrir
   [Administration → Traductions](https://api.qurancaption.com/admin#translations). Choisir un
   identifiant permanent, une langue et son écriture éventuelle, un sens de lecture, un titre, un

@@ -1,6 +1,7 @@
 export default {
 	resources: {
 		title: 'Sumber daya Al-Qur’an',
+		updated: 'Pembaruan terakhir diterima',
 		synced: 'Sinkronisasi terakhir',
 		sync: 'Perbarui katalog',
 		remove: 'Hapus',

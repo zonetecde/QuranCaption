@@ -8782,6 +8782,10 @@ type RootTranslation = {
 			 */
 			title: string;
 			/**
+			 * L​a​s​t​ ​u​p​d​a​t​e​ ​r​e​c​e​i​v​e​d
+			 */
+			updated: string;
+			/**
 			 * L​a​s​t​ ​s​y​n​c
 			 */
 			synced: string;
@@ -30049,6 +30053,10 @@ export type TranslationFunctions = {
 			 * Quran resources
 			 */
 			title: () => LocalizedString;
+			/**
+			 * Last update received
+			 */
+			updated: () => LocalizedString;
 			/**
 			 * Last sync
 			 */

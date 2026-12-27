@@ -80,7 +80,7 @@
 		error = $state('');
 	let selected = $state<Edition[]>([]),
 		expanded = $state<Record<string, boolean>>({}),
-		filter = $state<(typeof filters)[number]>('all');
+		filter = $state<(typeof filters)[number]>(navigator.onLine === false ? 'installed' : 'all');
 	const splitsInFooter = $derived(isAndroid && mobile && !speech);
 	const controller = new AbortController();
 	onDestroy(() => controller.abort());

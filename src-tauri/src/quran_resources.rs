@@ -31,6 +31,8 @@ where
     }
 }
 
+const TRANSLATIONS: &str = "https://api.qurancaption.com/translations";
+const QC_CATALOG: &str = "qc-catalog.json";
 const PACKS: [&str; 6] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw", "calligraphy"];
 const COUNTS: [usize; 114] = [
     7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135,
@@ -89,13 +91,22 @@ fn http() -> &'static reqwest::Client {
 
 /// Télécharge en HTTPS avec une limite stricte même sans longueur HTTP.
 async fn get(url: &str, max: usize, progress: impl Fn(usize)) -> Result<Vec<u8>> {
-    let mut response = http()
+    let response = http()
         .get(url)
         .send()
         .await
         .map_err(err)?
         .error_for_status()
         .map_err(err)?;
+    read_response(response, max, progress).await
+}
+
+/// Borne également les réponses sans en-tête Content-Length.
+async fn read_response(
+    mut response: reqwest::Response,
+    max: usize,
+    progress: impl Fn(usize),
+) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(err)? {
         if bytes.len() + chunk.len() > max {
@@ -208,6 +219,7 @@ fn editions(provider: &str, data: Value) -> Result<Vec<Item>> {
             )
         } else {
             if field("sha256").len() != 64
+                || !field("sha256").bytes().all(|c| c.is_ascii_hexdigit())
                 || field("author").is_empty()
                 || !field("source").starts_with("http")
             {
@@ -312,13 +324,82 @@ fn pinned_editions(provider: &str) -> Result<&'static [Item]> {
         .map_err(Clone::clone)
 }
 
-/// Seuls les packs peuvent être actualisés depuis le réseau.
+/// L'administration pilote la visibilité et les crédits sans déplacer les indices des textes figés.
+fn qc_editions(bytes: &[u8]) -> Result<Vec<Item>> {
+    let mut items = editions("qc", serde_json::from_slice(bytes).map_err(err)?)?;
+    if items.is_empty() {
+        return Err("empty".into());
+    }
+    let pinned = pinned_editions("qc")?;
+    for item in &mut items {
+        if let Some(original) = pinned.iter().find(|p| p.id == item.id) {
+            item.version.clone_from(&original.version);
+            item.sha256.clone_from(&original.sha256);
+            item.size = original.size;
+        }
+    }
+    Ok(items)
+}
+
+/// Vérifie la liste dès le démarrage, sans condition lors d'une actualisation manuelle.
+async fn qc_catalog(path: &Path, refresh: bool, force: bool) -> Result<Catalog> {
+    let _guard = lock("qc").await;
+    let cached = fs::read(path).unwrap_or_default();
+    let local = qc_editions(&cached).ok();
+    let valid_cache = local.is_some();
+    let mut items = match local {
+        Some(items) => items,
+        None => pinned_editions("qc")?.to_vec(),
+    };
+    if refresh {
+        let mut request = http()
+            .get(TRANSLATIONS)
+            .timeout(Duration::from_secs(10))
+            .header("Cache-Control", "no-cache");
+        if !force && valid_cache {
+            request = request.header("If-None-Match", format!("W/\"{}\"", hash(&cached)));
+        }
+        let response = request
+            .send()
+            .await
+            .map_err(err)?
+            .error_for_status()
+            .map_err(err)?;
+        if response.status() == reqwest::StatusCode::OK {
+            let bytes = read_response(response, 4 * 1024 * 1024, |_| {}).await?;
+            if !valid_cache || bytes != cached {
+                items = qc_editions(&bytes)?;
+                save(path, &bytes)?;
+            }
+        } else if !valid_cache || force || response.status() != reqwest::StatusCode::NOT_MODIFIED {
+            return Err("catalog".into());
+        }
+    }
+    let synced = fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .filter(|_| valid_cache || refresh)
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as u64);
+    Ok(Catalog { synced, items })
+}
+
+/// QuranEnc reste figé indépendamment du catalogue administré par Quran Caption.
 #[tauri::command]
 pub async fn resource_catalog(
     app: tauri::AppHandle,
     provider: String,
     refresh: bool,
+    force: Option<bool>,
 ) -> Result<Catalog> {
+    if provider == "qc" {
+        return qc_catalog(
+            &root(&app)?.join(QC_CATALOG),
+            refresh,
+            force.unwrap_or(false),
+        )
+        .await;
+    }
     if provider != "packs" {
         return Ok(Catalog {
             synced: 0,
@@ -701,12 +782,15 @@ fn active(base: &Path, id: &str) -> Result<(Item, PathBuf)> {
         return Err("receipt".into());
     }
     if let Some((provider @ ("enc" | "qc"), _)) = id.split_once('-') {
-        let pinned = catalog_item(base, provider, id)?;
-        if item.sha256 != pinned.sha256 || item.version != pinned.version {
-            return Err("integrity".into());
+        // Les éditions ajoutées depuis l'administration gardent leur reçu même après un retrait.
+        if let Some(pinned) = pinned_editions(provider)?.iter().find(|p| p.id == id) {
+            if item.sha256 != pinned.sha256 || item.version != pinned.version {
+                return Err("integrity".into());
+            }
+            item = pinned.clone();
+        } else if provider == "enc" {
+            return Err("unknown".into());
         }
-        // Une correction de crédit ne nécessite pas de réinstaller un texte identique.
-        item = pinned;
     }
     let path = dir.join(&item.sha256);
     Ok((item, path))
@@ -1117,6 +1201,16 @@ async fn pages(
 
 /// Retrouve uniquement une ressource du catalogue validé sur disque.
 fn catalog_item(base: &Path, provider: &str, id: &str) -> Result<Item> {
+    if provider == "qc" {
+        if let Ok(bytes) = fs::read(base.join(QC_CATALOG)) {
+            if let Ok(items) = qc_editions(&bytes) {
+                return items
+                    .into_iter()
+                    .find(|i| i.id == id)
+                    .ok_or("unknown".into());
+            }
+        }
+    }
     if provider != "packs" {
         return pinned_editions(provider)?
             .iter()
@@ -1133,8 +1227,13 @@ fn catalog_item(base: &Path, provider: &str, id: &str) -> Result<Item> {
         .ok_or("unknown".into())
 }
 
-/// Le miroir conserve les fichiers par empreinte, indépendamment du catalogue administrable.
+/// Les nouvelles éditions sont publiées par clé et vérifiées par empreinte avant usage.
 fn edition_url(item: &Item) -> String {
+    if let Some(key) = item.id.strip_prefix("qc-") {
+        if pinned_editions("qc").is_ok_and(|items| !items.iter().any(|p| p.id == item.id)) {
+            return format!("{TRANSLATIONS}/{key}");
+        }
+    }
     format!("{MIRROR}/translations/{}", item.sha256)
 }
 
@@ -1201,6 +1300,9 @@ pub async fn resource_install(
         }
     }
     if let Some((old, path)) = &previous {
+        if !pack && old.sha256 != item.sha256 {
+            return Err("integrity".into());
+        }
         if !pack
             && !force
             && old.version == item.version
@@ -1302,6 +1404,31 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Une publication modifie les crédits, conserve les textes connus et valide les ajouts.
+    #[test]
+    fn qc_catalog_hotfix() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join(QC_CATALOG);
+        let mut row = json!({
+            "key":"fr-test", "title":"Test", "author":"Auteur", "source":"https://example.org",
+            "language_iso_code":"fr", "version":"2", "direction":"ltr", "size":500, "sha256":"a".repeat(64)
+        });
+        let mut known = row.clone();
+        known["key"] = json!("fr-hamidullah");
+        let bytes = serde_json::to_vec(&json!({"translations":[known, row]})).unwrap();
+        save(&path, &bytes).unwrap();
+        let original = catalog_item(Path::new(""), "qc", "qc-fr-hamidullah").unwrap();
+        let updated = catalog_item(root.path(), "qc", &original.id).unwrap();
+        assert_eq!(updated.author, "Auteur");
+        assert_eq!(updated.sha256, original.sha256);
+        assert_eq!(updated.version, original.version);
+        let new = catalog_item(root.path(), "qc", "qc-fr-test").unwrap();
+        assert_eq!(edition_url(&new), format!("{TRANSLATIONS}/fr-test"));
+        assert!(catalog_item(root.path(), "qc", "qc-tur-diyanetisleri").is_err());
+        row["sha256"] = json!("z".repeat(64));
+        assert!(qc_editions(&serde_json::to_vec(&json!({"translations":[row]})).unwrap()).is_err());
     }
 
     /// Le crédit corrigé s'applique à l'installation existante, sans accepter un autre texte.

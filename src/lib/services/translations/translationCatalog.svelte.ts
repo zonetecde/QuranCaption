@@ -57,6 +57,7 @@ const texts = new Map<string, Promise<LocalText>>();
 let loading: Promise<void> | undefined;
 let syncing: Promise<void> | undefined;
 let packCatalog: Promise<void> | undefined;
+let checkedCatalog = false;
 
 export const library = $state({
 	catalogs: {} as Partial<Record<Provider, Catalog>>,
@@ -84,7 +85,11 @@ export const translationCatalog = $state({
 	/** @param {string} id Identifiant sauvegardé. @returns {Edition|null} Édition d'un projet récent. */
 	getEdition(id: string): Edition | null {
 		// Les anciens projets conservent le texte et les indices de leur édition.
-		if (id === legacySaheeh || id === legacyElmalili) {
+		if (
+			id === legacySaheeh ||
+			id === legacyElmalili ||
+			(id.startsWith('qc-') && !resourceInfo(id))
+		) {
 			const item = library.installed[id]?.item ?? resourceInfo(id);
 			if (item) return asEdition(item);
 		}
@@ -137,7 +142,8 @@ function rebuild(): void {
 			if (!item.language || seen.has(item.id) || item.id === legacyElmalili) continue;
 			if (item.id === legacySaheeh && seen.has('enc-english_saheeh')) continue;
 			seen.add(item.id);
-			const edition = asEdition(library.installed[item.id]?.item ?? item);
+			const installed = library.installed[item.id]?.item;
+			const edition = asEdition(installed && installed.sha256 !== item.sha256 ? installed : item);
 			(groups[edition.language] ??= phrases(edition.language)).translations.push(edition);
 		}
 	}
@@ -153,10 +159,14 @@ async function inventory(): Promise<void> {
 	library.installed = await invoke<Inventory>('resource_list');
 }
 
-/** @param {Provider} provider Source indépendante. @param {boolean} refresh Réseau autorisé. @returns {Promise<void>} Dernière copie valide. */
-async function catalog(provider: Provider, refresh: boolean): Promise<void> {
+/** @param {Provider} provider Source indépendante. @param {boolean} refresh Réseau autorisé. @param {boolean} force Ignorer la validation conditionnelle. @returns {Promise<void>} Dernière copie valide. */
+async function catalog(provider: Provider, refresh: boolean, force = false): Promise<void> {
 	try {
-		library.catalogs[provider] = await invoke<Catalog>('resource_catalog', { provider, refresh });
+		library.catalogs[provider] = await invoke<Catalog>('resource_catalog', {
+			provider,
+			refresh,
+			force
+		});
 		delete library.failures[provider];
 		rebuild();
 	} catch (error) {
@@ -173,6 +183,7 @@ export function localLibrary(): Promise<void> {
 		...providers.map((p) => catalog(p, false))
 	])
 		.then(() => {
+			rebuild();
 			library.ready = true;
 		})
 		.catch((error) => {
@@ -186,9 +197,14 @@ export function syncLibrary(force = false): Promise<void> {
 	return (syncing ??= (async () => {
 		library.syncing = true;
 		await localLibrary();
-		if (!force && Date.now() - (library.catalogs.packs?.synced ?? 0) < week) return;
-		await (packCatalog = catalog('packs', true));
-		if (library.failures.packs) return;
+		const packsDue = force || Date.now() - (library.catalogs.packs?.synced ?? 0) >= week;
+		const check = force || !checkedCatalog;
+		await Promise.all([
+			check && catalog('qc', true, force),
+			packsDue && (packCatalog = catalog('packs', true))
+		]);
+		checkedCatalog = !library.failures.qc;
+		if (!packsDue || library.failures.packs) return;
 		for (const item of library.catalogs.packs?.items ?? []) {
 			const previous = library.installed[item.id]?.item;
 			if (

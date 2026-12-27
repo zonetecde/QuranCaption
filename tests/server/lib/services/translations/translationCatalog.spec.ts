@@ -17,7 +17,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 	isTauri: () => false
 }));
 
-it('refreshes only packs and preserves pinned translations even after an integrity error', async () => {
+it('checks the QC catalog once at launch and on demand without replacing installed texts', async () => {
 	const row = {
 		title: 'Edition',
 		version: '1',
@@ -38,6 +38,8 @@ it('refreshes only packs and preserves pinned translations even after an integri
 	const installed: Record<string, unknown> = { qpc2: { bytes: 10, item: qpc } };
 	let downloads = 0;
 	let refreshes = 0;
+	const checks: boolean[] = [];
+	let offline = false;
 	let lastVersion = '1';
 	let corrupt = true;
 	const now = Date.now();
@@ -52,7 +54,10 @@ it('refreshes only packs and preserves pinned translations even after an integri
 		}
 		if (command === 'resource_list') return structuredClone(installed);
 		if (command === 'resource_catalog') {
-			if (refresh) {
+			if (refresh && provider === 'qc') {
+				checks.push((args as { force: boolean }).force);
+				if (offline) throw Error('offline');
+			} else if (refresh) {
 				refreshes++;
 				expect(provider).toBe('packs');
 			}
@@ -69,7 +74,7 @@ it('refreshes only packs and preserves pinned translations even after an integri
 								}))
 							]
 						: provider === 'qc'
-							? [qc, retired, yeni]
+							? [qc, retired, yeni, ...(refresh ? [{ ...qc, id: 'qc-new', language: 'tr' }] : [])]
 							: [qpc, qpc1]
 			};
 		}
@@ -128,7 +133,10 @@ it('refreshes only packs and preserves pinned translations even after an integri
 	}
 	await packBytes('qpc2', 'verse-mapping.json');
 	expect(library.progress.qpc2).toBeUndefined();
-	await syncLibrary();
+	expect(checks).toEqual([]);
+	await Promise.all([syncLibrary(), syncLibrary()]);
+	expect(checks).toEqual([false]);
+	expect(translationCatalog.getEdition('qc-new')?.key).toBe('qc-new');
 	expect(refreshes).toBe(0);
 	const editions = translationCatalog.availableTranslations.English.translations;
 	expect(editions.map((e) => e.key)).toEqual(['enc-a', 'qc-a']);
@@ -150,8 +158,17 @@ it('refreshes only packs and preserves pinned translations even after an integri
 	expect(refreshes).toBe(1);
 	expect(downloads).toBe(1);
 	expect(edition.version).toBe('1');
+	expect(checks).toEqual([false]);
 	await syncLibrary(true);
+	expect(checks).toEqual([false, true]);
 	expect(refreshes).toBe(2);
+	offline = true;
+	const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	await syncLibrary(true);
+	expect(warning).toHaveBeenCalledWith('qc', expect.any(Error));
+	warning.mockRestore();
+	expect(library.failures.qc).toBe(true);
+	expect(translationCatalog.getEdition('qc-new')?.key).toBe('qc-new');
 	expect(downloads).toBe(1);
 	expect(translationCatalog.getEdition('enc-a')?.version).toBe('1');
 	const selection = translationCatalog.getEdition('qc-a')!;

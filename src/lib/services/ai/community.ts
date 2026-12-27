@@ -312,7 +312,12 @@ export async function community(
 	const native = await communityContext();
 	const body = JSON.stringify({
 		...input,
-		context: { ...input.context, ...native, version: native.version ?? input.context.version },
+		context: {
+			...input.context,
+			...native,
+			version: native.version ?? input.context.version,
+			modelUsage: 2
+		},
 		version: 1,
 		consent: true
 	});
@@ -403,10 +408,15 @@ export async function community(
 				data.thread !== input.thread ||
 				data.revision !== input.revision ||
 				data.projectId !== (input.project?.detail.id ?? null) ||
-				!data.usage?.length ||
+				// Le serveur valide les combinaisons. Un nouveau modèle ne doit pas nécessiter de mise à jour.
+				!Array.isArray(data.usage) ||
+				!data.usage.length ||
 				!data.usage.every(
 					(call: { model: string; effort: string }) =>
-						call.model === 'gpt-6-luna' && ['low', 'medium', 'high'].includes(call.effort)
+						typeof call?.model === 'string' &&
+						/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(call.model) &&
+						typeof call.effort === 'string' &&
+						/^[a-z][a-z0-9_-]{0,31}$/i.test(call.effort)
 				)
 			)
 				throw new Error(copy.invalid());

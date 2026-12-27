@@ -78,6 +78,37 @@ it('accepts a Luna reply with unknown token counts and still requires a nonempty
 	await expect(community(input, new AbortController().signal)).rejects.toThrow();
 });
 
+it.each([
+	['gpt-6.1-terra', 'medium'],
+	['gpt-6.3-astra', 'ultra'],
+	['gpt-6-luna', 'max'],
+	['future-model', 'future-effort']
+])('announces model support and accepts %s with %s effort', async (model, effort) => {
+	fetchMock
+		.mockResolvedValueOnce(
+			Response.json({
+				...input,
+				version: 1,
+				projectId: null,
+				usage: [{ model, effort }],
+				result: 'ok'
+			})
+		)
+		.mockResolvedValueOnce(new Response(null, { status: 204 }));
+	await expect(community(input, new AbortController().signal)).resolves.toBe('ok');
+	expect(JSON.parse(fetchMock.mock.calls[0][1].body).context.modelUsage).toBe(2);
+});
+
+it.each([{ model: '', effort: 'medium' }, { model: 'gpt-6.1-terra', effort: ' ' }, null])(
+	'rejects invalid provider metadata %j',
+	async (call) => {
+		fetchMock.mockResolvedValueOnce(
+			Response.json({ ...input, version: 1, projectId: null, usage: [call], result: 'ok' })
+		);
+		await expect(community(input, new AbortController().signal)).rejects.toThrow();
+	}
+);
+
 it.each(['provider', 'limit'])('stops immediately on %s', async (error) => {
 	fetchMock.mockResolvedValueOnce(Response.json({ error }, { status: 403 }));
 	await expect(community(input, new AbortController().signal)).rejects.toBeInstanceOf(

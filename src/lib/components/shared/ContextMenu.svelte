@@ -178,7 +178,9 @@
 		observer.observe(node);
 		position();
 		const first =
-			origin.keyboard && node.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)');
+			origin.keyboard &&
+			((typeahead && node.querySelector<HTMLElement>('input[type=search]')) ||
+				node.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)'));
 		(first || node).focus({ preventScroll: true });
 
 		return {

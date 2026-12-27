@@ -1608,7 +1608,7 @@ it('edits word appearance, fades and capsule movement without changing word sync
 		const verse = Array.from(fields.querySelectorAll('label'))
 			.find((label) => label.textContent?.includes('Also apply to verse number'))
 			?.querySelector('input');
-		if (variant === 6) expect(verse).toBeUndefined();
+		if (variant === 6 || variant === 13) expect(verse).toBeUndefined();
 		else {
 			expect(verse?.checked).toBe(false);
 			verse!.click();
@@ -6469,6 +6469,47 @@ it.each([390, 1440])(
 		expect(history.mutation).toBe(before);
 	}
 );
+
+it('seeks to and inspects a stacked animation on keyboard or assistive activation', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Animations);
+	const project = globalState.currentProject!;
+	const scope = animationScope(project, 'arabic');
+	const clip = project.content.timeline.getRecitationTrack().clips[0];
+	const timeline = project.projectEditorState.timeline;
+	timeline.cursorPosition = clip.startTime + 200;
+	applyAnimation(scope, 5, {
+		...defaultAnimation(5, 1),
+		sync: 'fixed',
+		delay: 50,
+		additional: [{ ...defaultAnimation(5, 5), sync: 'fixed', delay: 100 }]
+	});
+	await tick();
+	await pressPanel(root, '[data-family="background"]');
+	await pressPanel(root, '.stack .duration');
+	const history = getProjectSession(project).history;
+	const before = history.mutation;
+	const first = root.querySelector<HTMLButtonElement>(
+		'[data-row="5"][data-animation="5-1"] .seek'
+	)!;
+	const second = root.querySelector<HTMLButtonElement>(
+		'[data-row="5"][data-animation="5-5"] .seek'
+	)!;
+	expect(first).toBeTruthy();
+	expect(second).toBeTruthy();
+	second.focus({ preventScroll: true });
+	await userEvent.keyboard('{Enter}');
+	expect(timeline.cursorPosition).toBe(clip.startTime + 100);
+	expect(root.querySelector('[data-slot="5"]')?.getAttribute('data-variant')).toBe('5');
+	first.click();
+	await tick();
+	expect(timeline.cursorPosition).toBe(clip.startTime + 50);
+	expect(root.querySelector('[data-slot="5"]')?.getAttribute('data-variant')).toBe('1');
+	second.focus({ preventScroll: true });
+	await userEvent.keyboard(' ');
+	expect(timeline.cursorPosition).toBe(clip.startTime + 100);
+	expect(root.querySelector('[data-slot="5"]')?.getAttribute('data-variant')).toBe('5');
+	expect(history.mutation).toBe(before);
+});
 
 it.each([390, 1810])(
 	'opens the selected preset and switches stacked effects directly at %i px',

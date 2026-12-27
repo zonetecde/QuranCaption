@@ -126,6 +126,14 @@
 	const visible = $derived(inline ? timed.filter((s) => s.id === selected && duration > 0) : slots);
 	const position = $derived(duration ? (timelineState.cursorPosition - domain[0]) / duration : -1);
 
+	/** @param {number} family Emplacement natif. @param {number} variant Variante ciblée.
+	 * @returns {void} Sélectionne les réglages de la barre. */
+	function selectSlot(family: number, variant: number): void {
+		if (studioFamily(scope.project) !== family) browseAnimation(family);
+		animationUi.focused = family;
+		animationUi.variant = variant;
+	}
+
 	/** @param {PointerEvent} event Pointer on the track. @returns {void} Keep the original time domain throughout a seek. */
 	function seek(event: PointerEvent): void {
 		if (!seeking) return;
@@ -286,19 +294,22 @@
 						type="button"
 						class="seek"
 						onkeydown={(e) => {
-							if (e.key === 'Enter' || e.key === ' ') {
-								e.preventDefault();
-								timelineState.movePreviewTo = timelineState.cursorPosition =
-									window.start + window.left;
-							}
+							// Laisse le bouton s’activer sans déclencher le raccourci de lecture.
+							if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+						}}
+						onclick={(e) => {
+							// Le pointeur a déjà déplacé la lecture pendant le geste.
+							if (e.detail !== 0) return;
+							selectSlot(family, animation.variant);
+							timelineState.movePreviewTo = timelineState.cursorPosition =
+								window.start + window.left;
 						}}
 						aria-label={$labels.schedule() + ' · ' + name}
 						onpointerdown={(e) => {
 							if (e.button !== 0 || drag || seeking) return;
 							e.currentTarget.setPointerCapture(e.pointerId);
 							seeking = { start: domain[0], end: domain[1], clip };
-							if (studioFamily(scope.project) !== family) browseAnimation(family);
-							animationUi.variant = animation.variant;
+							selectSlot(family, animation.variant);
 							seek(e);
 						}}
 						onpointermove={(e) => {
@@ -338,8 +349,7 @@
 											const width = e.currentTarget.parentElement!.parentElement!.clientWidth;
 											if (seeking || drag || !width || e.button !== 0) return;
 											e.currentTarget.setPointerCapture(e.pointerId);
-											if (studioFamily(scope.project) !== family) browseAnimation(family);
-											animationUi.variant = animation.variant;
+											selectSlot(family, animation.variant);
 											drag = {
 												clip,
 												scope,

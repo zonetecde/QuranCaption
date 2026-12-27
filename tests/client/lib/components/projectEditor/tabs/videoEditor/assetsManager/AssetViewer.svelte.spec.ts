@@ -1,5 +1,5 @@
 import { chooseOption } from '../../../../select';
-import { page } from '@vitest/browser/context';
+import { page, userEvent } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -56,6 +56,30 @@ describe('asset timeline menu', () => {
 		expect(onSelect).toHaveBeenCalledOnce();
 	});
 
+	it('chooses timeline streams and placement with the keyboard', async () => {
+		const component = render(AssetViewer, {
+			asset,
+			onSelect: vi.fn(),
+			onToggleSelection: vi.fn()
+		});
+		const button = component.getByRole('button', { name: 'Add to Timeline', exact: true });
+		(button.element() as HTMLButtonElement).focus({ preventScroll: true });
+		await userEvent.keyboard('{Enter}');
+		const menu = get(currentMenu)!;
+		const streams = menu.querySelector('.panel-select')!;
+		expect(document.activeElement).toBe(streams);
+		await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+		expect(get(currentMenu)).toBe(menu);
+		expect(streams).toHaveProperty('value', 'video');
+		expect(document.activeElement).toBe(streams);
+
+		await userEvent.keyboard('{ArrowDown}{Enter}');
+		const tracks = globalState.currentProject!.content.timeline.tracks;
+		expect(tracks.find((track) => track.type === TrackType.Video)?.clips).toHaveLength(1);
+		expect(tracks.some((track) => track.type === TrackType.Audio)).toBe(false);
+		expect(get(currentMenu)).toBeNull();
+	});
+
 	it.each([1280, 390])(
 		'offers both placements and creates an undoable track on collision at %i px',
 		async (width) => {
@@ -75,7 +99,7 @@ describe('asset timeline menu', () => {
 				await button.click();
 				const menu = get(currentMenu)!;
 				await chooseOption(menu.querySelector('.panel-select'), 'video');
-				const actions = menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]');
+				const actions = menu.querySelectorAll<HTMLButtonElement>('.context-menu-item');
 				expect(actions).toHaveLength(2);
 				expect(actions[0].textContent).toContain('Add at end');
 				expect(actions[1].textContent).toContain('Add at playhead');

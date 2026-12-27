@@ -11,6 +11,7 @@
 		id,
 		label,
 		disabled,
+		inMenu,
 		placeholder,
 		fontFamily,
 		class: className = ''
@@ -21,6 +22,7 @@
 		id?: string;
 		label?: string;
 		disabled?: boolean;
+		inMenu?: boolean;
 		placeholder?: string;
 		fontFamily?: string;
 		class?: string;
@@ -46,6 +48,8 @@
 	{id}
 	value={value == null ? '' : String(value)}
 	{disabled}
+	role={inMenu ? 'menuitem' : undefined}
+	tabindex={inMenu ? -1 : undefined}
 	class="panel-select {className}"
 	aria-haspopup="menu"
 	aria-expanded="false"

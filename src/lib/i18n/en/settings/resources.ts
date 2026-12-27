@@ -1,6 +1,7 @@
 export default {
 	resources: {
 		title: 'Quran resources',
+		catalog: 'Translation catalog',
 		updated: 'Last update received',
 		synced: 'Last sync',
 		sync: 'Refresh catalog',

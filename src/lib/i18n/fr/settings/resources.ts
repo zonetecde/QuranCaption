@@ -1,6 +1,7 @@
 export default {
 	resources: {
 		title: 'Ressources coraniques',
+		catalog: 'Catalogue des traductions',
 		updated: 'Dernière mise à jour reçue',
 		synced: 'Dernière synchronisation',
 		sync: 'Actualiser le catalogue',

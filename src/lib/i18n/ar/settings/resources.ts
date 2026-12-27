@@ -1,6 +1,7 @@
 export default {
 	resources: {
 		title: 'الموارد القرآنية',
+		catalog: 'فهرس الترجمات',
 		updated: 'آخر تحديث تم استلامه',
 		synced: 'آخر مزامنة',
 		sync: 'تحديث الفهرس',

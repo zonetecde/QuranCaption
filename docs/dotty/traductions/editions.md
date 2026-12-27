@@ -10,9 +10,10 @@ translation.
 ### Compare and install editions
 
 Quran Caption checks the edition list at startup. To see newly published editions while the app is
-open, use **Settings → Resources → Refresh catalog**. The Quran Caption date shows when your device
-last received a changed list. Refreshing leaves installed translations and project text intact.
-Offline, **Add translation** opens on **Installed**.
+open, go to **Settings → Resources → Quran resources** and select **Refresh catalog** on the
+**Translation catalog** card. The Quran Caption date shows when your device last received a changed
+list. Refreshing leaves installed translations and project text intact. Offline, **Add translation**
+opens on **Installed**.
 
 1. Finish timing a few verses and open **Translations → Add Translation**. Search by language or
    author. Use the eye to preview an edition alongside your project. Check the translator as well as

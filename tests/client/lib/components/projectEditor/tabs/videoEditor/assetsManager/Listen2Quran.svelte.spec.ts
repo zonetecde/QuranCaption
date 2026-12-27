@@ -1,3 +1,4 @@
+import { chooseOption } from '../../../../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Project } from '$lib/classes/project/Project';
@@ -95,7 +96,9 @@ it.each([
 	await expect
 		.element(ui.getByRole('button', { name: 'Quranic Universal Audio' }))
 		.toHaveAttribute('aria-pressed', 'true');
-	await expect.element(ui.getByRole('combobox')).toHaveValue('audio_segments');
+	await expect
+		.poll(() => ui.container.querySelector<HTMLButtonElement>('.panel-select')?.value)
+		.toBe('audio_segments');
 	await ui.getByRole('button', { name: 'Listen2Quran' }).click();
 	expect(globalState.currentProject!.projectEditorState.listen2Quran).toBe(true);
 	expect(ui.container.querySelector('#qua-ayah-from')).toBeNull();
@@ -104,9 +107,12 @@ it.each([
 	await ui.getByRole('button', { name: /Yasser/ }).click();
 	await ui.getByLabelText('Surah').click();
 	await ui.getByRole('button', { name: /Fatiha/ }).click();
-	if (mode === 'audio') await ui.getByRole('combobox').selectOptions('audio_only');
+	if (mode === 'audio')
+		await chooseOption(ui.container.querySelector('.panel-select'), 'audio_only');
 	if (mode === 'unavailable')
-		await expect.element(ui.getByRole('combobox')).toHaveValue('audio_only');
+		await expect
+			.poll(() => ui.container.querySelector<HTMLButtonElement>('.panel-select')?.value)
+			.toBe('audio_only');
 	ui.container.querySelector<HTMLButtonElement>('.download-btn')!.click();
 	await expect.poll(() => vi.mocked(importAsset).mock.calls.length).toBe(1);
 	const project = globalState.currentProject!;
@@ -184,7 +190,8 @@ it.each(['audio_segments', 'audio_only'])(
 		});
 		vi.spyOn(QuranicUniversalAudioService, 'getAudioUrl').mockResolvedValue({ audio_url });
 		const ui = render(Recitation);
-		if (mode === 'audio_only') await ui.getByRole('combobox').selectOptions(mode);
+		if (mode === 'audio_only')
+			await chooseOption(ui.container.querySelector('.panel-select'), mode);
 		await ui.getByLabelText('Recitation').click();
 		await ui.getByRole('button', { name: 'First', exact: true }).click();
 		await ui.getByLabelText('Surah').click();
@@ -215,7 +222,9 @@ it('keeps the reciter search open when switching to the extended QUA catalogue',
 	await expect.element(action).toBeVisible();
 	await search.fill('Sec');
 	await action.click();
-	await expect.element(ui.getByRole('combobox')).toHaveValue('audio_only');
+	await expect
+		.poll(() => ui.container.querySelector<HTMLButtonElement>('.panel-select')?.value)
+		.toBe('audio_only');
 	await expect.element(search).toHaveValue('Sec');
 	await expect.element(ui.getByRole('button', { name: 'Second' })).toBeVisible();
 	expect(ui.container.textContent).not.toContain('Try Audio only');

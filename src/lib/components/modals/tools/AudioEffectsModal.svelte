@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { Asset } from '$lib/classes/media/Asset.svelte';
@@ -275,21 +276,26 @@
 			<label class="text-sm font-semibold text-secondary" for="audio-effect-source">
 				{toolsCopy.selectTimelineAudio()}
 			</label>
-			<select
+			<Select
 				id="audio-effect-source"
-				bind:value={selectedClipId}
 				disabled={isBusy || audioClipOptions.length === 0}
-				onchange={() => void stopPreview()}
-				class="w-full bg-accent border border-color rounded-lg px-4 py-3 text-primary focus:ring-2 focus:ring-accent-primary/50 outline-none transition-all cursor-pointer disabled:opacity-50"
-			>
-				<option value={0} disabled>{toolsCopy.chooseTimelineAudio()}</option>
-				{#each audioClipOptions as option (option.clip.id)}
-					<option value={option.clip.id}>
-						{option.track.name || 'A' + (option.trackIndex + 1)} #{option.index + 1}
-						{option.asset.fileName}
-					</option>
-				{/each}
-			</select>
+				placeholder={toolsCopy.chooseTimelineAudio()}
+				class="w-full"
+				value={selectedClipId}
+				onChange={(value) => {
+					selectedClipId = value;
+					void stopPreview();
+				}}
+				options={audioClipOptions.map((option) => ({
+					value: option.clip.id,
+					label:
+						(option.track.name || 'A' + (option.trackIndex + 1)) +
+						' #' +
+						(option.index + 1) +
+						' ' +
+						option.asset.fileName
+				}))}
+			/>
 			{#if audioClipOptions.length === 0}
 				<p class="text-sm text-thirdly">{toolsCopy.noTimelineAudio()}</p>
 			{/if}

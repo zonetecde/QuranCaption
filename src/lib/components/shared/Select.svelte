@@ -1,11 +1,11 @@
-<script lang="ts" generics="T extends string | number">
+<script lang="ts" generics="T extends string | number | boolean | undefined">
 	import LL from '$lib/i18n/i18n-svelte';
 	import ContextMenu from './ContextMenu.svelte';
 	import Icon from './Icon.svelte';
 	import Item from './MenuItem.svelte';
 
 	let {
-		value,
+		value = $bindable(),
 		options,
 		onChange,
 		id,
@@ -15,9 +15,9 @@
 		fontFamily,
 		class: className = ''
 	}: {
-		value: string | number | undefined;
-		options: { value: T; label: string; disabled?: boolean }[];
-		onChange: (choice: T) => void;
+		value: string | number | boolean | null | undefined;
+		options: readonly { value: T; label: string; disabled?: boolean; group?: string }[];
+		onChange?: (choice: T) => void;
 		id?: string;
 		label?: string;
 		disabled?: boolean;
@@ -44,7 +44,7 @@
 	bind:this={trigger}
 	type="button"
 	{id}
-	{value}
+	value={value == null ? '' : String(value)}
 	{disabled}
 	class="panel-select {className}"
 	aria-haspopup="menu"
@@ -71,15 +71,27 @@
 			/>
 		</li>
 	{/if}
-	{#each filtered as option (option.value)}
+	{#each filtered as option, i (option.value)}
+		{#if option.group && option.group !== filtered[i - 1]?.group}<li
+				role="presentation"
+				class="px-2 py-1 text-xs font-semibold text-secondary"
+			>
+				{option.group}
+			</li>{/if}
 		<Item
+			autoclose={false}
 			disabled={option.disabled}
 			onclick={() => {
+				menu.close();
 				trigger.focus({ preventScroll: true });
-				if (value !== option.value) onChange(option.value);
+				if (value === option.value) return;
+				if (onChange) onChange(option.value);
+				else value = option.value;
 			}}
 		>
-			<span class="flex-1" style:font-family={fontFamily}>{option.label}</span>
+			<span data-value={String(option.value ?? '')} class="flex-1" style:font-family={fontFamily}
+				>{option.label}</span
+			>
 			{#if option.value === value}<span class="text-accent"><Icon name="Check" size={16} /></span
 				>{/if}
 		</Item>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { panelContext, rememberScroll } from '../../../panelContext.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import InspectorTabs from '../../InspectorTabs.svelte';
@@ -196,15 +197,18 @@
 						>
 						{#if !nav.speech || editor.showMeanings}
 							<label for="wbw-translation-language">{$LL.editor.wbwHelperLanguage()}</label>
-							<select
+							<Select
 								id="wbw-translation-language"
-								bind:value={globalState.settings!.persistentUiState.wbwTranslationLanguage}
-								onchange={() => void Settings.save()}
-							>
-								{#each WBW_TRANSLATION_LANGUAGES as language (language.code)}<option
-										value={language.code}>{language.label}</option
-									>{/each}
-							</select>
+								value={globalState.settings!.persistentUiState.wbwTranslationLanguage}
+								onChange={(value) => {
+									globalState.settings!.persistentUiState.wbwTranslationLanguage = value;
+									void Settings.save();
+								}}
+								options={WBW_TRANSLATION_LANGUAGES.map((language) => ({
+									value: language.code,
+									label: language.label
+								}))}
+							/>
 						{/if}
 						<label
 							>{$labels.play()}<input
@@ -325,11 +329,7 @@
 		font-size: 13px;
 		min-height: 26px;
 	}
-	select {
-		background: var(--bg-primary);
-		padding: 8px;
-		border-radius: 6px;
-	}
+
 	.focus-mode {
 		display: grid;
 		grid-template-columns: 1fr 1fr;

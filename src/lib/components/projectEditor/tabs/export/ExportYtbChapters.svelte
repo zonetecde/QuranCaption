@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import Exporter from '$lib/services/export/Exporter';
 	import type { YouTubeChaptersChoice } from '$lib/services/export/youtubeChapters';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -217,11 +218,14 @@
 			<label>
 				{chapterCopy.translationForVerse()}
 				{#if editions.length}
-					<select bind:value={opts.ytbChaptersTranslationEditionName}>
-						{#each editions as edition}<option value={edition.name}
-								>{edition.language} {edition.author}</option
-							>{/each}
-					</select>
+					<Select
+						class="w-full"
+						bind:value={opts.ytbChaptersTranslationEditionName}
+						options={editions.map((edition) => ({
+							value: edition.name,
+							label: edition.language + ' ' + edition.author
+						}))}
+					/>
 				{:else}
 					<span class="danger-color">{$LL.editor.noTranslationsAvailable()}</span>
 				{/if}

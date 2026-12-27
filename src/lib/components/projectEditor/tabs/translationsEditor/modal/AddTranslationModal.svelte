@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { fetchCommunitySplits } from '$lib/services/translations/communitySplits';
 	import { annotatedVerse, type EditionNotes } from '$lib/services/translations/footnotes';
 	import { tick, onDestroy } from 'svelte';
@@ -403,9 +404,11 @@
 							oninput={() => (language = '')}
 						/></label
 					>
-					{#if mobile}<select aria-label={$l.library()} bind:value={filter}
-							>{#each filters as f}<option value={f}>{$l[f]()}</option>{/each}</select
-						>{/if}
+					{#if mobile}<Select
+							label={$l.library()}
+							bind:value={filter}
+							options={filters.map((value) => ({ value, label: $l[value]() }))}
+						/>{/if}
 				</div>
 				{#if mobile}{@render actions()}{/if}
 				<div class="rows">

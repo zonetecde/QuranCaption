@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { onMount, untrack } from 'svelte';
 	import MarkdownIt from 'markdown-it';
@@ -124,7 +125,7 @@
 		}
 		if (event.key !== 'Tab') return;
 		const items = Array.from(
-			panel.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), a[href]')
+			panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
 		).filter((element) => element.getClientRects().length);
 		const first = items[0] ?? panel;
 		const last = items.at(-1) ?? panel;
@@ -198,11 +199,11 @@
 			</nav>
 			<label class="release-select text-sm">
 				{$t.updateHistory()}
-				<select value={selected?.id} onchange={(event) => selectRelease(event.currentTarget.value)}>
-					{#each releases as release (release.id)}
-						<option value={release.id}>{release.version}</option>
-					{/each}
-				</select>
+				<Select
+					value={selected?.id}
+					onChange={selectRelease}
+					options={releases.map((release) => ({ value: release.id, label: release.version }))}
+				/>
 			</label>
 			{#if selected}
 				{#key selected.id}
@@ -502,9 +503,7 @@
 		nav {
 			display: none;
 		}
-		.release-select select {
-			padding-inline-end: 2rem;
-		}
+
 		.release-select {
 			display: flex;
 			padding: 12px 16px 0;

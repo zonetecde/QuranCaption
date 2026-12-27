@@ -1,3 +1,4 @@
+import { chooseOption, openOptions } from '../../../select';
 import 'material-icons/iconfont/material-icons.css';
 import '../../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
@@ -54,22 +55,24 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 	);
 	const view = render(AutoSegmentationModal, { close: vi.fn() });
 	await expect.element(view.getByText('@test-user')).toBeVisible();
-	const application = view.getByRole('combobox', { name: 'Apply Segments' });
-	await expect.element(application).toHaveValue('replace');
+	const application = view.getByRole('button', { name: 'Apply Segments' });
+	await expect.element(application).toHaveAttribute('value', 'replace');
 	const select = view
-		.getByRole('combobox', { name: 'All Audio Tracks' })
-		.element() as HTMLSelectElement;
-	expect(select.selectedIndex).toBe(0);
-	expect(select.options.length).toBe(3);
+		.getByRole('button', { name: 'All Audio Tracks' })
+		.element() as HTMLButtonElement;
+	expect(select.value).toBe('');
+	expect(await openOptions(select)).toHaveLength(3);
+	select.click();
 	await view.getByRole('button', { name: 'Disconnect' }).click();
 	await view.getByRole('button', { name: 'Connect', exact: true }).click();
 	await view.getByPlaceholder('hf_...').fill('hf_test');
 	await view.getByRole('button', { name: 'Add token' }).last().click();
 	await expect.element(view.getByText('@connected')).toBeVisible();
-	const reading = view.getByRole('combobox', { name: 'Riwayah' });
+	const reading = view.getByRole('button', { name: 'Riwayah' });
 	expect(
-		Array.from((reading.element() as HTMLSelectElement).options, (option) => option.text)
+		(await openOptions(reading.element())).map((option) => option.textContent?.trim())
 	).toEqual(['Hafs', 'Warsh', 'Qaloon', 'Shouba']);
+	await reading.click();
 	await view.getByRole('button', { name: 'qud.dev' }).click();
 	await view.getByRole('button', { name: 'Leave feedback' }).click();
 	expect(links).toEqual([
@@ -78,9 +81,9 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 	]);
 	const jsonImport = view.getByRole('button', { name: 'Import Hugging Face JSON' });
 	await expect.element(jsonImport).toBeVisible();
-	await reading.selectOptions('warsh');
+	await chooseOption(reading.element(), 'warsh');
 	await view.getByRole('button', { name: /On device/ }).click();
-	await expect.element(application).toHaveValue('replace');
+	await expect.element(application).toHaveAttribute('value', 'replace');
 	await expect.element(reading).not.toBeInTheDocument();
 	await expect.element(jsonImport).not.toBeInTheDocument();
 	await view.getByRole('button', { name: 'Show advanced options' }).click();
@@ -93,12 +96,12 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 	await expect.element(view.getByRole('button', { name: 'Start Segmentation' })).toBeDisabled();
 	await limit.fill('4');
 	await view.getByRole('checkbox', { name: 'Respect stop signs' }).click();
-	await application.selectOptions('align');
+	await chooseOption(application.element(), 'align');
 	await expect.element(split).not.toBeInTheDocument();
 	await expect
 		.element(view.getByRole('spinbutton', { name: 'Leading margin (ms)' }))
 		.toHaveValue(125);
-	await application.selectOptions('replace');
+	await chooseOption(application.element(), 'replace');
 	await view.getByRole('button', { name: 'Iam-Muslim/QuranReciteToText' }).click();
 	expect(links.at(-1)).toBe('https://github.com/Iam-Muslim/QuranReciteToText');
 	await view.getByRole('button', { name: /hussein12347\/qrtt-rust/ }).click();

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -136,16 +137,16 @@
 				<span class="material-icons text-xs">perm_media</span>
 				{$LL.tools.selectAsset()}
 			</label>
-			<select
+			<Select
 				id="asset-select"
+				placeholder={$LL.tools.chooseAudioOrVideo()}
+				class="w-full"
 				bind:value={selectedAssetId}
-				class="w-full bg-accent border border-color rounded-lg px-4 py-3 text-primary focus:ring-2 focus:ring-accent-primary/50 outline-none transition-all cursor-pointer"
-			>
-				<option value={0} disabled>{$LL.tools.chooseAudioOrVideo()}</option>
-				{#each trimAssets as asset (asset.id)}
-					<option value={asset.id}>{asset.fileName} ({asset.type.toUpperCase()})</option>
-				{/each}
-			</select>
+				options={trimAssets.map((asset) => ({
+					value: asset.id,
+					label: asset.fileName + ' (' + asset.type.toUpperCase() + ')'
+				}))}
+			/>
 		</div>
 
 		{#if selectedAsset}

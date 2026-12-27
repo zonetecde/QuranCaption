@@ -1,3 +1,4 @@
+import { chooseOption } from '../select';
 import '../../../../../src/app.css';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -85,7 +86,7 @@ test('adds, finds, removes, disables and restores a shortcut immediately', async
 	expect(action.keys).toEqual(['arrowright']);
 	await row.getByRole('button', { name: shortcutText('disable') }).click();
 	expect(action.keys).toEqual([]);
-	await ui.getByRole('combobox', { name: 'Filter' }).selectOptions('unassigned');
+	await chooseOption(ui.getByRole('button', { name: 'Filter' }).element(), 'unassigned');
 	await row.getByRole('button', { name: 'Reset', exact: true }).click();
 	expect(action.keys).toEqual(['arrowright']);
 	expect(Settings.save).toHaveBeenCalledTimes(4);
@@ -108,7 +109,7 @@ test('asks before assigning a conflicting key and identifies both commands', asy
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
 	await prompt.getByRole('button', { name: 'Confirm', exact: true }).click();
 	await expect.poll(() => action.keys).toEqual(['arrowleft']);
-	await ui.getByRole('combobox', { name: 'Filter' }).selectOptions('conflicts');
+	await chooseOption(ui.getByRole('button', { name: 'Filter' }).element(), 'conflicts');
 	expect(ui.container.textContent).toContain(shortcutText('conflictWith'));
 	expect(ui.container.textContent).toContain('Move Backward');
 	expect(Settings.save).toHaveBeenCalledTimes(1);
@@ -210,7 +211,7 @@ test('resets a whole category and then all shortcuts regardless of active filter
 	shortcuts.VIDEO_PREVIEW.MOVE_BACKWARD.keys = [];
 	shortcuts.TIMELINE.ZOOM.keys = [];
 	const ui = render(ShortcutsManager);
-	await ui.getByRole('combobox', { name: 'Filter' }).selectOptions('customized');
+	await chooseOption(ui.getByRole('button', { name: 'Filter' }).element(), 'customized');
 	await ui.getByRole('searchbox').fill('Move Forward');
 	await ui.getByRole('button', { name: shortcutText('resetCategory') }).click();
 	const confirm = ui.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true });

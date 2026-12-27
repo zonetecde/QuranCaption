@@ -1,3 +1,4 @@
+import { chooseOption, openOptions } from '../../../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
@@ -126,6 +127,29 @@ afterEach(() => {
 	globalState.settings = undefined;
 });
 
+test('records only confirmed batch export choices and keeps numeric values', async () => {
+	const history = vi
+		.spyOn(ProjectHistoryManager, 'track')
+		.mockImplementation((_label, mutate) => mutate());
+	const { container } = render(ExportVideo);
+	const resolution = container.querySelector<HTMLButtonElement>('.panel-select[value="0"]')!;
+	await chooseOption(resolution, '720');
+	expect(globalState.getExportState.outputSize).toBe(720);
+	expect(history).not.toHaveBeenCalledWith('batch export settings', expect.any(Function));
+	globalState.shared.batchReview.active = true;
+	try {
+		await openOptions(resolution);
+		await userEvent.keyboard('{Escape}');
+		expect(globalState.getExportState.outputSize).toBe(720);
+		expect(history).not.toHaveBeenCalledWith('batch export settings', expect.any(Function));
+		await chooseOption(resolution, '1080');
+		expect(globalState.getExportState.outputSize).toBe(1080);
+		expect(history).toHaveBeenCalledWith('batch export settings', expect.any(Function));
+	} finally {
+		globalState.shared.batchReview.active = false;
+	}
+});
+
 test.runIf(isWindows)('only offers GPU encoding after a successful Windows probe', async () => {
 	const invoke = vi.fn().mockResolvedValue('h264_nvenc');
 	vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
@@ -133,12 +157,13 @@ test.runIf(isWindows)('only offers GPU encoding after a successful Windows probe
 		const opts = globalState.getExportState;
 		opts.videoCodec = 'h264';
 		const { container } = render(ExportVideo);
-		const select = container.querySelector<HTMLOptionElement>('option[value="software"]')!
-			.parentElement as HTMLSelectElement;
-		expect(select.textContent).not.toContain('GPU');
-		await vi.waitFor(() => expect(select.textContent).toContain('NVIDIA NVENC'));
-		select.value = 'hardware';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
+		const select = container.querySelector<HTMLButtonElement>('.panel-select[value="auto"]')!;
+		const choices = await openOptions(select);
+		expect(choices.some((item) => item.textContent?.includes('GPU'))).toBe(false);
+		await vi.waitFor(() =>
+			expect(document.querySelector('.context-menu')?.textContent).toContain('NVIDIA NVENC')
+		);
+		await chooseOption(select, 'hardware');
 		expect(videoEncoding(opts).options.encoder).toBe('hardware');
 		invoke.mockResolvedValue(null);
 		opts.videoCodec = 'h265';
@@ -147,8 +172,7 @@ test.runIf(isWindows)('only offers GPU encoding after a successful Windows probe
 		);
 		expect(select.textContent).not.toContain('GPU');
 		expect(opts.encoder).toBe('hardware');
-		select.value = 'software';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
+		await chooseOption(select, 'software');
 		expect(videoEncoding(opts).options.encoder).toBe('software');
 	} finally {
 		vi.unstubAllGlobals();
@@ -164,11 +188,10 @@ test.runIf(isAndroid)(
 			opts.videoCodec = 'h265';
 			opts.fps = 30;
 			const { container } = render(ExportVideo);
-			const hevc = container.querySelector<HTMLOptionElement>('option[value="h265"]')!;
+			const picker = container.querySelector<HTMLButtonElement>('.panel-select[value="h265"]')!;
+			const [avc, hevc] = await openOptions(picker);
 			await vi.waitFor(() => expect(hevc.disabled).toBe(true));
-			expect(container.querySelector<HTMLOptionElement>('option[value="h264"]')!.disabled).toBe(
-				false
-			);
+			expect(avc.disabled).toBe(false);
 			expect(opts.videoCodec).toBe('h265');
 			expect(container.querySelector('footer')?.textContent).toContain('Not available');
 			invoke.mockResolvedValue(['h264', 'h265']);
@@ -520,8 +543,8 @@ test('persists promotion activation and position across projects and application
 	expect(component.container.querySelector('img[alt="Quran Caption card"]')).toBeNull();
 	await enabled.click();
 	expect(component.container.querySelector('img[alt="Quran Caption card"]')).not.toBeNull();
-	const position = component.getByRole('combobox', { name: copy.quranCaptionPromotionPosition() });
-	await position.selectOptions('start');
+	const position = component.getByRole('button', { name: copy.quranCaptionPromotionPosition() });
+	await chooseOption(position.element(), 'start');
 	await vi.waitFor(() => expect(writeTextFile).toHaveBeenCalledTimes(2));
 	const [path, saved] = vi.mocked(writeTextFile).mock.calls.at(-1)!;
 	expect(path).toMatch(/^\/test-settings\/v4\/settings.json\..+\.tmp$/);
@@ -539,8 +562,8 @@ test('persists promotion activation and position across projects and application
 		.element(component.getByRole('switch', { name: copy.addQuranCaptionPromotion(), exact: false }))
 		.toBeChecked();
 	await expect
-		.element(component.getByRole('combobox', { name: copy.quranCaptionPromotionPosition() }))
-		.toHaveValue('start');
+		.element(component.getByRole('button', { name: copy.quranCaptionPromotionPosition() }))
+		.toHaveAttribute('value', 'start');
 
 	cleanup();
 	vi.mocked(readTextFile).mockResolvedValue(saved);
@@ -600,7 +623,7 @@ test('launches image export on an isolated clone with the selected range and bac
 	const enqueue = vi.spyOn(ExportQueue, 'enqueue').mockResolvedValue(undefined);
 	vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('/images');
 	const component = render(ExportImages);
-	expect(component.container.querySelector('aside.left select')).toBeNull();
+	expect(component.container.querySelector('aside.left .panel-select')).toBeNull();
 	const end = component.container.querySelector<HTMLButtonElement>('[data-boundary=end]')!;
 	expect(end.getAttribute('aria-valuetext')).toBe('1:1 (2)');
 	end.focus();

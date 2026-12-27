@@ -1,3 +1,4 @@
+import { chooseOption } from '../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -463,18 +464,14 @@ describe('BatchWorkspace media import', () => {
 		await tick();
 		container.querySelector<HTMLButtonElement>('[data-command=aiSegmentation]')!.click();
 		await tick();
-		const source = container
-			.querySelector<HTMLOptionElement>('.settings option[value=local]')!
-			.closest('select')!;
+		const source = container.querySelector<HTMLButtonElement>(
+			'.settings .panel-select[value="api"]'
+		)!;
 		expect(source.value).toBe('api');
-		source.value = 'local';
-		source.dispatchEvent(new Event('change', { bubbles: true }));
-		await tick();
+		await chooseOption(source, 'local');
 		container.querySelector<HTMLButtonElement>('.run')!.click();
 		await vi.waitFor(() =>
-			expect(
-				container.querySelector<HTMLOptionElement>('[role=dialog] option[value=local]')?.selected
-			).toBe(true)
+			expect(container.querySelector('[role=dialog] .panel-select[value="local"]')).toBeTruthy()
 		);
 		expect(globalState.settings.autoSegmentationSettings.mode).toBe('api');
 	});
@@ -582,10 +579,7 @@ describe('BatchWorkspace media import', () => {
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
 		expect(container.querySelector('.scene h2')?.textContent).toContain('1 × 1');
-		const scope = container.querySelector<HTMLSelectElement>('.scene label select')!;
-		scope.value = 'all';
-		scope.dispatchEvent(new Event('change', { bubbles: true }));
-		await tick();
+		await chooseOption(container.querySelector('.scene label .panel-select'), 'all');
 		expect(container.querySelector('.scene h2')?.textContent).toContain('2 × 1');
 		projects.click();
 		await tick();
@@ -662,9 +656,7 @@ describe('BatchWorkspace media import', () => {
 						nextCursor: null
 					});
 				library.download.mockResolvedValueOnce(preset.data);
-				const picker = dialog.querySelector('select')!;
-				picker.value = 'libraryPublic';
-				picker.dispatchEvent(new Event('change', { bubbles: true }));
+				await chooseOption(dialog.querySelector('.panel-select'), 'libraryPublic');
 				await vi.waitFor(() => expect(dialog.textContent).toContain('Show more'));
 				[...dialog.querySelectorAll('button')]
 					.find((b) => b.textContent?.includes('Show more'))!
@@ -776,12 +768,18 @@ describe('BatchWorkspace media import', () => {
 		await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(3));
 		await launch(container, 'media', 'importMedia');
 		await vi.waitFor(() => expect(container.querySelector('[value=audio_video]')).toBeTruthy());
+		const mode = container.querySelector<HTMLButtonElement>('[role=dialog] details .panel-select')!;
+		await chooseOption(mode, 'audio_only');
+		expect(mode.value).toBe('audio_only');
+		expect(rows[0].preferredMode).toBe('audio_only');
 		container.querySelector<HTMLInputElement>('input[value=audio_video]')!.click();
 		await tick();
 		expect(container.querySelector<HTMLButtonElement>('[role=dialog] .btn-accent')?.disabled).toBe(
 			false
 		);
-		expect(container.querySelectorAll('[role=dialog] details select')).toHaveLength(2);
+		expect(mode.value).toBe('');
+		expect(rows[0].preferredMode).toBeUndefined();
+		expect(container.querySelectorAll('[role=dialog] details .panel-select')).toHaveLength(2);
 	});
 	test('starts review from the first flagged project or the clicked row', async () => {
 		loadLocale('en');
@@ -861,10 +859,7 @@ describe('BatchWorkspace media import', () => {
 		);
 		container.querySelector<HTMLButtonElement>('[data-command=visibility]')!.click();
 		await tick();
-		const edition = container.querySelectorAll<HTMLSelectElement>('.settings select')[1];
-		edition.value = 'en.b';
-		edition.dispatchEvent(new Event('change', { bubbles: true }));
-		await tick();
+		await chooseOption(container.querySelectorAll('.settings .panel-select')[1], 'en.b');
 		expect(globalState.shared.batchTranslationEditionName).toBe('en.b');
 		expect(translationMocks.synchronizeVisibility).not.toHaveBeenCalled();
 		expect(serviceMocks.save).not.toHaveBeenCalled();

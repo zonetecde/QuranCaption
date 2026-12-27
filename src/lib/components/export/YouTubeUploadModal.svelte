@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import type Exportation from '$lib/classes/export/Exportation.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -389,15 +390,16 @@
 				<span class="text-thirdly text-xs font-medium uppercase">
 					{message('youtubeVisibility')}
 				</span>
-				<select
-					class="border-color bg-accent text-primary focus:border-accent-primary w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition-colors"
-					bind:value={visibility}
+				<Select
 					disabled={isUploading || scheduleEnabled}
-				>
-					<option value="private">{message('youtubePrivate')}</option>
-					<option value="unlisted">{message('youtubeUnlisted')}</option>
-					<option value="public">{message('youtubePublic')}</option>
-				</select>
+					class="w-full"
+					bind:value={visibility}
+					options={[
+						{ value: 'private', label: message('youtubePrivate') },
+						{ value: 'unlisted', label: message('youtubeUnlisted') },
+						{ value: 'public', label: message('youtubePublic') }
+					] as const}
+				/>
 			</label>
 
 			<div class="space-y-2">

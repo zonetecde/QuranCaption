@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import './mediaSources.css';
 	import {
 		getListen2QuranRecitations,
@@ -553,18 +554,21 @@
 			<label for="qua-recitation-select" class="text-sm font-medium text-secondary">
 				Recitation
 			</label>
-			<select
-				class="btn min-w-0 max-w-full px-2 py-1 text-xs"
-				aria-label={$LL.common.type()}
-				value={effectiveMode}
+			<Select
+				label={$LL.common.type()}
 				disabled={isDownloading}
-				onchange={(e) => setMode(e.currentTarget.value as Mode)}
-			>
-				<option value="audio_segments" disabled={unavailable}
-					>{$LL.editor.quaModeAudioSegments()}</option
-				>
-				<option value="audio_only">{$LL.editor.quaModeAudioOnly()}</option>
-			</select>
+				class="max-w-full"
+				value={effectiveMode}
+				onChange={setMode}
+				options={[
+					{
+						value: 'audio_segments',
+						label: $LL.editor.quaModeAudioSegments(),
+						disabled: unavailable
+					},
+					{ value: 'audio_only', label: $LL.editor.quaModeAudioOnly() }
+				] as const}
+			/>
 		</div>
 		<SearchableSelect
 			id="qua-recitation-select"

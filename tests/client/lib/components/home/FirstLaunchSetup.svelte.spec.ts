@@ -1,3 +1,4 @@
+import { chooseOption, openOptions } from '../select';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { invoke } from '@tauri-apps/api/core';
@@ -63,12 +64,16 @@ test('offers the same four interface languages on first launch and in settings',
 	expect(globalState.settings!.persistentUiState.language).toBe('ar');
 
 	const settings = render(LanguageSwitcher);
-	const select = settings.container.querySelector('select')!;
-	expect(Array.from(select.options, (option) => option.value)).toEqual(['en', 'fr', 'ar', 'id']);
+	const select = settings.container.querySelector<HTMLButtonElement>('.panel-select')!;
+	expect(
+		(await openOptions(select)).map(
+			(option) => option.querySelector<HTMLElement>('[data-value]')!.dataset.value
+		)
+	).toEqual(['en', 'fr', 'ar', 'id']);
 	expect(select.value).toBe('ar');
 	for (const language of ['fr', 'id', 'ar', 'en'] as const) {
 		loadLocale(language);
-		await settings.getByRole('combobox').selectOptions(language);
+		await chooseOption(select, language);
 		expect(get(locale)).toBe(language);
 		expect(globalState.settings!.persistentUiState.language).toBe(language);
 		expect(settings.container.querySelector('label')?.textContent).toBe(get(LL).common.language());

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -109,15 +110,15 @@
 			data-setting="ui-size"
 		>
 			{$LL.settings.editorPanelScale()}
-			<select
-				class="min-w-[145px] bg-primary font-normal"
-				bind:value={globalState.settings.persistentUiState[sizeKey]}
-				onchange={() => void Settings.save()}
-			>
-				{#each sizes as size}
-					<option value={size - 100}>{size}%</option>
-				{/each}
-			</select>
+			<Select
+				class="min-w-[145px]"
+				value={globalState.settings!.persistentUiState[sizeKey]}
+				onChange={(value) => {
+					globalState.settings!.persistentUiState[sizeKey] = value;
+					void Settings.save();
+				}}
+				options={sizes.map((size) => ({ value: size - 100, label: size + '%' }))}
+			/>
 		</label>
 	{/if}
 	{#if !isAndroid && globalState.settings}
@@ -194,15 +195,17 @@
 			{#if globalState.settings}
 				<label class="flex items-center justify-between gap-2 p-3 text-sm text-primary">
 					{$workspaceMedia.density()}
-					<select
-						class="rounded-md bg-primary border-color text-sm"
-						bind:value={globalState.settings.persistentUiState.comfortableEditor}
-						onchange={() => void Settings.save()}
-					>
-						<option value={false}>{$workspaceMedia.compact()}</option><option value={true}
-							>{$workspaceMedia.comfortable()}</option
-						>
-					</select></label
+					<Select
+						value={globalState.settings!.persistentUiState.comfortableEditor}
+						onChange={(value) => {
+							globalState.settings!.persistentUiState.comfortableEditor = value;
+							void Settings.save();
+						}}
+						options={[
+							{ value: false, label: $workspaceMedia.compact() },
+							{ value: true, label: $workspaceMedia.comfortable() }
+						] as const}
+					/></label
 				>
 			{/if}
 		</div>{/if}
@@ -230,7 +233,7 @@
 		font-weight: 600;
 		font-size: 13px;
 	}
-	.language :global(select) {
+	.language :global(.panel-select) {
 		min-width: 145px;
 		background: var(--bg-primary);
 	}

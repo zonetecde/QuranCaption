@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
@@ -447,22 +448,15 @@
 			>
 				<Icon name={player.isPlaying ? 'Pause' : 'Play'} size={19} />
 			</button>
-			<select
-				class="chip speed"
-				aria-label={$LL.editor.wbwPlaybackSpeed()}
+			<Select
+				label={$LL.editor.wbwPlaybackSpeed()}
 				value={globalState.settings!.persistentUiState.wbwPlaybackSpeed}
-				onchange={(event) => {
-					globalState.settings!.persistentUiState.wbwPlaybackSpeed = Number(
-						event.currentTarget.value
-					);
-					event.currentTarget.blur();
+				onChange={(value) => {
+					globalState.settings!.persistentUiState.wbwPlaybackSpeed = value;
 					void Settings.save();
 				}}
-			>
-				{#each SUBTITLE_PLAYBACK_SPEEDS.wbw as rate (rate)}
-					<option value={rate}>{rate}×</option>
-				{/each}
-			</select>
+				options={SUBTITLE_PLAYBACK_SPEEDS.wbw.map((value) => ({ value, label: value + '×' }))}
+			/>
 			<span class="time" dir="ltr"
 				>{relative.toFixed(2)} <small>/ {duration.toFixed(2)} s</small></span
 			>
@@ -1004,11 +998,7 @@
 		font: 12px var(--font-mono);
 		white-space: nowrap;
 	}
-	.speed {
-		text-align: center;
-		appearance: none;
-		padding: 0 6px;
-	}
+
 	.primary {
 		min-height: 40px;
 		padding-inline: 8px;

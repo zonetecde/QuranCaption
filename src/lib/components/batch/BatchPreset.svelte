@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { studioPresets } from '$lib/i18n/studioPresets';
 	import type { PresetGroup } from '$lib/classes/styles/types';
 	let choicesOfGroups = $state<PresetGroup[]>([]);
@@ -229,31 +230,37 @@
 </script>
 
 <fieldset disabled={busy}>
-	{#if copy}<select
-			aria-label={m('copyAction')}
+	{#if copy}<Select
+			label={m('copyAction')}
+			class="w-full"
 			value={group}
-			onchange={(e) => {
-				group = e.currentTarget.value;
+			onChange={(value) => {
+				group = value;
 				if (reference) void fromProject(reference);
 			}}
-			>{#each ['bothGroups', 'styleOnly', 'animationOnly'] as key (key)}<option value={key}
-					>{m(key)}</option
-				>{/each}</select
-		>
-		<select
-			aria-label={m('project')}
-			onchange={(e) => {
-				if (e.currentTarget.value) void fromProject(Number(e.currentTarget.value));
+			options={['bothGroups', 'styleOnly', 'animationOnly'].map((value) => ({
+				value,
+				label: m(value)
+			}))}
+		/>
+		<Select
+			label={m('project')}
+			class="w-full"
+			value={reference}
+			onChange={(value) => {
+				if (value !== undefined) void fromProject(value);
 				else {
 					reference = undefined;
 					preset = null;
 				}
 			}}
-			><option value="">{m('project')}</option
-			>{#each globalState.userProjectsDetails.filter((p) => p.kind === batch.kind) as p (p.id)}<option
-					value={p.id}>{p.name}</option
-				>{/each}</select
-		>
+			options={[
+				{ value: undefined, label: m('project') },
+				...globalState.userProjectsDetails
+					.filter((p) => p.kind === batch.kind)
+					.map((p) => ({ value: p.id, label: p.name }))
+			]}
+		/>
 		{#if preset}
 			<details>
 				<summary>{m('copyAction')} ({preset.data.groups.length})</summary>
@@ -265,17 +272,20 @@
 			</details>
 		{/if}
 	{:else}
-		<select
-			aria-label={m('libraryRows')}
-			bind:value={source}
-			onchange={(e) => {
+		<Select
+			label={m('libraryRows')}
+			class="w-full"
+			value={source}
+			onChange={(value) => {
+				source = value;
 				void select(null);
-				if (e.currentTarget.value === 'libraryPublic') void browse();
+				if (value === 'libraryPublic') void browse();
 			}}
-			><option value="libraryLocal">{m('libraryLocal')}</option><option value="libraryPublic"
-				>{m('libraryPublic')}</option
-			></select
-		>
+			options={[
+				{ value: 'libraryLocal', label: m('libraryLocal') },
+				{ value: 'libraryPublic', label: m('libraryPublic') }
+			] as const}
+		/>
 		<input
 			type="search"
 			aria-label={m('findRow')}
@@ -305,18 +315,27 @@
 		</div>{/if}
 	{#if preset}<strong>{preset.name}</strong>
 		<p class="mt-3 text-secondary">{m('matchStyles')}</p>
-		<select aria-label={m('matchStyles')} bind:value={matching.mode}
-			>{#each ['matchAuto', 'matchCustom', 'matchKeep'] as key (key)}<option value={key}
-					>{m(key)}</option
-				>{/each}</select
-		>
+		<Select
+			label={m('matchStyles')}
+			class="w-full"
+			bind:value={matching.mode}
+			options={['matchAuto', 'matchCustom', 'matchKeep'].map((value) => ({
+				value,
+				label: m(value)
+			}))}
+		/>
 		{#if matching.mode === 'matchCustom'}{#each choices as c (c.name)}<label
-					>{c.label} · {c.name}<select bind:value={matching.choices[c.name]}
-						><option value="">{m('matchKeep')}</option
-						>{#each preset.data.translations as t (t.name)}<option value={t.name}
-								>{t.label} ({t.language}) · {t.name}</option
-							>{/each}</select
-					></label
+					>{c.label} · {c.name}<Select
+						class="w-full"
+						bind:value={matching.choices[c.name]}
+						options={[
+							{ value: '', label: m('matchKeep') },
+							...preset.data.translations.map((t) => ({
+								value: t.name,
+								label: t.label + ' (' + t.language + ') ' + t.name
+							}))
+						]}
+					/></label
 				>{/each}{/if}
 		{#each summary as [label, names] (label)}<details>
 				<summary>{names.length} · {label || m('projectsTab')}</summary>{names.join(', ')}
@@ -329,8 +348,11 @@
 </fieldset>
 
 <style>
+	fieldset :global(.panel-select) {
+		margin: 6px 0;
+		min-height: 40px;
+	}
 	input:not([type='checkbox']),
-	select,
 	button {
 		display: block;
 		width: 100%;

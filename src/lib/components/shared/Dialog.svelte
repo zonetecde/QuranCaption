@@ -14,7 +14,7 @@
 	onMount(() => {
 		native = !!panel.closest('dialog');
 		if (!panel.contains(document.activeElement))
-			(panel.querySelector<HTMLElement>('input,textarea,select') ?? panel).focus();
+			(panel.querySelector<HTMLElement>('input,textarea,.panel-select') ?? panel).focus();
 		return () => {
 			if (opener instanceof HTMLElement)
 				void tick().then(() => opener.focus({ preventScroll: true }));

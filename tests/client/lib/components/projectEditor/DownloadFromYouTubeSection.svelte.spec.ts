@@ -1,3 +1,4 @@
+import { chooseOption } from '../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -76,7 +77,7 @@ describe('DownloadFromYouTubeSection', () => {
 		await component.getByText('Advanced options', { exact: true }).click();
 		await component.getByRole('textbox', { name: 'Start Time' }).fill('01:02.5');
 		await component.getByRole('textbox', { name: 'End Time' }).fill('01:05');
-		await component.getByRole('combobox', { name: 'Quality' }).selectOptions('128');
+		await chooseOption(component.getByRole('button', { name: 'Quality' }).element(), '128');
 		await component.getByRole('button', { name: 'Download from Link' }).click();
 		await vi.waitFor(() => expect(mocks.addAsset).toHaveBeenCalledOnce());
 		const options = {
@@ -108,7 +109,7 @@ describe('DownloadFromYouTubeSection', () => {
 		await component.getByRole('radio', { name: 'Video & Audio' }).click();
 		await component.getByText('Advanced options', { exact: true }).click();
 		await component.getByRole('textbox', { name: 'Start Time' }).fill('1:00:00.25');
-		await component.getByRole('combobox', { name: 'Quality' }).selectOptions('720');
+		await chooseOption(component.getByRole('button', { name: 'Quality' }).element(), '720');
 		await component.getByRole('checkbox', { name: 'Video Only' }).click();
 		await component.getByRole('checkbox', { name: /Cleaner video cuts/ }).click();
 		await component.getByRole('button', { name: 'Download from Link' }).click();
@@ -154,7 +155,7 @@ describe('DownloadFromYouTubeSection', () => {
 		await component.getByRole('radio', { name: 'Video & Audio' }).click();
 		await component.getByText('Advanced options', { exact: true }).click();
 		await component.getByRole('textbox', { name: 'End Time' }).fill('15.25');
-		await component.getByRole('combobox', { name: 'Quality' }).selectOptions('480');
+		await chooseOption(component.getByRole('button', { name: 'Quality' }).element(), '480');
 		await component.getByRole('checkbox', { name: /Cleaner video cuts/ }).click();
 		await component.getByRole('radio', { name: 'Audio Only' }).click();
 		await component.getByRole('button', { name: 'Download from Link' }).click();

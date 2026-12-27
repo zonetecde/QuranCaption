@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { slide } from 'svelte/transition';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -53,7 +54,7 @@
 	// Fermer le menu en cliquant à l'extérieur
 	function handleClickOutside(event: MouseEvent) {
 		const target = event.target as Element;
-		if (!target.closest('.sort-menu') && !target.closest('.sort-button')) {
+		if (!target.closest('.sort-menu, .context-menu') && !target.closest('.sort-button')) {
 			isVisible = false;
 		}
 	}
@@ -76,16 +77,16 @@
 			<label for="sort-property" class="block text-xs text-[var(--text-secondary)] mb-2"
 				>{$LL.home.property()}</label
 			>
-			<select
+			<Select
 				id="sort-property"
-				bind:value={currentSortProperty}
-				onchange={handlePropertyChange}
-				class="w-full bg-primary border border-[var(--border-color)] rounded px-3 py-2 text-sm text-[var(--text-primary)] focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-transparent"
-			>
-				{#each sortOptions as option (option.key)}
-					<option value={option.key}>{option.label}</option>
-				{/each}
-			</select>
+				class="w-full"
+				value={currentSortProperty}
+				onChange={(value) => {
+					currentSortProperty = value;
+					handlePropertyChange();
+				}}
+				options={sortOptions.map(({ key, label }) => ({ value: key, label }))}
+			/>
 		</div>
 
 		<!-- Boutons d'ordre de tri -->

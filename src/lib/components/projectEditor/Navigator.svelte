@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
@@ -124,12 +125,13 @@
 
 <nav use:choiceKeys class:exporting data-tauri-drag-region>
 	{#if exporting}
-		{#if display.compact}<select
-				aria-label={$LL.export.exportType()}
+		{#if display.compact}<Select
+				label={$LL.export.exportType()}
+				class="m-auto"
 				value={selectedChoice}
-				onchange={(event) => select(event.currentTarget.value as ExportChoiceId)}
-				>{#each availableChoices as c}<option value={c.id}>{c.label()}</option>{/each}</select
-			>
+				onChange={select}
+				options={availableChoices.map((c) => ({ value: c.id, label: c.label() }))}
+			/>
 		{:else}{#each availableChoices as c}<button
 					type="button"
 					data-choice={c.id}
@@ -162,21 +164,6 @@
 </nav>
 
 <style>
-	select {
-		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-		color: var(--accent-primary);
-	}
-	select {
-		appearance: auto;
-		cursor: pointer;
-		margin: auto;
-		padding: 5px 16px;
-		border-radius: 6px;
-		font-size: 13px;
-	}
-	option {
-		background: var(--bg-secondary);
-	}
 	@media (width<64rem) {
 		nav.exporting {
 			height: var(--mobile-nav-height, 56px);

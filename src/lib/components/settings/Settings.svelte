@@ -553,7 +553,7 @@
 	.language :global(label) {
 		display: none;
 	}
-	.language :global(select) {
+	.language :global(.panel-select) {
 		background: var(--bg-primary);
 		border: 0;
 	}
@@ -613,8 +613,7 @@
 			padding: 0;
 			color: var(--accent-primary);
 		}
-		.language :global(select) {
-			color: inherit;
+		.language :global(.panel-select) {
 			background: var(--bg-secondary);
 		}
 		.tabs {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { withSelectedFile } from '$lib/platform/files';
@@ -76,6 +77,7 @@
 		if (
 			toolsButton &&
 			toolsPopover &&
+			!(event.target instanceof Element && event.target.closest('.context-menu')) &&
 			!toolsButton.contains(event.target as Node) &&
 			!toolsPopover.contains(event.target as Node)
 		) {
@@ -303,14 +305,15 @@
 						<span class="material-icons ms-auto text-base" aria-hidden="true">expand_more</span>
 					</summary>
 					<div class="space-y-1 px-4 pb-2">
-						<select
-							class="w-full rounded border border-color bg-secondary px-2 py-1 text-xs text-secondary"
-							aria-label={$LL.tools.mergeVerseScope()}
+						<Select
+							label={$LL.tools.mergeVerseScope()}
+							class="w-full"
 							bind:value={mergeAcrossVerses}
-						>
-							<option value={false}>{$LL.tools.mergeSameVerse()}</option>
-							<option value={true}>{$LL.tools.mergeAcrossVerses()}</option>
-						</select>
+							options={[
+								{ value: false, label: $LL.tools.mergeSameVerse() },
+								{ value: true, label: $LL.tools.mergeAcrossVerses() }
+							] as const}
+						/>
 						{#each mergeLabels as [mode, label] (mode)}
 							<button
 								type="button"

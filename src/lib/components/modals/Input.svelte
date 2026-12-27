@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import QuranTextTags from '$lib/components/shared/QuranTextTags.svelte';
 	import Dialog from '../shared/Dialog.svelte';
@@ -68,15 +69,13 @@
 		<!-- Input field with enhanced styling -->
 		<div class="relative">
 			{#if Array.isArray(inputType)}
-				<select
-					aria-label={text}
+				<Select
+					label={text}
+					{placeholder}
+					class="w-full"
 					bind:value={inputValue}
-					class="w-full bg-primary text-primary rounded-lg border border-color p-3"
-					onkeydown={handleKeydown}
-				>
-					<option disabled value="">{placeholder}</option>
-					{#each inputType as option}<option value={option}>{option}</option>{/each}
-				</select>
+					options={inputType.map((value) => ({ value, label: value }))}
+				/>
 			{:else if inputType === 'text'}
 				<input
 					bind:this={input}

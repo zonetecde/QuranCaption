@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
 		detectTextAIProvider,
@@ -59,26 +60,25 @@
 
 <div class="space-y-2">
 	<label class="block text-sm font-medium text-secondary" for={id}>{copy.reasoningMode()}</label>
-	<select
+	<Select
 		{id}
-		class="w-full rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
-		value={mode}
 		{disabled}
-		onchange={(event) => updateMode(event.currentTarget.value as AIReasoningMode)}
-	>
-		{#if supportedModes.includes('auto')}<option value="auto">{copy.reasoningAuto()}</option>{/if}
-		{#if supportedModes.includes('off')}<option value="off">{copy.reasoningOff()}</option>{/if}
-		{#if supportedModes.includes('minimal')}<option value="minimal"
-				>{copy.reasoningMinimal()}</option
-			>{/if}
-		{#if supportedModes.includes('low')}<option value="low">{copy.reasoningLow()}</option>{/if}
-		{#if supportedModes.includes('medium')}<option value="medium">{copy.reasoningMedium()}</option
-			>{/if}
-		{#if supportedModes.includes('high')}<option value="high">{copy.reasoningHigh()}</option>{/if}
-		{#if supportedModes.includes('maximum')}<option value="maximum"
-				>{copy.reasoningMaximum()}</option
-			>{/if}
-	</select>
+		class="w-full"
+		value={mode}
+		onChange={updateMode}
+		options={supportedModes.map((value) => ({
+			value,
+			label: {
+				auto: copy.reasoningAuto,
+				off: copy.reasoningOff,
+				minimal: copy.reasoningMinimal,
+				low: copy.reasoningLow,
+				medium: copy.reasoningMedium,
+				high: copy.reasoningHigh,
+				maximum: copy.reasoningMaximum
+			}[value]()
+		}))}
+	/>
 	{#if hasThinkingToggle}
 		<label
 			class="flex items-center gap-2 text-xs text-secondary"

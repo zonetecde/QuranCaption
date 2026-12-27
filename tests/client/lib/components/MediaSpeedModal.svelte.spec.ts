@@ -1,3 +1,4 @@
+import { chooseOption } from './select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -218,9 +219,7 @@ describe('media speed tool', () => {
 				close: vi.fn()
 			});
 			if (scenario === 'asset') {
-				const select = container.querySelector('select')!;
-				select.value = 'asset:1';
-				select.dispatchEvent(new Event('change', { bubbles: true }));
+				await chooseOption(container.querySelector('.panel-select'), 'asset:1');
 			}
 			await vi.waitFor(() => expect(container.querySelector('output')?.textContent).toBe('1.00×'));
 			expect(container.querySelector('input[type="checkbox"]')).toBeNull();
@@ -256,9 +255,7 @@ describe('media speed tool', () => {
 		mocks.exists.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 		const close = vi.fn();
 		const { container } = render(MediaSpeedModal, { close });
-		const select = container.querySelector('select')!;
-		select.value = 'asset:1';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
+		await chooseOption(container.querySelector('.panel-select'), 'asset:1');
 		const slider = container.querySelector('input')!;
 		slider.value = '3';
 		slider.dispatchEvent(new Event('input', { bubbles: true }));

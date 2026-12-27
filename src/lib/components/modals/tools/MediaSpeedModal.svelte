@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { Asset } from '$lib/classes/media/Asset.svelte';
@@ -177,27 +178,29 @@
 	<div class="overflow-y-auto p-6 space-y-5">
 		<label class="block space-y-2">
 			<span class="text-sm font-semibold text-secondary">{$LL.tools.selectAsset()}</span>
-			<select
-				bind:value={selection}
+			<Select
 				disabled={isProcessing}
-				class="w-full bg-accent border border-color rounded-lg px-3 py-2 text-primary"
-			>
-				<option value="" disabled>{$LL.tools.chooseAudioOrVideo()}</option>
-				<optgroup label={$LL.editor.timeline()}>
-					{#each clipOptions as { clip, asset, index, trackType } (clip.id)}
-						<option value={`clip:${clip.id}`}>
-							{trackType === TrackType.Audio ? $LL.status.audio() : $LL.status.video()}
-							#{index + 1}
-							{asset.fileName}
-						</option>
-					{/each}
-				</optgroup>
-				<optgroup label={$LL.editor.assets()}>
-					{#each assets as asset (asset.id)}
-						<option value={`asset:${asset.id}`}>{asset.fileName}</option>
-					{/each}
-				</optgroup>
-			</select>
+				placeholder={$LL.tools.chooseAudioOrVideo()}
+				class="w-full"
+				bind:value={selection}
+				options={[
+					...clipOptions.map(({ clip, asset, index, trackType }) => ({
+						value: 'clip:' + clip.id,
+						group: $LL.editor.timeline(),
+						label:
+							(trackType === TrackType.Audio ? $LL.status.audio() : $LL.status.video()) +
+							' #' +
+							(index + 1) +
+							' ' +
+							asset.fileName
+					})),
+					...assets.map((asset) => ({
+						value: 'asset:' + asset.id,
+						group: $LL.editor.assets(),
+						label: asset.fileName
+					}))
+				]}
+			/>
 		</label>
 		<label class="block space-y-3" for="media-speed-rate">
 			<span class="flex justify-between text-sm text-secondary">

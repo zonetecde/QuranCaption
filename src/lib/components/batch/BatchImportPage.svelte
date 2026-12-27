@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import CreateProjectModal from '../home/modals/CreateProjectModal.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { batchView } from './batchView.svelte';
@@ -72,6 +73,10 @@
 			loadingCatalog = false;
 		}
 	}
+	const mediaOptions = $derived([
+		{ value: 'audio_only', label: msg('audioOnly') },
+		{ value: 'audio_video', label: msg('audioVideo') }
+	] as const);
 	let mode = $state<'audio_only' | 'audio_video'>('audio_only');
 	let paste = $state(''),
 		mapping = $state<string[]>([]),
@@ -430,12 +435,16 @@
 					<div class="source-box">
 						{#if loadingCatalog}<p role="status">{$LL.batch.loadingBatch()}</p>{:else}
 							<label
-								>{$LL.batch.reciter()}<select bind:value={recitation}>
-									<option value={undefined}>{$LL.batch.reciter()}</option>
-									{#each recitations as r (r.id)}<option value={r.id}
-											>{r.reciter_name} {r.style ?? ''}</option
-										>{/each}</select
-								></label
+								>{$LL.batch.reciter()}<Select
+									bind:value={recitation}
+									options={[
+										{ value: undefined, label: $LL.batch.reciter() },
+										...recitations.map((r) => ({
+											value: r.id,
+											label: (r.reciter_name + ' ' + (r.style ?? '')).trim()
+										}))
+									]}
+								/></label
 							>
 							<div class="grid grid-cols-4 sm:grid-cols-8 gap-2 my-3 max-h-52 overflow-auto">
 								{#each Array(114) as _, i (i)}<label class="chapter"
@@ -479,11 +488,18 @@
 							>
 							<div class="fields">
 								{#each columns as column, i (i)}<label
-										>{column}<select bind:value={mapping[i]}>
-											{#each ['project_name', 'reciter', 'source', ...(!speech ? ['filepath_segmentation'] : [])] as key (key)}<option
-													value={key}>{speech && key === 'reciter' ? 'speaker' : key}</option
-												>{/each}
-										</select></label
+										>{column}<Select
+											bind:value={mapping[i]}
+											options={[
+												'project_name',
+												'reciter',
+												'source',
+												...(!speech ? ['filepath_segmentation'] : [])
+											].map((value) => ({
+												value,
+												label: speech && value === 'reciter' ? 'speaker' : value
+											}))}
+										/></label
 									>{/each}
 							</div>
 						{/if}
@@ -509,13 +525,7 @@
 							bind:value={common}
 						/></label
 					>
-					<label
-						>{msg('importMedia')}<select bind:value={mode}
-							><option value="audio_only">{msg('audioOnly')}</option><option value="audio_video"
-								>{msg('audioVideo')}</option
-							></select
-						></label
-					>
+					<label>{msg('importMedia')}<Select bind:value={mode} options={mediaOptions} /></label>
 				</div>
 				{#if rows.length}
 					<h3>{$LL.batch.preview()} · {rows.length}</h3>
@@ -584,11 +594,10 @@
 										/></label
 									>{/if}
 								<label
-									>{msg('importMedia')}<select bind:value={row.preferredMode}>
-										<option value={undefined}>{msg('commonMode')}</option><option value="audio_only"
-											>{msg('audioOnly')}</option
-										><option value="audio_video">{msg('audioVideo')}</option></select
-									></label
+									>{msg('importMedia')}<Select
+										bind:value={row.preferredMode}
+										options={[{ value: undefined, label: msg('commonMode') }, ...mediaOptions]}
+									/></label
 								>
 							</div>
 						</div>
@@ -660,7 +669,7 @@
 		color: var(--accent-primary);
 	}
 	.import-panel button:focus-visible,
-	.import-panel :is(input, textarea, select):focus-visible {
+	.import-panel :is(input, textarea, :global(.panel-select)):focus-visible {
 		outline: 2px solid var(--accent-primary);
 		outline-offset: 1px;
 	}
@@ -718,7 +727,11 @@
 		color: var(--text-secondary);
 		font-size: 13px;
 	}
-	.import-panel :is(input:not([type='checkbox']), textarea, select) {
+	.import-panel :global(.panel-select) {
+		width: 100%;
+		margin-top: 5px;
+	}
+	.import-panel :is(input:not([type='checkbox']), textarea) {
 		display: block;
 		width: 100%;
 		min-width: 0;

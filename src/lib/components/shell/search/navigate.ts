@@ -445,7 +445,7 @@ export async function reveal(d: Destination): Promise<boolean> {
 			d.id === 'editor.manualAi.community'
 				? '#qc-assistant'
 				: d.id === 'tools.mergeAcrossVerses'
-					? '#tools-popover select'
+					? '#tools-popover .panel-select'
 					: '';
 	} else if (project) {
 		const editor = project.projectEditorState;
@@ -517,7 +517,7 @@ export async function reveal(d: Destination): Promise<boolean> {
 				if (d.id === 'export.desk.folder') selector = '.export-desk .destination';
 				if (!group)
 					selector = display.compact
-						? 'nav.exporting select'
+						? 'nav.exporting .panel-select'
 						: 'nav.exporting [aria-current="page"]';
 			}
 			if (d.area === Tabs.VideoEditor) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import QuranReflectionPrompt from '../reflection/QuranReflectionPrompt.svelte';
 	import Testimonial from './Testimonial.svelte';
 	import ExportDetails from './ExportDetails.svelte';
@@ -74,6 +75,7 @@
 		[E.Error, $t.failed()],
 		[E.Canceled, $t.cancelled()]
 	]);
+	const filterOptions = $derived(filters.map(([value, label]) => ({ value, label })));
 	const needle = $derived(query.trim().normalize('NFC').toLowerCase());
 	const matches = $derived(
 		finished.filter(
@@ -537,11 +539,15 @@
 								oninput={() => (picked = null)}
 							/></label
 						>
-						<select aria-label={$t.states()} bind:value={filter} onchange={() => (picked = null)}
-							><option value="">{$t.states()}</option>
-							{#each filters as [value, label] (value)}<option {value}>{label}</option
-								>{/each}</select
-						>
+						<Select
+							label={$t.states()}
+							value={filter}
+							onChange={(value) => {
+								filter = value;
+								picked = null;
+							}}
+							options={[{ value: '', label: $t.states() }, ...filterOptions]}
+						/>
 					</div>
 				{/if}
 				<div class="feedList" bind:this={feed}>
@@ -654,11 +660,11 @@
 		{#if !full}
 			<footer class="row">
 				{#if clean !== null}
-					<select bind:value={clean} aria-label={$t.clean()}
-						>{#each filters as [value, label] (value)}<option {value}>{label}</option>{/each}<option
-							value="">{$t.clearAll()}</option
-						></select
-					>
+					<Select
+						label={$t.clean()}
+						bind:value={clean}
+						options={[...filterOptions, { value: '', label: $t.clearAll() }]}
+					/>
 					<button class="ms-auto" disabled={!targets.length} onclick={() => remove(targets)}
 						>{$LL.common.remove()} ({targets.length})</button
 					>
@@ -751,7 +757,7 @@
 	.monitor :global(.tools) {
 		gap: 3px;
 	}
-	.monitor :global(:where(button:not(.prompt *))) {
+	.monitor :global(:where(button:not(.prompt *, .panel-select))) {
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -764,7 +770,7 @@
 		font-weight: 500;
 		color: var(--text-secondary);
 	}
-	.monitor :global(:where(button:not(.prompt *)):hover:not(:disabled)) {
+	.monitor :global(:where(button:not(.prompt *, .panel-select)):hover:not(:disabled)) {
 		background: var(--soft);
 		color: var(--text-primary);
 	}
@@ -944,14 +950,8 @@
 		padding: 0 6px;
 		height: 34px;
 	}
-	select {
-		font-size: 12px;
+	.monitor :global(.panel-select) {
 		max-width: 145px;
-		background: var(--bg-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 6px;
-		padding: 6px;
-		height: 34px;
 	}
 	.empty {
 		display: flex;
@@ -1101,11 +1101,11 @@
 		.searchBar {
 			padding: 8px 12px;
 		}
-		.searchBar select {
+		.searchBar :global(.panel-select) {
 			max-width: 113px;
 		}
 		.searchBar input,
-		.searchBar select {
+		.searchBar :global(.panel-select) {
 			min-height: 38px;
 		}
 		aside {

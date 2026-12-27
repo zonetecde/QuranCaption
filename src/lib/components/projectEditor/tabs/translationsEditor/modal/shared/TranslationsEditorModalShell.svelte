@@ -240,10 +240,6 @@
 </div>
 
 <style>
-	.assistant-sheet :global(select) {
-		padding-inline-end: 2rem;
-		text-overflow: ellipsis;
-	}
 	.assistant-sheet :global(.grid-cols-3) {
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
 	}

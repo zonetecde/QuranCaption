@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import DownloadButton from './DownloadButton.svelte';
 	import { importAsset } from './importAsset';
 	import { invoke } from '@tauri-apps/api/core';
@@ -263,27 +264,29 @@
 			<label class="block space-y-1 text-xs text-secondary">
 				<span>{get(LL).export.quality()}</span>
 				{#if type === 'audio'}
-					<select
+					<Select
+						class="w-full"
 						bind:value={audioBitrate}
-						class="w-full rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
-					>
-						<option value="">{get(LL).common.default()}</option>
-						{#each [320, 256, 192, 128, 96] as bitrate (bitrate)}
-							<option value={String(bitrate)}
-								>{get(LL).editor.downloadAudioBitrate({ bitrate })}</option
-							>
-						{/each}
-					</select>
+						options={[
+							{ value: '', label: $LL.common.default() },
+							...[320, 256, 192, 128, 96].map((bitrate) => ({
+								value: String(bitrate),
+								label: $LL.editor.downloadAudioBitrate({ bitrate })
+							}))
+						]}
+					/>
 				{:else}
-					<select
+					<Select
+						class="w-full"
 						bind:value={maxHeight}
-						class="w-full rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
-					>
-						<option value="">{get(LL).common.default()}</option>
-						{#each [2160, 1440, 1080, 720, 480, 360] as height (height)}
-							<option value={String(height)}>{get(LL).editor.downloadMaxHeight({ height })}</option>
-						{/each}
-					</select>
+						options={[
+							{ value: '', label: $LL.common.default() },
+							...[2160, 1440, 1080, 720, 480, 360].map((height) => ({
+								value: String(height),
+								label: $LL.editor.downloadMaxHeight({ height })
+							}))
+						]}
+					/>
 				{/if}
 			</label>
 			{#if type === 'video'}

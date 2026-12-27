@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -55,11 +56,14 @@
 					if (loop !== undefined) video.playFrom(clip.startTime);
 				}}><span class="material-icons-outlined">repeat</span></button
 			>{/if}
-		<select aria-label={$LL.editor.playbackSpeed()} bind:value={editor.playbackSpeed}>
-			{#each [...SUBTITLE_PLAYBACK_SPEEDS.normal, 0.5, 1.25].sort((a, b) => a - b) as speed}<option
-					value={speed}>{speed}×</option
-				>{/each}</select
-		>
+		<Select
+			label={$LL.editor.playbackSpeed()}
+			class="shrink-0"
+			bind:value={editor.playbackSpeed}
+			options={[...SUBTITLE_PLAYBACK_SPEEDS.normal, 0.5, 1.25]
+				.sort((a, b) => a - b)
+				.map((value) => ({ value, label: value + '×' }))}
+		/>
 		<button
 			aria-label={$LL.editor.videoPreview()}
 			aria-pressed={preview}
@@ -97,22 +101,15 @@
 		left: 50%;
 		transform: translateX(-50%);
 	}
-	button,
-	select {
+	button {
 		cursor: pointer;
 		border-radius: 6px;
 		min-height: 32px;
 		min-width: 32px;
 		justify-content: center;
 	}
-	button:hover,
-	select {
+	button:hover {
 		background: var(--bg-accent);
-	}
-	select {
-		appearance: none;
-		text-align: center;
-		padding: 3px 6px;
 	}
 	button:disabled {
 		opacity: 0.4;
@@ -146,10 +143,6 @@
 		}
 		.play {
 			left: 47%;
-		}
-		select {
-			font-size: 12px;
-			padding: 2px;
 		}
 	}
 	@media (width<360px) {

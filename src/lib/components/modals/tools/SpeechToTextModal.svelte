@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { background } from '$lib/components/modals/background.svelte';
 	const task = background();
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
@@ -208,38 +209,57 @@
 			<fieldset disabled={busy} class="space-y-4 disabled:opacity-60">
 				<label class="block space-y-1 text-sm text-secondary">
 					<span>{copy.selectAudio()}</span>
-					<select class={inputClass} bind:value={selectedClipId} disabled={!audioOptions.length}>
-						{#each audioOptions as option (option.clip.id)}
-							<option value={option.clip.id}
-								>{option.trackLabel}
-								{option.asset!.fileName} ({(option.clip.startTime / 1000).toFixed(1)}–{(
-									option.clip.endTime / 1000
-								).toFixed(1)} s)</option
-							>
-						{/each}
-					</select>
+					<Select
+						disabled={!audioOptions.length}
+						class="w-full"
+						bind:value={selectedClipId}
+						options={audioOptions.map((option) => ({
+							value: option.clip.id,
+							label:
+								option.trackLabel +
+								' ' +
+								option.asset!.fileName +
+								' (' +
+								(option.clip.startTime / 1000).toFixed(1) +
+								'–' +
+								(option.clip.endTime / 1000).toFixed(1) +
+								' s)'
+						}))}
+					/>
 				</label>
 				{#if !audioOptions.length}<p class="text-sm text-amber-400">{copy.noAudio()}</p>{/if}
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<label class="space-y-1 text-sm text-secondary"
 						><span>{copy.provider()}</span>
-						<select bind:value={settings.provider} class={inputClass}>
-							<option value="groq">Groq</option><option value="elevenlabs">ElevenLabs</option>
-						</select>
+						<Select
+							class="w-full"
+							bind:value={settings.provider}
+							options={[
+								{ value: 'groq', label: 'Groq' },
+								{ value: 'elevenlabs', label: 'ElevenLabs' }
+							] as const}
+						/>
 					</label>
 					<label class="space-y-1 text-sm text-secondary"
 						><span>{copy.model()}</span>
 						{#if settings.provider === 'groq'}
-							<select bind:value={settings.groqModel} class={inputClass}>
-								<option value="whisper-large-v3">Whisper Large V3</option>
-								<option value="whisper-large-v3-turbo">Whisper Large V3 Turbo</option>
-							</select>
+							<Select
+								class="w-full"
+								bind:value={settings.groqModel}
+								options={[
+									{ value: 'whisper-large-v3', label: 'Whisper Large V3' },
+									{ value: 'whisper-large-v3-turbo', label: 'Whisper Large V3 Turbo' }
+								] as const}
+							/>
 						{:else}
-							<select bind:value={settings.elevenLabsModel} class={inputClass}>
-								<option value="scribe_v2">Scribe v2</option><option value="scribe_v1"
-									>Scribe v1</option
-								>
-							</select>
+							<Select
+								class="w-full"
+								bind:value={settings.elevenLabsModel}
+								options={[
+									{ value: 'scribe_v2', label: 'Scribe v2' },
+									{ value: 'scribe_v1', label: 'Scribe v1' }
+								] as const}
+							/>
 						{/if}
 					</label>
 				</div>
@@ -255,21 +275,22 @@
 				<div class="space-y-1 text-sm text-secondary">
 					<label class="block space-y-1">
 						<span>{$LL.common.language()}</span>
-						<select
-							bind:value={selectedLanguage}
-							class={inputClass}
-							onchange={(event) => {
-								settings.language =
-									event.currentTarget.value === 'custom' ? '' : event.currentTarget.value;
+						<Select
+							class="w-full"
+							value={selectedLanguage}
+							onChange={(value) => {
+								selectedLanguage = value;
+								settings.language = value === 'custom' ? '' : value;
 							}}
-						>
-							{#each languages as [code, name] (code)}
-								<option value={code}
-									>{code === 'ar' ? $LL.editor.arabic() : $LL.common[name]()} ({code})</option
-								>
-							{/each}
-							<option value="custom">{$LL.common.custom()}</option>
-						</select>
+							options={[
+								...languages.map(([value, name]) => ({
+									value,
+									label:
+										(value === 'ar' ? $LL.editor.arabic() : $LL.common[name]()) + ' (' + value + ')'
+								})),
+								{ value: 'custom', label: $LL.common.custom() }
+							]}
+						/>
 					</label>
 					{#if selectedLanguage === 'custom'}
 						<input

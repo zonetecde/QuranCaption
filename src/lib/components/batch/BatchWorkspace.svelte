@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { editionLabel } from '$lib/i18n/languageOptions';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -1639,11 +1640,15 @@
 		</div>{:else if !batch}<p>{$LL.batch.loadingBatch()}</p>{:else}
 		{#snippet chooseScope()}
 			<label
-				>{m('scopeLabel')}<select bind:value={scope}
-					><option value="selection">{m('selectedScope')} ({selectedIds.size})</option><option
-						value="filtered">{m('filteredScope')} ({filtered.length})</option
-					><option value="all">{m('entireScope')} ({projects.length})</option></select
-				></label
+				>{m('scopeLabel')}<Select
+					class="w-full"
+					bind:value={scope}
+					options={[
+						{ value: 'selection', label: m('selectedScope') + ' (' + selectedIds.size + ')' },
+						{ value: 'filtered', label: m('filteredScope') + ' (' + filtered.length + ')' },
+						{ value: 'all', label: m('entireScope') + ' (' + projects.length + ')' }
+					] as const}
+				/></label
 			>
 		{/snippet}
 		<nav inert={adding}>
@@ -2026,29 +2031,39 @@
 										bind:value={language}
 									/><input placeholder={m('translationEdition')} bind:value={view.value} />
 								{:else if action === 'statusRows'}
-									<select aria-label={m(action)} bind:value={status}
-										>{#each Status.getAllStatuses() as s, i (s.status)}<option value={i}
-												>{getStatusLabel(s, $LL)}</option
-											>{/each}</select
-									>
+									<Select
+										label={m(action)}
+										class="w-full"
+										bind:value={status}
+										options={Status.getAllStatuses().map((s, value) => ({
+											value,
+											label: getStatusLabel(s, $LL)
+										}))}
+									/>
 								{:else if action === 'syncFilters'}
-									<select aria-label={m('project')} bind:value={referenceId}
-										>{#each projects as p (p.projectId)}<option value={p.projectId}
-												>{p.projectName}</option
-											>{/each}</select
-									>
+									<Select
+										label={m('project')}
+										class="w-full"
+										bind:value={referenceId}
+										options={projects.map((p) => ({ value: p.projectId, label: p.projectName }))}
+									/>
 								{:else if ['moveEdition', 'removeEdition', 'visibility', 'syncEditor', 'fetchTranslationsFromProjects', 'aiTrimTranslations'].includes(action)}
-									<select
-										aria-label={m('translationEdition')}
+									<Select
+										label={m('translationEdition')}
+										class="w-full"
 										value={activeTranslationEditionName}
-										onchange={(e) => selectActiveTranslationEdition(e.currentTarget.value)}
-										>{#each translationEditionNames as name (name)}{@const edition = projects.find(
-												(p) => p.translations[name]
-											)?.translations[name]}<option value={name}
-												>{editionLabel(edition?.editionLanguage, edition?.editionAuthor) ||
-													name}</option
-											>{/each}</select
-									>
+										onChange={selectActiveTranslationEdition}
+										options={translationEditionNames.map((value) => {
+											const edition = projects.find((p) => p.translations[value])?.translations[
+												value
+											];
+											return {
+												value,
+												label:
+													editionLabel(edition?.editionLanguage, edition?.editionAuthor) || value
+											};
+										})}
+									/>
 									{#if action === 'visibility'}<label
 											><input type="checkbox" bind:checked={visible} /> {m('visibleTexts')}</label
 										>{/if}
@@ -2525,6 +2540,7 @@
 						bind:group={selectedMode}
 						onchange={() => {
 							for (const item of eligibleSelected) item.preferredMode = undefined;
+							revision++;
 						}}
 					/>
 					<span>
@@ -2544,6 +2560,7 @@
 						bind:group={selectedMode}
 						onchange={() => {
 							for (const item of eligibleSelected) item.preferredMode = undefined;
+							revision++;
 						}}
 					/>
 					<span>
@@ -2560,19 +2577,21 @@
 			</p>
 			<details>
 				<summary>{m('commonMode')}</summary>
-				{#each eligibleSelected as item (item.projectId)}<label
+				{#each eligibleSelected.map( (item) => ({ item, mode: item.preferredMode }) ) as { item, mode } (item.projectId)}<label
 						class="flex flex-wrap justify-between"
-						>{item.projectName}<select
-							class="bg-primary"
-							value={item.preferredMode ?? ''}
-							onchange={(e) =>
-								(item.preferredMode = (e.currentTarget.value || undefined) as
-									| BatchMediaMode
-									| undefined)}
-							><option value="">{m('commonMode')}</option><option value="audio_only"
-								>{m('audioOnly')}</option
-							><option value="audio_video">{m('audioVideo')}</option></select
-						></label
+						>{item.projectName}<Select
+							class="w-full"
+							value={mode}
+							onChange={(value) => {
+								item.preferredMode = value;
+								revision++;
+							}}
+							options={[
+								{ value: undefined, label: m('commonMode') },
+								{ value: 'audio_only', label: m('audioOnly') },
+								{ value: 'audio_video', label: m('audioVideo') }
+							] as const}
+						/></label
 					>{/each}
 			</details>
 			<div class="mt-6 flex justify-end gap-3">
@@ -2617,20 +2636,17 @@
 			</div>
 			<label class="mt-5 block text-sm text-[var(--text-secondary)]">
 				<span>{batchMessage('translationEdition')}</span>
-				<select
-					class="mt-2 w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-3 py-2 text-[var(--text-primary)]"
+				<Select
+					class="mt-2 w-full"
 					value={activeTranslationEditionName}
-					onchange={(event) =>
-						void selectActiveTranslationEdition((event.currentTarget as HTMLSelectElement).value)}
-				>
-					{#each translationEditionNames as editionName (editionName)}
-						<option value={editionName}>
-							{projects.find((project) => project.translations[editionName])?.translations[
-								editionName
-							]?.editionAuthor ?? editionName}
-						</option>
-					{/each}
-				</select>
+					onChange={selectActiveTranslationEdition}
+					options={translationEditionNames.map((value) => ({
+						value,
+						label:
+							projects.find((p) => p.translations[value])?.translations[value]?.editionAuthor ??
+							value
+					}))}
+				/>
 			</label>
 			<div
 				class="mt-5 space-y-2 rounded-xl bg-[var(--bg-accent)] p-4 text-sm text-[var(--text-secondary)]"
@@ -2916,17 +2932,19 @@
 {#snippet segmentationSource()}
 	<label class="block mb-2">
 		{$LL.editor.selectRuntime()}
-		<select
-			class="block w-full mt-1 rounded-lg bg-primary text-primary p-2"
-			bind:value={segmentationMode}
-			onchange={() => {
+		<Select
+			class="mt-1 w-full"
+			value={segmentationMode}
+			onChange={(value) => {
+				segmentationMode = value;
 				localReady = false;
 				batchPermission = false;
 			}}
-		>
-			<option value="api">{batchMessage('segmentationRuntimeCloud')}</option>
-			<option value="local">{batchMessage('segmentationRuntimeLocal')}</option>
-		</select>
+			options={[
+				{ value: 'api', label: batchMessage('segmentationRuntimeCloud') },
+				{ value: 'local', label: batchMessage('segmentationRuntimeLocal') }
+			] as const}
+		/>
 	</label>
 {/snippet}
 
@@ -3030,7 +3048,7 @@
 		font-size: 14px;
 		padding-block: 8px;
 	}
-	.workspace :is(input:not([type='checkbox']), select) {
+	.workspace :is(input:not([type='checkbox']), :global(.panel-select)) {
 		width: 100%;
 		min-width: 0;
 		padding: 8px;
@@ -3431,7 +3449,7 @@
 			flex: auto;
 			justify-content: center;
 		}
-		.dialog-layer [role='dialog'] :is(select, input) {
+		.dialog-layer [role='dialog'] :is(:global(.panel-select), input) {
 			max-width: 100%;
 			min-width: 0;
 		}

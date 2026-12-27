@@ -1,3 +1,4 @@
+import { chooseOption } from '../select';
 import { afterEach, beforeEach, test, expect, vi } from 'vitest';
 import { render, cleanup } from 'vitest-browser-svelte';
 import { page, userEvent } from '@vitest/browser/context';
@@ -183,11 +184,8 @@ test('filters failures, copies the full log and removes only matching entries', 
 	await click('.errorCard > button');
 	expect(copy).toHaveBeenCalledWith('MEDIA_NOT_FOUND\nclip.wav');
 	await click('.clean');
-	const list = document.querySelector<HTMLSelectElement>('footer select')!;
-	list.value = E.Error;
-	list.dispatchEvent(new Event('change', { bubbles: true }));
-	await tick();
-	await click('footer button');
+	await chooseOption(document.querySelector('footer .panel-select'), E.Error);
+	await click('footer button.ms-auto');
 	await tick();
 	expect(g.exportations.map((x) => x.exportId)).toEqual([2, 3, 4]);
 	expect(ExportService.saveExports).toHaveBeenCalledOnce();
@@ -216,7 +214,7 @@ test('protects uploading videos and active batch results during bulk cleanup', a
 	});
 	await click('.extra .more button:nth-child(3)');
 	await click('.clean');
-	await click('footer button');
+	await click('footer button.ms-auto');
 	await tick();
 	expect(g.exportations.map((x) => x.exportId)).toEqual([1, 2, 4]);
 	expect(plannedCount()).toBe(3);
@@ -303,7 +301,7 @@ test('keeps new results outside the confirmed selection and ignores pending jobs
 		return true;
 	});
 	await click('.clean');
-	await click('footer button');
+	await click('footer button.ms-auto');
 	await tick();
 	expect(g.exportations.map((j) => j.exportId)).toEqual([3, 2]);
 });

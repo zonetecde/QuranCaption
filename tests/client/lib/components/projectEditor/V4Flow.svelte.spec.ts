@@ -1,3 +1,4 @@
+import { chooseOption, openOptions } from '../select';
 import type {} from '@vitest/browser/providers/playwright';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
@@ -164,28 +165,6 @@ afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
-
-/** Ouvre le sélecteur et renvoie ses choix visibles.
- * @param {HTMLButtonElement} button Sélecteur du panneau.
- * @returns {Promise<HTMLButtonElement[]>} Choix affichés dans le menu.
- */
-async function openOptions(button: HTMLButtonElement): Promise<HTMLButtonElement[]> {
-	button.click();
-	await tick();
-	return [...document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')];
-}
-
-/** Valide un choix dans le menu ouvert depuis le panneau.
- * @param {HTMLButtonElement} button Sélecteur du panneau.
- * @param {number} index Position du choix.
- * @returns {Promise<void>} Mise à jour du panneau.
- */
-async function chooseOption(button: HTMLButtonElement, index: number): Promise<void> {
-	const options = await openOptions(button);
-	expect(options[index].disabled).toBe(false);
-	options[index].click();
-	await tick();
-}
 
 /** Configure les ressources locales et bloque tout trafic externe. @returns {Promise<ReturnType<typeof vi.spyOn>>} Espion de sortie des sous-titres. */
 async function prepareEditor() {
@@ -2735,11 +2714,9 @@ it.each([
 			ProjectEditorTabs.Export
 		);
 		expect(globalState.getExportState.selectedChoice).toBe('video');
-		const picker = document.querySelector<HTMLSelectElement>('nav.exporting select');
-		if (picker) {
-			picker.value = 'subtitles';
-			picker.dispatchEvent(new Event('change', { bubbles: true }));
-		} else document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
+		const picker = document.querySelector('nav.exporting .panel-select');
+		if (picker) await chooseOption(picker, 'subtitles');
+		else document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
 		await tick();
 		expect(globalState.getExportState.selectedChoice).toBe('subtitles');
 		const include = editor.container.querySelector<HTMLInputElement>('#include-' + lang.name);
@@ -3261,12 +3238,10 @@ it('imports a sparse SRT in the chosen language and keeps the flag after reopeni
 			tools.querySelectorAll<HTMLButtonElement>('#tools-popover button')
 		).find((b) => b.textContent?.includes(get(LL).tools.importSrtTranslation()))!;
 		button.click();
-		await expect.poll(() => document.querySelector('.modal-wrapper select')).toBeTruthy();
-		const language = document.querySelector<HTMLSelectElement>('.modal-wrapper select')!;
+		await expect.poll(() => document.querySelector('.modal-wrapper .panel-select')).toBeTruthy();
+		const language = document.querySelector<HTMLButtonElement>('.modal-wrapper .panel-select')!;
 		expect(language.value).toBe('');
-		language.value = 'French';
-		language.dispatchEvent(new Event('change', { bubbles: true }));
-		await tick();
+		await chooseOption(language, 'French');
 		document.querySelector<HTMLButtonElement>('.modal-wrapper .btn-accent')!.click();
 		await expect
 			.poll(() => project.content.projectTranslation.addedTranslationEditions.at(-1)?.name)
@@ -4417,7 +4392,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	const advanced = root.querySelector('.advanced')!;
 	expect(advanced.querySelectorAll('use[href$="#ChevronDown"]')).toHaveLength(2);
 	expect(advanced.textContent).not.toContain('Unknown');
-	const presets = advanced.querySelectorAll('select')[1];
+	const presets = advanced.querySelectorAll<HTMLButtonElement>('.panel-select')[1];
 	for (const [preset, checked] of [
 		['ai', ['ai error', 'error', 'ai trimmed']],
 		['partial', ['to review', 'ai error', 'error', 'automatically trimmed', 'reviewed']],
@@ -4439,9 +4414,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 			]
 		]
 	] as const) {
-		presets.value = preset;
-		presets.dispatchEvent(new Event('change', { bubbles: true }));
-		await tick();
+		await chooseOption(presets, preset);
 		expect(presets.value).toBe(preset);
 		expect(advanced.querySelectorAll('input:checked')).toHaveLength(checked.length);
 		for (const status of checked) expect(state.translationsEditor.filters[status]).toBe(true);
@@ -4523,7 +4496,10 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	await userEvent.keyboard('j');
 	expect(state.translationsEditor.lastReadClipId).toBe(second.id);
 	await userEvent.keyboard('{ArrowLeft}');
-	expect(root.querySelectorAll('#wbw-translation-language option')).toHaveLength(7);
+	const language = button('#wbw-translation-language');
+	expect(await openOptions(language)).toHaveLength(7);
+	language.click();
+	await tick();
 	const secondWord = button('.focused .words button', 1);
 	const tooltip = secondWord.querySelector<HTMLElement>('[role="tooltip"]')!;
 	expect(getComputedStyle(tooltip).display).toBe('none');

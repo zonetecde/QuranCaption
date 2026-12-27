@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { timelineSecondsToMs } from '$lib/core/time';
 	import { onMount } from 'svelte';
@@ -146,15 +147,15 @@
 
 			<div class="space-y-2">
 				<label for="intro-reciter" class="block text-sm font-medium">{copy.reciter()}</label>
-				<select
+				<Select
 					id="intro-reciter"
+					class="w-full"
 					bind:value={reciterId}
-					class="w-full cursor-pointer rounded-lg border border-color bg-accent px-3 py-2.5 text-sm text-primary focus:border-[var(--accent-primary)] focus:outline-none"
-				>
-					{#each INTRO_RECITERS as reciter (reciter.id)}
-						<option value={reciter.id}>{copy.reciters[reciter.id]()}</option>
-					{/each}
-				</select>
+					options={INTRO_RECITERS.map((reciter) => ({
+						value: reciter.id,
+						label: copy.reciters[reciter.id]()
+					}))}
+				/>
 				<p class="text-xs leading-relaxed text-secondary">{copy.sourceNote()}</p>
 			</div>
 

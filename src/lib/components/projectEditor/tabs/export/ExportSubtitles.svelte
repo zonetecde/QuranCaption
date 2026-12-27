@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import Exporter from '$lib/services/export/Exporter';
 	import Settings from '$lib/classes/settings/Settings.svelte';
@@ -218,13 +219,19 @@
 				/></label
 			>{/if}
 		{#if hasVerse && opts.includedTarget.arabic}<label
-				>{$LL.export.arabicTextFormat()}<select
-					bind:value={opts.arabicTextFormat}
-					onchange={() => void Settings.save()}
-					><option value="Plain">{$LL.export.simpleText()}</option>
-					<option value="V1">{mushafNames.qpc1}</option>
-					<option value="V2">{mushafNames.qpc2}</option></select
-				></label
+				>{$LL.export.arabicTextFormat()}<Select
+					class="w-full"
+					value={opts.arabicTextFormat}
+					onChange={(value) => {
+						opts.arabicTextFormat = value;
+						void Settings.save();
+					}}
+					options={[
+						{ value: 'Plain', label: $LL.export.simpleText() },
+						{ value: 'V1', label: mushafNames.qpc1 },
+						{ value: 'V2', label: mushafNames.qpc2 }
+					] as const}
+				/></label
 			>{/if}
 		{#if qpc}<p>{d.qpc()}</p>{/if}
 	</section>

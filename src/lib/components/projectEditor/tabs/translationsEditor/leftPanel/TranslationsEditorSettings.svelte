@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import EmptySearch from '../../EmptySearch.svelte';
 	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
@@ -114,31 +115,47 @@
 	{#if hasEditions && advanced}
 		<div class="advanced">
 			<div class="relative mb-2">
-				<select
-					aria-label={$labels.choose()}
-					bind:value={nav.edition}
-					onchange={() => (nav.pinned = null)}
-					><option value="">{$labels.all()}</option>{#each nav.visible as e (e.name)}<option
-							value={e.name}>{e.language} {e.author || e.name}</option
-						>{/each}</select
-				><span class="absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none text-secondary"
-					><Icon name="ChevronDown" size={15} /></span
-				>
+				<Select
+					label={$labels.choose()}
+					class="w-full"
+					value={nav.edition}
+					onChange={(value) => {
+						nav.edition = value;
+						nav.pinned = null;
+					}}
+					options={[
+						{ value: '', label: $labels.all() },
+						...nav.visible.map((e) => ({
+							value: e.name,
+							label: e.language + ' ' + (e.author || e.name)
+						}))
+					]}
+				/>
 			</div>
 			<div class="relative mb-2">
-				<select aria-label={$LL.editor.translationFilters()} bind:value={nav.preset}
-					><option value="">{$LL.common.all()}</option>{#if nav.preset === 'custom'}<option
-							disabled
-							value="custom">{$LL.editor.translationFilters()}</option
-						>{/if}
-					<option value="review">{$LL.editor.toReview()}</option>
-					{#if !nav.speech}<option value="ai">{$LL.editor.showAiFetched()}</option>{/if}
-					{#each criteria as kind (kind)}{#if kind}<option value={kind}
-								>{kind === 'partial' ? $LL.editor.showPartialVerses() : $labels[kind]()}</option
-							>{/if}{/each}</select
-				><span class="absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none text-secondary"
-					><Icon name="ChevronDown" size={15} /></span
-				>
+				<Select
+					label={$LL.editor.translationFilters()}
+					class="w-full"
+					bind:value={nav.preset}
+					options={[
+						{ value: '', label: $LL.common.all() },
+						...(nav.preset === 'custom'
+							? [{ value: 'custom', disabled: true, label: $LL.editor.translationFilters() }]
+							: []),
+						{ value: 'review', label: $LL.editor.toReview() },
+						...(!nav.speech ? [{ value: 'ai', label: $LL.editor.showAiFetched() }] : []),
+						...criteria.flatMap((kind) =>
+							kind
+								? [
+										{
+											value: kind,
+											label: kind === 'partial' ? $LL.editor.showPartialVerses() : $labels[kind]()
+										}
+									]
+								: []
+						)
+					]}
+				/>
 			</div>
 			{#if !nav.speech}<div class="flex items-center gap-1.5">
 					<label
@@ -310,8 +327,7 @@
 		background: var(--accent-primary);
 		border-radius: 6px;
 	}
-	.search,
-	select {
+	.search {
 		background: var(--bg-primary);
 		border: 1px solid var(--border-color);
 		border-radius: 7px;
@@ -321,12 +337,7 @@
 		color: var(--text-secondary);
 		width: 100%;
 	}
-	select {
-		display: block;
-		margin-bottom: 0;
-		appearance: none;
-		padding-inline-end: 30px;
-	}
+
 	.search:last-child {
 		margin-bottom: 0;
 	}

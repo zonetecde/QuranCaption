@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { inputHistory } from '../../inputHistory';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { videoFileExtension } from '$lib/constants/export';
@@ -732,6 +733,15 @@
 	const checking = $derived(probing && (isAndroid || requiresGpu));
 	const autoLabel = $derived(gpu ? d.autoGpu() : 'Auto');
 	const cpuLabel = $derived(isWindows ? d.cpuEncoder() : d.software());
+	/** Enregistre le choix validé dans l'historique de la révision par lots.
+	 * @param {() => void} change Modification du réglage d'export.
+	 * @returns {void}
+	 */
+	function changeExportSetting(change: () => void): void {
+		if (globalState.shared.batchReview.active)
+			ProjectHistoryManager.track('batch export settings', change);
+		else change();
+	}
 	const encoderValue = $derived(
 		opts.encoder !== 'hardware' ? opts.encoder : !isWindows ? 'auto' : gpu ? 'hardware' : ''
 	);
@@ -1103,14 +1113,15 @@
 				: $LL.export.quranCaptionPromotionDescription()}
 		</p>
 		{#if promo}<label
-				>{$LL.export.quranCaptionPromotionPosition()}<select
+				>{$LL.export.quranCaptionPromotionPosition()}<Select
+					class="w-full"
 					value={pref.quranCaptionPromotionPosition}
-					onchange={(ev) =>
-						setQuranCaptionPromotionPosition(ev.currentTarget.value as 'start' | 'end')}
-					><option value="start">{$LL.export.quranCaptionPromotionAtStart()}</option><option
-						value="end">{$LL.export.quranCaptionPromotionAtEnd()}</option
-					></select
-				></label
+					onChange={setQuranCaptionPromotionPosition}
+					options={[
+						{ value: 'start', label: $LL.export.quranCaptionPromotionAtStart() },
+						{ value: 'end', label: $LL.export.quranCaptionPromotionAtEnd() }
+					] as const}
+				/></label
 			>
 			<img class="max-h-48 w-full rounded-md object-contain" src={art} alt={d.card()} />
 		{/if}
@@ -1145,14 +1156,18 @@
 		</section>
 		<section>
 			<label
-				>{d.resolution()}<select
-					use:inputHistory={'batch export settings'}
-					bind:value={opts.outputSize}
-					><option value={0}>{d.projectResolution()}</option
-					>{#each [360, 480, 720, 1080, 1440, 2160] as size}<option value={size}
-							>{size}p{size === 1080 ? ' Full HD' : size === 2160 ? ' 4K' : ''}</option
-						>{/each}</select
-				></label
+				>{d.resolution()}<Select
+					class="w-full"
+					value={opts.outputSize}
+					onChange={(value) => changeExportSetting(() => (opts.outputSize = value))}
+					options={[
+						{ value: 0, label: d.projectResolution() },
+						...[360, 480, 720, 1080, 1440, 2160].map((value) => ({
+							value,
+							label: value + 'p' + (value === 1080 ? ' Full HD' : value === 2160 ? ' 4K' : '')
+						}))
+					]}
+				/></label
 			>
 			<div class="pair">
 				<small>{dim.width} × {dim.height} px</small><small>{ratio} {d.ratio()}</small>
@@ -1187,56 +1202,67 @@
 				{#if opts.exportWithoutBackground}
 					<p>{$LL.export.rendersOnlyOverlay()}</p>
 					<label
-						>{$LL.export.transparentExportFormat()}<select bind:value={opts.transparentExportFormat}
-							><option
-								disabled={!!formats && !formats.includes('mov_prores_4444')}
-								value="mov_prores_4444">{$LL.export.movQtrleRecommended()}</option
-							><option
-								disabled={!!formats && !formats.includes('webm_vp9_alpha')}
-								value="webm_vp9_alpha">{$LL.export.webmVp9()}</option
-							></select
-						></label
+						>{$LL.export.transparentExportFormat()}<Select
+							class="w-full"
+							bind:value={opts.transparentExportFormat}
+							options={[
+								{
+									value: 'mov_prores_4444',
+									label: $LL.export.movQtrleRecommended(),
+									disabled: !!formats && !formats.includes('mov_prores_4444')
+								},
+								{
+									value: 'webm_vp9_alpha',
+									label: $LL.export.webmVp9(),
+									disabled: !!formats && !formats.includes('webm_vp9_alpha')
+								}
+							] as const}
+						/></label
 					>{#if invalid === 'format'}<small role="alert" class="danger-color"
 							>{d.invalidValue()}
 						</small>{/if}
 				{:else}
 					<label
-						>{$LL.export.videoCodec()}<select
-							use:inputHistory={'batch export settings'}
+						>{$LL.export.videoCodec()}<Select
+							class="w-full"
 							value={opts.videoCodec ?? pref.videoCodec}
-							onchange={(e) => {
-								const codec = e.currentTarget.value === 'h265' ? 'h265' : 'h264';
-								if (globalState.shared.batchReview.active || opts.videoCodec)
-									opts.videoCodec = codec;
-								else {
-									pref.videoCodec = codec;
-									void Settings.save();
+							onChange={(codec) =>
+								changeExportSetting(() => {
+									if (globalState.shared.batchReview.active || opts.videoCodec)
+										opts.videoCodec = codec;
+									else {
+										pref.videoCodec = codec;
+										void Settings.save();
+									}
+								})}
+							options={[
+								{
+									value: 'h264',
+									label: 'H.264 / AVC MP4',
+									disabled: !!formats && !formats.includes('h264')
+								},
+								{
+									value: 'h265',
+									label: 'H.265 / HEVC MP4',
+									disabled: !!formats && !formats.includes('h265')
 								}
-							}}
-							><option disabled={!!formats && !formats.includes('h264')} value="h264"
-								>H.264 / AVC MP4</option
-							><option disabled={!!formats && !formats.includes('h265')} value="h265"
-								>H.265 / HEVC MP4</option
-							></select
-						></label
+							] as const}
+						/></label
 					>{#if invalid === 'format'}<small role="alert" class="danger-color"
 							>{d.invalidValue()}
 						</small>{/if}
 					{#if !isAndroid}<label
-							>{d.encoder()}<select
-								use:inputHistory={'batch export settings'}
+							>{d.encoder()}<Select
+								placeholder={checking ? $LL.common.loading() : $LL.editor.notAvailableLabel()}
+								class="w-full"
 								value={encoderValue}
-								onchange={(e) => (opts.encoder = e.currentTarget.value)}
-								><option value="auto">{autoLabel}</option>
-								{#if gpu}
-									<option value="hardware">{d.hardwareEncoder()} {gpu}</option>
-								{:else if requiresGpu}
-									<option hidden disabled value=""
-										>{checking ? $LL.common.loading() : $LL.editor.notAvailableLabel()}</option
-									>
-								{/if}
-								<option value="software">{cpuLabel}</option></select
-							></label
+								onChange={(value) => changeExportSetting(() => (opts.encoder = value))}
+								options={[
+									{ value: 'auto', label: autoLabel },
+									...(gpu ? [{ value: 'hardware', label: d.hardwareEncoder() + ' ' + gpu }] : []),
+									{ value: 'software', label: cpuLabel }
+								]}
+							/></label
 						>{#if invalid === 'encoder'}<small role="alert" class="danger-color"
 								>{d.invalidValue()}
 							</small>{/if}{/if}
@@ -1265,12 +1291,15 @@
 									>{d.invalidValue()} 0, 1, … 51</small
 								>{/if}{/if}
 						<label
-							>{d.speed()}<select
-								use:inputHistory={'batch export settings'}
-								bind:value={opts.preset}
-								>{#each ['veryfast', 'fast', 'medium', 'slow'] as speed}<option>{speed}</option
-									>{/each}</select
-							></label
+							>{d.speed()}<Select
+								class="w-full"
+								value={opts.preset}
+								onChange={(value) => changeExportSetting(() => (opts.preset = value))}
+								options={['veryfast', 'fast', 'medium', 'slow'].map((value) => ({
+									value,
+									label: value
+								}))}
+							/></label
 						>{#if invalid === 'preset'}<small role="alert" class="danger-color"
 								>{d.invalidValue()}
 							</small>{/if}{/if}
@@ -1287,12 +1316,12 @@
 						>{/if}
 				{/if}
 				<label
-					>Audio (kbps)<select
-						use:inputHistory={'batch export settings'}
-						bind:value={opts.audioKbps}
-						>{#each [96, 128, 192, 256, 320] as rate}<option value={rate}>{rate}</option
-							>{/each}</select
-					></label
+					>Audio (kbps)<Select
+						class="w-full"
+						value={opts.audioKbps}
+						onChange={(value) => changeExportSetting(() => (opts.audioKbps = value))}
+						options={[96, 128, 192, 256, 320].map((value) => ({ value, label: String(value) }))}
+					/></label
 				>{#if invalid === 'audio'}<small role="alert" class="danger-color"
 						>{d.invalidValue()} kbps</small
 					>{/if}

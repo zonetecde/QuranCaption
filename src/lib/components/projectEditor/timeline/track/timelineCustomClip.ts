@@ -186,6 +186,19 @@ export class GlobalTimedOverlayTimelineClip {
 		);
 	}
 
+	/** @returns {void} Désactive le calque temporisé avec sa piste sans perdre ses réglages. */
+	disableOverlay(): void {
+		const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
+		if (this.layerId === 'global-surah-name') styles.setStyle('show-surah-name', false);
+		else if (this.layerId === 'global-reciter-name') styles.setStyle('show-reciter-name', false);
+		else if (this.layerId === 'global-ayah-container')
+			styles.setStyle('show-ayah-container', false);
+		else if (this.alwaysShowStyleId === 'background-timing') {
+			styles.setStyle('background-enable', false);
+			styles.setStyle('border-enable', false);
+		}
+	}
+
 	setStyle(styleId: StyleName, value: string | number | boolean) {
 		const key = this.alwaysShowStyleId;
 		if (key && styleId === 'always-show') {

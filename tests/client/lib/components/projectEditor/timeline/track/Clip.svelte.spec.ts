@@ -205,6 +205,57 @@ it('applies remapped timeline keys immediately and prioritizes focused track com
 	expect(snap.ariaPressed).not.toBe(initial);
 });
 
+it('deletes extra custom tracks and confirms only when they contain clips', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const timeline = project.content.timeline;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	styles.setStyle('show-surah-name', true);
+	styles.setStyle('surah-name-always-show', false);
+	const filled = new CustomTextTrack();
+	const clip = filled.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 1000);
+	const empty = new CustomTextTrack();
+	timeline.tracks.push(filled, empty);
+	const confirm = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(true);
+	try {
+		const { container } = render(TimelineView, { showTextTrack: true });
+		container.style.height = '600px';
+		const menus = container.querySelectorAll<HTMLButtonElement>(
+			'[data-kind=CustomClip] .track-left-part [aria-haspopup=menu]'
+		);
+		/** @param {number} index Piste à supprimer. @returns {Promise<void>} */
+		async function remove(index: number): Promise<void> {
+			menus[index].click();
+			await tick();
+			const items = document.querySelectorAll<HTMLElement>('[role=menuitem]');
+			const action = Array.from(items).find((item) => item.textContent?.includes('Delete track'));
+			expect(action).toBeDefined();
+			action!.click();
+			await tick();
+		}
+		await remove(2);
+		expect(timeline.tracks).not.toContain(empty);
+		expect(confirm).not.toHaveBeenCalled();
+		await remove(1);
+		expect(confirm).toHaveBeenCalledOnce();
+		expect(timeline.tracks).not.toContain(filled);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(timeline.tracks).toContain(filled);
+		expect(filled.clips).toEqual([clip]);
+		await tick();
+		await remove(0);
+		expect(confirm).toHaveBeenCalledTimes(2);
+		expect(styles.findStyle('show-surah-name')?.value).toBe(false);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(styles.findStyle('show-surah-name')?.value).toBe(true);
+	} finally {
+		confirm.mockRestore();
+	}
+});
+
 it('moves a selected track both ways after the header loses DOM focus', async () => {
 	await page.viewport(1120, 800);
 	globalState.settings = new Settings();

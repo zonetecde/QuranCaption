@@ -1,3 +1,4 @@
+import { chooseOption } from '../select';
 import { afterEach, expect, test, vi } from 'vitest';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { page } from '@vitest/browser/context';
@@ -69,7 +70,7 @@ test.each([
 	if (width > 640) {
 		await page.getByRole('button', { name: previous.version }).click();
 	} else {
-		await page.getByRole('combobox').selectOptions(previous.id);
+		await chooseOption(container.querySelector('.release-select .panel-select'), previous.id);
 	}
 	await vi.waitFor(() => expect(container.querySelector('h3')?.textContent).toBe(previous.title));
 });

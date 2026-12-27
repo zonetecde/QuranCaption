@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { background } from '$lib/components/modals/background.svelte';
 	const task = background();
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
@@ -407,12 +408,19 @@
 			<div class="source bg-primary rounded-xl">
 				<span class="material-icons text-teal-400">multitrack_audio</span>
 				<div class="picker grow">
-					<select aria-label={copy.tracks()} bind:value={trackId}
-						><option value={undefined}>{copy.tracks()}</option>{#each tracks as track, i}<option
-								value={track.id}
-								disabled={track.hidden}>A{i + 1}{track.hidden ? ' ' + copy.muted() : ''}</option
-							>{/each}</select
-					>
+					<Select
+						label={copy.tracks()}
+						class="w-full"
+						bind:value={trackId}
+						options={[
+							{ value: undefined, label: copy.tracks() },
+							...tracks.map((track, i) => ({
+								value: track.id,
+								disabled: track.hidden,
+								label: 'A' + (i + 1) + (track.hidden ? ' ' + copy.muted() : '')
+							}))
+						]}
+					/>
 				</div>
 				<time>{new Duration(duration * 1000).getFormattedTime(false)}</time>
 			</div>
@@ -452,34 +460,48 @@
 				{#if mode === 'api'}
 					<div class="grid grid-cols-3 gap-2">
 						<div class="picker">
-							<select aria-label={$LL.editor.styleName.riwayah()} bind:value={cloudReading}
-								>{#if !cloudReading}<option disabled value={null}
-										>{$LL.editor.styleName.riwayah()}</option
-									>{/if}{#each Object.entries(PROJECT_RIWAYAH) as [value, name]}<option {value}
-										>{name}</option
-									>{/each}</select
-							>
+							<Select
+								label={$LL.editor.styleName.riwayah()}
+								placeholder={$LL.editor.styleName.riwayah()}
+								class="w-full"
+								bind:value={cloudReading}
+								options={Object.entries(PROJECT_RIWAYAH).map(([value, label]) => ({
+									value,
+									label
+								}))}
+							/>
 						</div>
 						<div class="picker">
-							<select aria-label={$LL.editor.selectModel()} bind:value={model}
-								><option>Base</option><option>Large</option></select
-							>
+							<Select
+								label={$LL.editor.selectModel()}
+								class="w-full"
+								bind:value={model}
+								options={['Base', 'Large'].map((value) => ({ value, label: value }))}
+							/>
 						</div>
 						<div class="picker">
-							<select aria-label={$LL.editor.selectRuntime()} bind:value={device}
-								><option>GPU</option><option>CPU</option></select
-							>
+							<Select
+								label={$LL.editor.selectRuntime()}
+								class="w-full"
+								bind:value={device}
+								options={['GPU', 'CPU'].map((value) => ({ value, label: value }))}
+							/>
 						</div>
 					</div>
 				{/if}
 			{/if}
 			{#if existing}
 				<div class="picker">
-					<select aria-label={$LL.editor.applySegments()} bind:value={application}
-						><option value="align">{copy.align()}</option><option value="replace"
-							>{copy.replace()}</option
-						>{#if importing}<option value="append">{copy.append()}</option>{/if}</select
-					>
+					<Select
+						label={$LL.editor.applySegments()}
+						class="w-full"
+						bind:value={application}
+						options={[
+							{ value: 'align', label: copy.align() },
+							{ value: 'replace', label: copy.replace() },
+							...(importing ? [{ value: 'append', label: copy.append() }] : [])
+						]}
+					/>
 				</div>
 			{/if}
 			{#if !importing}
@@ -695,7 +717,6 @@
 		gap: 10px;
 	}
 	.card,
-	select,
 	input[type='number'] {
 		border: 1px solid #8798b44d;
 		border-radius: 10px;
@@ -721,7 +742,7 @@
 		font-size: 13px;
 		line-height: 1.55;
 	}
-	select,
+
 	input[type='number'] {
 		min-width: 0;
 		padding: 9px;
@@ -732,29 +753,7 @@
 		position: relative;
 		min-width: 0;
 	}
-	select {
-		appearance: none;
-		cursor: pointer;
-		width: 100%;
-		padding-inline-end: 30px;
-		text-overflow: ellipsis;
-	}
-	.picker::after {
-		content: '';
-		position: absolute;
-		pointer-events: none;
-		inset-inline-end: 13px;
-		top: calc(50% - 6px);
-		width: 8px;
-		height: 8px;
-		border-block-end: 2px solid;
-		border-inline-end: 2px solid;
-		transform: rotate(45deg);
-		color: var(--text-secondary);
-	}
-	.picker:dir(rtl)::after {
-		transform: rotate(-45deg);
-	}
+
 	.advanced {
 		padding: 14px;
 		background: var(--bg-accent);

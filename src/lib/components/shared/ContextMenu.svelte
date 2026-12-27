@@ -55,11 +55,13 @@
 		const controller = new AbortController();
 		const { signal } = controller;
 		// Une boîte de dialogue modale rend inaccessibles les menus placés dans le reste de la page.
-		(trigger?.closest('dialog[open]') ?? document.body).appendChild(node);
+		// Un sélecteur imbriqué conserve le menu parent ouvert après le choix.
+		const parent = typeahead ? trigger?.closest<HTMLElement>('.context-menu') : null;
+		(parent ?? trigger?.closest('dialog[open]') ?? document.body).appendChild(node);
 		trigger?.setAttribute('aria-expanded', 'true');
-		currentMenu.set(node);
+		if (!parent) currentMenu.set(node);
 		const unsubscribe = currentMenu.subscribe((active) => {
-			if (active !== node && anchor === origin) anchor = null;
+			if (active !== (parent ?? node) && anchor === origin) anchor = null;
 		});
 
 		/** Ajuste le menu aux bords de la fenêtre, y compris si son contenu change.

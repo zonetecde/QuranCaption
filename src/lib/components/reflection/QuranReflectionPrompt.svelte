@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { onMount } from 'svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';
@@ -70,6 +71,14 @@
 	let copy = $derived($LL.export as unknown as ReflectionCopy);
 	let selectedSurah = $derived(context?.surahs.find((item) => item.surah === selectedSurahNumber));
 	let selectedSpan = $derived(selectedSurah?.ranges[selectedSpanIndex]);
+	const verseOptions = $derived(
+		selectedSpan
+			? Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, i) => {
+					const value = selectedSpan!.from + i;
+					return { value, label: String(value) };
+				})
+			: []
+	);
 	let selectedSurahName = $derived(
 		Quran.surahs.find((surah) => surah.id === selectedSurahNumber)?.name ?? selectedSurahNumber
 	);
@@ -540,19 +549,18 @@
 										: copy.reflectionAyat({ from: selectedFrom, to: selectedTo })}
 							</p>
 							{#if selectedSurah.ranges.length > 1}
-								<select
-									class="compact-select"
-									aria-label={copy.reflectionRangeChoice()}
+								<Select
+									label={copy.reflectionRangeChoice()}
 									value={selectedSpanIndex}
-									onchange={(e) => {
-										selectedSpanIndex = Number(e.currentTarget.value);
+									onChange={(value) => {
+										selectedSpanIndex = value;
 										selectReflectionMode('range');
 									}}
-								>
-									{#each selectedSurah.ranges as span, i (span)}<option value={i}
-											>{span.from}–{span.to}</option
-										>{/each}
-								</select>
+									options={selectedSurah.ranges.map((span, value) => ({
+										value,
+										label: span.from + '–' + span.to
+									}))}
+								/>
 							{/if}
 							<div class="mode-selector flex flex-wrap rounded-lg p-0.5">
 								<button
@@ -582,41 +590,21 @@
 								<div class="flex items-center gap-2">
 									<label class="flex items-center gap-1 text-xs text-thirdly"
 										>{copy.reflectionFromAyah()}
-										<select
-											class="compact-select"
-											value={selectedFrom}
-											onchange={(event) => selectFrom(Number(event.currentTarget.value))}
-										>
-											{#each Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, index) => index + selectedSpan!.from) as verse (verse)}
-												<option value={verse}>{verse}</option>
-											{/each}
-										</select>
+										<Select value={selectedFrom} onChange={selectFrom} options={verseOptions} />
 									</label>
 									<label class="flex items-center gap-1 text-xs text-thirdly"
 										>{copy.reflectionToAyah()}
-										<select
-											class="compact-select"
-											value={selectedTo}
-											onchange={(event) => selectTo(Number(event.currentTarget.value))}
-										>
-											{#each Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, index) => index + selectedSpan!.from) as verse (verse)}
-												<option value={verse}>{verse}</option>
-											{/each}
-										</select>
+										<Select value={selectedTo} onChange={selectTo} options={verseOptions} />
 									</label>
 								</div>
 							{:else if selectionMode === 'single'}
 								<label class="flex items-center gap-1 text-xs text-thirdly"
 									>{copy.reflectionAyahLabel()}
-									<select
-										class="compact-select"
+									<Select
 										value={selectedFrom}
-										onchange={(event) => selectSingleVerse(Number(event.currentTarget.value))}
-									>
-										{#each Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, index) => index + selectedSpan!.from) as verse (verse)}
-											<option value={verse}>{verse}</option>
-										{/each}
-									</select>
+										onChange={selectSingleVerse}
+										options={verseOptions}
+									/>
 								</label>
 							{/if}
 						</div>
@@ -810,15 +798,6 @@
 		background: color-mix(in srgb, var(--accent-primary) 18%, var(--bg-secondary));
 		color: var(--text-primary);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 45%, transparent);
-	}
-
-	.compact-select {
-		min-width: 3.25rem;
-		border: 1px solid var(--border-color);
-		border-radius: 0.5rem;
-		background: var(--bg-secondary);
-		padding: 0.3rem 0.4rem;
-		color: var(--text-primary);
 	}
 
 	.reflection-strip {

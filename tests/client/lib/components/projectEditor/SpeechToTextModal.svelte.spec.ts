@@ -1,3 +1,4 @@
+import { chooseOption } from '../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import '../../../../../src/app.css';
@@ -104,8 +105,8 @@ test('automatically saves both keys independently and preserves them when saving
 	cleanup();
 	const component = render(SpeechToTextModal, { close: vi.fn() });
 	globalState.settings!.speechToTextSettings.groqApiKey = 'updated-groq-key';
-	await component.getByRole('combobox', { name: 'Provider' }).selectOptions('elevenlabs');
-	await component.getByRole('combobox', { name: 'Model' }).selectOptions('scribe_v1');
+	await chooseOption(component.getByRole('button', { name: 'Provider' }).element(), 'elevenlabs');
+	await chooseOption(component.getByRole('button', { name: 'Model' }).element(), 'scribe_v1');
 	await component.getByRole('button', { name: 'Save', exact: true }).click();
 	expect(globalState.settings!.speechToTextSettings).toMatchObject({
 		groqApiKey: 'updated-groq-key',

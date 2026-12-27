@@ -12,6 +12,10 @@
 	import { TrackType } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+	import {
+		getTimelineCustomClips,
+		GlobalTimedOverlayTimelineClip
+	} from './track/timelineCustomClip';
 	import { deleteTimelineTrack } from '$lib/editor/timeline/timelineEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -61,7 +65,19 @@
 		)
 	);
 	const index = $derived(group.indexOf(lane));
-	const removable = $derived(track.freeSubtitle || ((audio || video) && group.length > 1));
+	const removable = $derived(
+		track.freeSubtitle ||
+			((audio || video) && group.length > 1) ||
+			(track.type === TrackType.CustomClip &&
+				!track.footnoteEdition &&
+				timeline.tracks.some(
+					(other) =>
+						other !== track &&
+						other.type === TrackType.CustomClip &&
+						!other.freeSubtitle &&
+						!other.footnoteEdition
+				))
+	);
 	const primary = $derived(
 		(audio || video) && timeline.getMediaTrack(audio ? TrackType.Audio : TrackType.Video) === track
 	);
@@ -162,15 +178,24 @@
 	/** @returns {Promise<void>} Confirme le retrait d’une ligne alimentée. */
 	async function remove(): Promise<void> {
 		const current = projectTask(project);
+		const overlays =
+			track === timeline.getCustomClipTrack()
+				? getTimelineCustomClips(track).filter(
+						(clip) => clip instanceof GlobalTimedOverlayTimelineClip
+					)
+				: [];
 		if (
 			!removable ||
 			flags.locked ||
-			(track.clips.length &&
+			((track.clips.length || overlays.length) &&
 				!(await ModalManager.confirmModal($labels.deleteTrack() + ' · ' + laneName(lane)))) ||
 			!current()
 		)
 			return;
-		if (deleteTimelineTrack(project, track)) {
+		const removed = deleteTimelineTrack(project, track, () => {
+			for (const overlay of overlays) overlay.disableOverlay();
+		});
+		if (removed) {
 			select('');
 			globalState.updateVideoPreviewUI();
 		} else toast.error($labels.blocked());

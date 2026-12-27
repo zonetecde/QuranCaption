@@ -246,19 +246,20 @@
 					}
 				}}
 			/>
-			{#if !animations}
-				<button
-					type="button"
-					class="presets flex shrink-0 items-center gap-1.5 px-2.5 text-xs"
-					aria-pressed={state.libraryTab === 'presets' &&
+			<button
+				type="button"
+				class="presets flex shrink-0 items-center gap-1.5 px-2.5 text-xs"
+				disabled={animations && !supportsAnimation(scope, 0)}
+				aria-pressed={animations
+					? family === -1 && (compact ? state.compactAnimationInspector : inspector.open !== false)
+					: state.libraryTab === 'presets' &&
 						(compact ? state.compactStyleInspector : inspector.open !== false)}
-					title={$copy.styleModels()}
-					onclick={() => openStyle('presets')}
-				>
-					<span class="material-icons-outlined text-[18px]!" aria-hidden="true">style</span>
-					{$LL.editor.presetsLabel()}
-				</button>
-			{/if}
+				title={animations ? $copy.animationModels() : $copy.styleModels()}
+				onclick={() => (animations ? openMotion(-1) : openStyle('presets'))}
+			>
+				<span class="material-icons-outlined text-[18px]!" aria-hidden="true">style</span>
+				{$LL.editor.presetsLabel()}
+			</button>
 		</div>
 		<StyleTarget {layer} />
 	</header>

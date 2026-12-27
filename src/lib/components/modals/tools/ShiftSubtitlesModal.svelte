@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -118,13 +119,13 @@
 					class="flex-1 bg-accent border border-color rounded-lg px-3 py-2 text-primary focus:border-accent-primary focus:outline-none transition-colors"
 					placeholder="0.0"
 				/>
-				<select
+				<Select
 					bind:value={unit}
-					class="bg-accent border border-color rounded-lg px-3 py-2 text-primary focus:border-accent-primary focus:outline-none transition-colors cursor-pointer"
-				>
-					<option value="seconds">{$LL.common.seconds()}</option>
-					<option value="milliseconds">{$LL.common.milliseconds()}</option>
-				</select>
+					options={[
+						{ value: 'seconds', label: $LL.common.seconds() },
+						{ value: 'milliseconds', label: $LL.common.milliseconds() }
+					] as const}
+				/>
 			</div>
 		</div>
 

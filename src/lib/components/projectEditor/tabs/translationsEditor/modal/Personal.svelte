@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -248,19 +249,33 @@
 		{:else}<h2>{$l.write()}</h2>
 			<p>{$l.hint()}</p>{/if}
 		<label
-			>{$l.language()}<select bind:value={choice}>
-				{#each order.ordered as lang}<option disabled={!full && blocked(lang)} value={lang}
-						>{order.display[lang]}{!full && blocked(lang) ? ' ' + $l.languageUsed() : ''}</option
-					>{/each}
-				<option value="">{$l.otherLanguage()}</option></select
-			></label
+			>{$l.language()}<Select
+				class="w-full"
+				bind:value={choice}
+				options={[
+					...order.ordered.map((value) => {
+						const disabled = !full && blocked(value);
+						return {
+							value,
+							disabled,
+							label: order.display[value] + (disabled ? ' ' + $l.languageUsed() : '')
+						};
+					}),
+					{ value: '', label: $l.otherLanguage() }
+				]}
+			/></label
 		>
 		{#if !choice}
 			<label>{$l.otherLanguage()}<input bind:value={custom} dir="auto" maxlength="80" /></label>
 			{#if !known}<label
-					>{$l.direction()}<select bind:value={direction}
-						><option value="ltr">LTR</option><option value="rtl">RTL</option></select
-					></label
+					>{$l.direction()}<Select
+						class="w-full"
+						bind:value={direction}
+						options={[
+							{ value: 'ltr', label: 'LTR' },
+							{ value: 'rtl', label: 'RTL' }
+						] as const}
+					/></label
 				>{/if}
 		{/if}
 		{#if duplicate}<div class="notice" role="status">

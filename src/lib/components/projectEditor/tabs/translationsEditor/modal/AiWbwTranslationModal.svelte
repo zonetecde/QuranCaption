@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { taskMessages } from '$lib/i18n/tasks';
 
 	import { background } from '$lib/components/modals/background.svelte';
@@ -787,18 +788,15 @@
 		{:else}
 			<label class="block space-y-2">
 				<span class="text-sm font-medium text-secondary">{$LL.editor.targetEdition()}</span>
-				<select
+				<Select
+					class="w-full"
 					value={translationsEditorState().aiWbwTranslationEditionName}
-					onchange={(event) =>
-						(translationsEditorState().aiWbwTranslationEditionName = (
-							event.target as HTMLSelectElement
-						).value)}
-					class="w-full rounded-lg border border-color bg-secondary px-3 py-2.5 text-sm text-primary"
-				>
-					{#each visibleEditions() as edition (edition.key)}
-						<option value={edition.name}>{edition.language} - {edition.author}</option>
-					{/each}
-				</select>
+					onChange={(value) => (translationsEditorState().aiWbwTranslationEditionName = value)}
+					options={visibleEditions().map((e) => ({
+						value: e.name,
+						label: e.language + ' - ' + e.author
+					}))}
+				/>
 			</label>
 		{/if}
 

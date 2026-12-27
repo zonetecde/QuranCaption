@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import './mediaSources.css';
 	import { buildApiUrl } from '$lib/services/styles/StylePresetLibraryService';
@@ -534,55 +535,64 @@
 			<div class="grid grid-cols-2 gap-2 rounded-lg bg-primary p-2.5">
 				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
 					{$LL.common.type()}
-					<select
-						class="btn min-w-0 p-1.5 text-xs"
+					<Select
 						value={lib.mediaType}
-						onchange={(event) => setMediaType(event.currentTarget.value as typeof lib.mediaType)}
-					>
-						<option value="video">{$LL.editor.videos()}</option>
-						<option value="photo">{$LL.editor.images()}</option>
-						<option value="all">{$LL.editor.allMedia()}</option>
-					</select>
+						onChange={setMediaType}
+						options={[
+							{ value: 'video', label: $LL.editor.videos() },
+							{ value: 'photo', label: $LL.editor.images() },
+							{ value: 'all', label: $LL.editor.allMedia() }
+						] as const}
+					/>
 				</label>
 				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
 					{$LL.export.orientation()}
-					<select
-						class="btn min-w-0 p-1.5 text-xs"
-						bind:value={orientation}
-						onchange={() => queueMicrotask(doSearch)}
-					>
-						<option value="all">{$LL.common.all()}</option>
-						<option value="portrait">{$LL.style.orientationPortrait()}</option>
-						<option value="landscape">{$LL.style.orientationLandscape()}</option>
-						<option value="square">{$LL.style.orientationSquare()}</option>
-					</select>
+					<Select
+						value={orientation}
+						onChange={(value) => {
+							orientation = value;
+							queueMicrotask(doSearch);
+						}}
+						options={[
+							{ value: 'all', label: $LL.common.all() },
+							{ value: 'portrait', label: $LL.style.orientationPortrait() },
+							{ value: 'landscape', label: $LL.style.orientationLandscape() },
+							{ value: 'square', label: $LL.style.orientationSquare() }
+						] as const}
+					/>
 				</label>
 				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
 					{$LL.home.duration()}
-					<select
-						class="btn min-w-0 p-1.5 text-xs"
-						bind:value={duration}
-						onchange={() => queueMicrotask(doSearch)}
+					<Select
 						disabled={lib.mediaType === 'photo'}
-					>
-						<option value="all">{$LL.common.all()}</option>
-						<option value="short">&lt; 0:15</option>
-						<option value="medium">0:15 &ndash; &lt; 0:30</option>
-						<option value="long">&ge; 0:30</option>
-					</select>
+						value={duration}
+						onChange={(value) => {
+							duration = value;
+							queueMicrotask(doSearch);
+						}}
+						options={[
+							{ value: 'all', label: $LL.common.all() },
+							{ value: 'short', label: '< 0:15' },
+							{ value: 'medium', label: '0:15 – < 0:30' },
+							{ value: 'long', label: '≥ 0:30' }
+						] as const}
+					/>
 				</label>
 				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
 					{$LL.common.resolutionLabel()}
-					<select
-						class="btn min-w-0 p-1.5 text-xs"
-						bind:value={resolution}
-						onchange={() => queueMicrotask(doSearch)}
-					>
-						<option value={0}>{$LL.common.all()}</option>
-						<option value={720}>&ge; 720p</option>
-						<option value={1080}>&ge; 1080p</option>
-						<option value={2160}>&ge; 2160p</option>
-					</select>
+					<Select
+						value={resolution}
+						onChange={(value) => {
+							resolution = value;
+							queueMicrotask(doSearch);
+						}}
+						options={[
+							{ value: 0, label: $LL.common.all() },
+							{ value: 720, label: '≥ 720p' },
+							{ value: 1080, label: '≥ 1080p' },
+							{ value: 2160, label: '≥ 2160p' }
+						] as const}
+					/>
 				</label>
 			</div>
 		{/if}

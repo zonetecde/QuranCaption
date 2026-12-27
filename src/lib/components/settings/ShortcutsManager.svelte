@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { onMount } from 'svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import Confirm from '$lib/components/modals/Confirm.svelte';
@@ -268,26 +269,27 @@
 			{/if}
 		</div>
 		<div class="flex items-center gap-2">
-			<select
-				class="flex-1 min-w-0 bg-primary border border-color rounded-md px-2 py-1 text-xs"
-				aria-label={shortcutText('contexts')}
+			<Select
+				label={shortcutText('contexts')}
+				class="flex-1"
 				bind:value={category}
-			>
-				<option value="">{shortcutText('contexts')}</option>
-				{#each Object.keys(shortcuts) as group (group)}
-					<option value={group}>{categoryLabel(group)}</option>
-				{/each}
-			</select>
-			<select
-				class="flex-1 min-w-0 bg-primary border border-color rounded-md px-2 py-1 text-xs"
-				aria-label={$LL.common.filter()}
+				options={[
+					{ value: '', label: shortcutText('contexts') },
+					...Object.keys(shortcuts).map((value) => ({ value, label: categoryLabel(value) }))
+				]}
+			/>
+			<Select
+				label={$LL.common.filter()}
+				class="flex-1"
 				bind:value={filter}
-			>
-				<option value="">{$LL.common.all()}</option>
-				{#each ['customized', 'unassigned', 'conflicts'] as status (status)}
-					<option value={status}>{shortcutText(status)}</option>
-				{/each}
-			</select>
+				options={[
+					{ value: '', label: $LL.common.all() },
+					...['customized', 'unassigned', 'conflicts'].map((value) => ({
+						value,
+						label: shortcutText(value)
+					}))
+				]}
+			/>
 			<button
 				class="inline-flex gap-1 items-center px-2 py-1 rounded-md text-secondary hover:bg-accent disabled:opacity-40"
 				disabled={!rows.some((row) => row.customized)}

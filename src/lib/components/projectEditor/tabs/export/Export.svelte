@@ -316,7 +316,6 @@
 		:global(
 			:is(
 				aside input:not([type='checkbox'], [type='radio'], [type='range']),
-				aside select,
 				aside textarea,
 				.center.copy textarea
 			)
@@ -330,10 +329,6 @@
 		height: var(--control-height);
 		color: var(--text-primary);
 		font-size: var(--ui-label);
-	}
-	.export-desk :global(aside select) {
-		appearance: auto;
-		cursor: pointer;
 	}
 	.export-desk :global(aside textarea) {
 		height: 88px;

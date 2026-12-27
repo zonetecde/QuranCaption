@@ -1022,6 +1022,7 @@ function retimeRawSpeech(plan: TimelineEditPlan): void {
  * @param {ReadonlyMap<TimelinePlacement, Clip>} [prepared] Fragments déjà préparés.
  * @param {string} [label] Libellé de la commande.
  * @param {readonly TrackTransition[]} [pastedTransitions] Transitions déjà réindexées après collage.
+ * @param {() => void} [onCommit] Modification liée à enregistrer dans la même action.
  * @returns {boolean} Plan effectivement publié.
  */
 function commitPlan(
@@ -1029,7 +1030,8 @@ function commitPlan(
 	plan: TimelineEditPlan,
 	prepared: ReadonlyMap<TimelinePlacement, Clip> = new Map(),
 	label = 'edit timeline',
-	pastedTransitions: readonly TrackTransition[] = []
+	pastedTransitions: readonly TrackTransition[] = [],
+	onCommit?: () => void
 ): boolean {
 	if (
 		plan.project !== project ||
@@ -1095,6 +1097,7 @@ function commitPlan(
 		return [{ item, delta, styles: item.styles ?? captureStyles(project, item.clip.id) }];
 	});
 	history.track(label, () => {
+		onCommit?.();
 		for (const track of editedTracks)
 			if (track.footnoteEdition)
 				for (const clip of track.clips)
@@ -1329,9 +1332,14 @@ export function deleteTimelineClips(
  * Supprime une piste et son contenu, en nettoyant les dépendances des clips supprimés.
  * @param {Project} project Projet propriétaire.
  * @param {Track} track Piste à retirer.
+ * @param {() => void} [disableOverlays] Désactive les calques affichés sur la piste.
  * @returns {boolean} Suppression possible et appliquée.
  */
-export function deleteTimelineTrack(project: Project, track: Track): boolean {
+export function deleteTimelineTrack(
+	project: Project,
+	track: Track,
+	disableOverlays?: () => void
+): boolean {
 	const edit = timelineEdit(project);
 	if (track.locked || track.type === TrackType.Subtitle || !edit.tracks.includes(track))
 		return false;
@@ -1345,7 +1353,9 @@ export function deleteTimelineTrack(project: Project, track: Track): boolean {
 	for (const clip of track.clips) edit.replacements.set(clip.id, []);
 	edit.tracks = edit.tracks.filter((candidate) => candidate !== track);
 	const plan = finishPlan(edit, []);
-	return !!plan && commitPlan(project, plan, new Map(), 'remove timeline track');
+	return (
+		!!plan && commitPlan(project, plan, new Map(), 'remove timeline track', [], disableOverlays)
+	);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { chooseOption, openOptions } from '../../../select';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { quranPart } from '$lib/core/speechParts';
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
@@ -432,12 +433,13 @@ test('keeps provider notes out of Speech and explains unavailable languages on m
 		).toContain('Maître du Jour');
 		expect(project.content.timeline.tracks.some((t) => t.footnoteEdition)).toBe(false);
 		root.querySelector<HTMLButtonElement>('.tools button')!.click();
-		await expect
-			.poll(() => root.querySelector('option[value="Arabic"]')?.hasAttribute('disabled'))
-			.toBe(true);
-		const select = root.querySelector<HTMLSelectElement>('.personal select')!;
-		select.value = '';
-		select.dispatchEvent(new Event('change'));
+		await expect.poll(() => root.querySelector('.personal .panel-select')).toBeTruthy();
+		const select = root.querySelector('.personal .panel-select')!;
+		const options = await openOptions(select);
+		expect(options.find((option) => option.querySelector('[data-value="Arabic"]'))?.disabled).toBe(
+			true
+		);
+		await chooseOption(select, '');
 		await expect.poll(() => root.querySelector('input[maxlength="80"]')).toBeTruthy();
 		const field = root.querySelector<HTMLInputElement>('input[maxlength="80"]')!;
 		field.value = 'ARABIC';
@@ -445,11 +447,8 @@ test('keeps provider notes out of Speech and explains unavailable languages on m
 		await expect.poll(() => root.querySelector('.notice')?.textContent).toContain('Only one track');
 		field.value = 'New language';
 		field.dispatchEvent(new Event('input'));
-		await expect.poll(() => root.querySelector('option[value="rtl"]')).toBeTruthy();
-		const direction = root.querySelector<HTMLOptionElement>('option[value="rtl"]')!
-			.parentElement as HTMLSelectElement;
-		direction.value = 'rtl';
-		direction.dispatchEvent(new Event('change'));
+		await expect.poll(() => root.querySelectorAll('.personal .panel-select')).toHaveLength(2);
+		await chooseOption(root.querySelectorAll('.personal .panel-select')[1], 'rtl');
 		await expect
 			.poll(() => root.querySelector<HTMLButtonElement>('footer .primary')?.disabled)
 			.toBe(false);

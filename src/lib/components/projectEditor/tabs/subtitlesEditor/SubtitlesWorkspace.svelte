@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
@@ -66,11 +67,10 @@
 	let loadingReading = $state(false);
 
 	/** Prépare la lecture avant de modifier le style global du projet.
-	 * @param {HTMLSelectElement} select Sélecteur de lecture.
+	 * @param {string} value Lecture choisie.
 	 * @returns {Promise<void>} Fin de la sélection ou restauration en cas d'échec.
 	 */
-	async function changeReading(select: HTMLSelectElement): Promise<void> {
-		const value = select.value;
+	async function changeReading(value: string): Promise<void> {
 		if (!isRiwayah(value) || value === reading) return;
 		const target = project;
 		const valid = projectTask(target);
@@ -84,7 +84,6 @@
 			if (valid()) toast.error($LL.settings.resources.failure());
 		} finally {
 			loadingReading = false;
-			select.value = reading;
 		}
 	}
 
@@ -203,16 +202,14 @@
 					next={() => words?.goNextVerse()}
 				/>
 			</div>
-			<select
-				class="reading"
-				aria-label={$LL.editor.styleName.riwayah()}
-				title={$LL.editor.styleName.riwayah()}
-				value={reading}
+			<Select
+				label={$LL.editor.styleName.riwayah()}
 				disabled={loadingReading}
-				onchange={(event) => changeReading(event.currentTarget)}
-			>
-				{#each RIWAYAH_OPTIONS as option}<option value={option}>{option}</option>{/each}
-			</select>
+				class="reading"
+				value={reading}
+				onChange={changeReading}
+				options={RIWAYAH_OPTIONS.map((value) => ({ value, label: value }))}
+			/>
 			<button
 				class="ms-auto"
 				aria-label={$LL.editor.displayOptions()}
@@ -564,19 +561,9 @@
 	.material-icons-outlined {
 		font-size: 18px;
 	}
-	.reading {
+	.subtitles-workspace :global(.reading) {
 		flex: none;
 		width: 124px;
-		height: 32px;
-		padding: 0 32px 0 12px;
-		border: 0;
-		border-radius: var(--ui-radius);
-		font-size: var(--ui-label);
-		cursor: pointer;
-	}
-	.reading:dir(rtl) {
-		background-position: left 8px center;
-		padding-inline: 10px 32px;
 	}
 	.picker {
 		width: min(53%, 285px);
@@ -887,11 +874,8 @@
 			white-space: normal;
 			text-wrap: balance;
 		}
-		.reading {
-			height: 36px;
+		.subtitles-workspace :global(.reading) {
 			width: 106px;
-			padding-inline: 10px 32px;
-			font-size: 14px;
 		}
 		.picker {
 			width: min(60%, 300px);

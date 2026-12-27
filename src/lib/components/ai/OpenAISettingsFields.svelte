@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import AIReasoningControls from './AIReasoningControls.svelte';
 	import {
 		TEXT_AI_PRESETS as speechPresets,
@@ -74,19 +75,18 @@
 				>{$LL.settings.loadsEndpointModel()}</small
 			></span
 		>
-		<select
-			class="bg-primary border border-color p-2 rounded-md"
+		<Select
+			placeholder={$LL.common.custom()}
 			value={provider ?? ''}
-			onchange={(event) => {
-				const next = TEXT_AI_PRESETS.find((p) => p.id === event.currentTarget.value);
+			onChange={(value) => {
+				const next = TEXT_AI_PRESETS.find((p) => p.id === value);
 				if (next) applyTextAiPreset(next);
 			}}
-		>
-			<option disabled value="">{$LL.common.custom()}</option>
-			{#each [...new Set(TEXT_AI_PRESETS.map((p) => p.id))] as id}<option value={id}
-					>{TEXT_AI_PRESETS.find((p) => p.id === id)!.label}</option
-				>{/each}
-		</select></label
+			options={[...new Set(TEXT_AI_PRESETS.map((p) => p.id))].map((value) => ({
+				value,
+				label: TEXT_AI_PRESETS.find((p) => p.id === value)!.label
+			}))}
+		/></label
 	>
 	{#if models.length > 1}<div class="flex flex-wrap gap-2">
 			{#each models as preset}<button
@@ -160,18 +160,23 @@
 	<div class="grid gap-4 mt-4">
 		<label class="space-y-2">
 			<span class="text-sm font-medium text-secondary">{$LL.settings.reasoningEffort()}</span>
-			<select
-				bind:value={globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort}
-				onchange={onBatchSettingsChanged}
-				class="w-full rounded-lg border border-color bg-primary px-3 py-2 text-sm text-primary"
-			>
-				<option value="none"
-					>{provider === 'meta' ? $LL.settings.reasoningAuto() : $LL.common.none()}</option
-				>
-				<option value="low">{$LL.settings.reasoningLow()}</option>
-				<option value="medium">{$LL.settings.reasoningMedium()}</option>
-				<option value="high">{$LL.settings.reasoningHigh()}</option>
-			</select>
+			<Select
+				class="w-full"
+				value={globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort}
+				onChange={(value) => {
+					globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort = value;
+					onBatchSettingsChanged();
+				}}
+				options={[
+					{
+						value: 'none',
+						label: provider === 'meta' ? $LL.settings.reasoningAuto() : $LL.common.none()
+					},
+					{ value: 'low', label: $LL.settings.reasoningLow() },
+					{ value: 'medium', label: $LL.settings.reasoningMedium() },
+					{ value: 'high', label: $LL.settings.reasoningHigh() }
+				] as const}
+			/>
 		</label>
 		<div class="md:col-span-2">
 			<p class="mb-2 text-xs text-thirdly">{$LL.settings.translationReasoning()}</p>

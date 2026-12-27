@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 	import { addToEditorTimeline } from './insertMedia';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
@@ -426,15 +427,16 @@
 <ContextMenu bind:this={timelineContextMenu}>
 	{#if asset.type === AssetType.Video && asset.hasTimelineAudio()}
 		<li role="presentation" class="p-2">
-			<select
-				class="w-full bg-primary text-primary rounded px-2 py-1"
-				aria-label={$LL.editor.addToTimeline()}
+			<Select
+				label={$LL.editor.addToTimeline()}
+				class="w-full"
 				bind:value={streams}
-			>
-				<option value="both">{$LL.editor.videoAndAudio()}</option>
-				<option value="video">{$LL.editor.videoOnly()}</option>
-				<option value="audio">{$LL.editor.audioOnly()}</option>
-			</select>
+				options={[
+					{ value: 'both', label: $LL.editor.videoAndAudio() },
+					{ value: 'video', label: $LL.editor.videoOnly() },
+					{ value: 'audio', label: $LL.editor.audioOnly() }
+				] as const}
+			/>
 		</li>
 	{/if}
 	<Item onclick={() => addInTheTimelineButtonClick(false)}

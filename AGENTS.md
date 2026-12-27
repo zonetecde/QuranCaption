@@ -14,6 +14,8 @@ Rules:
 
 - Write as little code as possible.
 - Reuse existing helpers, hooks, utilities, components, and patterns before creating anything new.
+- Use `$lib/components/shared/Select.svelte` for dropdown choices instead of native `<select>`.
+  Keep specialized pickers and free-text inputs when users need to enter their own values.
 - Do not introduce new abstractions unless they are strictly necessary.
 - Do not rename, move, or refactor unrelated code.
 - Keep the diff as small as possible.

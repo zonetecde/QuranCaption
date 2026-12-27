@@ -1,3 +1,4 @@
+import { chooseOption } from '../../../../select';
 import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,9 +74,7 @@ describe('asset timeline menu', () => {
 			for (const cursor of [false, true, true]) {
 				await button.click();
 				const menu = get(currentMenu)!;
-				const streams = menu.querySelector('select')!;
-				streams.value = 'video';
-				streams.dispatchEvent(new Event('change', { bubbles: true }));
+				await chooseOption(menu.querySelector('.panel-select'), 'video');
 				const actions = menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]');
 				expect(actions).toHaveLength(2);
 				expect(actions[0].textContent).toContain('Add at end');

@@ -1,3 +1,4 @@
+import { chooseOption } from '../../../../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { emit } from '@tauri-apps/api/event';
@@ -75,14 +76,17 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 		const library = globalState.stockMediaLibrary;
 		await expect.poll(() => library.results.length).toBe(30);
 		await component.getByRole('button', { name: 'Type', exact: true }).click();
-		await component.getByRole('combobox', { name: 'Orientation' }).selectOptions('portrait');
+		await chooseOption(
+			component.getByRole('button', { name: 'Orientation' }).element(),
+			'portrait'
+		);
 		await expect.poll(() => library.results.length).toBe(24);
 		expect(library.isLoading).toBe(true);
 		releaseSecondPage();
 		await expect.poll(() => library.results.at(-1)?.id).toBe('2-5');
-		await component.getByRole('combobox', { name: 'Duration' }).selectOptions('medium');
+		await chooseOption(component.getByRole('button', { name: 'Duration' }).element(), 'medium');
 		await expect.poll(() => library.results.at(-1)?.id).toBe('2-12');
-		await component.getByRole('combobox', { name: 'Resolution' }).selectOptions('1080');
+		await chooseOption(component.getByRole('button', { name: 'Resolution' }).element(), '1080');
 		await expect.poll(() => library.results.at(-1)?.id).toBe('2-19');
 		expect(source === 'pinterest' ? invoke : request).toHaveBeenCalledTimes(2);
 
@@ -174,7 +178,7 @@ it.each<StockMediaSource>(['pexels', 'pixabay', 'pinterest'])(
 		expect(pages).toHaveLength(8);
 		expect(lib.results).toHaveLength(5);
 		await ui.getByRole('button', { name: 'Type', exact: true }).click();
-		await ui.getByRole('combobox', { name: 'Orientation' }).selectOptions('square');
+		await chooseOption(ui.getByRole('button', { name: 'Orientation' }).element(), 'square');
 		await expect.poll(() => lib.isLoading).toBe(false);
 		expect(pages).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 		expect(lib.results).toHaveLength(0);
@@ -220,7 +224,7 @@ it('counts both Pinterest cursors, deduplicates results and stops at exhaustion'
 		expect.objectContaining({ pinterestBookmarks: ['photo2', 'video2'] })
 	);
 	await ui.getByRole('button', { name: 'Type', exact: true }).click();
-	await ui.getByRole('combobox', { name: 'Orientation' }).selectOptions('square');
+	await chooseOption(ui.getByRole('button', { name: 'Orientation' }).element(), 'square');
 	await expect.element(ui.getByText('No results found')).toBeVisible();
 	expect(invoke).toHaveBeenCalledTimes(3);
 });
@@ -255,7 +259,7 @@ it('cancels stale pages on typing, filter changes and provider switches', async 
 	expect(signals[0].aborted).toBe(true);
 	await expect.poll(() => signals.length).toBe(2);
 	await ui.getByRole('button', { name: 'Type', exact: true }).click();
-	await ui.getByRole('combobox', { name: 'Orientation' }).selectOptions('square');
+	await chooseOption(ui.getByRole('button', { name: 'Orientation' }).element(), 'square');
 	expect(signals[1].aborted).toBe(true);
 	await ui.getByRole('button', { name: /Pinterest/ }).click();
 	expect(signals[2].aborted).toBe(true);

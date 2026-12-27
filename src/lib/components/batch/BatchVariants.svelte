@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { startRun, finishRun, type BatchRun } from '$lib/services/export/batchRuns';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { androidVideoFormats } from '$lib/services/export/videoEncoding';
@@ -389,11 +390,11 @@
 						<figcaption>{pictures.length > 1 ? variants[i]?.name : variant.name}</figcaption>
 					</figure>{/each}
 			</div>
-			<select aria-label={m('project')} bind:value={projectId}
-				>{#each items as item (item.projectId)}<option value={item.projectId}
-						>{item.projectName}</option
-					>{/each}</select
-			>
+			<Select
+				label={m('project')}
+				bind:value={projectId}
+				options={items.map((item) => ({ value: item.projectId, label: item.projectName }))}
+			/>
 			<div class="commands">
 				<button class="btn" disabled={!items.length} onclick={() => show()}>{m('preview')}</button
 				><button
@@ -475,13 +476,14 @@
 					>{/each}{/if}
 			<h3>{m('outputOptions')}</h3>
 			<label class="param"
-				>{$LL.export.videoCodec()}<select bind:value={variant.codec}
-					><option value={undefined}>—</option><option
-						disabled={!!formats && !formats.includes('h264')}
-						value="h264">H.264</option
-					><option disabled={!!formats && !formats.includes('h265')} value="h265">H.265</option
-					></select
-				></label
+				>{$LL.export.videoCodec()}<Select
+					bind:value={variant.codec}
+					options={[
+						{ value: undefined, label: '—' },
+						{ value: 'h264', label: 'H.264', disabled: !!formats && !formats.includes('h264') },
+						{ value: 'h265', label: 'H.265', disabled: !!formats && !formats.includes('h265') }
+					] as const}
+				/></label
 			>
 			<label class="param"
 				>Mb/s <input
@@ -570,7 +572,6 @@
 		white-space: pre-line;
 	}
 	input:not([type='checkbox']),
-	select,
 	button {
 		padding: 7px;
 		max-width: 100%;
@@ -578,7 +579,7 @@
 		min-height: 38px;
 		border-radius: 8px;
 	}
-	select,
+
 	input:not([type='checkbox']) {
 		background-color: var(--bg-primary);
 		border: 1px solid var(--border-color);
@@ -622,7 +623,7 @@
 	.tabs button[aria-pressed='true'] {
 		background: var(--bg-accent);
 	}
-	.scene :global(label select) {
+	.scene :global(label .panel-select) {
 		margin-inline-start: 6px;
 		max-width: 65%;
 		padding: 5px;
@@ -630,8 +631,7 @@
 		border-radius: 5px;
 		background: var(--bg-primary);
 	}
-	.scene > select {
-		display: block;
+	.scene > :global(.panel-select) {
 		width: 100%;
 	}
 	h2 {
@@ -726,7 +726,7 @@
 		margin-bottom: 14px;
 		font-size: 20px;
 	}
-	.scene select {
+	.scene :global(.panel-select) {
 		background: var(--bg-secondary);
 	}
 	.commands {
@@ -772,7 +772,7 @@
 		justify-content: space-between;
 	}
 	.options .param input:not([type='checkbox']),
-	.options .param select {
+	.options .param :global(.panel-select) {
 		width: 100px;
 	}
 	.options label span {

@@ -1,3 +1,4 @@
+import { chooseOption, openOptions } from './select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -36,13 +37,13 @@ describe('recitation introduction dialog', () => {
 		const close = vi.fn();
 		const { container } = render(RecitationIntroModal, { close });
 		await vi.waitFor(() => expect(container.querySelector('dialog')?.open).toBe(true));
-		expect(container.querySelectorAll('option')).toHaveLength(13);
+		const picker = container.querySelector<HTMLButtonElement>('#intro-reciter')!;
+
 		expect(container.querySelectorAll('audio')).toHaveLength(2);
 		const buttons = container.querySelectorAll<HTMLButtonElement>('[aria-pressed]');
 		buttons[1].click();
-		const select = container.querySelector('select')!;
-		select.value = 'shatri';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(await openOptions(picker)).toHaveLength(13);
+		await chooseOption(picker, 'shatri');
 		container.querySelector<HTMLInputElement>('#intro-add-padding')!.click();
 		await vi.waitFor(() => expect(container.querySelector('#intro-padding-start')).not.toBeNull());
 		for (const [id, value] of [
@@ -142,7 +143,9 @@ describe('recitation introduction dialog', () => {
 		const dialog = container.querySelector('dialog')!;
 		expect(dialog.textContent).not.toContain('editor.recitationIntro');
 		expect(container.querySelector('h2')?.textContent?.trim().length).toBeGreaterThan(0);
-		expect(container.querySelectorAll('option')).toHaveLength(13);
+		const picker = container.querySelector<HTMLButtonElement>('#intro-reciter')!;
+		expect(await openOptions(picker)).toHaveLength(13);
+		picker.click();
 		expect(container.querySelector<HTMLInputElement>('#intro-add-padding')!.checked).toBe(false);
 		container.querySelector<HTMLInputElement>('#intro-add-padding')!.click();
 		await vi.waitFor(() => expect(container.querySelector('#intro-padding-start')).not.toBeNull());

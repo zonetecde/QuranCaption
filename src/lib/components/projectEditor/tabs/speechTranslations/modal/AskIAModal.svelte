@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { taskMessages } from '$lib/i18n/tasks';
 	import { background } from '$lib/components/modals/background.svelte';
 	const task = background();
@@ -476,34 +477,35 @@
 				<label class="text-sm font-medium text-primary" for="ai-translation-scope"
 					>{copy.aiTranslationScope()}</label
 				>
-				<select
+				<Select
 					id="ai-translation-scope"
-					class="mt-2 w-full rounded-md border border-color bg-secondary px-3 py-2 text-sm text-primary"
-					bind:value={scope}
 					disabled={isRunning}
-				>
-					<option value="missing">{copy.aiTranslationScopeMissing()}</option>
-					<option value="ai">{copy.aiTranslationScopeAi()}</option>
-					<option value="all">{copy.aiTranslationScopeAll()}</option>
-				</select>
+					class="mt-2 w-full"
+					bind:value={scope}
+					options={[
+						{ value: 'missing', label: copy.aiTranslationScopeMissing() },
+						{ value: 'ai', label: copy.aiTranslationScopeAi() },
+						{ value: 'all', label: copy.aiTranslationScopeAll() }
+					] as const}
+				/>
 			</div>
 			<div>
 				<label class="text-sm font-medium text-primary" for="ai-translation-islamic-terms"
 					>{copy.aiTranslationIslamicTerms()}</label
 				>
 				<p class="mt-1 text-xs text-secondary">{copy.aiTranslationIslamicTermsDescription()}</p>
-				<select
+				<Select
 					id="ai-translation-islamic-terms"
-					class="mt-2 w-full rounded-md border border-color bg-secondary px-3 py-2 text-sm text-primary"
-					value={settings().projectTranslationIslamicTerms}
 					disabled={isRunning}
-					onchange={(event) =>
-						updateIslamicTermMode(event.currentTarget.value as IslamicTermTranslationMode)}
-				>
-					<option value="translated">{copy.aiTranslationTermsTranslated()}</option>
-					<option value="both">{copy.aiTranslationTermsBoth()}</option>
-					<option value="transliterated">{copy.aiTranslationTermsTransliterated()}</option>
-				</select>
+					class="mt-2 w-full"
+					value={settings().projectTranslationIslamicTerms}
+					onChange={updateIslamicTermMode}
+					options={[
+						{ value: 'translated', label: copy.aiTranslationTermsTranslated() },
+						{ value: 'both', label: copy.aiTranslationTermsBoth() },
+						{ value: 'transliterated', label: copy.aiTranslationTermsTransliterated() }
+					] as const}
+				/>
 			</div>
 			<div>
 				<label class="text-sm font-medium text-primary" for="ai-translation-preferences"

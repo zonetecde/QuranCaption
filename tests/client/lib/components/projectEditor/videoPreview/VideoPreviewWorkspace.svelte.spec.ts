@@ -603,6 +603,36 @@ test.each([
 	}
 );
 
+test('only isolates 3D captions at export boundaries while the Export tab is active', async () => {
+	useRealCaptions.enabled = true;
+	const project = createProject();
+	const editor = project.projectEditorState;
+	const { timeline, videoStyle } = project.content;
+	timeline.getSubtitleTrack().clips = [
+		new PredefinedSubtitleClip(0, 1000, 'Other', 'نص'),
+		new PredefinedSubtitleClip(1000, 2000, 'Other', 'مثال')
+	];
+	const tunnel = new Style({ id: 'animation-13', value: '{"variant":1}', valueType: 'animation' });
+	videoStyle.styles.push(
+		new StylesData('arabic', [new Category({ id: 'text', styles: [tunnel] })])
+	);
+	editor.export.videoStartTime = 1000;
+	editor.export.videoEndTime = 2000;
+	editor.currentTab = ProjectEditorTabs.Animations;
+	render(VideoPreviewWorkspace, { showControls: false });
+	await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
+	/** @returns {string} Dernière scène envoyée au lecteur, même après un changement d’onglet. */
+	const captions = () =>
+		JSON.stringify(previewRequests().findLast((r) => 'captions' in r && r.captions));
+	expect(captions()).toContain('animation-13');
+	expect(captions()).not.toContain('camera-no-');
+	editor.currentTab = ProjectEditorTabs.Export;
+	await expect.poll(captions).toContain('camera-no-prev');
+	expect(captions()).toContain('camera-no-next');
+	editor.currentTab = ProjectEditorTabs.VideoEditor;
+	await expect.poll(captions).not.toContain('camera-no-');
+});
+
 test('coalesces rapid framing, chroma key and text picker updates without reloading playback', async () => {
 	useRealCaptions.enabled = true;
 	const project = createProject();

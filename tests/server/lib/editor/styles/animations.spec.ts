@@ -1656,6 +1656,26 @@ it('skips unused camera paths but keeps local and hovered reading effects', () =
 	expect(nativeCaptions(project, 30, [1000, 1100])[0].camera_path).toBeUndefined();
 });
 
+it('only cuts 3D continuity on the captions containing the export limits', () => {
+	const scope = target();
+	const { project } = scope;
+	const track = project.content.timeline.getRecitationTrack();
+	track.clips = [1, 2, 3, 4].map(
+		(v, i) => new SubtitleClip(i * 1000, i * 1000 + 1000, 1, v, 0, 0, 'نص', [], false, false)
+	);
+	applyAnimation(scope, 13, { variant: 1 });
+	for (const offset of [0, 125.5]) {
+		const bounds = { startTime: 1000 + offset, endTime: 3000 - offset };
+		const frames = nativeCaptions(project, 30, undefined, bounds);
+		for (const clip of track.clips) {
+			const rows = frames.find((frame) => frame.start === clip.startTime)!.rows;
+			const { styles } = rows.find((row) => row.id === 'arabic')!;
+			expect(!!styles['camera-no-prev']).toBe(clip.startTime === 1000);
+			expect(!!styles['camera-no-next']).toBe(clip.endTime === 3000);
+		}
+	}
+});
+
 it('keeps pilot groups across pages and serializes ambient settings for the native renderer', () => {
 	const scope = target();
 	applyAnimation(scope, 13, { variant: 10 });

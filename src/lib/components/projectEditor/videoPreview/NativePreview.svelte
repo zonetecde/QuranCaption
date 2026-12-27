@@ -200,6 +200,9 @@
 	});
 	// Prépare la suite avant la fin du passage pour garder une lecture continue.
 	let fps = $derived(playbackFps(globalState.getExportState.fps));
+	const exportPreview = $derived(
+		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export
+	);
 	const pilot = $derived.by(() => {
 		const project = globalState.presetLibrary.preview ?? globalState.currentProject;
 		const env = effectPreview.value?.camera?.environment ?? project?.content.environment;
@@ -210,14 +213,15 @@
 	const captionScene = $derived.by(() => {
 		if (page === undefined) return;
 		void globalState.getTimelineState.previewRefreshToken;
-		const selection = globalState.getExportState;
+		// Le montage garde les deux voisins 3D, quelle que soit la dernière sélection d’export.
+		const selection = exportPreview ? globalState.getExportState : undefined;
 		const start = editingAt === undefined ? page - 3000 : editingAt - 500;
 		const end = editingAt === undefined ? page + PAGE_MS + 3000 : editingAt + 500;
 		const captions = nativeCaptions(
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
 			[start, end],
-			{
+			selection && {
 				startTime: selection.videoStartTime,
 				endTime: selection.videoEndTime,
 				skipRanges: selection.exportRangeMode === 'time' ? selection.skipRanges : undefined
@@ -260,8 +264,7 @@
 		);
 		if (screenPreview.bypass && !screenPreview.held) media.screen = [];
 		// Les deux minutes de montage supplémentaires ne font pas partie de la source exportable.
-		if (globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export)
-			media.playbackDuration = media.duration;
+		if (exportPreview) media.playbackDuration = media.duration;
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
 		// Seule la scène de prévisualisation est muette, les pistes restent intactes à l’export.
 		if (muted) media.audios = [];

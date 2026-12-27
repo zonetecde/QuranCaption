@@ -874,7 +874,7 @@ export function nativePilot(
  * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
  * @param {SceneSource['preview']} [preview] Temporary values supplied only by the viewer.
  * @param {boolean} [editWords] Inclure les cibles de l’outil de mise en forme.
- * @param {Interval & { skipRanges?: Interval[] }} [bounds] Sélection d’export utilisée pour les références affichées.
+ * @param {Interval & { skipRanges?: Interval[] }} [bounds] Limites d’export pour les références et les transitions 3D.
  * @param {Layer[] | number | 'pilot'} [pilot] Trajectoire autonome, révision du lecteur ou préparation du pilote seul.
  * @returns {object[]} Intervalles et images clés en temps absolu.
  */
@@ -1110,8 +1110,11 @@ export function nativeCaptions(
 			row.sequence ??= cursor;
 			const span = row.ranges?.[0];
 			if (span && bounds) {
-				if (span[0] <= bounds.startTime) row.styles['camera-no-prev'] = true;
-				if (bounds.endTime && span[1] >= bounds.endTime) row.styles['camera-no-next'] = true;
+				// À une jonction exacte, seule la ligne du côté exporté porte la limite.
+				if (span[0] <= bounds.startTime && bounds.startTime < span[1])
+					row.styles['camera-no-prev'] = true;
+				if (span[0] < bounds.endTime && bounds.endTime <= span[1])
+					row.styles['camera-no-next'] = true;
 			}
 		}
 		return {

@@ -11,6 +11,8 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { VideoStyle } from '$lib/classes/styles';
 import { TrackType } from '$lib/classes/enums';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
+import { ToolTask } from '$lib/components/modals/background.svelte';
+import { ProjectService } from '$lib/services/project/ProjectService';
 import AutoSegmentationModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AutoSegmentationModal.svelte';
 import {
 	setupSubtitlesEditorProjectFixture,
@@ -28,6 +30,40 @@ afterEach(async () => {
 	clearMocks();
 	resetSubtitlesEditorProjectFixture();
 });
+
+test('cancels a queued segmentation from its dialog before the earlier one finishes', async () => {
+	loadLocale('en');
+	setLocale('en');
+	setupSubtitlesEditorProjectFixture({});
+	globalState.currentProject!.content.videoStyle = new VideoStyle();
+	globalState.settings!.autoSegmentationSettings.mode = 'api';
+	mockIPC(() => ({ configured: false, valid: false }), { shouldMockEvents: true });
+
+	const earlier = new ToolTask();
+	await earlier.nativeSlot();
+	const target = document.body.appendChild(document.createElement('div'));
+	const queued = new ToolTask(target);
+	const close = vi.fn();
+	const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
+	try {
+		const view = render(AutoSegmentationModal, {
+			props: { close },
+			target,
+			context: new Map([[ToolTask, queued]])
+		});
+		await view.getByRole('button', { name: 'Start Segmentation' }).click();
+		await expect.poll(() => queued.queued).toBe(true);
+		await view.getByRole('button', { name: 'Cancel', exact: true }).click();
+		await expect.poll(() => queued.active).toBe(false);
+		expect(close).toHaveBeenCalledOnce();
+	} finally {
+		await earlier.finish();
+		await expect.poll(() => queued.active).toBe(false);
+		save.mockRestore();
+		target.remove();
+	}
+});
+
 test('defaults to all tracks and keeps account actions optional and cloud-only', async () => {
 	loadLocale('en');
 	setLocale('en');

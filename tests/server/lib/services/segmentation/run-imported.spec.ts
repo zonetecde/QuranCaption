@@ -261,6 +261,28 @@ describe('importing consecutive aligner JSON files', () => {
 		expect(project.content.segmentationContext.source).not.toBe('local');
 	});
 
+	it('stops preparing the other segments when a local segmentation is canceled', async () => {
+		const project = globalState.currentProject!;
+		const original = globalState.getSubtitleTrack.clips[0];
+		const controller = new AbortController();
+		vi.mocked(Quran.getVerse).mockImplementationOnce(async (_surah, verse) => {
+			controller.abort();
+			return new Verse(verse, [new Word('a', 'a', 'a'), new Word('b', 'b', 'b')]);
+		});
+		const segment = payload.segments[0];
+		const result = await runAutoSegmentationForProject(project, {}, 'local', {
+			providers: {
+				local: async () => ({
+					segments: [segment, { ...segment, time_from: 4, time_to: 6 }]
+				})
+			},
+			signal: controller.signal
+		});
+		expect(result?.status).toBe('cancelled');
+		expect(Quran.getVerse).toHaveBeenCalledOnce();
+		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+	});
+
 	it.each(['abort', 'edit', 'switch'])(
 		'discards late provider responses after %s',
 		async (action) => {

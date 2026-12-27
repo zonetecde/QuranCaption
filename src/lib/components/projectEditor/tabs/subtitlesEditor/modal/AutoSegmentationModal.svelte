@@ -140,7 +140,8 @@
 			decide?.(false);
 			return;
 		}
-		controller?.abort();
+		if (task.active) task.stop();
+		else controller?.abort();
 		if (!running) close();
 		else cancelling = true;
 	}

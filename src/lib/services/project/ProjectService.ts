@@ -4,7 +4,7 @@ import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { deleteThumbnail, scheduleThumbnail } from './projectThumbnail';
 import { withMediaRemoval } from '$lib/platform/mediaRemoval';
 import { type ProjectKind, Project } from '$lib/classes/project/Project';
-import { getProjectSession } from '$lib/editor/session/projectSession';
+import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 import { readProjectFile, type ProjectFile } from '$lib/core/document';
 import { decodeProject, encodeProject, editorCodec } from '$lib/editor/session/projectFile';
 import { ProjectStore } from '$lib/core/ProjectStore';
@@ -321,6 +321,12 @@ export class ProjectService {
 	static async updateLibrary(id: number, change: LibraryChange): Promise<void> {
 		const active = retained(id) ?? globalState.currentProject;
 		if (active?.detail.id === id) {
+			const { history } = getProjectSession(active);
+			// La modification de la bibliothèque ne fait pas partie du geste en cours.
+			if (history.inTransaction) {
+				await history.whenIdle(editorSignal(active) ?? new AbortController().signal);
+				return this.updateLibrary(id, change);
+			}
 			// Une saisie terminée après l'ouverture doit partager la révision de l'autosauvegarde.
 			if (change === 'toggleStar') active.detail.starred = !active.detail.starred;
 			else {

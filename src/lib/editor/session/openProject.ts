@@ -2,6 +2,7 @@ import { retained } from './taskLocks';
 import type { Project } from '$lib/classes/project/Project';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
+import { projectTask } from '$lib/services/providers/projectTask';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
@@ -10,16 +11,19 @@ let latestOpening = 0;
 
 /**
  * Réserve l'ouverture dès le clic, avant la lecture éventuelle d'un lot.
+ * @param {boolean} [protectEdits] Vérifier aussi la révision du projet à quitter.
  * @returns {() => boolean} Validité de la demande dans sa vue d'origine.
  */
-export function beginProjectOpening(): () => boolean {
+export function beginProjectOpening(protectEdits = false): () => boolean {
 	const request = ++latestOpening;
 	const { currentProject, currentPage, currentBatchId } = globalState;
+	const unchanged = protectEdits && currentProject && projectTask(currentProject);
 	return () =>
 		request === latestOpening &&
 		globalState.currentProject === currentProject &&
 		globalState.currentPage === currentPage &&
-		globalState.currentBatchId === currentBatchId;
+		globalState.currentBatchId === currentBatchId &&
+		(!unchanged || unchanged());
 }
 
 /**
@@ -45,9 +49,10 @@ export async function loadEditorProject(source: number | Promise<Project>): Prom
  * @returns {Promise<boolean>} Vrai si la demande a effectivement ouvert le projet.
  */
 export async function openProject(source: number | Promise<Project>): Promise<boolean> {
-	const current = beginProjectOpening();
+	const current = beginProjectOpening(true);
 	try {
 		let project = await loadEditorProject(source);
+		if (!current()) return false;
 		if (
 			globalState.shared.wbwEdit.requestClose &&
 			!(await globalState.shared.wbwEdit.requestClose())

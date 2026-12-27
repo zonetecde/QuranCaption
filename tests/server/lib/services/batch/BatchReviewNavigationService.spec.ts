@@ -290,6 +290,43 @@ describe('Batch review navigation', () => {
 		expect(globalState.shared.batchReview.isNavigating).toBe(false);
 	});
 
+	it.each(['next', 'manifest', 'leave'])(
+		'keeps new edits when review navigation fails (%s)',
+		async (step) => {
+			const current = createProject(1, 10);
+			batchMocks.load.mockResolvedValue(
+				new Batch('Batch', [createItem(1, 1), createItem(2, 2)], 10)
+			);
+			reviewMocks.reconcile.mockResolvedValue(false);
+			globalState.currentBatchId = 10;
+			globalState.currentProject = current;
+			startBatchReview(10, 1);
+			const { history } = getProjectSession(current);
+			const read =
+				step === 'next'
+					? projectMocks.load
+					: step === 'manifest'
+						? batchMocks.load
+						: batchMocks.loadUserBatchesDetails;
+			read.mockImplementationOnce(async () => {
+				history.track('edit', () => (current.detail.name = 'Edited while loading'));
+				throw new Error('read failure');
+			});
+
+			if (step === 'leave') await leaveBatchReview('batch');
+			else await navigateBatchReview('next');
+
+			expect(read).toHaveBeenCalled();
+			expect(globalState.currentProject).toBe(current);
+			expect(history.dirty).toBe(true);
+			expect(globalState.shared.batchReview).toMatchObject({
+				active: true,
+				currentProjectId: 1,
+				isNavigating: false
+			});
+		}
+	);
+
 	it('manually verifies a resolved project before opening the next flagged one', async () => {
 		const first = createItem(1, 1);
 		const second = createItem(4, 2);

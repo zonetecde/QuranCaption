@@ -432,6 +432,43 @@ it('rechecks the loaded revision after a click during opening and rejects an old
 	await expect(ProjectService.save(project)).rejects.toThrow('Stale project revision');
 });
 
+it('does not close a word edit from a newer project when an older opening finishes', async () => {
+	const older = decodeProject(tutorial);
+	const latest = decodeProject(tutorial);
+	let resume!: (project: Project) => void;
+	const pending = openProject(new Promise<Project>((resolve) => (resume = resolve)));
+
+	expect(await openProject(Promise.resolve(latest))).toBe(true);
+	const requestClose = vi.fn(async () => true);
+	globalState.shared.wbwEdit.requestClose = requestClose;
+	try {
+		resume(older);
+		expect(await pending).toBe(false);
+		expect(requestClose).not.toHaveBeenCalled();
+		expect(globalState.currentProject).toBe(latest);
+	} finally {
+		globalState.shared.wbwEdit.requestClose = null;
+	}
+});
+
+it('keeps new edits when a saved project changes while another project is loading', async () => {
+	const active = decodeProject(tutorial);
+	const target = decodeProject(tutorial);
+	target.detail.id = 42;
+	globalState.currentProject = active;
+	expect(await saveBeforeLeave(active)).toBe(true);
+
+	let resume!: (project: Project) => void;
+	const pending = openProject(new Promise<Project>((resolve) => (resume = resolve)));
+	const { history } = getProjectSession(active);
+	history.track('edit', () => (active.detail.name = 'Edited while loading'));
+	resume(target);
+
+	expect(await pending).toBe(false);
+	expect(globalState.currentProject).toBe(active);
+	expect(history.dirty).toBe(true);
+});
+
 it('publishes only successful changes, including when a duplicate is queued', async () => {
 	const project = decodeProject(tutorial);
 	await ProjectService.saveAndIndex(project);
@@ -545,6 +582,25 @@ it('includes pending edits when saving metadata from the editor', async () => {
 	const loaded = await ProjectService.load(project.detail.id);
 	expect(loaded.detail.reciter).toBe('Updated');
 	expect(loaded.content.assets[0].filePath).toBe('edited.mp3');
+});
+
+it('saves a library change independently of an editor gesture that gets cancelled', async () => {
+	const project = decodeProject(tutorial);
+	await ProjectService.saveAndIndex(project);
+	globalState.currentProject = project;
+	const { history } = getProjectSession(project);
+	const { id, name, starred } = project.detail;
+
+	history.begin('edit');
+	project.detail.name = 'Temporary name';
+	const updating = ProjectService.updateLibrary(id, 'toggleStar');
+	const duringGesture = project.detail.starred;
+	history.cancel();
+
+	await updating;
+	expect(duringGesture).toBe(starred);
+	expect(history.canUndo).toBe(false);
+	expect((await ProjectService.load(id)).detail).toMatchObject({ name, starred: !starred });
 });
 
 it('reserves the entire batch before deleting projects and releases acquired folders on conflict', async () => {
@@ -760,7 +816,7 @@ it('reports an autosave failure once and retries the latest revision', async () 
 	}
 });
 
-it.each(['decline', 'draft', 'disk', 'new export', 'close'])(
+it.each(['decline', 'draft', 'disk', 'new export', 'late export', 'close'])(
 	'protects running exports on window close: %s',
 	async (mode) => {
 		globalState.currentProject = decodeProject(tutorial);
@@ -768,6 +824,10 @@ it.each(['decline', 'draft', 'disk', 'new export', 'close'])(
 		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue(running);
 		if (mode === 'new export')
 			vi.mocked(ExportService.currentlyExportingProjects).mockReturnValueOnce([]);
+		if (mode === 'late export')
+			vi.mocked(ExportService.currentlyExportingProjects)
+				.mockReturnValueOnce([])
+				.mockReturnValueOnce([]);
 		vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(mode !== 'decline');
 		const cancel = vi.spyOn(ExportQueue, 'cancel').mockResolvedValue(undefined);
 		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
@@ -798,6 +858,69 @@ it('keeps unsaved changes in the editor when an edit overlaps navigation', async
 	expect(globalState.userProjectsDetails[0].name).toBe(tutorial.detail.name);
 	expect(await saveBeforeLeave(project)).toBe(true);
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Edited later');
+});
+
+it('does not close the active word edit when asked to save a past project', async () => {
+	const past = decodeProject(tutorial);
+	const active = decodeProject(tutorial);
+	globalState.currentProject = active;
+	const requestClose = vi.fn(async () => true);
+	globalState.shared.wbwEdit.requestClose = requestClose;
+	try {
+		expect(await saveBeforeLeave(past)).toBe(false);
+		expect(requestClose).not.toHaveBeenCalled();
+	} finally {
+		globalState.shared.wbwEdit.requestClose = null;
+	}
+});
+
+it('keeps a newly applied preset preference when it overlaps navigation', async () => {
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const leaving = saveBeforeLeave(project);
+	const { history } = getProjectSession(project);
+	const styles = project.projectEditorState.stylesEditor;
+	history.track('preset', () => history.assign(styles, 'activeLocalPresetId', 123));
+
+	expect(await leaving).toBe(false);
+	expect(await saveBeforeLeave(project)).toBe(true);
+	const reopened = await ProjectService.load(project.detail.id);
+	expect(reopened.projectEditorState.stylesEditor.activeLocalPresetId).toBe(123);
+});
+
+it('keeps the window open when an edit follows the last save during window close', async () => {
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const { history } = getProjectSession(project);
+	vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([]);
+	vi.spyOn(ExportService, 'flushExportLogs').mockImplementation(async () => {
+		history.track('edit', () => (project.detail.name = 'Edited while closing'));
+	});
+
+	expect(await prepareWindowClose()).toBe(false);
+	expect(history.dirty).toBe(true);
+	expect(globalState.currentProject).toBe(project);
+	expect((await ProjectService.load(project.detail.id)).detail.name).toBe(tutorial.detail.name);
+});
+
+it('keeps the same saved revision across the window-close promise boundary', async () => {
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const { history } = getProjectSession(project);
+	vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([]);
+	vi.spyOn(ExportService, 'flushExportLogs').mockResolvedValue(undefined);
+	vi.spyOn(ProjectService, 'saveAndIndex').mockImplementationOnce(() => {
+		const saving = Promise.resolve();
+		void saving.then(() => {
+			queueMicrotask(() => {
+				history.track('edit', () => (project.detail.name = 'Edited as save finished'));
+			});
+		});
+		return saving;
+	});
+
+	expect(await prepareWindowClose()).toBe(false);
+	expect(history.dirty).toBe(true);
 });
 
 it('keeps distinct child types for constructors with the same runtime name', () => {

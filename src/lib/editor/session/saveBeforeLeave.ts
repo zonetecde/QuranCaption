@@ -3,6 +3,7 @@ import ExportQueue from '$lib/services/export/ExportQueue';
 import ExportService from '$lib/services/export/ExportService';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { ProjectService } from '$lib/services/project/ProjectService';
+import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '$lib/classes/project/Project';
 import { getProjectSession } from './projectSession';
 import { preferences } from './projectFile';
@@ -122,30 +123,36 @@ export function startAutosave(project: Project) {
 }
 
 /**
+ * Fige la garde avant l’écriture et la conserve pour les étapes qui suivent.
+ * @param {Project} project Projet affiché lors de la demande de sortie.
+ * @returns {Promise<(() => boolean) | undefined>} Garde de la révision écrite si la sauvegarde réussit.
+ */
+async function saveForLeave(project: Project): Promise<(() => boolean) | undefined> {
+	if (globalState.currentProject !== project) return;
+	if (globalState.shared.wbwEdit.requestClose && !(await globalState.shared.wbwEdit.requestClose()))
+		return;
+	const { history } = getProjectSession(project);
+	if (globalState.currentProject !== project || history.inTransaction) return;
+	try {
+		const valid = projectTask(project);
+		await ProjectService.saveAndIndex(project);
+		/** @returns {boolean} Le document affiché correspond toujours à la sauvegarde. */
+		const stillSaved = () =>
+			project === globalState.currentProject && valid() && !globalState.shared.wbwEdit.requestClose;
+		return stillSaved;
+	} catch (error) {
+		console.error('Project save failed', error);
+		toast.error(get(LL).home.anErrorOccurred());
+	}
+}
+
+/**
  * Garde l'éditeur ouvert si la révision sauvegardée n'est plus celle qui doit être fermée.
  * @param {Project} project Projet affiché lors de la demande de sortie.
  * @returns {Promise<boolean>} Sortie possible sans perdre de modification.
  */
 export async function saveBeforeLeave(project: Project): Promise<boolean> {
-	if (globalState.shared.wbwEdit.requestClose && !(await globalState.shared.wbwEdit.requestClose()))
-		return false;
-	const { history } = getProjectSession(project);
-	if (globalState.currentProject !== project || history.inTransaction) return false;
-	try {
-		const saving = ProjectService.saveAndIndex(project);
-		const mutation = history.mutation;
-		await saving;
-		return (
-			project === globalState.currentProject &&
-			history.mutation === mutation &&
-			!globalState.shared.wbwEdit.requestClose &&
-			!history.inTransaction
-		);
-	} catch (error) {
-		console.error('Project save failed', error);
-		toast.error(get(LL).home.anErrorOccurred());
-		return false;
-	}
+	return (await saveForLeave(project))?.() ?? false;
 }
 
 /** @returns {Promise<boolean>} Autorise la fermeture seulement après les confirmations et la sauvegarde. */
@@ -157,8 +164,9 @@ export async function prepareWindowClose(): Promise<boolean> {
 		!(await ModalManager.confirmModal(get(LL).home.exportInProgressWarning(), true))
 	)
 		return false;
-	if (project !== globalState.currentProject || (project && !(await saveBeforeLeave(project))))
-		return false;
+	if (project !== globalState.currentProject) return false;
+	const stillSaved = project && (await saveForLeave(project));
+	if (project && !stillSaved?.()) return false;
 	// Un nouvel export démarré pendant le dialogue n’a pas été confirmé.
 	if (ExportService.currentlyExportingProjects().some((item) => !exports.includes(item)))
 		return false;
@@ -169,5 +177,9 @@ export async function prepareWindowClose(): Promise<boolean> {
 	await ExportService.flushExportLogs().catch((error) =>
 		console.error('Unable to write export logs:', error)
 	);
-	return true;
+	return (
+		project === globalState.currentProject &&
+		(!stillSaved || stillSaved()) &&
+		!ExportService.currentlyExportingProjects().some((item) => !exports.includes(item))
+	);
 }

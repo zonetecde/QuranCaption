@@ -386,7 +386,7 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 	if (!isBatchReviewActive() || session.isNavigating) return;
 	const batchId = session.batchId;
 	if (batchId === null) return;
-	const current = beginProjectOpening();
+	const current = beginProjectOpening(true);
 	const currentTab = globalState.currentProject?.projectEditorState.currentTab;
 	session.isNavigating = true;
 	try {
@@ -520,20 +520,21 @@ export async function deleteCurrentBatchReviewProject(): Promise<void> {
 export async function leaveBatchReview(destination: 'batch' | 'home'): Promise<void> {
 	const batchId = globalState.shared.batchReview.batchId;
 	if (globalState.shared.batchReview.isNavigating) return;
+	const current = beginProjectOpening(true);
 	globalState.shared.batchReview.isNavigating = true;
 	try {
 		if (isBatchReviewActive() && globalState.currentProject) {
 			const saved = await saveAndReconcileCurrent();
 			if (!saved) return;
 			if (destination === 'batch') await BatchService.loadUserBatchesDetails();
-			if (!saved.isCurrent()) return;
+			if (!current() || !saved.isCurrent()) return;
 			globalState.currentBatchId = destination === 'batch' ? saved.batch.id : null;
 		}
 		stopBatchReview();
 		globalState.currentProject = null;
 		globalState.currentPage = destination === 'batch' ? 'batch-workspace' : 'home';
 	} catch {
-		await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
+		if (current()) await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
 	} finally {
 		globalState.shared.batchReview.isNavigating = false;
 	}

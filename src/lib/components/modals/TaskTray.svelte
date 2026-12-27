@@ -146,8 +146,13 @@
 								? 'failed'
 								: 'done'}
 				{@const progress = state === 'running' ? task.options.progress?.() : undefined}
+				{@const position = task.options.session?.activity.position}
 				{@const summary =
-					state === 'running' ? summaryText(task.options.session?.activity.summary) : undefined}
+					state === 'running' && position
+						? copy.manualAi.queuePosition({ position: String(position) })
+						: state === 'running'
+							? summaryText(task.options.session?.activity.summary)
+							: undefined}
 				{@const labels = {
 					running: t.taskRunning(),
 					manual: t.taskWaitingReply(),

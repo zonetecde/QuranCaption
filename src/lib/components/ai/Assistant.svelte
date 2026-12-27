@@ -19,7 +19,8 @@
 		CommunityDenied,
 		community,
 		consentKey,
-		type CommunityProgress
+		type CommunityProgress,
+		type CommunityReceipt
 	} from '$lib/services/ai/community';
 	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 	import { planFor } from './batch';
@@ -265,6 +266,7 @@
 		const controller = new AbortController();
 		const id = crypto.randomUUID();
 		running.set(t.id, controller);
+		const receipt: CommunityReceipt = {};
 		const draft = t.draft;
 		t.pendingQuestion = question;
 		t.draft = '';
@@ -392,7 +394,9 @@
 						void tick().then(() => {
 							if (scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
 						});
-				}
+				},
+				false,
+				receipt
 			)) as Reply;
 			if (reply.proposal) reply.proposal.members = reply.proposal.batch ? members : undefined;
 			if (reply.proposal)
@@ -400,6 +404,7 @@
 					? context.selection
 					: undefined;
 			validateReply(reply, snapshot);
+			receipt.finish?.(true);
 			delete reply.candidate;
 			const state = reply.proposal ? 'available' : undefined;
 			const diffs =
@@ -418,6 +423,7 @@
 			await tick();
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
 		} catch (error) {
+			receipt.finish?.(false);
 			t.draft = draft;
 			if (controller.signal.aborted) return;
 			if (error instanceof CommunityDenied) t.denial = error;

@@ -169,7 +169,13 @@ export async function communityResponse(
 }
 
 export type AccessMethod = 'personal' | 'manual' | 'community';
-export type CommunityProgress = { summary?: string; phase?: 'thinking' | 'writing' };
+export const batchPositions = writable(new Map<string, number>());
+export type CommunityReceipt = { finish?: (valid?: boolean) => void };
+export type CommunityProgress = {
+	position?: number;
+	summary?: string;
+	phase?: 'thinking' | 'writing';
+};
 export type CommunityRequest = {
 	id: string;
 	thread: string;
@@ -199,34 +205,53 @@ export function installation(): string {
 	return auth;
 }
 
-// Le chat et les outils partagent les mêmes places, tous projets confondus.
+// Deux places ordinaires. Un lot ne doit pas empêcher le premier chat de joindre le serveur.
 export const COMMUNITY_CONCURRENCY = 2;
-let available = COMMUNITY_CONCURRENCY;
-const waiting = new Set<() => void>();
+const active = new Set<{ priority: number }>();
+const waiting = new Map<() => void, { priority: number; rank: number }>();
 
-/** @param {AbortSignal} signal Annulation de cette demande.
- * @returns {Promise<void>} Attend une place dans l'ordre d'arrivée sans contacter le serveur. */
-async function acquireSlot(signal: AbortSignal): Promise<void> {
-	signal.throwIfAborted();
-	if (available > 0) {
-		available--;
-		return;
+/** @returns {void} Attribue les places libres en respectant l’âge et la priorité de chaque demande. */
+function dispatchLocal() {
+	for (const [start, { priority }] of [...waiting].sort((a, b) => a[1].rank - b[1].rank)) {
+		if (active.size > COMMUNITY_CONCURRENCY) break;
+		if (
+			active.size === COMMUNITY_CONCURRENCY &&
+			(priority !== 0 ||
+				![...active].some((t) => t.priority === 2) ||
+				[...active].some((t) => !t.priority))
+		)
+			continue;
+		start();
 	}
+}
+
+/** @param {number} priority Classe de priorité locale.
+ * @param {AbortSignal} signal Annulation de cette demande.
+ * @returns {Promise<() => void>} Libération de la place, y compris si un lot finit avant le chat. */
+async function acquireSlot(priority: number, signal: AbortSignal): Promise<() => void> {
+	signal.throwIfAborted();
+	const slot = { priority };
 	await new Promise<void>((resolve, reject) => {
 		/** @returns {void} Retire uniquement la demande annulée. */
 		function cancel() {
 			waiting.delete(start);
 			reject(signal.reason);
 		}
-		/** @returns {void} Reçoit la place libérée sans la remettre en concurrence. */
+		/** @returns {void} Réserve une place avant de réveiller la demande. */
 		function start() {
 			waiting.delete(start);
 			signal.removeEventListener('abort', cancel);
+			active.add(slot);
 			resolve();
 		}
-		waiting.add(start);
+		waiting.set(start, { priority, rank: Date.now() + priority * 20000 });
 		signal.addEventListener('abort', cancel, { once: true });
+		dispatchLocal();
 	});
+	return () => {
+		active.delete(slot);
+		dispatchLocal();
+	};
 }
 
 /** @param {number} delay Délai en millisecondes.
@@ -272,13 +297,15 @@ async function communityRetryDelay(response: Response, attempt: number): Promise
  * @param {AbortSignal} signal Annulation explicite.
  * @param {(progress: CommunityProgress) => void} [onPending] Demande reçue.
  * @param {boolean} [background] Erreurs affichées dans la tâche.
+ * @param {CommunityReceipt} [receipt] Validation locale jointe au retrait du résultat.
  * @returns {Promise<unknown>} Résultat complet à vérifier par le consommateur.
  */
 export async function community(
 	input: CommunityRequest,
 	signal: AbortSignal,
 	onPending?: (progress: CommunityProgress) => void,
-	background = false
+	background = false,
+	receipt?: CommunityReceipt
 ): Promise<unknown> {
 	const copy = get(LL).editor.manualAi;
 	if (!localStorage.getItem(consentKey)) throw new Error(copy.access());
@@ -301,13 +328,15 @@ export async function community(
 	function stop() {
 		void fetch(url, { method: 'DELETE', headers }).catch(() => {});
 	}
-	await acquireSlot(signal);
+	const batch = !!input.context.batchId;
+	const release = await acquireSlot(input.task === 'chat' ? 0 : batch ? 2 : 1, signal);
 	signal.addEventListener('abort', stop, { once: true });
 	try {
 		let first = true;
 		let retries = 0;
 		const deadline = Date.now() + 240_000;
 		let failures = 0;
+		const queueDeadline = Date.now() + 10 * 60_000;
 		for (let polls = 0; polls < 240; ) {
 			signal.throwIfAborted();
 			let response;
@@ -340,15 +369,31 @@ export async function community(
 			}
 			const data = await communityResponse(input.task, response, background);
 			if (response.status === 202) {
-				polls++;
 				first = false;
 				const { progress } = data;
+				const position =
+					Number.isSafeInteger(progress?.position) && progress.position > 0
+						? Number(progress.position)
+						: undefined;
+				if (position && Date.now() >= queueDeadline) {
+					stop();
+					throw new Error(copy.expired());
+				}
+				if (!position) polls++;
+				if (batch) {
+					batchPositions.update((positions) => {
+						if (position) positions.set(input.id, position);
+						else positions.delete(input.id);
+						return positions;
+					});
+				}
 				signal.throwIfAborted();
 				onPending?.({
+					position,
 					summary: typeof progress?.summary === 'string' ? progress.summary : undefined,
 					phase: progress?.phase
 				});
-				await waitForRetry(850, signal);
+				await waitForRetry(position ? 1500 : 850, signal);
 				continue;
 			}
 
@@ -366,15 +411,27 @@ export async function community(
 			)
 				throw new Error(copy.invalid());
 			signal.throwIfAborted();
-			stop();
+			if (receipt) {
+				receipt.finish = (valid) => {
+					delete receipt.finish;
+					if (valid === undefined) return stop();
+					void fetch(url + '?validation=' + (valid ? 'valid' : 'invalid'), {
+						method: 'DELETE',
+						headers
+					}).catch(() => {});
+				};
+			} else stop();
 			return data.result;
 		}
 		throw new Error(copy.expired());
 	} finally {
 		signal.removeEventListener('abort', stop);
-		const next = waiting.values().next().value;
-		if (next) next();
-		else available++;
+		if (batch)
+			batchPositions.update((positions) => {
+				positions.delete(input.id);
+				return positions;
+			});
+		release();
 		usageRevision.update((n) => n + 1);
 	}
 }

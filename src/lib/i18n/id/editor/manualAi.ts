@@ -33,6 +33,7 @@ export default {
 		stop: 'Hentikan',
 		waiting: 'Menyiapkan jawaban…',
 		thinking: 'Sedang berpikir…',
+		queuePosition: 'Dalam antrean, posisi {position}',
 		waitHint: 'Proses ini mungkin memerlukan sedikit waktu.',
 		writingReply: 'Sedang menulis jawaban…',
 		reasoningSummary: 'Ringkasan penalaran',

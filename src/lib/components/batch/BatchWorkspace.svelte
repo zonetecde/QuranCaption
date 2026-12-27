@@ -82,7 +82,7 @@
 	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 	import { batchMessage, getBatchSegmentationError } from './batchProjectPresentation';
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
-	import { CommunityDenied } from '$lib/services/ai/community';
+	import { batchPositions, CommunityDenied } from '$lib/services/ai/community';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import {
 		AnalyticsService,
@@ -1875,6 +1875,13 @@
 							progress={segmentationProgress.progress}
 							detail={segmentationPipelineDetail || null}
 						/>
+					{/if}
+					{#if $batchPositions.size && (translationQueueActive || segmentationQueueActive)}
+						<p role="status" class="text-sm text-accent-primary">
+							{$LL.editor.manualAi.queuePosition({
+								position: [...$batchPositions.values()].sort((a, b) => a - b).join(', ')
+							})}
+						</p>
 					{/if}
 					{#if translationQueueActive}
 						<BatchProgressCard

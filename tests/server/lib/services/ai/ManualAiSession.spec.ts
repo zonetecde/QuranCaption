@@ -68,6 +68,41 @@ describe('manual AI response validation', () => {
 		}
 	});
 
+	it('reports both validation outcomes and links only the retry of the same batch', async () => {
+		const session = new ManualAiSession('community');
+		const checked: boolean[] = [];
+		const call = vi
+			.spyOn(access, 'community')
+			.mockImplementation(async (input, _s, _p, _b, receipt) => {
+				receipt!.finish = (valid) => checked.push(valid!);
+				return {
+					requestId: input.message.match(/"requestId":"([^"]+)"/)![1],
+					result: checked.length
+				};
+			});
+		try {
+			session.start();
+			const values = await session.requestAll('translation_trim', [
+				{
+					prompt: 'first',
+					request: {},
+					/** @param {unknown} value Candidate response. @returns {unknown} The validated retry. */
+					validate(value) {
+						if (!value) throw Error('Rejected');
+						return value;
+					}
+				}
+			]);
+			expect(values).toEqual([1]);
+			expect(checked).toEqual([false, true]);
+			expect(call.mock.calls[0][0].context.retryOf).toBeUndefined();
+			expect(call.mock.calls[1][0].context.retryOf).toBe(call.mock.calls[0][0].id);
+		} finally {
+			call.mockRestore();
+			session.cancel();
+		}
+	});
+
 	it('keeps finished translation batches or cache hits but never approves an empty run', async () => {
 		vi.stubGlobal('localStorage', { getItem: () => '1' });
 		const session = new ManualAiSession('community', 'translation_trim');

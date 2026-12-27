@@ -19,12 +19,22 @@ offered version before retrying.
 
 ### Waiting, retries and limits
 
-Community requests can wait in a queue. Temporary congestion or rate limiting can trigger an
-automatic retry. Avoid repeatedly sending the same request while it waits. A 429 can indicate a
-concurrent request or a temporary service limit. Read the reason and any reset time displayed before
-assuming your personal allowance is exhausted. Check completed batches before starting again. A
-service interruption does not disable a personal API key or manual copy and paste on tools that
-offer them.
+You can ask Dotty a question while a batch is running. When the batch occupies your usual slots, the
+app can send one additional chat request. The server may still queue it if the service is full, the
+extra slot is disabled, or your individual quota requires sequential processing. QC reports whether
+its checks accepted a reply so the service can track corrections without sending the reply again. A
+missing token count does not discard a valid answer. If you have an individual token limit, QC
+allows up to three unmetered calls per quota period. They appear as a separate call limit and reset
+with your daily or weekly token allowance. The measured token total excludes those calls.
+
+When the service is busy, **In queue** shows your current position in the chat, tool or batch. The
+number can change as interactive requests and older jobs gain priority. Processing starts
+automatically. Cancelling a queued request stops it before it uses a model call. Temporary
+congestion or rate limiting can trigger an automatic retry. Avoid repeatedly sending the same
+request while it waits. A 429 can indicate a concurrent request or a temporary service limit. Read
+the reason and any reset time displayed before assuming your personal allowance is exhausted. Check
+completed batches before starting again. A service interruption does not disable a personal API key
+or manual copy and paste on tools that offer them.
 
 [Community request handling](../../../src/lib/services/ai/community.ts).
 

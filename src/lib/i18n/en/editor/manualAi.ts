@@ -33,6 +33,7 @@ export default {
 		stop: 'Stop',
 		waiting: 'Preparing a reply…',
 		thinking: 'Thinking…',
+		queuePosition: 'In queue, position {position}',
 		waitHint: 'This may take a little while.',
 		writingReply: 'Writing the reply…',
 		reasoningSummary: 'Reasoning summary',

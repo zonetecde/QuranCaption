@@ -4972,6 +4972,11 @@ type RootTranslation = {
 			 */
 			thinking: string;
 			/**
+			 * I​n​ ​q​u​e​u​e​,​ ​p​o​s​i​t​i​o​n​ ​{​p​o​s​i​t​i​o​n​}
+			 * @param {unknown} position
+			 */
+			queuePosition: RequiredParams<'position'>;
+			/**
 			 * T​h​i​s​ ​m​a​y​ ​t​a​k​e​ ​a​ ​l​i​t​t​l​e​ ​w​h​i​l​e​.
 			 */
 			waitHint: string;
@@ -26259,6 +26264,10 @@ export type TranslationFunctions = {
 			 * Thinking…
 			 */
 			thinking: () => LocalizedString;
+			/**
+			 * In queue, position {position}
+			 */
+			queuePosition: (arg: { position: unknown }) => LocalizedString;
 			/**
 			 * This may take a little while.
 			 */

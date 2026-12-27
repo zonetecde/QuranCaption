@@ -131,6 +131,7 @@ export async function editRow(
 	}
 	if (action === 'detectRefs') {
 		const session = options.community ? new ManualAiSession('community') : undefined;
+		if (session) session.batchId = crypto.randomUUID();
 		session?.start();
 		const plan = await detectProjectReferences(
 			project,

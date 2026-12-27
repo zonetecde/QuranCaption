@@ -1,12 +1,14 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EffectSetting from './EffectSetting.svelte';
 	import StackActions from './StackActions.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
-	import Settings from '$lib/classes/settings/Settings.svelte';
-	import ModalManager from '$lib/components/modals/ModalManager';
+	import StudioSelection from '../StudioSelection.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import { studioLabels } from '../styleEditor/studioLabels';
+	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import {
 		screenDefaults,
 		screenCatalogue,
@@ -20,7 +22,12 @@
 	import { screenRanges, screenTiming } from '$lib/services/styles/TimedOverlayRanges';
 	import { inputHistory } from '../../inputHistory';
 	import { layerCopy } from '../../videoPreview/layers';
-	import { inspectScreen, screenLabels as labels } from './animationUi.svelte';
+	import {
+		animationFilters,
+		screenPreview,
+		inspectScreen,
+		screenLabels as labels
+	} from './animationUi.svelte';
 
 	const project = $derived(globalState.currentProject!);
 	const content = $derived(project.content);
@@ -69,20 +76,9 @@
 		else if (field in fx.controls) set({ controls: { ...fx.controls, [field]: value } });
 		else set({ [field]: value });
 	}
-	/** @returns {Promise<void>} Store visible layers in compositing order. */
-	async function save(): Promise<void> {
-		const effects = ids
-			.filter((k) => !content.layerFlags[k]?.hidden)
-			.reverse()
-			.map((k) => content.screenEffects[k]);
-		const name = (await ModalManager.inputModal($LL.style.presetName(), '', 56))?.trim();
-		if (!name || !effects.length) return;
-		globalState.settings!.screenPresets.push({
-			name,
-			effects: JSON.parse(JSON.stringify(effects))
-		});
-		await Settings.save();
-	}
+	$effect(() => () => {
+		screenPreview.bypass = false;
+	});
 </script>
 
 {#snippet slider(field: Field, max = 100, unit = '%')}
@@ -99,6 +95,7 @@
 			: defaults.controls[field as ScreenControl]!}
 	<EffectSetting
 		{field}
+		changed={current !== reset}
 		historyLabel="edit screen"
 		name={$labels[field]()}
 		value={current}
@@ -115,60 +112,72 @@
 
 <aside
 	use:rememberScroll={panelContext(project, 'screen-inspector')}
-	class="screen-inspector h-full min-h-0 overflow-y-auto p-3 bg-secondary text-primary text-xs"
+	class="screen-inspector h-full min-h-0 overflow-y-auto px-(--studio-pad) pb-3 bg-secondary text-primary text-[13px]"
 >
 	{#if !fx}<p class="text-secondary">{$labels.empty()}</p>
 	{:else}
-		<div class="flex gap-2 items-center">
-			<select
-				class="min-w-0 grow"
-				aria-label={$labels.active()}
-				value={id}
-				onchange={(e) => inspectScreen(project, e.currentTarget.value)}
-			>
-				{#each ids as k, i (k)}<option value={k}
-						>{i + 1} {$labels[content.screenEffects[k].kind]()}</option
-					>{/each}
-			</select>
-			<button
-				class="material-icons-outlined"
-				aria-label={flags?.hidden ? $layerCopy.layerShow() : $layerCopy.layerHide()}
-				title={flags?.hidden ? $layerCopy.layerShow() : $layerCopy.layerHide()}
-				onclick={() => toggleLayer(content, id, 'hidden')}
-				>{flags?.hidden ? 'visibility_off' : 'visibility'}</button
-			>
-			{#if !flags?.locked}<button
-					class="material-icons-outlined"
-					title={$layerCopy.layerLock()}
-					aria-label={$layerCopy.layerLock()}
-					onclick={() => toggleLayer(content, id, 'locked')}>lock_open</button
-				>{/if}
-		</div>
-		<fieldset disabled={flags?.locked}>
-			<div class="flex flex-wrap gap-1 my-2 items-center">
-				<strong class="grow text-sm">{$labels[fx.kind]()}</strong>
+		<StudioSelection
+			title={$studioLabels.screenEffects()}
+			name={$labels[fx.kind]()}
+			id={'screen:' + fx.kind}
+			src={'/styles/screens/' + fx.kind + '.jpg'}
+			multiple
+			open={() => (animationFilters(project).gallery = true)}
+			muted={!!flags?.hidden || screenPreview.bypass}
+			toggle={() =>
+				screenPreview.bypass ? (screenPreview.bypass = false) : toggleLayer(content, id, 'hidden')}
+			index={ids.indexOf(id)}
+			count={ids.length}
+			next={() => inspectScreen(project, ids[(ids.indexOf(id) + 1) % ids.length])}
+		>
+			{#snippet actions()}
+				{#each ids as key, i (key)}{#if key !== id}<Item onclick={() => inspectScreen(project, key)}
+							>{i + 1} {$labels[content.screenEffects[key].kind]()}</Item
+						>{/if}{/each}
+				<Item onclick={() => (screenPreview.bypass = !screenPreview.bypass)}
+					>{screenPreview.bypass ? '✓ ' : ''}{$labels.compare()}</Item
+				>
+				<Item onclick={() => toggleLayer(content, id, 'locked')}
+					>{flags?.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}</Item
+				>
+				<Item disabled={flags?.locked} onclick={() => set(screenDefaults(fx.kind))}
+					>{$labels.reset()}</Item
+				>
+
 				<StackActions
+					locked={!!flags?.locked}
 					canUp={position >= 0 && position < globalState.overlayOrder.length - 1}
 					canDown={position > 0}
 					move={(step) => moveOverlayLayer(content, id, step === 1 ? -1 : 1)}
 					duplicate={() => inspectScreen(project, addScreens(content, [fx]))}
 					remove={() => editScreen(content, id)}
 				/>
-			</div>
-			<label
-				><input
-					type="checkbox"
-					checked={fx.protect}
-					onchange={(e) => set({ protect: e.currentTarget.checked })}
-				/>{$labels.protect()}</label
-			>
-			{@render slider('intensity')}
-			{@render slider('speed', 300)}
+			{/snippet}
+		</StudioSelection>
+		<fieldset disabled={flags?.locked}>
+			<details open>
+				<InspectorHeading title={$studioLabels.controls()} />
+				{@render slider('intensity')}
+				{@render slider('speed', 300)}
+				<div class="flex items-center justify-between min-h-11 gap-2">
+					<span>{$labels.protect()}</span><StyleToggle
+						mixed={false}
+						label={$labels.protect()}
+						checked={fx.protect}
+						onChange={(v) => set({ protect: v })}
+					/>
+				</div>
+			</details>
 			<details open>
 				<InspectorHeading title={$labels.details()} />
-				{#each Object.keys(screenCatalogue[fx.kind].controls) as k}
+				{#each Object.keys(screenCatalogue[fx.kind].controls) as k (k)}
 					{@render slider(k as ScreenControl)}
 				{/each}
+			</details>
+			<details>
+				<InspectorHeading title={$studioLabels.colorBlend()}
+					><span class="hint">{$labels.opacity()}</span></InspectorHeading
+				>
 				{#if fx.tint}
 					<label
 						>{$labels.color()}<input
@@ -179,9 +188,26 @@
 						/></label
 					>
 				{/if}
+				{@render slider('opacity')}
+				{#if fx.tint && fx.kind !== 'glass' && fx.kind !== 'archive'}
+					<label
+						>{$labels.blend()}<Select
+							value={fx.blend}
+							options={blends.map((mode, value) => ({ value, label: $labels[mode]() }))}
+							onChange={(blend) => set({ blend })}
+						/></label
+					>
+				{/if}
+				{@render slider('seed', 9999, '')}
+				{#if fx.protect}
+					{@render slider('strength')}
+					{@render slider('margin', 100, 'px')}
+				{/if}
 			</details>
 			<details>
-				<InspectorHeading title={$labels.timing()} />
+				<InspectorHeading title={$studioLabels.timingFades()}
+					><span class="hint">{$labels.fadeIn()}, {$labels.fadeOut()}</span></InspectorHeading
+				>
 				<label
 					><input
 						type="checkbox"
@@ -207,75 +233,35 @@
 				{@render slider('fadeIn', Math.min(duration, 10000), 'ms')}
 				{@render slider('fadeOut', Math.min(duration, 10000), 'ms')}
 			</details>
-			<details>
-				<InspectorHeading title={$labels.advanced()} />
-				{@render slider('opacity')}
-				{#if fx.tint && fx.kind !== 'glass' && fx.kind !== 'archive'}
-					<label
-						>{$labels.blend()}<select
-							value={fx.blend}
-							onchange={(e) => set({ blend: +e.currentTarget.value })}
-							>{#each blends as mode, i}<option value={i}>{$labels[mode]()}</option>{/each}</select
-						></label
-					>
-				{/if}
-				{@render slider('seed', 9999, '')}
-				{#if fx.protect}
-					{@render slider('strength')}
-					{@render slider('margin', 100, 'px')}
-				{/if}
-			</details>
-			<button class="full" onclick={() => set(screenDefaults(fx.kind))}>{$labels.reset()}</button>
 		</fieldset>
-		<button class="full" disabled={ids.every((k) => content.layerFlags[k]?.hidden)} onclick={save}
-			>{$labels.save()}</button
-		>
 	{/if}
 </aside>
 
 <style>
-	button,
-	select {
-		cursor: pointer;
-	}
-	button:hover {
-		color: var(--accent-primary);
-	}
-	.material-icons-outlined {
-		font-size: 16px;
-		padding: 4px;
-	}
-	@media (any-pointer: coarse) {
-		.material-icons-outlined {
-			min-width: 44px;
-			min-height: 44px;
-		}
-	}
 	fieldset {
 		min-width: 0;
 	}
-	button:disabled,
 	fieldset:disabled {
 		opacity: 0.55;
 	}
-	select,
-	.full {
-		padding: 9px 6px;
-		font-weight: 600;
+
+	details[open] {
+		padding-bottom: 12px;
+	}
+	details[open] .hint {
+		display: none;
+	}
+	.hint {
+		max-width: 45%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--text-secondary);
 	}
 	details {
 		border-block-start: 1px solid var(--border-color);
-	}
-	select,
-	.full {
-		background: var(--bg-primary);
-		border-radius: 6px;
-		border: 1px solid var(--border-color);
-	}
-
-	.full {
-		width: 100%;
-		margin-block: 4px;
 	}
 
 	label {

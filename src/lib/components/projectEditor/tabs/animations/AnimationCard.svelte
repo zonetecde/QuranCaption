@@ -17,8 +17,8 @@
 <script lang="ts">
 	import { createCardPreview } from '../cardPreview';
 	const cardPreview = createCardPreview();
-	import { toggleAnimationFavorite } from './animationUi.svelte';
 	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
+	import SceneDiagram from './SceneDiagram.svelte';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -51,7 +51,13 @@
 		previewCombination
 	} from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels } from './animationLabels';
-	import { animationUi, animationFilters, focusLibraryItem } from './animationUi.svelte';
+	import {
+		animationUi,
+		focusLibraryItem,
+		toggleAnimationFavorite,
+		browseAnimation,
+		studioFamily
+	} from './animationUi.svelte';
 	let {
 		scope,
 		family,
@@ -168,14 +174,16 @@
 		if (family === 13) effectPreview.value = undefined;
 		if (deselect && ondeselect) return ondeselect();
 		if (onselect) return onselect();
+		// Filtered results may include a card from another effect family.
+		if (!quick && family >= 3 && family <= 11 && studioFamily(scope.project) !== family)
+			browseAnimation(family, true, 'text');
 		if (current && !deselect && !remove && !quick) {
 			animationUi.focused = family;
 			animationUi.variant = typeof variant === 'number' ? variant : -1;
-			focusLibraryItem(scope.project, true);
+			focusLibraryItem(scope.project);
 			return;
 		}
 		if (remove) {
-			if (!quick) animationFilters(scope.project).inspectorHint = 0;
 			if (!current || (family === 13 && scope.clips.length)) applyAnimation(scope, family);
 			return;
 		}
@@ -191,8 +199,7 @@
 			}
 		});
 		if (!quick) {
-			if (deselect || variant === 'cut') animationFilters(scope.project).inspectorHint = 0;
-			else if (present.includes(false)) focusLibraryItem(scope.project, false);
+			if (!deselect && variant !== 'cut') focusLibraryItem(scope.project);
 			animationUi.focused = family;
 			animationUi.variant = !deselect && typeof variant === 'number' ? variant : -1;
 		}
@@ -258,7 +265,7 @@
 									: combo?.camera && combo.translation
 										? '-50%'
 										: '-35%'}
-				/></span
+				/>{#if family === 13 && typeof variant === 'number'}<SceneDiagram {variant} />{/if}</span
 			>
 		{/if}
 		{#if !revealStyles}<span class="caption"
@@ -273,7 +280,7 @@
 	{#if actions?.remove}
 		<DeselectButton name={title} onclick={actions.remove} />
 	{/if}
-	{#if !quick}<FavoriteButton
+	{#if !quick && variant !== 'cut'}<FavoriteButton
 			floating
 			label={$transitionLabels.favorites()}
 			active={favorite}
@@ -282,6 +289,9 @@
 </div>
 
 <style>
+	.sample:is(:hover, :focus-visible, :active) :global(.diagram) {
+		display: none;
+	}
 	.tile {
 		position: relative;
 		min-width: 0;

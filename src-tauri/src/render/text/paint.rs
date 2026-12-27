@@ -1002,10 +1002,12 @@ impl PaintRow<'_, '_> {
                         && pose.opacity > 0.
                         && s.text_fade() > 0.
                     {
-                        frame.words.push((
+                        frame.words.push(super::geometry::WordHit(
                             key.clone(),
                             [word.x, line.y - word.height * 0.5, word.width, word.height],
                             pose.affine(),
+                            None,
+                            s.r.id.clone(),
                         ));
                     }
                 }
@@ -1226,6 +1228,12 @@ impl PaintRow<'_, '_> {
                     pose.apply(&mut foreground[front..]);
                 }
                 if let Some(camera) = &s.r.camera {
+                    // L’indice négatif suit l’encre pendant le tri en profondeur, sans les halos.
+                    if frame.is_some() && !s.neighbor && r.edit.is_some() {
+                        for q in &mut foreground[front..] {
+                            q[14][1] = -((word.index + 1) as f32);
+                        }
+                    }
                     for q in out[begin..]
                         .iter_mut()
                         .chain(&mut glyphs[back..])

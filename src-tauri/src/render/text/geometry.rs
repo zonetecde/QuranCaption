@@ -8,10 +8,21 @@ pub(in crate::render) struct FrameGeometry {
     height: f32,
     layers: Vec<Layer>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(super) words: Vec<(String, [f32; 4], [f32; 6])>,
+    pub(super) words: Vec<WordHit>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) collisions: Vec<String>,
 }
+
+/// Clé, boîte locale, matrice affine et éventuelle perspective du mot présenté.
+/// La cible du mouvement de caméra reste locale au compositeur.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub(super) struct WordHit(
+    pub String,
+    pub Color,
+    pub [f32; 6],
+    #[serde(skip_serializing_if = "Option::is_none")] pub Option<Point>,
+    #[serde(skip)] pub String,
+);
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,6 +96,46 @@ fn bounds(quads: &[Instance], opacity: &mut f32) -> Option<[f32; 4]> {
 }
 
 impl FrameGeometry {
+    /// Reprend la projection de text.wgsl autour du pivot du plan. Le tri stable
+    /// laisse les fragments du même mot (notamment le madd) côte à côte.
+    pub(super) fn project_word(&mut self, key: &str, layer: &str, q: &Instance) {
+        let [px, py, u, v] = q[14];
+        let [x, y, w, h] = q[0];
+        // Le front du madd découvre la lettre de droite à gauche.
+        let hidden = if q[13][0] == 130. {
+            w * (1. - q[13][1])
+        } else {
+            0.
+        };
+        let left = x - px + hidden;
+        let w = w - hidden;
+        let top = y - py;
+        if let Some(WordHit(last, rect, _, _, _)) = self.words.last_mut() {
+            if last == key {
+                let right = (rect[0] + rect[2]).max(left + w);
+                let bottom = (rect[1] + rect[3]).max(top + h);
+                rect[0] = rect[0].min(left);
+                rect[1] = rect[1].min(top);
+                rect[2] = right - rect[0];
+                rect[3] = bottom - rect[1];
+                return;
+            }
+        }
+        let [tx, ty, a, b] = q[2];
+        let c = q[6][0] - b;
+        let d = q[6][1] + a;
+        let e = tx + a * px + c * py;
+        let f = ty + b * px + d * py;
+        // La translation affine intervient après la division par 1 + u*x + v*y.
+        self.words.push(WordHit(
+            key.to_owned(),
+            [left, top, w, h],
+            [a - e * u, b - f * u, c - e * v, d - f * v, e, f],
+            (u != 0. || v != 0.).then_some([u, v]),
+            layer.to_owned(),
+        ));
+    }
+
     /// Reproduit les passes du compositeur pour les poignées de l'éditeur.
     pub(in crate::render) fn camera(
         &mut self,
@@ -103,7 +154,7 @@ impl FrameGeometry {
                 || (visibility > 0. && View3d::sample(stack, "text", id, ms).visibility() > 0.)
         };
         self.layers.retain(|layer| visible(&layer.id));
-        self.words.retain(|(id, _, _)| visible(id));
+        self.words.retain(|word| visible(&word.4));
         let text = |id: &str| {
             super::super::motion::pose(stack, "text", id, ms, size)
                 .then(foreground)
@@ -122,7 +173,7 @@ impl FrameGeometry {
             };
             pose.geometry(&mut layer.transform);
         }
-        for (id, _, tr) in &mut self.words {
+        for WordHit(_, _, tr, _, id) in &mut self.words {
             text(id).geometry(tr);
         }
     }
@@ -288,6 +339,27 @@ mod tests {
             [0.; 4],
             [0.; 4],
         ])
+    }
+
+    /// Le point sélectionné suit la même division homogène que le glyphe du shader.
+    #[test]
+    fn projected_word_follows_ink() {
+        let mut frame = FrameGeometry::default();
+        let mut q = rect([10., 20., 80., 30.], 1.);
+        q[14] = [50., 30., 0.005, -0.002];
+        q[13] = [130., 0.5, 10., 80.];
+        frame.project_word("word", "arabic", &q);
+        let WordHit(_, rect, [a, b, c, d, e, f], Some([u, v]), _) = frame.words[0] else {
+            panic!("perspective");
+        };
+        assert_eq!(rect, [0., -10., 40., 30.]);
+        for x in [0., 40.] {
+            for y in [-10., 20.] {
+                let w = 1. + u * x + v * y;
+                assert!(((a * x + c * y) / w + e - (200. + x) / w).abs() < 0.001);
+                assert!(((b * x + d * y) / w + f - (280. + y) / w).abs() < 0.001);
+            }
+        }
     }
 
     /// Les zones restent orientées et les primitives transparentes n'étendent pas la cible.

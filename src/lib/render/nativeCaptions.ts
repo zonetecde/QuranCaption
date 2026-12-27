@@ -628,13 +628,6 @@ function layers(
 		if (pilotOnly && !s['animation-13']) continue;
 		const timingMode = s['background-timing'];
 		if (s['background-enable'] || s['border-enable']) {
-			// Keep the default RGBA fill for animated panels. Explicit CSS still takes precedence.
-			if (
-				!s['animation-5'] &&
-				!row.curves?.['background-color'] &&
-				!String(s['background-color']).startsWith('#')
-			)
-				s['background-color'] = 'transparent';
 			if (timingMode === 'custom-timing') {
 				if (!source.project.content.timeline.getCustomClipTrack()?.hidden) {
 					const ranges = normalizeTimedOverlayRanges(s['time-ranges']);

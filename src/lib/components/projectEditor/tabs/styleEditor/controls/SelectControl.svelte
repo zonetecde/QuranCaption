@@ -1,8 +1,8 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import type { Style } from '$lib/classes/styles';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { get } from 'svelte/store';
 	import type { StyleControlValue } from './types';
 
 	let {
@@ -13,30 +13,23 @@
 		$props();
 </script>
 
-<select
+<Select
 	class="w-full"
+	label={getStyleName(style.id, $LL)}
 	value={String(value)}
-	onchange={async (event) => {
-		const select = event.currentTarget;
-		const choice = select.value;
-		await onChange(choice);
-		// Réafficher la valeur effective si le chargement a échoué ou a été annulé.
-		if (select.value === choice) select.value = String(value);
-	}}
->
-	{#each style.options || [] as option (`${option}`)}
-		<option value={option}>
-			{[
-				'line-background-3d',
-				'background-timing',
-				'background-overlay-mode',
-				'background-overlay-fade-curve',
-				'text-orientation'
-			].includes(style.id)
-				? getStyleName(String(option), get(LL))
-				: option === 'Minimal Quran'
-					? $LL.editor.minimalQuran()
-					: option}
-		</option>
-	{/each}
-</select>
+	{onChange}
+	options={(style.options ?? []).map((option) => ({
+		value: String(option),
+		label: [
+			'line-background-3d',
+			'background-timing',
+			'background-overlay-mode',
+			'background-overlay-fade-curve',
+			'text-orientation'
+		].includes(style.id)
+			? getStyleName(String(option), $LL)
+			: option === 'Minimal Quran'
+				? $LL.editor.minimalQuran()
+				: String(option)
+	}))}
+/>

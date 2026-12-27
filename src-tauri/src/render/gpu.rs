@@ -1387,9 +1387,9 @@ fn preview_geometry_matches_export() {
             reference = Some(visible);
         }
     }
-    // Orbit conserve ses groupes de caméra, mais ne montre que le mot récité. Le médaillon
+    // La scène conserve ses groupes de caméra, mais ne montre que le mot récité. Le médaillon
     // suit le dernier des deux madds, même après un retour en arrière.
-    for rhythm in [0, 2] {
+    for (variant, rhythm) in [(0, 0), (0, 2), (20, 0)] {
         let mut isolated = scene.clone();
         let row = &mut isolated["rows"][1];
         row["curves"] = json!({});
@@ -1397,12 +1397,17 @@ fn preview_geometry_matches_export() {
         row["times"] = json!([[0, 200], [200, 1000]]);
         row["styles"] = json!({
             "text-color":"#ffffff","font-size":52,"verse-number-color":"#ff0000",
-            "animation-13":json!({"variant":0,"camera":{"rhythm":rhythm,"groupHighlight":1,"drift":0}}).to_string(),
+            "animation-13":json!({"variant":variant,"camera":{"rhythm":rhythm,"groupHighlight":1,"drift":0}}).to_string(),
             "animation-11":r#"{"variant":20,"sync":"word","maddMin":100,"additional":[{"variant":13,"sync":"word","fadeIn":0,"fadeOut":0}]}"#
         });
+        if variant == 20 {
+            row["styles"]["animation-13"] = json!(
+                r#"{"variant":20,"camera":{"rhythm":0,"exitDepth":46,"entryDepth":55,"spacingZ":76,"depthFade":78,"focusBlur":1.8,"distance":-30}}"#
+            );
+        }
         row["runs"] = json!([
-            {"font":"Hafs","text":"وَلَا ","words":[0],"color":"#00ff00"},
-            {"font":"Hafs","text":"ٱلضَّآلِّينَ","words":[1],"madds":[[3,220,500],[6,570,750]]},
+            {"font":"Hafs","text":"وَلَا ","words":[0],"color":"#00ff00","edit":"first"},
+            {"font":"Hafs","text":"ٱلضَّآلِّينَ","words":[1],"edit":"second","madds":[[3,220,500],[6,570,750]]},
             {"font":"Hafs","text":" ٧","words":[1],"verse":true}
         ]);
         let atlas = text::Atlas::default()
@@ -1428,12 +1433,18 @@ fn preview_geometry_matches_export() {
             assert_eq!(glyphs.iter().any(|q| q[3][1] == 0.), time > 620.);
             let layers = serde_json::to_value(&geometry).unwrap();
             assert_eq!(layers["layers"][0]["frame"][2], 608.);
+            // Un seul mot éditable, même pendant le madd et après un retour en arrière.
+            assert_eq!(layers["words"].as_array().unwrap().len(), 1);
+            assert_eq!(
+                layers["words"][0][0],
+                if time == 100. { "first" } else { "second" }
+            );
             if time == 550. {
                 assert!(glyphs
                     .iter()
                     .any(|q| q[13][0] == 130. && q[13][1] > 0. && q[13][1] < 1.));
             }
-            if time > 200. {
+            if variant == 0 && time > 200. {
                 // Sans dérive de caméra, ni la première lettre ni le pivot 3D ne bougent.
                 let first = glyphs
                     .iter()
@@ -1507,7 +1518,10 @@ fn preview_geometry_matches_export() {
         }
     }
     // Même pose après recherche inverse, avec ou sans la géométrie de sélection.
-    for variant in 0..15 {
+    for i in 0..3 {
+        scene["rows"][1]["runs"][i]["edit"] = json!(i.to_string());
+    }
+    for variant in 0..27 {
         for rhythm in [1, 2, 3] {
             scene["rows"][1]["styles"]["animation-13"] =
                 json!(json!({"variant":variant,"camera":{"rhythm":rhythm}}).to_string());
@@ -1523,7 +1537,17 @@ fn preview_geometry_matches_export() {
                     rendered,
                     export.frame(&atlas, time, 0., None, upload()).unwrap()
                 );
-                assert!(rendered.2.iter().any(|q| q[3][3] > 0.));
+                let visible = rendered.2.iter().any(|q| q[4][0] == 1. && q[3][3] > 0.);
+                // Un plan derrière la caméra ne doit pas intercepter le pinceau.
+                let hits = serde_json::to_value(&geometry).unwrap();
+                assert_eq!(
+                    hits["words"]
+                        .as_array()
+                        .is_some_and(|words| !words.is_empty()),
+                    visible,
+                    "{variant} {rhythm} {time}"
+                );
+                assert!(variant >= 15 || visible);
                 assert!(rendered.2.iter().flatten().flatten().all(|v| v.is_finite()));
                 if time == 290. {
                     assert_eq!(first, rendered)

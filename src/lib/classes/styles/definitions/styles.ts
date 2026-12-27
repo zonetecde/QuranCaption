@@ -1192,11 +1192,11 @@ export default [
 		icon: 'code',
 		ui: {
 			panel: {
-				id: 'advanced',
-				icon: 'code',
-				label: 'custom-css',
-				order: 5,
-				categoryOrder: 0
+				id: 'essentials',
+				icon: 'text_fields',
+				label: 'text',
+				order: 0,
+				categoryOrder: 2
 			}
 		},
 		styles: [

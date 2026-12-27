@@ -1,13 +1,13 @@
+import type { TranslationFunctions } from '$lib/i18n/i18n-types';
+import type { EffectScope } from '$lib/editor/styles/styleEffects';
+import { animationSlots, animationVariant, animationName } from '$lib/editor/styles/animations';
 import { panelContext } from '../../panelContext.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
-import { cameraPreset, type CameraPreset } from '$lib/core/cameraMotion';
-import ModalManager from '$lib/components/modals/ModalManager';
-import { get } from 'svelte/store';
+import { derived } from 'svelte/store';
 import type { Project } from '$lib/classes/project/Project';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import type { ScreenEffect } from '$lib/core/screenEffects';
 import LL from '$lib/i18n/i18n-svelte';
-import { derived } from 'svelte/store';
 import { display } from '$lib/runes/display.svelte';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -27,15 +27,33 @@ const defaults = {
 // Keep the library and inspector on the same reactive object across partial hot reloads.
 export const animationUi = $state<typeof defaults>(import.meta.hot?.data.animationUi ?? defaults);
 
+/** @param {EffectScope} scope Editing target. @param {TranslationFunctions} ll Current locale.
+ * @returns {Array} The same ordered slots for the inspector and the timing tracks. */
+export function studioSlots(scope: EffectScope, ll: TranslationFunctions) {
+	return animationSlots(scope).map((slot) => {
+		const { family, animation } = slot;
+		const variant = animation && animationVariant(family, animation);
+		return {
+			...slot,
+			id: family + '-' + variant,
+			cut: variant === 'cut',
+			name:
+				variant != null
+					? animationName(family, variant)
+					: animation === null
+						? ll.style.mixedValue()
+						: ll.common.none()
+		};
+	});
+}
 /** @param {T[]} slots Compatible slots in timeline order. @returns {T | undefined} Focused variant, family or first match. */
 export function preferredAnimation<
 	T extends { family: number; animation?: { variant: number } | null }
 >(slots: T[]): T | undefined {
+	const { focused, variant } = animationUi;
 	return (
-		slots.find(
-			(s) => s.family === animationUi.focused && s.animation?.variant === animationUi.variant
-		) ??
-		slots.find((s) => s.family === animationUi.focused) ??
+		slots.find((s) => s.family === focused && s.animation?.variant === variant) ??
+		slots.find((s) => s.family === focused) ??
 		slots[0]
 	);
 }
@@ -64,6 +82,7 @@ export function browseAnimation(
 	view?: 'text' | 'screen' | 'environment'
 ): void {
 	const state = globalState.getStylesState;
+
 	if (!restore || view) {
 		if (family === 13) state.environmentTab = view === 'environment';
 		else if (family >= 3) state.screenMode = view === 'screen';
@@ -80,18 +99,36 @@ export function browseAnimation(
 						? 'timing'
 						: 'animation';
 	if (tab >= 3 && family !== 13 && !state.screenMode) state.animationEffect = tab;
-	else if (tab >= 0 && tab < 3) state.animationTiming = tab;
+	else if (tab >= 0 && tab < 3) state.animationTiming = family;
+	animationFilters(globalState.currentProject!).gallery = undefined;
 	animationUi.focused = family;
 	animationUi.variant = -1;
 	if (!restore) {
 		const filters = animationFilters(globalState.currentProject!);
 		filters.query = '';
-		filters.favorites = false;
 	}
 	if (display.compact) {
-		state.compactAnimationInspector = false;
+		state.compactAnimationInspector = true;
 		state.compactAnimationTimeline = false;
-	} else inspector.libraryOpen = true;
+	} else inspector.libraryOpen = inspector.open = true;
+	globalState.getVideoPreviewState.showLayers = false;
+}
+
+/** @param {Project} project Document ouvert. @returns {number} Famille active, ou destination vidéo indépendante du texte. */
+export function studioFamily(project: Project): number {
+	const state = project.projectEditorState.stylesEditor;
+	switch (state.animationTab) {
+		case 'presets':
+			return -1;
+		case 'cameraMotion':
+			return -2;
+		case 'camera':
+			return state.environmentTab ? -3 : 13;
+		case 'animation':
+			return state.screenMode ? -4 : state.animationEffect;
+		default:
+			return state.animationTiming;
+	}
 }
 
 export const screenLabels = derived(LL, ({ style }) => style.screens);
@@ -109,22 +146,19 @@ if (import.meta.hot) {
 
 /**
  * @param {Project} project Project owning the selected effect.
- * @param {boolean} inspect Whether the user picked an existing effect.
- * @returns {void} Keep the compact library open on insertion and reveal controls on reselection.
+ * @returns {void} Open the selected item's settings immediately on desktop and touch.
  */
-export function focusLibraryItem(project: Project, inspect: boolean): void {
+export function focusLibraryItem(project: Project): void {
 	const state = project.projectEditorState;
 	const style = state.currentTab === ProjectEditorTabs.Style;
 	const context = style ? panelContext(project, 'style-effects') : animationFilters(project);
-	if (display.compact && !inspect) {
-		context.inspectorHint++;
-		return;
-	}
+	context.gallery = false;
+	context.query = '';
+	context.scroll = 0;
 	if (display.compact) {
 		state.stylesEditor[style ? 'compactStyleInspector' : 'compactAnimationInspector'] = true;
 		state.stylesEditor[style ? 'compactStyleTimeline' : 'compactAnimationTimeline'] = false;
 	}
-	context.inspectorHint = 0;
 	state.videoPreview.showLayers = false;
 	inspector.open = true;
 }
@@ -150,26 +184,14 @@ export function inspectScreen(project: Project, id: string): void {
 	state.stylesEditor.animationTab = 'animation';
 	state.stylesEditor.screenMode = true;
 	state.stylesEditor.screenId = id;
-	focusLibraryItem(project, true);
+	focusLibraryItem(project);
 	screenPreview.effect = undefined;
 	screenPreview.preset = undefined;
 	screenPreview.held = undefined;
 	screenPreview.bypass = false;
 }
 
-/** @param {CameraPreset} camera Movement or environment to reuse. @returns {Promise<void>} Save in the existing personal library. */
-export async function saveCamera(camera: CameraPreset): Promise<void> {
-	const project = globalState.currentProject;
-	const preset = cameraPreset(camera);
-	const name = (await ModalManager.inputModal(get(LL).style.presetName(), '', 56))?.trim();
-	if (!name || globalState.currentProject !== project) return;
-	globalState.settings!.animationPresets.push({
-		id: crypto.randomUUID(),
-		name,
-		animations: {},
-		look: {},
-		camera: preset
-	});
-	await Settings.save();
-	browseAnimation(-1);
+/** @param {string} id Catalogue identifier. @returns {number} Sort pinned choices before the original catalogue order. */
+export function favoriteRank(id: string): number {
+	return globalState.settings!.animationFavorites.includes(id) ? -1 : 0;
 }

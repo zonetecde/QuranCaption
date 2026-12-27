@@ -12,12 +12,13 @@
 	} from '$lib/editor/styles/animationTiming';
 	import { decorationRanges, verseRange } from '$lib/render/nativeDecorations';
 	import { ayahRanges, nativeCaptions, subtitleTiming } from '$lib/render/nativeCaptions';
-	import type { Snippet } from 'svelte';
+
 	import { getAnimation, updateAnimation } from '$lib/editor/styles/animations';
 	import { isMadd, type Animation } from '$lib/classes/styles/definitions/animations';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
+	import { studioLabels } from '../styleEditor/studioLabels';
 	import { animationLabels as labels, familyNames } from './animationLabels';
-	import { animationUi } from './animationUi.svelte';
+	import { browseAnimation, animationUi, studioFamily } from './animationUi.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -35,18 +36,18 @@
 		scope,
 		slots,
 		selected,
-		show = $bindable(),
-		saveButton
+		inline = false
 	}: {
 		scope: EffectScope;
 		slots: Slot[];
 		selected: string;
-		show: boolean;
-		saveButton: Snippet;
+		inline?: boolean;
 	} = $props();
 
+	let show = $state(true);
 	let list = $state<HTMLDivElement>();
 	$effect(() => {
+		if (inline) return;
 		list
 			?.querySelector('[data-animation="' + selected + '"]')
 			?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
@@ -122,6 +123,7 @@
 		clip.ayah && timed.some((s) => s.animation && usesAyah(s.animation)) ? clip.ayah : clip.range
 	);
 	const duration = $derived(domain[1] - domain[0]);
+	const visible = $derived(inline ? timed.filter((s) => s.id === selected && duration > 0) : slots);
 	const position = $derived(duration ? (timelineState.cursorPosition - domain[0]) / duration : -1);
 
 	/** @param {PointerEvent} event Pointer on the track. @returns {void} Keep the original time domain throughout a seek. */
@@ -199,25 +201,27 @@
 	}
 </script>
 
-<div class="flex items-center px-3 py-1 gap-1 border-t border-color">
-	<strong class="flex-1"
-		>{$labels.active()} {timed.filter((s) => s.animation?.enabled !== false).length}</strong
-	>
-	{#if duration > 0}<span class="text-secondary" dir="ltr"
-			>{(duration / 1000).toFixed(2)} {$LL.common.sec()}</span
-		>{/if}
-	<StyleInfo description={$labels.scheduleHelp()} />
-	<button
-		class="material-icons-outlined bars"
-		type="button"
-		aria-pressed={show}
-		title={$labels.schedule()}
-		onclick={() => (show = !show)}>tune</button
-	>
-	{@render saveButton()}
-</div>
-<div class="lanes" bind:this={list}>
-	{#each slots as { id, family, animation, local, name, cut, paused } (id)}
+{#if !inline}
+	<div class="schedule flex items-center mx-(--studio-pad) py-1 gap-1 border-t border-color">
+		<strong class="flex-1 min-w-0 truncate" title={$labels.active()}
+			>{$studioLabels.textTab()} ({timed.filter((s) => s.animation?.enabled !== false)
+				.length})</strong
+		>
+		{#if duration > 0}<span class="text-secondary" dir="ltr"
+				>{(duration / 1000).toFixed(2)} {$LL.common.sec()}</span
+			>{/if}
+		<StyleInfo description={$labels.scheduleHelp()} />
+		<button
+			class="material-icons-outlined bars"
+			type="button"
+			aria-pressed={show}
+			title={$labels.schedule()}
+			onclick={() => (show = !show)}>tune</button
+		>
+	</div>
+{/if}
+<div class:lanes={!inline} bind:this={list}>
+	{#each visible as { id, family, animation, local, name, cut, paused } (id)}
 		{@const dragging = drag?.family === family && drag.animation.variant === animation?.variant}
 		{@const disabled = paused || animation?.enabled === false}
 		{@const active = dragging && drag?.draft ? drag.draft : animation}
@@ -249,30 +253,31 @@
 								: $labels.clipShort()
 				: ''}
 		<div
-			class="lane"
-			data-row={family}
+			class:lane={!inline}
+			class:card-timing={inline}
+			data-row={inline ? undefined : family}
 			data-animation={id}
-			class:chosen={selected === id}
+			class:chosen={!inline && selected === id}
 			class:disabled
 		>
-			<button
-				type="button"
-				class="name text-start min-w-0"
-				title={[$familyNames[family], name, detail].join(' · ')}
-				aria-pressed={selected === id}
-				onclick={() => {
-					animationUi.focused = family;
-					animationUi.variant = animation?.variant ?? -1;
-				}}
-			>
-				<span class="flex items-center gap-1"
-					><strong class="truncate max-w-[68%]" class:text-accent={local}
-						>{$familyNames[family]}</strong
-					>
-					{#if detail}<span class="truncate text-secondary"> {detail}</span>{/if}</span
+			{#if !inline}<button
+					type="button"
+					class="name text-start min-w-0"
+					title={[$familyNames[family], name, detail].join(' · ')}
+					aria-pressed={selected === id}
+					onclick={() => {
+						browseAnimation(family);
+						animationUi.variant = animation?.variant ?? -1;
+					}}
 				>
-				<span class="block truncate">{name}</span>
-			</button>
+					<span class="flex items-center gap-1"
+						><strong class="truncate max-w-[68%]" class:text-accent={local}
+							>{$familyNames[family]}</strong
+						>
+						{#if detail}<span class="truncate text-secondary"> {detail}</span>{/if}</span
+					>
+					<span class="block truncate">{name}</span>
+				</button>{/if}
 			{#if show && window && animation}
 				{@const title =
 					Math.round(window.left) + ' – ' + Math.round(window.right) + ' ' + $labels.ms()}
@@ -292,7 +297,7 @@
 							if (e.button !== 0 || drag || seeking) return;
 							e.currentTarget.setPointerCapture(e.pointerId);
 							seeking = { start: domain[0], end: domain[1], clip };
-							animationUi.focused = family;
+							if (studioFamily(scope.project) !== family) browseAnimation(family);
 							animationUi.variant = animation.variant;
 							seek(e);
 						}}
@@ -333,7 +338,7 @@
 											const width = e.currentTarget.parentElement!.parentElement!.clientWidth;
 											if (seeking || drag || !width || e.button !== 0) return;
 											e.currentTarget.setPointerCapture(e.pointerId);
-											animationUi.focused = family;
+											if (studioFamily(scope.project) !== family) browseAnimation(family);
 											animationUi.variant = animation.variant;
 											drag = {
 												clip,
@@ -364,7 +369,7 @@
 					{#if dragging && !stretch}<span class="readout">{title}</span>{/if}
 				</div>
 			{/if}
-			{#if animation && !cut}<button
+			{#if !inline && animation && !cut}<button
 					disabled={paused}
 					type="button"
 					class="material-icons-outlined eye"
@@ -378,11 +383,14 @@
 </div>
 
 <style>
+	.schedule :global(.style-info-trigger) {
+		overflow: clip;
+	}
 	.lanes {
 		overflow-y: auto;
-		max-height: 32%;
+		max-height: 16vh;
 		flex-shrink: 0;
-		padding: 0 6px 6px;
+		padding: 0 calc(var(--studio-pad) - 7px) 6px;
 		overscroll-behavior: contain;
 	}
 	.lane {
@@ -460,6 +468,10 @@
 		background: color-mix(in srgb, var(--accent-primary) 61%, transparent);
 		pointer-events: none;
 	}
+	.card-timing .track {
+		margin-bottom: 16px;
+	}
+	.card-timing .bar,
 	.chosen .bar {
 		background: var(--accent-primary);
 	}

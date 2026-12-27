@@ -11,6 +11,7 @@ import {
 	timelineAssetSelection,
 	usesTimelineSelection
 } from './textSelection.svelte';
+import { display } from '$lib/runes/display.svelte';
 import { isStyleWorkspace, TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -68,11 +69,20 @@ export function clearSelection(project: Project): void {
 export function selectAllSubtitles(project: Project): void {
 	const styles = project.projectEditorState.stylesEditor;
 	const clips = project.content.timeline.getSubtitleTrack().clips.filter(isSubtitle);
-	if (isStyleWorkspace(project.projectEditorState.currentTab) && usesTimelineSelection(project)) {
+	if (isStyleWorkspace(project.projectEditorState.currentTab)) {
 		const selection = textSelection(project);
 		if (!selection.layer || !isSubtitleLayer(project, selection.layer)) selection.layer = 'arabic';
 		const ids = clips.map((c) => c.id);
-		const layers = timelineAssetSelection.current?.layers ? { [selection.layer]: ids } : undefined;
+		// Sur mobile, « Tout sélectionner » suit la même portée que le premier clip touché.
+		if (display.compact && !usesTimelineSelection(project)) {
+			styles.selectedSubtitles = [];
+			styles.selectedVideos = [];
+			selection.local = true;
+		}
+		const layers =
+			display.compact || timelineAssetSelection.current?.layers
+				? { [selection.layer]: ids }
+				: undefined;
 		timelineAssetSelection.current = clips.length
 			? { project, clipId: clips[0].id, trackType: TrackType.Subtitle, ids, layers }
 			: null;

@@ -188,7 +188,7 @@ export function prune(data: VideoStyleFileData, omitted = new Set<string>()): Vi
 			for (const { id } of category.styles) {
 				const keep = data.groups.includes(presetGroup(row.target, category.id, id));
 				if (id === 'video-dimension') continue;
-				if (!keep || id === 'reciter-name' || id === 'riwayah') {
+				if (!keep || id === 'reciter-name' || id === 'riwayah' || id === 'text-direction') {
 					delete row.values[id];
 					if (row.curves) delete row.curves[id];
 					if (row.effects) delete row.effects[id];
@@ -377,6 +377,7 @@ export function validatePreset(data: VideoStyleFileData): void {
 			if (
 				(k === 'reciter-name' && typeof v === 'string') ||
 				k === 'riwayah' ||
+				k === 'text-direction' ||
 				k === 'overrides' ||
 				k === 'overrideKeyframes'
 			) {

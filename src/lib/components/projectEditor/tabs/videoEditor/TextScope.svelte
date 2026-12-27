@@ -9,7 +9,7 @@
 	} from '$lib/editor/selection/textSelection.svelte';
 	import { touchTimeline as copy } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	let { layer }: { layer: string } = $props();
+	let { layer, selectionOnly = false }: { layer: string; selectionOnly?: boolean } = $props();
 	const project = $derived(globalState.currentProject!);
 	const selection = $derived(textSelection(project));
 	const subtitle = $derived(isSubtitleLayer(project, layer));
@@ -32,7 +32,7 @@
 			onclick={() => (selection.localText = true)}>{$copy.selectedTextClip()}</button
 		>
 	</div>
-{:else if subtitle}
+{:else if subtitle && (!selectionOnly || selected.length)}
 	<div class="scope" use:choiceKeys>
 		<button type="button" aria-pressed={!clipIds.length} onclick={() => (selection.local = false)}
 			>{$copy.global()}</button

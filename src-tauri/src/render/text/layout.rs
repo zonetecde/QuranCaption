@@ -197,10 +197,9 @@ impl Cache {
         density_limit: f32,
         peak_density: &mut f32,
     ) -> Result<Arc<Layout>, String> {
-        let isolated = s.animations(11).find(|a| a.variant == 13);
-        let only = isolated.is_some();
-        let include_verse = isolated.is_some_and(|a| s.word_look(a).apply_to_verse_number);
-        let link_number = s.r.camera.as_ref().is_some_and(|c| c.by_word())
+        let only = s.animations(11).any(|a| a.variant == 13);
+        let link_number = only
+            || s.r.camera.as_ref().is_some_and(|c| c.by_word())
             || s.r.runs.iter().any(|r| r.verse_reveal.is_some())
             || s.animations(11)
                 .any(|a| s.word_look(a).apply_to_verse_number);
@@ -242,7 +241,6 @@ impl Cache {
             density.to_bits(),
             reveal,
             only,
-            include_verse,
             link_number,
             if varying { s.active + 1 } else { 0 },
             s.r.id == "arabic",
@@ -266,11 +264,7 @@ impl Cache {
         let mut has_break = false;
         for (i, r) in s.r.runs.iter().enumerate() {
             let ornament = s.on("show-decorative-brackets") && (i == 0 || i + 1 == s.r.runs.len());
-            if only
-                && !ornament
-                && (!r.words.contains(&s.active)
-                    || (r.verse && !include_verse && r.verse_reveal.is_none()))
-            {
+            if only && !ornament && !r.words.contains(&s.active) {
                 if r.text.chars().all(char::is_whitespace) {
                     space = true;
                 }

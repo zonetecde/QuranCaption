@@ -21,7 +21,7 @@
 	import { studioLabels as copy } from './studioLabels';
 
 	/** @param {string | undefined} id Inspector layer. @returns {void} Keep the selected occurrences across editions. */
-	function select(id: string | undefined): void {
+	export function select(id: string | undefined): void {
 		const project = globalState.currentProject!;
 		clearTransitionSelection();
 		const state = project.projectEditorState.stylesEditor;
@@ -70,13 +70,11 @@
 </script>
 
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import StyleControl from './Style.svelte';
-	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
-	import MenuItem from '$lib/components/shared/MenuItem.svelte';
-
-	let menu: ReturnType<typeof ContextMenu>;
-
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import { browseAnimation, studioFamily } from '../animations/animationUi.svelte';
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const speech = $derived(project.kind === 'speech');
@@ -105,7 +103,7 @@
 			);
 		return item?.styles.find((style) => style.id === item.ui?.headerStyle);
 	});
-	const fullWidth = $derived(mobile || subtitle || composition);
+	const video = $derived(animations ? studioFamily(project) < -1 : composition);
 	const media = $derived(inspectedMedia(true));
 	const context = $derived(
 		layer === 'global'
@@ -128,83 +126,78 @@
 	});
 </script>
 
-{#snippet option(id: string, name: string, icon: string)}
-	{@const active = !mixed && layer === id}
-	<MenuItem onclick={() => select(id)}>
-		<span class="material-icons-outlined" class:text-accent={active} aria-hidden="true">{icon}</span
-		>
-		<span class="flex-1" class:text-accent={active} dir="auto">{name}</span>
-		{#if active}<span class="material-icons-outlined text-accent" aria-hidden="true">check</span
-			>{/if}
-	</MenuItem>
-{/snippet}
-
-<div class="targets flex items-center min-w-0 flex-1" class:flex-wrap={toggle && !toggle.value}>
-	{#if !fullWidth}<strong class="truncate min-w-0 flex-1 me-2" title={context}>{context}</strong
-		>{/if}
-	{#if !mobile && media?.track.type === TrackType.Video}
-		<button
-			type="button"
-			class="material-icons-outlined"
-			title={layer === 'overlay' ? $LL.editor.assets() : getStyleName('overlay', $LL)}
-			onclick={() => (textSelection(project).layer = layer === 'overlay' ? undefined : 'overlay')}
-			>{layer === 'overlay' ? 'arrow_back' : 'layers'}</button
-		>
-	{/if}
-	<button
-		type="button"
-		class="target flex min-w-0 items-center gap-2 px-3 text-start"
-		class:flex-1={fullWidth}
-		style:width={fullWidth ? '100%' : '46%'}
-		aria-label={$LL.editor.chooseTarget() + ' ' + label}
-		aria-haspopup="menu"
-		aria-expanded="false"
-		title={label}
-		onclick={(event) => menu.show(event)}
-	>
-		<span class="flex-1 truncate" dir="auto">{label}</span>
-		<span class="material-icons-outlined text-base! text-secondary" aria-hidden="true"
-			>expand_more</span
-		>
-	</button>
-	<ContextMenu bind:this={menu} matchTriggerWidth>
-		{@render option('arabic', primary, speech ? 'text_fields' : 'menu_book')}
-		{#each editions as translation (translation.name)}
-			{@render option(
-				translation.name,
-				editionLabel(translation.language, translation.author),
-				'translate'
-			)}
+<div class="targets">
+	<div class="switcher" role="group" aria-label={$LL.editor.chooseTarget()} use:choiceKeys>
+		{#each ['arabic', 'translation', 'global'] as id (id)}
+			{@const translation = id === 'translation'}
+			{@const title = translation
+				? $LL.editor.translation()
+				: id === 'global'
+					? $LL.status.video()
+					: primary}
+			<button
+				type="button"
+				class="target"
+				data-target={id}
+				disabled={translation && !editions.length}
+				title={translation && !editions.length ? $LL.editor.noTranslationsYet() : title}
+				aria-pressed={id === 'global'
+					? video
+					: !video &&
+						(translation
+							? layers.some((l) => editions.some((e) => e.name === l))
+							: layers.includes('arabic'))}
+				onclick={() => {
+					project.projectEditorState.videoPreview.showLayers = false;
+					if (id === 'global' && animations) {
+						browseAnimation(-2);
+						if (mobile) globalState.getStylesState.compactAnimationInspector = false;
+						return;
+					}
+					if (video && animations) {
+						browseAnimation(globalState.getStylesState.animationTiming);
+						if (mobile) globalState.getStylesState.compactAnimationInspector = false;
+					}
+					const state = globalState.getStylesState;
+					const edition =
+						editions.find((e) => e.name === state.currentSelectionTranslation) ?? editions[0];
+					select(translation ? edition?.name : id);
+					if (!animations) {
+						state.libraryTab = 'effects';
+						if (id === 'global') state.currentPanel = 'video';
+						else if (!subtitle) state.currentPanel = 'essentials';
+					}
+					inspector.effectKey = undefined;
+					if (!mobile) inspector.open = true;
+				}}>{title}</button
+			>
 		{/each}
-		{#if mobile && !animations}
-			<li class="px-2 pt-2 pb-1 text-xs font-semibold text-secondary">{$copy.elements()}</li>
-			{#each speech ? ['reciter-name'] : ['surah-name', 'reciter-name', 'verse-number'] as id}
-				{@render option(id, getStyleName(styleLabelId(id, speech), $LL), 'layers')}
-			{/each}
-		{/if}
-	</ContextMenu>
-	{#if !animations && (mobile ? !project.projectEditorState.stylesEditor.compactStyleInspector : inspector.open === false)}
-		<button
-			type="button"
-			class="composition"
-			title={$copy.composition()}
-			aria-label={$copy.composition()}
-			aria-pressed={composition}
-			onclick={toggleComposition}
-		>
-			<span class="material-icons-outlined text-[18px]!">tune</span>
-			{#if fullWidth && !mobile}<span class="composition-label">{$copy.composition()}</span>{/if}
-		</button>{/if}
-	{#if mobile && subtitle && globalState.selectedStyleSubtitles.length}
-		<button
-			class="ms-1 flex items-center text-xs text-accent px-1 h-10"
-			type="button"
-			aria-label={$LL.editor.clearSelection()}
-			onclick={() => clearSelection(project)}
-			>{globalState.selectedStyleSubtitles.length}<span class="material-icons-outlined text-base!"
-				>deselect</span
-			></button
-		>
+	</div>
+	{#if !video && (mixed || (subtitle && layer !== 'arabic'))}
+		<Select
+			class="edition mt-[7px] w-full"
+			label={$LL.editor.selectTranslation()}
+			value={mixed ? '' : layer}
+			placeholder={mixed ? label : undefined}
+			options={editions.map((edition) => ({
+				value: edition.name,
+				label: editionLabel(edition.language, edition.author)
+			}))}
+			onChange={select}
+		/>
+	{:else if !video && !subtitle}
+		<div class="context">
+			<span class="truncate">{context}</span>
+			{#if !mobile && media?.track.type === TrackType.Video}
+				<button
+					type="button"
+					class="btn"
+					onclick={() =>
+						(textSelection(project).layer = layer === 'overlay' ? undefined : 'overlay')}
+					>{layer === 'overlay' ? $LL.editor.assets() : getStyleName('overlay', $LL)}</button
+				>
+			{/if}
+		</div>
 	{/if}
 	{#if toggle && !toggle.value}
 		<div class="mt-1 flex w-full items-center gap-2 rounded-md bg-primary px-3 py-2 text-xs">
@@ -223,55 +216,53 @@
 </div>
 
 <style>
-	.targets {
-		container-type: inline-size;
+	.switcher {
+		display: grid;
+		grid-template-columns: 1fr 1.45fr 1fr;
+		padding: 3px;
+		gap: 2px;
+		background: var(--bg-primary);
+		border: 1px solid var(--border-color);
+		border-radius: 9px;
 	}
 	.target {
-		height: 32px;
-		border: var(--border-w) solid var(--border-color);
-		border-radius: var(--radius-l);
-		background: var(--bg-accent);
-		color: var(--text-primary);
-		font-size: var(--ui-label);
+		min-width: 0;
+		min-height: 31px;
+		border: 1px solid transparent;
+		border-radius: 6px;
+		color: var(--text-secondary);
+		font-size: clamp(11px, 4.4cqw, 13px);
 		font-weight: 600;
-	}
-	.target:has(+ .composition) {
-		border-start-end-radius: 0;
-		border-end-end-radius: 0;
-	}
-	.targets .composition {
-		display: flex;
-		flex-shrink: 0;
-		height: 32px;
-		align-items: center;
-		gap: 5px;
-		border: var(--border-w) solid var(--border-color);
-		border-inline-start: 0;
-		border-radius: var(--radius-l);
-		border-start-start-radius: 0;
-		border-end-start-radius: 0;
-		padding: 0 8px;
-		color: var(--text-primary);
-		background: var(--bg-accent);
-		font-size: 12px;
-		font-weight: 600;
+		overflow-wrap: anywhere;
 		cursor: pointer;
 	}
-	.targets .composition:is(:hover, [aria-pressed='true']) {
-		background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-accent));
-		color: var(--accent-primary);
-	}
-	@container (width < 310px) {
-		.composition-label {
-			display: none;
+	@media (hover: hover) {
+		.target:hover:enabled {
+			background: var(--bg-accent);
 		}
 	}
-	.target:hover,
-	.target:global([aria-expanded='true']) {
-		border-color: var(--accent-primary);
+	.target:disabled {
+		opacity: 0.42;
+		cursor: default;
 	}
-	.target:global([aria-expanded='true']) .material-icons-outlined {
-		transform: rotate(180deg);
+	.target[aria-pressed='true'] {
 		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
+		border-color: color-mix(in srgb, var(--accent-primary) 48%, transparent);
+	}
+
+	.context {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 12px;
+		width: 100%;
+		margin-top: 7px;
+		min-height: 30px;
+	}
+	@media (width < 64rem) {
+		.target {
+			min-height: 39px;
+		}
 	}
 </style>

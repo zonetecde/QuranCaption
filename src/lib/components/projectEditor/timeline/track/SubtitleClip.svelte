@@ -445,8 +445,10 @@
 
 	// Sur clic gauche, ouvre l'édition si l'on est dans Subtitles Editor sinon gère la sélection Style
 	function handleClipClick(event: MouseEvent) {
-		if (event instanceof PointerEvent && event.pointerType === 'touch')
+		if (event instanceof PointerEvent && event.pointerType === 'touch') {
 			selectTimelineClip(track, clip.id, !!tools?.multiple);
+			if (tools?.multiple) return;
+		}
 		if (globalState.getTimelineState.wasCursorDragged) {
 			globalState.getTimelineState.wasCursorDragged = false;
 			return;

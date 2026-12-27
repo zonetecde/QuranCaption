@@ -5,6 +5,7 @@
 	import { screenLabels as labels } from './animationUi.svelte';
 	let {
 		field,
+		changed,
 		name,
 		value,
 		unit,
@@ -18,6 +19,7 @@
 		historyLabel
 	}: {
 		field?: string;
+		changed: boolean;
 		name: string;
 		value: number;
 		unit: string;
@@ -50,13 +52,13 @@
 			>
 			<KeyframeMenu bind:this={menu} />
 		{/if}
-		<button
-			type="button"
-			class="material-icons-outlined reset"
-			title={$labels.reset() + ' ' + name}
-			aria-label={$labels.reset() + ' ' + name}
-			onclick={reset}>restart_alt</button
-		>
+		{#if changed}<button
+				type="button"
+				class="material-icons-outlined reset"
+				title={$labels.reset() + ' ' + name}
+				aria-label={$labels.reset() + ' ' + name}
+				onclick={reset}>restart_alt</button
+			>{/if}
 	</div>
 	<div class="numeric">
 		<NumberControl
@@ -76,13 +78,19 @@
 
 <style>
 	.setting {
-		margin-block: 9px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+		align-items: center;
+		gap: 10px;
+		min-height: 42px;
+		font-size: 13px;
+		overflow-wrap: anywhere;
 	}
 	.numeric {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 76px;
+		grid-template-columns: minmax(0, 1fr) 67px;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 	}
 	button {
 		font-size: 16px;
@@ -97,9 +105,19 @@
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 	}
+	@container (width<350px) {
+		.setting {
+			grid-template-columns: 1fr;
+			gap: 2px;
+			margin-block: 9px;
+		}
+	}
 	@media (any-pointer: coarse) {
+		.setting {
+			min-height: 46px;
+		}
 		button {
-			min-width: 44px;
+			min-width: 32px;
 			min-height: 44px;
 		}
 	}

@@ -181,6 +181,31 @@ it('preserves partial ranges, a manual correction, pauses, local styles and hist
 	}
 });
 
+it('restores Urdu reading order when V3 stored the default LTR style', async () => {
+	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+	const urdu = { ...old, name: 'urd-muhammadjunagar', language: 'Urdu', direction: 'rtl' };
+	const raw = JSON.stringify({
+		detail: { name: 'Al-Fatihah', id: 1, reciter: 'R' },
+		content: {
+			assets: [],
+			timeline: {
+				tracks: ['CustomText', 'Subtitle', 'Video', 'Audio'].map((type) => ({ type, clips: [] }))
+			},
+			projectTranslation: { addedTranslationEditions: [urdu, old], versesTranslations: {} },
+			videoStyle: {
+				styles: ['global', 'arabic', urdu.name, old.name].map((target) => ({
+					target,
+					categories: [{ id: 'general', styles: [{ id: 'text-direction', value: false }] }]
+				}))
+			}
+		}
+	});
+	const { file } = await convertLegacy(parseLegacy(raw), 2);
+	const { videoStyle } = decodeProject(file).content;
+	expect(videoStyle.getStylesOfTarget(urdu.name).getEffectiveValue('text-direction')).toBe(true);
+	expect(videoStyle.getStylesOfTarget(old.name).getEffectiveValue('text-direction')).toBe(false);
+});
+
 it('positions the fitted image within the V3 zoomed frame and keeps a fallback for missing media', async () => {
 	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
 	const raw = JSON.stringify({

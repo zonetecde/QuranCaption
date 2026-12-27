@@ -305,6 +305,10 @@ export async function convertLegacy(
 	const global = rows.find((r) => r.target === 'global')!;
 	const fade = Math.min(3600000, Math.max(0, Number(global.values['fade-duration']) || 0));
 	for (const { target, values, overrides } of rows) {
+		// La V3 pouvait enregistrer le réglage LTR par défaut même pour une édition RTL.
+		const name = speech ? target.replace(/-(quran|citation)$/, '') : target;
+		if (editions.some((e) => e.name === name && e.direction === 'rtl'))
+			values['text-direction'] = true;
 		if (target !== 'arabic' && !targets.includes(target)) continue;
 		// Le fondu V3 couvrait les deux bords du sous-titre, mais chaque mot utilisait la durée entière.
 		if (fade) {

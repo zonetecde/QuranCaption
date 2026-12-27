@@ -274,7 +274,7 @@
 					>{/if}
 			</label>
 		{/if}
-		{#if variant !== 6}{@render toggle('applyToVerseNumber')}{/if}
+		{#if variant !== 6 && variant !== 13}{@render toggle('applyToVerseNumber')}{/if}
 		{#if [2, 7, 8, 9, 10, 11, 12].includes(variant)}{@render toggle('keep', variant === 11)}{/if}
 		{#if ![1, 3, 6, 7, 13].includes(variant) && !(look.keep ?? variant === 11)}{@render toggle(
 				'tail'

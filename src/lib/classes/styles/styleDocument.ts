@@ -47,7 +47,9 @@ export function saveStyles(styles: StylesData[], preset = false): { styles: Data
 			styles: styles.map(({ target, categories, overrides, quickPresets, overrideKeyframes }) => ({
 				target,
 				...collect(
-					categories.flatMap((c) => c.styles).filter((s) => !preset || s.id !== 'riwayah')
+					categories
+						.flatMap((c) => c.styles)
+						.filter((s) => !preset || (s.id !== 'riwayah' && s.id !== 'text-direction'))
 				),
 				...(!preset && Object.keys(quickPresets).length ? { quickPresets } : {}),
 				...(!preset && Object.keys(overrides).length ? { overrides } : {}),

@@ -235,7 +235,7 @@
 
 	<div class="flex shrink-0 items-center gap-x-1">
 		{@render options?.()}
-		{#if available}
+		{#if available && !isStyleTab()}
 			<button
 				type="button"
 				class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full"
@@ -366,8 +366,10 @@
 		border-radius: 6px;
 		color: var(--text-secondary);
 	}
-	.playback button:hover {
-		background: var(--bg-accent);
+	@media (hover: hover) {
+		.playback button:hover {
+			background: var(--bg-accent);
+		}
 	}
 	.playback button.play {
 		color: var(--text-primary);
@@ -449,9 +451,11 @@
 		color: var(--text-primary);
 	}
 
-	.preview-control-btn:hover {
-		background-color: var(--bg-accent);
-		color: var(--text-primary);
+	@media (hover: hover) {
+		.preview-control-btn:hover {
+			background-color: var(--bg-accent);
+			color: var(--text-primary);
+		}
 	}
 
 	.step:disabled {

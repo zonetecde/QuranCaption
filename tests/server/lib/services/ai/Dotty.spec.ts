@@ -92,6 +92,55 @@ async function alignedProject() {
 	getProjectSession(p);
 	return p;
 }
+it('previews, applies and undoes 817 caption edits in a single transaction', async () => {
+	const p = await alignedProject();
+	const clips = p.content.timeline.getRecitationTrack().clips as SubtitleClip[];
+	const first = clips[0];
+	for (let i = 1; i < 817; i++) clips.push(first.cloneWithTimes(i * 4000, (i + 1) * 4000));
+	const changes = clips.map((c) => ({
+		target: 'clip:' + c.id,
+		key: 'patch',
+		value: [
+			{ op: 'replace', path: '/bookmarked', value: true },
+			{ op: 'add', path: '/wordLinks', value: [1, 3] }
+		]
+	}));
+	const plan = prepareDocument(p, changes);
+	expect(plan.diffs).toHaveLength(1634);
+	expect(
+		plan
+			.previewCopy()
+			.content.timeline.getRecitationTrack()
+			.clips.every((c) => (c as SubtitleClip).bookmarked)
+	).toBe(true);
+	expect(clips.every((c) => !c.bookmarked)).toBe(true);
+	await plan.apply();
+	expect(clips.every((c) => c.bookmarked)).toBe(true);
+	expect(getProjectSession(p).history.undo()).toBe(true);
+	expect(clips.every((c) => !c.bookmarked && !c.wordLinks?.length)).toBe(true);
+}, 20000);
+
+it('previews native edition removal, respects locks and restores the texts with one undo', async () => {
+	const p = await alignedProject();
+	const pt = p.content.projectTranslation;
+	const proposal = {
+		summary: 'Remove French',
+		changes: [{ target: 'translations', key: 'remove', value: { edition: 'French' } }]
+	};
+	const plan = await prepareEditor(p, proposal, []);
+	expect(plan.diffs).toMatchObject([{ target: 'French', key: 'remove' }]);
+	expect(pt.versesTranslations.French).toBeDefined();
+	const track = p.content.timeline.getRecitationTrack();
+	track.locked = true;
+	await expect(prepareEditor(p, proposal, [])).rejects.toThrow();
+	track.locked = false;
+	await (await prepareEditor(p, proposal, [])).apply();
+	expect(pt.versesTranslations.French).toBeUndefined();
+	expect(pt.versesTranslations.English).toBeDefined();
+	expect(getProjectSession(p).history.undo()).toBe(true);
+	expect(p.content.projectTranslation.versesTranslations.French['1:1']).toBe('one two three four');
+});
+
 it('previews grouped words and structured edits without mutating, applies to stable ids and undoes together', async () => {
 	const p = await alignedProject();
 	const timeline = p.content.timeline;

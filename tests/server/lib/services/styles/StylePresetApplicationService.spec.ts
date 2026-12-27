@@ -224,6 +224,29 @@ it('keeps portable CSS in selected layers, reports omissions and rejects unsafe 
 	expect(() => validatePreset(data)).toThrow();
 });
 
+it.each(['speech', 'recitation'] as const)(
+	'keeps the destination reading direction when applying a %s preset',
+	async (kind) => {
+		initializeClassRegistry();
+		const content = await ProjectContent.getDefaultProjectContent(kind);
+		const edition = { name: 'urd-muhammadjunagar', direction: 'rtl' } as Edition;
+		content.projectTranslation.addedTranslationEditions = [edition];
+		await content.videoStyle.addStylesForEdition(edition);
+		const data = content.videoStyle.exportStylesData(new Set(), content);
+		expect(JSON.stringify(data.videoStyle)).not.toContain('text-direction');
+		const rows = data.videoStyle.styles as { target: string; values: Record<string, unknown> }[];
+		const row = rows.find((r) => r.target === edition.name)!;
+		for (const rtl of [true, false]) {
+			content.videoStyle.getStylesOfTarget(edition.name).setStyle('text-direction', rtl);
+			row.values['text-direction'] = !rtl;
+			applyStylePresetToProject({ projectContent: content, data });
+			const applied = content.videoStyle.getStylesOfTarget(edition.name);
+			expect(applied.getEffectiveValue('text-direction')).toBe(rtl);
+		}
+		expect(JSON.stringify(prune(data).videoStyle)).not.toContain('text-direction');
+	}
+);
+
 it('uses the visible legacy translation in preview and on apply without changing manual choices', async () => {
 	initializeClassRegistry();
 	const content = await ProjectContent.getDefaultProjectContent();

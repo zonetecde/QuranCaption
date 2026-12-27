@@ -27,7 +27,8 @@ import { get } from 'svelte/store';
 import { touchTimeline } from '$lib/i18n/touchTimeline';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { holdForDrag, suppressTimelineClick } from './timelineDrag';
+import { display } from '$lib/runes/display.svelte';
+import { holdForDrag, suppressTimelineClick, type TimelineTools } from './timelineDrag';
 import {
 	selectedClipIds,
 	dismissClipSelection,
@@ -75,7 +76,7 @@ export function timelinePlacement(
 		holdMedia?: (down: PointerEvent, start: () => void) => void;
 		header: number;
 		snap: boolean;
-		multiple: boolean;
+		tools: TimelineTools;
 		draft: (value: Draft | null) => void;
 		reveal: (id: number) => void;
 		clear: () => void;
@@ -161,7 +162,7 @@ export function timelinePlacement(
 		if (hold) return hold(down, () => start(down, true));
 		const node = down.target.closest<HTMLElement>('[data-edit-clip]');
 		const edition = node?.dataset.edition;
-		if (edition && down.pointerType === 'touch' && !isAndroid) return;
+		if (edition && down.pointerType === 'touch' && !isAndroid && !display.compact) return;
 		if (
 			!bin &&
 			(!node ||
@@ -182,7 +183,13 @@ export function timelinePlacement(
 			| 'start'
 			| 'end'
 			| undefined;
-		const mobileClip = isAndroid && down.pointerType === 'touch' && clip && lane && node && !handle;
+		const mobileClip =
+			down.pointerType === 'touch' &&
+			clip &&
+			lane &&
+			node &&
+			!handle &&
+			(isAndroid || (display.compact && lane.type === TrackType.Subtitle));
 		if (mobileClip && !held) {
 			if (lane.isLocked() || node.hasAttribute('data-static') || node.closest('.lane.locked'))
 				return;
@@ -200,7 +207,7 @@ export function timelinePlacement(
 			!mobileClip &&
 			(down.ctrlKey ||
 				down.metaKey ||
-				(read().multiple &&
+				(read().tools.multiple &&
 					(down.pointerType === 'touch' ||
 						lane?.type !== TrackType.Subtitle ||
 						!isStyleWorkspace(project.projectEditorState.currentTab))));
@@ -452,6 +459,8 @@ export function timelinePlacement(
 			'pointerup',
 			(event) => {
 				if (event.pointerId !== down.pointerId) return;
+				// Un maintien sans déplacement active la sélection multiple au relâchement.
+				if (!active && mobileClip && lane.type === TrackType.Subtitle) read().tools.multiple = true;
 				if (active) {
 					suppressTimelineClick();
 					if (event.clientX !== point.clientX || event.clientY !== point.clientY) {

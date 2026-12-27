@@ -146,12 +146,11 @@ function cardPreview(menu: Menu | undefined, node: HTMLButtonElement, options: P
 		});
 	}
 
-	/** @param {MouseEvent} event Clic ou activation au clavier. @returns {void} Ne retire que la sélection active. */
+	/** @param {MouseEvent} event Clic ou activation au clavier. @returns {void} Rouvre les réglages d’une vignette déjà appliquée. */
 	function activate(event: MouseEvent): void {
 		if (event.defaultPrevented || !available()) return;
 		const { actions, apply } = options;
 		if (!actions || node.ariaPressed !== 'true') apply?.();
-		else if (actions.remove && isCardTap(event)) actions.remove();
 		else actions.inspect();
 	}
 

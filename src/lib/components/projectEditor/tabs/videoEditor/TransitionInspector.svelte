@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { pickColor } from '../../colorPicker';
 	import { type Track } from '$lib/classes/timeline/tracks';
@@ -7,7 +8,6 @@
 	import {
 		transitionCatalog,
 		type TrackTransition,
-		type TransitionAlignment,
 		type TransitionEffect
 	} from '$lib/core/transitions';
 	import { planTransition, transitionCuts } from '$lib/editor/timeline/transitionPlan';
@@ -147,16 +147,14 @@
 	>
 		<label class="control">
 			<span>{$labels.effects[transition.effect]()}</span>
-			<select
-				class="input"
+			<Select
+				class="w-full"
 				value={transition.effect}
-				onchange={({ currentTarget }) =>
-					change({ effect: currentTarget.value as TransitionEffect, settings: {} })}
-			>
-				{#each effects.filter((effect) => transitionCatalog[effect].kind === kind) as effect (effect)}
-					<option value={effect}>{$labels.effects[effect]()}</option>
-				{/each}
-			</select>
+				options={effects
+					.filter((effect) => transitionCatalog[effect].kind === kind)
+					.map((value) => ({ value, label: $labels.effects[value]() }))}
+				onChange={(effect) => change({ effect, settings: {} })}
+			/>
 		</label>
 		<div class="grid grid-cols-2 gap-2">
 			<label class="control"
@@ -204,43 +202,35 @@
 			</p>{/if}
 		<label class="control"
 			>{$labels.alignment()}
-			<select
-				class="input"
+			<Select
+				class="w-full"
 				value={transition.alignment}
-				onchange={({ currentTarget }) => {
-					change({ alignment: currentTarget.value as TransitionAlignment });
-					currentTarget.value =
-						track.transitions.find((item) => item.outgoingId === transition.outgoingId)
-							?.alignment ?? transition.alignment;
-				}}
-			>
-				{#each alignments as alignment (alignment)}
-					<option
-						value={alignment}
-						disabled={!cut ||
-							!planTransition(project, track, cut, transition, transition.duration, alignment)}
-					>
-						{$labels[alignment]()}
-					</option>
-				{/each}
-			</select>
+				options={alignments.map((value) => ({
+					value,
+					label: $labels[value](),
+					disabled:
+						!cut || !planTransition(project, track, cut, transition, transition.duration, value)
+				}))}
+				onChange={(alignment) => change({ alignment })}
+			/>
 		</label>
 		<label class="control"
 			>{$labels.interpolation()}
-			<select
-				class="input"
+			<Select
+				class="w-full"
 				value={curveMode}
-				onchange={({ currentTarget }) => {
-					const preset = presets[currentTarget.value as keyof typeof presets];
-					if (preset) change({ curve: [...preset] });
-					else change({ curve: [0.2, 0.8] });
+				options={[
+					...(Object.keys(presets) as (keyof typeof presets)[]).map((value) => ({
+						value,
+						label: $labels[value]()
+					})),
+					{ value: 'custom', label: $labels.custom() }
+				]}
+				onChange={(value) => {
+					const preset = presets[value as keyof typeof presets];
+					change({ curve: preset ? [...preset] : [0.2, 0.8] });
 				}}
-			>
-				{#each Object.keys(presets) as name (name)}
-					<option value={name}>{$labels[name as keyof typeof presets]()}</option>
-				{/each}
-				<option value="custom">{$labels.custom()}</option>
-			</select>
+			/>
 		</label>
 		<div class="curve" role="img" aria-label={$labels.interpolation()}>
 			<div class="curve-grid" aria-hidden="true">

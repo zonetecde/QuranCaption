@@ -1,3 +1,4 @@
+import { display } from '$lib/runes/display.svelte';
 import { isAndroid } from '$lib/platform/capabilities';
 import { tick } from 'svelte';
 import {
@@ -86,6 +87,7 @@ export function timelineGestures(
 			menuOpened = false;
 			if (event.touches.length !== 1) return;
 			if (isAndroid && event.target.closest('[data-edit-clip], [data-overlay-clip]')) return;
+			if (display.compact && event.target.closest('[data-subtitle-id], [data-edition]')) return;
 			const target = event.target.closest<HTMLElement>('[data-timeline-menu]');
 			if (!target || event.target.closest('input,button:not([data-timeline-menu])')) return;
 			const { clientX: x, clientY: y } = event.touches[0];

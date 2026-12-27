@@ -129,6 +129,9 @@
 
 	const tools = $state<TimelineTools>({ multiple: false, transferWords: false });
 	setContext('timeline-tools', tools);
+	$effect(() => {
+		if (display.compact && !selectedClipIds().length) tools.multiple = false;
+	});
 	const scrub = createTimelineDrag();
 	const sizeHeader = createTimelineDrag();
 	const longestClipEnd = $derived(
@@ -1131,7 +1134,7 @@
 			holdMedia,
 			header: headerWidth,
 			snap,
-			multiple: tools.multiple,
+			tools,
 			draft: (value) => (draft = value),
 			reveal: (id) => void reveal(String(id)),
 			clear: () => (selectedLane = '')

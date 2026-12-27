@@ -30,7 +30,8 @@
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
+	import { TrackType, ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import { getVerseCount } from '$lib/core/quran';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
@@ -256,6 +257,14 @@
 				size={12}
 			/>{/if}</button
 	>
+	{#if display.compact && isStyleWorkspace(project.projectEditorState.currentTab)}
+		<button aria-label={$LL.common.selectAll()} onclick={() => selectAllSubtitles(project)}>
+			<span class="material-icons">select_all</span>
+		</button>
+		<button aria-label={$LL.editor.clearSelection()} onclick={() => clearSelection(project)}>
+			<span class="material-icons">deselect</span>
+		</button>
+	{/if}
 	{#if display.compact && openLibrary}
 		<button onclick={() => openLibrary(false)}
 			><Icon name="Images" size={14} />{$transitionLabels.title()}</button
@@ -514,7 +523,7 @@
 		color: var(--text-primary);
 		background: transparent;
 	}
-	button:not([aria-pressed]):hover,
+	nav:not(.mobile) button:not([aria-pressed]):hover,
 	button.on {
 		color: var(--accent-primary);
 		background: var(--active-surface);

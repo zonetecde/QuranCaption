@@ -464,9 +464,11 @@
 		font-size: 8px;
 		color: #58a6ff;
 	}
-	button:hover {
-		color: var(--text-primary);
-		background: #58a6ff26;
+	@media (hover: hover) {
+		button:hover {
+			color: var(--text-primary);
+			background: #58a6ff26;
+		}
 	}
 	.size {
 		position: absolute;

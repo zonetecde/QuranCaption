@@ -1,4 +1,8 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
+	import StudioSelection from '../StudioSelection.svelte';
+
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import EffectSetting from './EffectSetting.svelte';
 	import StackActions from './StackActions.svelte';
@@ -23,11 +27,10 @@
 	import EasingIcon from './EasingIcon.svelte';
 	import { animationLabels as labels, freeCameraLabels } from './animationLabels';
 	import {
+		favoriteRank,
 		screenLabels as common,
-		browseAnimation,
 		animationFilters,
-		focusLibraryItem,
-		saveCamera
+		focusLibraryItem
 	} from './animationUi.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
@@ -41,17 +44,20 @@
 		layer,
 		controls = false,
 		query = '',
-		favorites = false,
 		clear
 	}: {
 		layer: string;
 		controls?: boolean;
 		query?: string;
 		clear?: () => void;
-		favorites?: boolean;
 	} = $props();
+	const choices = $derived(
+		cameraKinds
+			.filter((kind) => $labels[kind]().toLocaleLowerCase().includes(query))
+			.sort((a, b) => favoriteRank('motion:' + a) - favoriteRank('motion:' + b))
+	);
 	const project = $derived(globalState.currentProject!);
-	const settings = $derived(globalState.settings!);
+
 	const content = $derived(project.content);
 	const preferences = $derived(project.projectEditorState.stylesEditor);
 	const time = $derived(project.projectEditorState.timeline.cursorPosition);
@@ -61,6 +67,7 @@
 	const fx = $derived(stack[index]);
 	const target = $derived(controls ? fx?.target : preferences.cameraTarget);
 	const defaults = $derived(fx && cameraDefaults(fx.kind));
+
 	const targets = $derived({
 		background: $labels.camBackground(),
 		text: $labels.camText(),
@@ -107,22 +114,12 @@
 		editDocument(content, 'edit camera', () => editFreeCamera(fx, field, local, value, insert));
 	}
 
-	let list = $state<HTMLDivElement>();
-	$effect(() => {
-		list?.children[index]?.scrollIntoView({
-			block: 'nearest',
-			container: 'nearest'
-		} as ScrollIntoViewOptions);
-	});
-
-	/** @param {number} i Stack index. @param {boolean} [inspect] Reveal an existing motion.
-	 * @returns {void} Target the exact instance without navigating on insertion. */
-	function select(i: number, inspect = controls): void {
+	/** @param {number} i Index of the selected motion. @returns {void} Open the matching settings. */
+	function select(i: number): void {
 		preferences.cameraIndex = i;
-		if (i >= 0) focusLibraryItem(project, inspect);
+		if (i >= 0) focusLibraryItem(project);
 	}
-
-	/** @param {CameraMotion['kind']} kind Movement type. @returns {number} Matching instance on the chosen target. */
+	/** @param {CameraMotion['kind']}  kind Movement type. @returns {number} Matching instance on the chosen target. */
 	function motionIndex(kind: CameraMotion['kind']): number {
 		/** @param {CameraMotion} item Movement. @returns {boolean} Same destination and type. */
 		const matches = (item: CameraMotion) =>
@@ -152,7 +149,6 @@
 		if (controls) select(Math.min(to, stack.length - 1));
 		else {
 			preferences.cameraIndex = Math.min(index > from ? index - 1 : index, stack.length - 1);
-			animationFilters(project).inspectorHint = 0;
 		}
 	}
 	/** @param {number} [value] New intensity or removal. @returns {void} */
@@ -185,6 +181,7 @@
 	{@const value =
 		field === 'intensity' ? Math.round(sampleCurve(fx.keys, local, fx.intensity)) : fx[field]}
 	<EffectSetting
+		changed={value !== defaults[field]}
 		historyLabel="edit camera"
 		{name}
 		{value}
@@ -207,7 +204,7 @@
 {#snippet freeControls()}
 	<button
 		type="button"
-		class="btn w-full my-2 gap-2"
+		class="btn my-2 flex w-full items-center justify-center gap-2"
 		data-free-field="drag"
 		aria-pressed={panel.dragCamera === fx}
 		disabled={!fx.enabled}
@@ -217,7 +214,7 @@
 		{$labels.camDrag()}
 	</button>
 	<KeyframeMenu bind:this={menu} />
-	{#each freeFields as field}
+	{#each freeFields as field (field)}
 		{@const [initial, min, max] = freeCameraFields[field]}
 		{@const name = $labels[freeCameraLabels[field]]()}
 		{@const keys = fx.curves?.[field] ?? []}
@@ -282,21 +279,22 @@
 
 {#snippet targetPicker()}
 	<div class="flex items-center gap-2">
-		<select
-			class="grow min-w-0"
-			aria-label={$labels.cameraMotion()}
-			disabled={controls && locked(fx)}
+		<Select
+			class="camera-target flex-1"
+			label={$labels.cameraMotion()}
 			value={target}
-			onchange={(e) => {
-				const target = e.currentTarget.value as CameraMotion['target'];
+			disabled={controls && locked(fx)}
+			options={Object.entries(targets).map(([id, label]) => ({
+				value: id as CameraMotion['target'],
+				label,
+				disabled: id === 'text' && blocked
+			}))}
+			onChange={(target) => {
 				if (controls) set({ target, layer });
 				else preferences.cameraTarget = target;
 			}}
-		>
-			{#each Object.entries(targets) as [id, label]}
-				<option value={id} disabled={id === 'text' && blocked}>{label}</option>
-			{/each}
-		</select>
+		/>
+
 		<StyleInfo description={$labels.camHelp()} />
 	</div>
 	{#if blocked && target === 'text'}<p class="text-secondary">{$labels.camSelect()}</p>{/if}
@@ -309,13 +307,12 @@
 	{#if !controls}
 		<div
 			use:rememberScroll={panelContext(project, 'camera-library')}
-			class="overflow-y-auto overflow-x-hidden p-3"
+			class="overflow-y-auto overflow-x-hidden px-(--studio-pad) pb-3"
 		>
 			<div class="mb-2">{@render targetPicker()}</div>
+
 			<div class="grid grid-cols-2 gap-2">
-				{#each cameraKinds.filter((kind) => (!favorites || settings.animationFavorites.includes('motion:' + kind)) && $labels[kind]()
-							.toLocaleLowerCase()
-							.includes(query)) as kind (kind)}
+				{#each choices as kind (kind)}
 					{@const id = 'motion:' + kind}
 
 					{@const existing = motionIndex(kind)}
@@ -359,7 +356,7 @@
 							ondeselect={existing >= 0 && !locked(stack[existing])
 								? () => move(0, existing)
 								: undefined}
-							onselect={() => (existing < 0 ? add(motion) : select(existing, true))}
+							onselect={() => (existing < 0 ? add(motion) : select(existing))}
 						/>
 					</fieldset>{:else}{#if clear}<div class="col-span-full">
 							<EmptySearch filters {clear} />
@@ -367,99 +364,46 @@
 			</div>
 		</div>
 	{:else if fx}
-		<div class="flex items-center px-3 py-1 gap-2">
-			<strong class="grow">{$labels.active()} {stack.filter((m) => m.enabled).length}</strong>
-			<span class="text-secondary" dir="ltr">{(duration / 1000).toFixed(2)} {$LL.common.sec()}</span
-			>
-			<button
-				class="material-icons-outlined"
-				title={$labels.camAdd()}
-				onclick={() => browseAnimation(-2)}>add</button
-			>
-		</div>
-		<div class="lanes" bind:this={list}>
-			{#each stack as item, i}
-				{@const ranges = screenRanges(item, duration)}
-				{@const name = $labels[item.kind]()}
-				{@const detail = targets[item.target] + (item.target === 'text' ? ' ' + item.layer : '')}
-				<div class="lane flex items-center" class:chosen={i === index}>
-					<button
-						class="flex items-center grow gap-2 text-start min-w-0"
-						class:opacity-50={!item.enabled}
-						aria-pressed={i === index}
-						onclick={() => select(i)}
-						title={name +
-							' ' +
-							detail +
-							' ' +
-							(item.end === null
-								? $common.entire()
-								: ranges
-										.map(
-											(r) =>
-												`${Math.round(r.startTime) / 1000}–${Math.round(r.endTime) / 1000} ${$LL.common.sec()}`
-										)
-										.join(', '))}
-					>
-						<span class="min-w-0 flex-1">
-							<strong class="block truncate">{i + 1} {name}</strong>
-							<span class="block truncate text-secondary">{detail}</span>
-						</span>
-						<span class="track" dir="ltr">
-							{#each ranges as range}
-								<span
-									class="bar"
-									style:left={(100 * range.startTime) / duration + '%'}
-									style:width={(100 * (range.endTime - range.startTime)) / duration + '%'}
-								></span>
-							{/each}
-							<span class="playhead" style:left={(100 * time) / duration + '%'}></span>
-						</span>
-					</button>
-					<button
-						class="material-icons-outlined"
-						disabled={locked(item)}
-						aria-pressed={item.enabled}
-						title={item.enabled ? $layerCopy.layerHide() : $layerCopy.layerShow()}
-						aria-label={(item.enabled ? $layerCopy.layerHide() : $layerCopy.layerShow()) +
-							' ' +
-							(i + 1) +
-							' ' +
-							name}
-						onclick={() => set({ enabled: !item.enabled }, item)}
-						>{item.enabled ? 'visibility' : 'visibility_off'}</button
-					>
-				</div>
-			{/each}
-		</div>
 		{#key fx}
 			<div
-				use:rememberScroll={panelContext(project, 'camera-inspector')}
-				class="overflow-y-auto overflow-x-hidden min-h-0 border-t border-color px-3 pb-3"
+				use:rememberScroll={panel}
+				class="min-h-0 overflow-y-auto px-(--studio-pad) pb-3 text-[13px]"
 			>
-				<div class="toolbar flex flex-wrap items-center justify-between py-1">
-					<strong class="grow min-w-0 break-words">{index + 1} {$labels[fx.kind]()}</strong>
-					<button
-						class="material-icons-outlined"
-						aria-label={$LL.style.savePreset()}
-						title={$LL.style.savePreset()}
-						onclick={() => saveCamera({ cameraMotion: [fx], append: true })}>bookmark_add</button
-					>
-					<button
-						class="material-icons-outlined"
-						aria-label={fx.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
-						title={fx.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
-						onclick={() => set({ locked: !fx.locked })}>{fx.locked ? 'lock' : 'lock_open'}</button
-					>
-					<StackActions
-						locked={locked(fx)}
-						canUp={!!stack[index - 1] && !locked(stack[index - 1])}
-						canDown={!!stack[index + 1] && !locked(stack[index + 1])}
-						move={(step) => move(step)}
-						duplicate={() => add(fx)}
-						remove={() => move(0)}
-					/>
-				</div>
+				<StudioSelection
+					title={$labels.cameraMotion()}
+					name={$labels[fx.kind]()}
+					id={'motion:' + fx.kind}
+					src={fx.kind === 'freeCamera'
+						? undefined
+						: '/styles/animations/thumb-' + fx.kind + '.jpg'}
+					strip
+					multiple
+					open={() => (animationFilters(project).gallery = true)}
+					muted={!fx.enabled}
+					locked={locked(fx)}
+					toggle={() => set({ enabled: !fx.enabled })}
+					count={stack.length}
+					{index}
+					next={() => select((index + 1) % stack.length)}
+				>
+					{#snippet actions()}
+						{#each stack as item, i (item)}
+							{#if i !== index}<Item onclick={() => select(i)}
+									>{i + 1} {$labels[item.kind]()} {targets[item.target]}</Item
+								>{/if}
+						{/each}
+						<Item onclick={() => set({ locked: !fx.locked })}
+							>{fx.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}</Item
+						><StackActions
+							locked={locked(fx)}
+							canUp={!!stack[index - 1] && !locked(stack[index - 1])}
+							canDown={!!stack[index + 1] && !locked(stack[index + 1])}
+							move={(step) => move(step)}
+							duplicate={() => add(fx)}
+							remove={() => move(0)}
+						/>
+					{/snippet}</StudioSelection
+				>
 				{@render targetPicker()}
 				<fieldset disabled={locked(fx)} class="min-w-0">
 					{#if fx.curves}
@@ -481,16 +425,20 @@
 						<div class="flex items-center gap-2 my-3">
 							{$labels.camEdge()}
 							{#if fx.edge === 0}<StyleInfo description={$labels.edgeHelp()} />{/if}
-							<select
-								class="grow min-w-0"
-								aria-label={$labels.camEdge()}
+							<Select
+								class="grow"
+								label={$labels.camEdge()}
 								value={fx.edge}
-								onchange={(e) => set({ edge: +e.currentTarget.value })}
-							>
-								{#each [$labels.camCrop(), $labels.camMirror(), $labels.camRepeat(), $common.blur(), $labels.camStretch(), $LL.common.none()] as label, i}<option
-										value={i}>{label}</option
-									>{/each}
-							</select>
+								options={[
+									$labels.camCrop(),
+									$labels.camMirror(),
+									$labels.camRepeat(),
+									$common.blur(),
+									$labels.camStretch(),
+									$LL.common.none()
+								].map((label, value) => ({ label, value }))}
+								onChange={(edge) => set({ edge })}
+							/>
 						</div>
 						{#if fx.edge === 3}{@render slider('edgeBlur', $common.blur())}{/if}{/if}
 					<details open>
@@ -544,12 +492,11 @@
 								>
 								<label class="flex items-center justify-between my-2"
 									>{$labels.turnCount()}
-									<select
+									<Select
 										value={Math.ceil(fx.rotation / 20)}
-										onchange={(event) => set({ rotation: +event.currentTarget.value * 20 })}
-									>
-										{#each [0, 1, 2, 3, 4, 5] as turns}<option value={turns}>{turns}</option>{/each}
-									</select>
+										options={[0, 1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) }))}
+										onChange={(turns) => set({ rotation: turns * 20 })}
+									/>
 								</label>
 							{:else if !['breathing', 'zoomIn', 'zoomOut', 'punch', 'pan'].includes(fx.kind)}{@render slider(
 									'rotation',
@@ -589,82 +536,15 @@
 	.camera {
 		container-type: inline-size;
 	}
-	@container (width < 314px) {
-		.toolbar {
-			flex-wrap: wrap;
-		}
-		.toolbar strong {
-			width: 100%;
-			padding-block: 4px;
-		}
-	}
-	.lanes {
-		max-height: 32%;
-		flex-shrink: 0;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		padding: 0 6px 6px;
-	}
-	.lane {
-		padding-inline-start: 6px;
-		border: 1px solid transparent;
-		border-radius: 6px;
-		font-size: 11px;
-		line-height: 16px;
-	}
-	.lane > button:first-child {
-		padding-block: 4px;
-	}
-	.lane:hover,
-	.material-icons-outlined:enabled:hover {
-		background: var(--bg-accent);
-	}
-	.lane.chosen {
-		background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
-		border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
-	}
 	[data-free-field='drag'][aria-pressed='true'] {
 		background: var(--bg-accent);
 		color: var(--accent-primary);
 		box-shadow: inset 0 0 0 1px currentColor;
 	}
-	.chosen strong,
 	button:enabled:hover {
 		color: var(--accent-primary);
 	}
-	.track {
-		position: relative;
-		flex: 0 0 52%;
-		height: 15px;
-		border-radius: 4px;
-		overflow: hidden;
-		background:
-			repeating-linear-gradient(
-				to right,
-				transparent 0 calc(25% - 1px),
-				var(--border-color) calc(25% - 1px) 25%
-			),
-			var(--bg-primary);
-	}
-	.bar,
-	.playhead {
-		position: absolute;
-		height: 100%;
-	}
-	.bar {
-		min-width: 3px;
-		border-radius: 4px;
-		background: var(--accent-primary);
-	}
-	.lane:not(.chosen) .bar {
-		opacity: 0.61;
-	}
-	.playhead {
-		width: 1px;
-		background: #ff6868;
-	}
-	button,
-	select {
+	button {
 		cursor: pointer;
 	}
 	button:disabled,
@@ -687,14 +567,7 @@
 	details {
 		border-block-start: 1px solid var(--border-color);
 	}
-	select {
-		padding: 8px;
-		background: var(--bg-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 6px;
-		font-weight: 600;
-		color: inherit;
-	}
+
 	@media (any-pointer: coarse) {
 		.material-icons-outlined {
 			padding: 11px;

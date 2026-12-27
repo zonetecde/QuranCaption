@@ -310,7 +310,8 @@ export function admissible(changes: Change[], size: number): boolean {
 	return (
 		Array.isArray(changes) &&
 		changes.length > 0 &&
-		JSON.stringify(changes).length <= 120000 &&
+		JSON.stringify(changes).length <=
+			(changes.every((c) => c?.key === 'patch') ? 1_000_000 : 120000) &&
 		changes.every((c) => {
 			if (
 				!c ||

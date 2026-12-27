@@ -10,6 +10,8 @@
 			title: string;
 			tooltip?: string;
 			enabled: boolean;
+			local: boolean;
+			count?: number;
 			selected: boolean;
 			disabled?: boolean;
 			onclick: () => void;
@@ -23,16 +25,19 @@
 			type="button"
 			data-family={item.group.category}
 			class:enabled={item.enabled}
+			class:local={item.local}
 			aria-pressed={item.selected}
 			aria-label={item.enabled
-				? (item.tooltip ?? item.title) + ' ' + $LL.common.enabled()
+				? (item.tooltip ?? item.title) +
+					' ' +
+					(item.local ? $LL.style.localOverride() : $LL.common.enabled())
 				: undefined}
 			title={item.tooltip ?? item.title}
 			disabled={item.disabled}
 			onclick={item.onclick}
 		>
 			<span class="material-icons-outlined" aria-hidden="true">{item.group.icon}</span
-			>{item.title}</button
+			>{item.title}{#if item.count && item.count > 1}<b>{item.count}</b>{/if}</button
 		>
 	{/each}
 </div>
@@ -43,68 +48,70 @@
 	}
 	.categories {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 3px;
-		padding: 8px;
-		border-bottom: 1px solid var(--border-color);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px;
 	}
 	.categories button {
-		padding: 5px 3px;
-		border-radius: 6px;
-		cursor: pointer;
 		position: relative;
-		display: grid;
-		justify-items: center;
-		gap: 3px;
-		border: 1px solid transparent;
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		min-height: clamp(34px, 5.3cqh, 44px);
+		text-align: start;
+		font-size: clamp(11px, 4.2cqw, 13px);
+		padding: 5px 8px;
+		cursor: pointer;
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
 		overflow-wrap: anywhere;
-		font-size: clamp(10px, 3.55cqw, 12px);
-	}
-	@container (width <= 365px) or (height <= 680px) {
-		.categories {
-			padding: 5px;
-			gap: 2px;
-		}
-		.categories button {
-			display: flex;
-			align-items: center;
-			text-align: start;
-			min-height: 32px;
-			padding: 2px 6px;
-			line-height: 1.2;
-		}
-		.categories .material-icons-outlined {
-			font-size: 15px;
-		}
-		.categories .enabled:after {
-			top: 2px;
-			inset-inline-end: 2px;
-			width: 4px;
-			height: 4px;
-		}
-	}
-	@container (width < 310px) {
-		.categories button {
-			justify-content: center;
-			text-align: center;
-			padding-inline: 3px;
-		}
-		.categories .material-icons-outlined {
-			display: none;
-		}
+		background: color-mix(in srgb, var(--bg-accent) 48%, transparent);
 	}
 	.categories button:disabled {
-		opacity: 0.4;
+		opacity: 0.32;
+		cursor: default;
 	}
-	.categories button:hover {
-		background: var(--bg-accent);
+	@media (hover: hover) {
+		.categories button:enabled:hover {
+			background: var(--bg-accent);
+		}
+	}
+	b {
+		margin-inline-start: auto;
+		color: var(--accent-primary);
+	}
+	@container (width<265px) {
+		.categories button {
+			padding-inline: 3px;
+			gap: 3px;
+			font-size: 11px;
+		}
+	}
+	@media (width < 64rem) {
+		.categories {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+		.categories button {
+			min-height: 58px;
+			flex-direction: column;
+			justify-content: center;
+			text-align: center;
+			gap: 5px;
+			font-size: 12px;
+			padding: 4px;
+		}
+		.categories b {
+			position: absolute;
+			inset-block-start: 1px;
+			inset-inline-end: 4px;
+			font-size: 10px;
+		}
 	}
 	.categories button[aria-pressed='true'] {
 		color: var(--accent-primary);
 		border-color: currentColor;
 		background: var(--bg-accent);
 	}
-	.enabled:after {
+	.enabled:not(:has(b)):after {
 		content: '';
 		position: absolute;
 		top: 5px;
@@ -113,5 +120,8 @@
 		height: 5px;
 		width: 5px;
 		border-radius: 50%;
+	}
+	.enabled.local::after {
+		background: var(--color-amber-400);
 	}
 </style>

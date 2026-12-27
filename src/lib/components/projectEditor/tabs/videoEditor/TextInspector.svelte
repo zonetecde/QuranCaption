@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import { customTextClip, resetTextOverride } from '$lib/editor/styles/textTrackStyles';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
@@ -389,17 +390,18 @@
 					>{/each}
 			</div>
 		{:else if style.valueType === 'select'}
-			<select
+			<Select
 				disabled={!!blocked}
-				aria-label={label}
+				{label}
+				class="flex-1"
 				value={mixed ? '' : String(value)}
-				onchange={(e) => edit(id, e.currentTarget.value)}
-			>
-				{#if mixed}<option value="" disabled>{$LL.style.mixedValue()}</option>{/if}
-				{#each style.options ?? [] as option (option)}
-					<option value={option}>{options[option] ?? option}</option>
-				{/each}
-			</select>
+				placeholder={mixed ? $LL.style.mixedValue() : undefined}
+				onChange={(v) => edit(id, v)}
+				options={(style.options ?? []).map((option) => ({
+					value: String(option),
+					label: options[option] ?? String(option)
+				}))}
+			/>
 		{:else}
 			{@const factor = id === 'opacity' ? 100 : 1}
 			{@const min = id === 'max-height' ? 1 : (style.valueMin ?? 0) * factor}
@@ -573,12 +575,5 @@
 	.mixed {
 		color: var(--text-primary);
 		font-style: italic;
-	}
-	select {
-		flex: 1;
-		min-width: 0;
-		height: var(--control);
-		font-size: 12px;
-		padding: 0 6px;
 	}
 </style>

@@ -1,12 +1,12 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import InspectorSearch from '../InspectorSearch.svelte';
-	import StyleTarget from './StyleTarget.svelte';
+
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { canMergeArabicVisualModes } from './visualMergeStyleUtils';
 	import type { StylePanel } from './styleEditorTypes';
 
 	let {
@@ -44,53 +44,9 @@
 			icon: 'format_quote'
 		}
 	] as const;
-	const visualMergeSelection = $derived(
-		globalState.getSubtitleTrack.getVisualMergeSelection(globalState.selectedStyleSubtitles)
-	);
-
-	const editions = $derived(globalState.getProjectTranslation.addedTranslationEditions);
-	const activeTarget = $derived(
-		globalState.getStylesState.currentSelection === 'translation'
-			? globalState.getStylesState.currentSelectionTranslation || 'arabic'
-			: 'arabic'
-	);
-	const activeVisualMergeGroupId = $derived.by(() => {
-		if (!visualMergeSelection) return null;
-		const group = globalState.getSubtitleTrack.getVisualMergeGroupForClipId(
-			visualMergeSelection.clips[0].id,
-			activeTarget
-		);
-		return group?.clips.length === visualMergeSelection.clips.length ? group.groupId : null;
-	});
-	const canMergeArabicModes = $derived(
-		canMergeArabicVisualModes(visualMergeSelection, globalState.getSubtitleTrack)
-	);
-
-	/**
-	 * Applique un merge visuel à la sélection courante.
-	 * @param {string} mode Mode de merge à appliquer.
-	 * @returns {void}
-	 */
-	function applyVisualMerge(mode: string): void {
-		globalState.getSubtitleTrack.applyVisualMerge(globalState.selectedStyleSubtitles, mode);
-		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Retire le merge visuel actuellement sélectionné.
-	 * @returns {void}
-	 */
-	function unmergeSelectedVisualGroup(): void {
-		if (activeVisualMergeGroupId) {
-			globalState.getSubtitleTrack.unmergeVisualGroup(activeVisualMergeGroupId, activeTarget);
-			globalState.updateVideoPreviewUI();
-		}
-	}
 </script>
 
-{#if display.compact && layer}
-	<header class="flex gap-2 p-2"><StyleTarget {layer} /></header>
-{:else if display.compact}
+{#if display.compact && !layer}
 	<header class="flex items-center gap-2 px-3 pt-3 pb-2 max-lg:py-1">
 		{#if display.touchControls}
 			<button
@@ -166,15 +122,15 @@
 			{#if globalState.getProjectTranslation.addedTranslationEditions.length > 0}
 				<label class="flex items-center gap-2">
 					<span class="material-icons-outlined text-sm text-secondary">translate</span>
-					<select
-						class="flex-1 text-sm"
-						aria-label={$LL.editor.selectTranslation()}
-						bind:value={globalState.getStylesState.currentSelectionTranslation}
-					>
-						{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
-							<option value={translation.name}>{translation.author}</option>
-						{/each}
-					</select>
+					<Select
+						class="flex-1"
+						label={$LL.editor.selectTranslation()}
+						value={globalState.getStylesState.currentSelectionTranslation}
+						options={globalState.getProjectTranslation.addedTranslationEditions.map(
+							(translation) => ({ value: translation.name, label: translation.author })
+						)}
+						onChange={(v) => (globalState.getStylesState.currentSelectionTranslation = v)}
+					/>
 				</label>
 			{:else}
 				<p class="py-1 text-center text-xs text-secondary">{$LL.editor.noTranslationsYet()}</p>
@@ -216,70 +172,11 @@
 			</div>
 		{/if}
 	{/if}
-	<InspectorSearch
-		bind:query={globalState.getStylesState.searchQuery}
-		label={$LL.style.searchStyles()}
-	/>
-	{#if globalState.selectedStyleSubtitles.length > 0 && (display.compact || visualMergeSelection || activeVisualMergeGroupId)}
-		{#if display.compact}
-			<div class="style-selection-context">
-				<span class="material-icons-outlined text-base">select_all</span>
-				<p class="min-w-0 flex-1 text-xs leading-snug">
-					{$LL.editor.subtitlesSelected({
-						count: globalState.selectedStyleSubtitles.length
-					})}
-				</p>
-				<button
-					type="button"
-					class="text-secondary hover:text-primary"
-					title={$LL.editor.clearSelection()}
-					aria-label={$LL.editor.clearSelection()}
-					onclick={() => clearSelection(globalState.currentProject!)}
-				>
-					<span class="material-icons-outlined text-base">close</span>
-				</button>
-			</div>
-		{/if}
-		{#if visualMergeSelection && canMergeArabicModes}
-			<div class="rounded-lg border border-emerald-400/30 bg-emerald-500/8 px-2.5 py-2">
-				{#if display.compact}<div class="flex items-start gap-2 text-xs text-[var(--text-primary)]">
-						<span class="material-icons-outlined mt-0.5 text-base">merge_type</span>
-						<div class="min-w-0">
-							<p class="font-medium">{$LL.editor.visualMerge()}</p>
-							<p class="mt-0.5 leading-relaxed text-secondary">
-								{$LL.editor.visualMergeDescription()}
-							</p>
-						</div>
-					</div>
-				{/if}
-
-				<div class="flex flex-wrap gap-1.5">
-					<button
-						class="btn text-xs"
-						data-testid="Merge Arabic"
-						onclick={() => applyVisualMerge('arabic')}>{audioLanguageLabel}</button
-					>
-					{#each editions as edition (edition.name)}
-						<button class="btn text-xs" onclick={() => applyVisualMerge(edition.name)}
-							>{edition.author || edition.title || edition.name}</button
-						>
-					{/each}
-					<button class="btn text-xs" data-testid="Merge Both" onclick={() => applyVisualMerge('*')}
-						>{$LL.editor.mergeBoth()}</button
-					>
-				</div>
-				{#if activeVisualMergeGroupId}
-					<button
-						type="button"
-						class="btn mt-2 w-full py-1.5 text-xs"
-						onclick={unmergeSelectedVisualGroup}
-					>
-						{$LL.editor.unmergeGroup()}
-					</button>
-				{/if}
-			</div>
-		{/if}
-	{:else if display.compact && globalState.selectedStyleVideos.length > 0}
+	{#if !layer}<InspectorSearch
+			bind:query={globalState.getStylesState.searchQuery}
+			label={$LL.style.searchStyles()}
+		/>{/if}
+	{#if display.compact && globalState.selectedStyleVideos.length > 0}
 		<div class="style-selection-context">
 			<span class="material-icons-outlined text-base">perm_media</span>
 			<p class="min-w-0 flex-1 text-xs leading-snug">
@@ -299,7 +196,7 @@
 		</div>
 	{/if}
 
-	{#if !globalState.getStylesState.searchQuery.trim() && (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
+	{#if !layer && !globalState.getStylesState.searchQuery.trim() && (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
 		<div use:choiceKeys class="style-panel-tabs panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
@@ -333,7 +230,8 @@
 	.studio > * {
 		margin: 0;
 	}
-	.studio:not(:has(> *)) {
+	.studio:not(:has(> *)),
+	div.space-y-2\.5:not(:has(> *)) {
 		display: none;
 	}
 

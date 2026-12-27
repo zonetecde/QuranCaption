@@ -236,7 +236,6 @@
 		background: var(--bg-accent);
 	}
 	.active {
-		border-inline-start: 3px solid var(--accent-primary);
 		background: var(--bg-accent);
 		color: var(--accent-primary);
 	}
@@ -311,7 +310,6 @@
 	.compact button {
 		flex: auto;
 		justify-content: center;
-		border-inline-start: 0;
 		gap: 5px;
 		font-size: 12px;
 		min-height: 34px;

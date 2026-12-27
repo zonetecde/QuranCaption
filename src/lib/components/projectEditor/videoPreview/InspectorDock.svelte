@@ -21,7 +21,15 @@
 	const style = $derived(project.projectEditorState.currentTab === ProjectEditorTabs.Style);
 	const selected = $derived(selectedLayer(project));
 	const composition = $derived(style && selected === 'global');
-	const flags = $derived(selected ? layerFlags(project.content, selected) : undefined);
+	const motion = $derived(project.projectEditorState.stylesEditor);
+	const independent = $derived(
+		project.projectEditorState.currentTab === ProjectEditorTabs.Animations &&
+			(motion.animationTab === 'cameraMotion' ||
+				(motion.animationTab === 'camera' && motion.environmentTab))
+	);
+	const flags = $derived(
+		selected && !independent ? layerFlags(project.content, selected) : undefined
+	);
 	const keys = $derived(globalState.settings?.shortcuts.VIDEO_PREVIEW);
 </script>
 

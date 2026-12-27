@@ -32,8 +32,7 @@
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
-	import StyleTarget from '../styleEditor/StyleTarget.svelte';
-	import TextScope from './TextScope.svelte';
+
 	import TextInspector from './TextInspector.svelte';
 	import StyleEditorSettings from '../styleEditor/StyleEditorSettings.svelte';
 
@@ -466,10 +465,9 @@
 {/snippet}
 
 <aside class="inspector" aria-label={$copy.inspector()}>
-	{#if (studio || !clip) && !singleSpeechTarget}<header>
-			{#if studio && textLayer}<StyleTarget layer={clip ? 'media' : textLayer} />{:else}
-				<span class="material-icons-outlined text-accent">tune</span>
-				<strong class="grow">{$copy.inspector()}</strong>{/if}
+	{#if !studio && !clip && !singleSpeechTarget}<header>
+			<span class="material-icons-outlined text-accent">tune</span>
+			<strong class="grow">{$copy.inspector()}</strong>
 
 			{#if display.compact}<button
 					class="ms-auto"
@@ -484,7 +482,6 @@
 					<span class="material-icons-outlined">close</span>
 				</button>{/if}
 		</header>{/if}
-	{#if studio && textLayer}<TextScope layer={textLayer} />{/if}
 
 	{#snippet layout()}
 		{#if textLayer}
@@ -717,8 +714,8 @@
 			--control: 34px;
 		}
 	}
-	.inspector :global {
-		header,
+	.inspector:where(:not(:has(:global([data-effect-group])))) :global {
+		header:where(:not(.studio-title)),
 		.identity,
 		.property,
 		.options,
@@ -728,13 +725,13 @@
 			display: flex;
 			align-items: center;
 		}
-		header,
+		header:where(:not(.studio-title)),
 		.identity {
 			gap: 8px;
 			padding: 5px 10px;
 			min-height: 34px;
 		}
-		header {
+		header:where(:not(.studio-title)) {
 			font-size: 14px;
 			border-bottom: 1px solid var(--border-color);
 		}
@@ -793,7 +790,7 @@
 		.property:hover {
 			background: color-mix(in srgb, var(--text-secondary) 7%, transparent);
 		}
-		button:where(:not(.section-title, .targets > .target)) {
+		button:where(:not(.section-title, .panel-select, .targets > .target)) {
 			justify-content: center;
 			cursor: pointer;
 			min-width: var(--control);
@@ -801,7 +798,7 @@
 			border-radius: 4px;
 			color: var(--text-secondary);
 		}
-		button:where(:not(.section-title, .targets > .target)):enabled:hover,
+		button:where(:not(.section-title, .panel-select, .targets > .target)):enabled:hover,
 		button[aria-pressed='true'] {
 			color: var(--accent-primary);
 			background: color-mix(in srgb, var(--accent-primary) 12%, transparent);

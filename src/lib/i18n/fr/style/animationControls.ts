@@ -4,13 +4,12 @@ export default {
 		maddCalculate: 'Calculer les repères phonétiques',
 		maddCount: 'Voyelles détectées',
 		maddEmpty: 'Aucune voyelle longue correspondante.',
-		maddHint: 'Le calcul se fait sur cet appareil et conserve vos corrections.',
+		maddHint:
+			'Repérez les allongements (madd) dans votre récitation. L’analyse se fait sur cet appareil et conserve vos corrections.',
 		maddPreview: 'Voir le madd',
-		maddRecommended:
-			'Pour un meilleur résultat, choisissez une police officiellement prise en charge.',
-		maddFont:
-			'Votre police est conservée. Seuls les mots impossibles à étirer avec elle passent en Hafs.',
-		maddReading: 'Choisissez la lecture Hafs dans Style pour utiliser ces polices.',
+		maddRecommended: 'Pour garder la même police partout, choisissez',
+		maddFont: 'Seuls les mots que votre police ne peut pas étirer passent en Hafs.',
+		maddReading: 'Pour utiliser Hafs ou Lifta Black, choisissez la lecture Hafs dans Style.',
 		maddThreshold:
 			'Aucun madd ne dépasse le seuil dans cette sélection. Réduisez la durée minimale.',
 		maddPaused: 'Réactivez Madd Stretch avec l’icône en forme d’œil.',
@@ -217,7 +216,7 @@ export default {
 		roll: 'Roulis',
 		wobble: 'Oscillation',
 		spin: 'Rotation complète',
-		cameraMotion: 'Caméra',
+		cameraMotion: 'Mouvement de caméra',
 		freeCamera: 'Caméra libre',
 		camPositionX: 'Position X',
 		camPositionY: 'Position Y',

@@ -20,7 +20,7 @@ export type FrameGeometry = {
 	width: number;
 	height: number;
 	layers: Layer[];
-	words?: [string, Box, Layer['transform']][];
+	words?: [string, Box, Layer['transform'], [number, number]?][];
 	collisions?: string[];
 };
 export type PreviewView = { rect: number[]; clip: number[]; size: number[] };

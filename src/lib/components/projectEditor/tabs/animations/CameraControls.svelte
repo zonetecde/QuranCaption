@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '$lib/components/shared/Select.svelte';
 	import {
 		cameraLayouts,
 		cameraControls,
@@ -8,6 +9,7 @@
 	import { property, effectTargets, type EffectScope } from '$lib/editor/styles/styleEffects';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { needsWordTiming } from '$lib/services/segmentation/review';
+	import { studioLabels } from '../styleEditor/studioLabels';
 	import LL from '$lib/i18n/i18n-svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
@@ -53,9 +55,12 @@
 	);
 	type FieldKey = Exclude<CameraKey, 'neighbors' | 'past' | 'future'>;
 	const sections = $derived<[string, readonly FieldKey[]][]>([
-		[$labels.cameraTab(), layout],
 		[
-			$labels.cameraDepthMotion(),
+			$studioLabels.layout(),
+			['size', ...layout, ...(rhythm !== 1 ? ['groupHighlight' as const] : [])]
+		],
+		[
+			$studioLabels.depthSection(),
 			[
 				...(scene && scene.variant < 15 ? (['zTravel'] as const) : []),
 				'entryDepth',
@@ -68,11 +73,11 @@
 			]
 		],
 		[
-			$labels.cameraView(),
+			$studioLabels.viewpoint(),
 			['fov', 'distance', 'cameraX', 'cameraY', 'tilt', 'yaw', 'roll', 'x', 'y']
 		],
 		[
-			$labels.cameraPath(),
+			$studioLabels.trajectory(),
 			[
 				'relative',
 				value('relative') ? 'ratio' : 'travel',
@@ -85,7 +90,7 @@
 			]
 		],
 		[
-			$labels.cameraLook(),
+			$studioLabels.lighting(),
 			[
 				'fit',
 				...(value('fit') ? ['margin' as const] : []),
@@ -116,9 +121,10 @@
 
 {#snippet field(key: FieldKey)}
 	{@const [initial, min, max, step] = cameraControls[key]}
-	{@const label = $labels[`camera${key}`]()}
+	{@const label = key === 'strength' ? $labels.intensity() : $labels[`camera${key}`]()}
 	{@const current = value(key)}
-	<div class="my-2" data-field={key}>
+	{@const fallback = transition === 1 && (key === 'previous' || key === 'following') ? 0 : initial}
+	<div class="field" class:numeric={max !== 1} data-field={key}>
 		<div class="flex items-center gap-1">
 			<span class="flex grow items-center gap-1 min-w-0">
 				<label for={prefix + key}>{label} {current === null ? $LL.style.mixedValue() : ''}</label>
@@ -133,25 +139,30 @@
 					onChange={(v) => changeCamera(scope, { [key]: Number(v) })}
 				/>
 			{/if}
-			<button
-				type="button"
-				class="material-icons-outlined text-secondary text-sm! p-1"
-				title={$LL.common.reset() + ' ' + label}
-				onclick={() =>
-					changeCamera(scope, {
-						[key]: transition === 1 && (key === 'previous' || key === 'following') ? 0 : initial
-					})}>restart_alt</button
-			>
+			{#if current !== fallback}
+				<button
+					type="button"
+					class="material-icons-outlined text-secondary text-sm! p-1"
+					title={$LL.common.reset() + ' ' + label}
+					onclick={() =>
+						changeCamera(scope, {
+							[key]: fallback
+						})}>restart_alt</button
+				>{/if}
 		</div>
 		{#if max !== 1}
-			<div class="grid grid-cols-[minmax(0,1fr)_80px] items-center gap-2">
+			<div class="grid grid-cols-[minmax(0,1fr)_min(30%,68px)] items-center gap-2">
 				<NumberControl
 					inspectorLabel={label}
 					style={{ valueMin: min, valueMax: max, step: step ?? 1 }}
 					sliderMax={max}
 					id={prefix + key}
 					value={current ?? initial}
-					unit=""
+					unit={['strength', 'size', 'radius'].includes(key)
+						? '%'
+						: ['angle', 'tilt', 'roll', 'yaw', 'fov'].includes(key)
+							? '°'
+							: ''}
 					onChange={(v) => {
 						if (v !== '' && Number.isFinite(Number(v)))
 							changeCamera(scope, {
@@ -166,105 +177,113 @@
 		{/if}
 	</div>
 {/snippet}
-{#if scene}
-	<div class="flex items-center gap-2 mt-1">
-		<label for={prefix + 'rhythm'}>{$labels.camerarhythm()}</label>
-		<StyleInfo description={$labels.camerarhythmHelp()} />
-		<select
-			class="min-w-0 flex-1 rounded bg-primary p-2"
-			id={prefix + 'rhythm'}
-			value={rhythm ?? -1}
-			onchange={(event) => changeCamera(scope, { rhythm: Number(event.currentTarget.value) })}
-		>
-			{#if rhythm === null}<option value={-1} disabled>{$LL.style.mixedValue()}</option>{/if}
-			{#each [$labels.cameraAuto(), $labels.cameraBlock(), $labels.cameraWord(), $labels.cameraGroup()] as name, i}
-				<option value={i}>{name}</option>
-			{/each}
-		</select>
-	</div>
-	{#if rhythm === 3}{@render field('count')}{/if}
-	<div class="flex items-center gap-2 mt-2">
-		<label for={prefix + 'reverse'}>{$labels.camerareverse()}</label>
-		<StyleInfo description={$labels.camerareverseHelp()} />
-		<select
-			class="min-w-0 flex-1 rounded bg-primary p-2"
-			id={prefix + 'reverse'}
-			value={direction ?? -2}
-			onchange={(event) => {
-				const reverse = Number(event.currentTarget.value);
-				changeCamera(scope, { reverse: reverse === -1 ? undefined : reverse });
-			}}
-		>
-			{#if direction === null}<option value={-2} disabled>{$LL.style.mixedValue()}</option>{/if}
-			<option value={-1}>{$labels.cameraAuto()}</option>
-			<option value={1}>{$labels.ltr()}</option>
-			<option value={0}>{$labels.rtl()}</option>
-		</select>
-	</div>
-	<div class="flex items-center gap-2 mt-2">
-		<label for={prefix + 'transition'}>{$labels.cameratransition()}</label>
-		<StyleInfo description={$labels.cameratransitionHelp()} />
-		<select
-			class="min-w-0 flex-1 rounded bg-primary p-2"
-			id={prefix + 'transition'}
-			value={transition ?? -1}
-			onchange={(event) => changeCamera(scope, { transition: Number(event.currentTarget.value) })}
-		>
-			{#if transition === null}<option value={-1} disabled>{$LL.style.mixedValue()}</option>{/if}
-			{#each [$labels.cameraNatural(), $labels.cameraFade(), $labels.cameraBoth()] as name, i}
-				<option value={i}>{name}</option>
-			{/each}
-		</select>
-	</div>
-	{#if rhythm !== 1}{@render field('groupHighlight')}{/if}
-	{#if missing.length}
-		<details class="py-2 text-secondary">
-			<summary>{missing.length} {$labels.cameraMissing()}</summary>
-			{#each missing as clip}
-				<button
-					class="p-2 text-accent"
-					type="button"
-					onclick={() =>
-						(scope.project.projectEditorState.timeline.movePreviewTo =
-							scope.project.projectEditorState.timeline.cursorPosition =
-								clip.startTime)}>{(clip.startTime / 1000).toFixed(2)} s</button
-				>
-			{/each}
-			{#if scope.layer !== 'arabic'}
-				<button
-					class="text-accent"
-					type="button"
-					onclick={() =>
-						(scope.project.projectEditorState.currentTab = ProjectEditorTabs.Translations)}
-					>{$LL.status.translations()} ↗</button
-				>
-			{:else if scope.project.kind === 'speech'}
-				<button
-					class="text-accent"
-					type="button"
-					onclick={() =>
-						(scope.project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor)}
-					>{$LL.status.subtitlesEditor()} ↗</button
-				>
-			{:else}<WordTimingActions
-					inline
-					disabled={scope.project.content.timeline.getRecitationTrack().isLocked()}
-				/>{/if}
-		</details>
-	{/if}
-	{@render field('strength')}
-	{@render field('size')}
-	{#each sections as [title, keys], index}
+{#if scene}<details open class="border-t border-color">
+		<InspectorHeading title={$studioLabels.movement()} />{@render field('strength')}
+		<div class="field dropdown">
+			<div class="flex items-center gap-1">
+				<label for={prefix + 'rhythm'}>{$labels.camerarhythm()}</label>
+				<StyleInfo description={$labels.camerarhythmHelp()} />
+			</div>
+			<Select
+				id={prefix + 'rhythm'}
+				value={rhythm ?? -1}
+				placeholder={$LL.style.mixedValue()}
+				options={[
+					$labels.cameraAuto(),
+					$labels.cameraBlock(),
+					$labels.cameraWord(),
+					$labels.cameraGroup()
+				].map((label, value) => ({ label, value }))}
+				onChange={(rhythm) => changeCamera(scope, { rhythm })}
+			/>
+		</div>
+		{#if rhythm === 3}{@render field('count')}{/if}
+		<div class="field dropdown">
+			<div class="flex items-center gap-1">
+				<label for={prefix + 'reverse'}>{$labels.camerareverse()}</label>
+				<StyleInfo description={$labels.camerareverseHelp()} />
+			</div>
+			<Select
+				id={prefix + 'reverse'}
+				value={direction ?? -2}
+				placeholder={$LL.style.mixedValue()}
+				options={[
+					{ value: -1, label: $labels.cameraAuto() },
+					{ value: 1, label: $labels.ltr() },
+					{ value: 0, label: $labels.rtl() }
+				]}
+				onChange={(reverse) =>
+					changeCamera(scope, { reverse: reverse === -1 ? undefined : reverse })}
+			/>
+		</div>
+		<div class="field dropdown">
+			<div class="flex items-center gap-1">
+				<label for={prefix + 'transition'}>{$labels.cameratransition()}</label>
+				<StyleInfo description={$labels.cameratransitionHelp()} />
+			</div>
+			<Select
+				id={prefix + 'transition'}
+				value={transition ?? -1}
+				placeholder={$LL.style.mixedValue()}
+				options={[$labels.cameraNatural(), $labels.cameraFade(), $labels.cameraBoth()].map(
+					(label, value) => ({ label, value })
+				)}
+				onChange={(transition) => changeCamera(scope, { transition })}
+			/>
+		</div>
+
+		{#if missing.length}
+			<details class="py-2 text-secondary">
+				<summary>{missing.length} {$labels.cameraMissing()}</summary>
+				{#each missing as clip (clip.id)}
+					<button
+						class="p-2 text-accent"
+						type="button"
+						onclick={() =>
+							(scope.project.projectEditorState.timeline.movePreviewTo =
+								scope.project.projectEditorState.timeline.cursorPosition =
+									clip.startTime)}>{(clip.startTime / 1000).toFixed(2)} s</button
+					>
+				{/each}
+				{#if scope.layer !== 'arabic'}
+					<button
+						class="text-accent"
+						type="button"
+						onclick={() =>
+							(scope.project.projectEditorState.currentTab = ProjectEditorTabs.Translations)}
+						>{$LL.status.translations()} ↗</button
+					>
+				{:else if scope.project.kind === 'speech'}
+					<button
+						class="text-accent"
+						type="button"
+						onclick={() =>
+							(scope.project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor)}
+						>{$LL.status.subtitlesEditor()} ↗</button
+					>
+				{:else}<WordTimingActions
+						inline
+						disabled={scope.project.content.timeline.getRecitationTrack().isLocked()}
+					/>{/if}
+			</details>
+		{/if}
+	</details>
+	{#each sections as [title, keys], index (index)}
 		{#if keys.length}
-			<details
-				open={index === 0 || (index === 1 && scene.variant >= 15)}
-				class="border-t border-color"
-			>
-				<InspectorHeading {title} />
+			<details open={index === 0} class="border-t border-color">
+				<InspectorHeading {title}
+					><span class="summary truncate"
+						>{index === 3
+							? $labels.cameraanticipate()
+							: index === 4
+								? $labels.cameralight()
+								: $labels[`camera${keys[0]}`]()}</span
+					></InspectorHeading
+				>
 				{#each keys as key (key)}{@render field(key)}{/each}
 				{#if index === 2}
 					<p class="mb-2 text-secondary">{$labels.cameraGuide()}</p>
-					{#each ['horizontal-position', 'vertical-position', 'rotation', 'scale'] as id}
+					{#each ['horizontal-position', 'vertical-position', 'rotation', 'scale'] as id (id)}
 						{@const style = property(scope, id as import('$lib/classes/styles').StyleName)}
 						{#if style}<StyleControl
 								{style}
@@ -281,3 +300,45 @@
 		>{$LL.common.reset()}</button
 	>
 {/if}
+
+<style>
+	details {
+		padding-bottom: 10px;
+	}
+	.summary {
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--text-secondary);
+		max-width: 48%;
+	}
+	details[open] .summary {
+		display: none;
+	}
+	@container (width<350px) {
+		.summary {
+			display: none;
+		}
+	}
+	details:not([open]) {
+		padding-bottom: 0;
+	}
+	.field {
+		min-height: 42px;
+		display: grid;
+		align-items: center;
+		font-size: 13px;
+	}
+	.numeric,
+	.dropdown {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+		gap: 10px;
+	}
+
+	@container (width < 340px) {
+		.numeric {
+			grid-template-columns: 1fr;
+			gap: 3px;
+			padding-block: 5px;
+		}
+	}
+</style>

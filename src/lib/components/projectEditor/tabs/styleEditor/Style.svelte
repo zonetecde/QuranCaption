@@ -635,6 +635,9 @@
 		>
 			<span class="material-icons-outlined text-[15px]!">restart_alt</span>
 		</button>
+	{:else if local && showControl && !display.compact}
+		<!-- Réserve la place du bouton pour garder le curseur fixe dès la première modification. -->
+		<span aria-hidden="true" class="w-(--inspector-action-width)"></span>
 	{/if}
 {/snippet}
 
@@ -669,6 +672,9 @@
 		{/if}
 	</div>
 {:else}
+	{@const mixed = isMixed()}
+	{@const overridden = !mixed && isOverridden()}
+	{@const statusByLabel = showControl && !display.compact}
 	<div
 		data-style={style.id}
 		class={'style-control flex flex-col duration-150 ' +
@@ -679,14 +685,14 @@
 						? 'bg-[var(--bg-accent)]/20 ring-1 ring-[var(--border-color)]'
 						: 'hover:bg-[var(--bg-accent)]/20')) +
 			(showControl
-				? isMixed()
+				? mixed
 					? ' style-control-direct-mixed'
-					: isOverridden()
+					: overridden
 						? ' style-control-direct-overridden'
 						: ''
-				: isMixed()
+				: mixed
 					? ' border border-fuchsia-400/60'
-					: isOverridden()
+					: overridden
 						? ' border border-amber-400/60'
 						: ' border border-transparent') +
 			(showControl &&
@@ -738,6 +744,14 @@
 						$LL
 					)}</span
 				>
+				{#if statusByLabel && style.valueType !== 'boolean' && (mixed || overridden)}
+					{@const status = getStyleUiCopy(mixed ? 'mixedValue' : 'localOverride')}
+					<span
+						title={status}
+						class={['size-1.5 shrink-0 rounded-full', mixed ? 'bg-fuchsia-400' : 'bg-amber-400']}
+						><span class="sr-only">{status}</span></span
+					>
+				{/if}
 				<StyleInfo
 					description={getStyleDescription(
 						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
@@ -755,7 +769,7 @@
 							{disabled}
 							onChange={applyValue}
 						/>
-					{:else if selectedClipIds.length > 0 || inherited}
+					{:else if !statusByLabel && (selectedClipIds.length > 0 || inherited)}
 						{#if getEffectiveForSelection().mixed}
 							<span
 								title={getStyleUiCopy('mixedValue')}

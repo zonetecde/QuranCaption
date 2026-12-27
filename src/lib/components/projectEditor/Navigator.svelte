@@ -10,6 +10,8 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
+	let { onReselect }: { onReselect?: () => void } = $props();
+
 	const ANALYTICS_SECTION_NAMES: Record<ProjectEditorTabs, string> = {
 		[ProjectEditorTabs.VideoEditor]: 'video',
 		[ProjectEditorTabs.SubtitlesEditor]: 'subtitles',
@@ -41,7 +43,8 @@
 	});
 
 	async function setActiveTab(tabValue: ProjectEditorTabs) {
-		if (globalState.currentProject?.projectEditorState.currentTab === tabValue) return;
+		if (globalState.currentProject?.projectEditorState.currentTab === tabValue)
+			return onReselect?.();
 		if (
 			globalState.shared.wbwEdit.requestClose &&
 			!(await globalState.shared.wbwEdit.requestClose())
@@ -94,6 +97,9 @@
 			}
 		]);
 
+	const shortTabs = $derived(
+		($LL.export as unknown as { shortTabs: Record<'chapters' | 'project', () => string> }).shortTabs
+	);
 	const availableChoices = $derived(
 		choices.filter(
 			({ id }) =>
@@ -128,10 +134,18 @@
 					type="button"
 					data-choice={c.id}
 					title={c.label()}
+					aria-label={c.label()}
 					aria-current={selectedChoice === c.id ? 'page' : undefined}
 					onclick={() => select(c.id)}
-					><Icon name={c.icon} size={16} /><span>{c.label()}</span></button
-				>{/each}{/if}
+				>
+					<Icon name={c.icon} size={16} />
+					{#if c.id === 'chapters' || c.id === 'project'}
+						<span class="full">{c.label()}</span>
+						<span class="short">{shortTabs[c.id]()}</span>
+					{:else}
+						<span>{c.label()}</span>
+					{/if}
+				</button>{/each}{/if}
 	{:else}{#each tabs as tab (tab.value)}
 			<button
 				data-tab
@@ -274,14 +288,34 @@
 				padding-inline: clamp(5px, calc(5cqi - 17px), 10px);
 				gap: 4px;
 			}
-			.exporting button :global(svg) {
-				display: none;
+		}
+		.short {
+			display: none;
+		}
+		@container (width < 720px) {
+			button[data-choice] {
+				flex: 1 1 auto;
+				flex-direction: column;
+				gap: 3px;
+				padding-inline: 3px;
 			}
 		}
-		@container (width < 450px) {
-			button :global(svg) {
+		@container (width < 500px) {
+			button[data-tab] {
+				flex: 1 1 auto;
+				flex-direction: column;
+				gap: 3px;
+				padding-inline: 3px;
+			}
+			.full {
 				display: none;
 			}
+			.short {
+				display: inline;
+			}
+		}
+		button span {
+			max-width: 100%;
 		}
 	}
 	@keyframes reveal {

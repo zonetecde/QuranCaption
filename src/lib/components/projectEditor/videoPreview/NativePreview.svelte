@@ -141,12 +141,14 @@
 		}
 	}
 	let mounted = false;
+	let inWordList = $state(false);
 	let restoreViewportAt: number | undefined;
 	let ready = $state(false);
 	let loading = $state(false);
 	let starting = $state(false);
 	$effect(() => {
 		if (
+			inWordList ||
 			error ||
 			(packBlocked && calligraphy === 'failed') ||
 			(!loading && !starting && !packBlocked)
@@ -383,7 +385,7 @@
 			playAfterHover = undefined;
 			const session = generation;
 			update = update.then(() => {
-				if (mounted && session === generation && !error)
+				if (mounted && !inWordList && session === generation && !error)
 					return send('play', { time: timelineMsToSeconds(playAt) });
 			});
 		}
@@ -610,7 +612,7 @@
 	 * @returns {void}
 	 */
 	export function playFrom(positionMs: number): void {
-		if (!mounted || restoreBeforePlaying(positionMs)) return;
+		if (!mounted || inWordList || restoreBeforePlaying(positionMs)) return;
 		queuedSeek = undefined;
 		seeking = false;
 		void positionPlayer('play', timelineMsToSeconds(positionMs));
@@ -623,7 +625,7 @@
 	 * @returns {void}
 	 */
 	export function playRange(startMs: number, endMs: number): void {
-		if (!mounted || endMs <= startMs) return;
+		if (!mounted || inWordList || endMs <= startMs) return;
 		queuedSeek = undefined;
 		seeking = false;
 		playAfterHover = undefined;
@@ -635,7 +637,7 @@
 
 	/** Bascule la lecture depuis la barre V3. @returns {void} */
 	export function toggle(): void {
-		if (!mounted || !submittedSources) return;
+		if (!mounted || inWordList || !submittedSources) return;
 		if (packBlocked) {
 			if (status?.playing) void send('toggle');
 			return;
@@ -690,6 +692,22 @@
 			lastMeasure = performance.now();
 			const d = window.devicePixelRatio;
 			const r = preview.getBoundingClientRect();
+			// La liste masque la surface du lecteur sans quitter le projet.
+			if (mounted && !document.hidden && !r.width && preview.closest('.preview-area.listing')) {
+				if (inWordList) return;
+				inWordList = true;
+				viewRevision = 0;
+				invalidateGeometry();
+				playAfterHover = undefined;
+				const player = globalState.getVideoPreviewState;
+				if (starting || status?.playing || player.isPlaying || submittedAuditionEnd !== undefined) {
+					const time = timelineMsToSeconds(globalState.getTimelineState.cursorPosition);
+					void send('pause-at', { time });
+					player.isPlaying = false;
+				}
+				return;
+			}
+			inWordList = false;
 			const c = preview.parentElement!.getBoundingClientRect();
 			const section = globalState.getVideoPreviewState.isFullscreen
 				? c
@@ -784,13 +802,17 @@
 				restoreViewportAt = Infinity;
 				surfaceChanged();
 			} else if (
-				!viewRevision ||
+				(!viewRevision && !inWordList) ||
 				dialogs.length ||
 				lastBackdrop ||
 				previewDrag ||
 				now - lastMeasure >= 100
 			)
 				update();
+			if (inWordList) {
+				raf = requestAnimationFrame(tick);
+				return;
+			}
 			if (mounted && quality !== lastQuality) {
 				lastQuality = quality;
 				void send('quality', { quality });
@@ -878,7 +900,7 @@
 <span
 	bind:this={marker}
 	class:native={!ios}
-	class:ready={ready && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
+	class:ready={ready && !inWordList && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
 	hidden
 ></span>
 {#if packBlocked && calligraphy === 'failed'}

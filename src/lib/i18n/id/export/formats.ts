@@ -61,6 +61,7 @@ export default {
 	subtitlesExportOption: 'Takarir',
 	subtitlesExportDescription: 'Buat file caption .srt / .vtt',
 	youtubeChaptersOption: 'Bab YouTube',
+	shortTabs: { chapters: 'Bab', project: 'Proyek' },
 	youtubeChaptersDescription: 'Daftar chapter dengan timestamp',
 	projectDataOption: 'Data proyek',
 	projectDataDescription: 'Ekspor data mentah proyek',

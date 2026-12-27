@@ -245,7 +245,7 @@
 		const effect = effectGroups.find((group) => group.keys.some((id) => id === entry.id));
 		if (effect) {
 			inspector.libraryOpen = true;
-			styles.compactStyleInspector = false;
+			styles.currentPanel = 'effect';
 			styles.libraryTab = 'effects';
 			styles.effectCategory = effect.category;
 			void tick().then(() => {
@@ -277,7 +277,7 @@
 	<li class="px-3 py-1 text-xs tabular-nums text-secondary">
 		{new Duration(instant).getFormattedTime(false, true)}
 	</li>
-	{#each entries as entry}
+	{#each entries as entry (entry)}
 		<MenuItem onclick={() => reveal(entry)}>
 			<span class="max-w-40 truncate text-secondary" dir="auto">{entry.label}</span>
 			<span class="material-icons-outlined text-sm rtl:rotate-180">chevron_right</span>

@@ -1131,6 +1131,15 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 	expect(copy.content.timeline.getRecitationTrack().clips[0].startTime).toBe(start + 1.125);
 });
 
+it('preserves the default RGBA background on a static translation', () => {
+	const project = decodeProject(tutorial);
+	const id = 'eng-mustafakhattaba';
+	const styles = project.content.videoStyle.getStylesOfTarget(id);
+	styles.setStyle('background-enable', true);
+	const row = nativeCaptions(project, 30, [1000, 1100])[0].rows.find((r) => r.id === id);
+	expect(row?.styles['background-color']).toBe('rgba(0,0,0,0.8)');
+});
+
 it('follows subtitle content through slide transitions and preserves independent background timing', () => {
 	const project = decodeProject(tutorial);
 	const first = new SubtitleClip(1000, 3000, 1, 1, 0, 0, 'بسم', [], false, false);

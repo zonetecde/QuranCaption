@@ -36,8 +36,10 @@
 			disabled={item.disabled}
 			onclick={item.onclick}
 		>
-			<span class="material-icons-outlined" aria-hidden="true">{item.group.icon}</span
-			>{item.title}{#if item.count && item.count > 1}<b>{item.count}</b>{/if}</button
+			<span class="material-icons-outlined" aria-hidden="true">{item.group.icon}</span><span
+				class="label"
+				>{item.title}{#if item.count}<b>{item.count}</b>{/if}</span
+			></button
 		>
 	{/each}
 </div>
@@ -75,8 +77,13 @@
 			background: var(--bg-accent);
 		}
 	}
+	.label {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
 	b {
-		margin-inline-start: auto;
 		color: var(--accent-primary);
 	}
 	@container (width<265px) {
@@ -99,29 +106,21 @@
 			font-size: 12px;
 			padding: 4px;
 		}
-		.categories b {
-			position: absolute;
-			inset-block-start: 1px;
-			inset-inline-end: 4px;
-			font-size: 10px;
-		}
 	}
 	.categories button[aria-pressed='true'] {
 		color: var(--accent-primary);
 		border-color: currentColor;
 		background: var(--bg-accent);
 	}
-	.enabled:not(:has(b)):after {
+	.enabled .label:not(:has(b))::after {
 		content: '';
-		position: absolute;
-		top: 5px;
-		inset-inline-end: 6px;
+		flex: none;
 		background: var(--accent-primary);
 		height: 5px;
 		width: 5px;
 		border-radius: 50%;
 	}
-	.enabled.local::after {
+	.enabled.local .label::after {
 		background: var(--color-amber-400);
 	}
 </style>

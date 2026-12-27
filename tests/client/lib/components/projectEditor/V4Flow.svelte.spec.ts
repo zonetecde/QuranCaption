@@ -511,6 +511,39 @@ it('opens the exact camera movement from the timeline and removes one range at a
 	expect(project.content.cameraMotion).toHaveLength(2);
 });
 
+it('marks active animation categories and clears hidden or removed effects', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Animations, false, 1440);
+	const project = globalState.currentProject!;
+	const { content } = project;
+	const scope = animationScope(project, 'arabic');
+	const ids = [-4, -3, -2, 12];
+	content.environment = environmentDefaults('goldenHall');
+	content.cameraMotion.push(cameraDefaults('shake'));
+	content.screenEffects['screen:test'] = screenDefaults('rain');
+	applyAnimation(scope, 12, { variant: 0 });
+	await tick();
+	for (const id of ids) {
+		const badge = root.querySelector<HTMLElement>('[data-studio="' + id + '"] .badge')!;
+		expect(badge.classList.contains('dot')).toBe(id === -3);
+		expect(badge.textContent).toBe(id === -3 ? '' : '1');
+		const gap =
+			badge.nextElementSibling!.getBoundingClientRect().left - badge.getBoundingClientRect().right;
+		expect(gap).toBeGreaterThan(0);
+		expect(gap).toBeLessThan(12);
+	}
+	content.cameraMotion.push(cameraDefaults('impact'));
+	await tick();
+	expect(root.querySelector('[data-studio="-2"] .badge')?.textContent).toBe('2');
+	content.cameraMotion.pop();
+
+	content.environment = environmentDefaults('staticScene');
+	content.cameraMotion[0].enabled = false;
+	content.layerFlags['screen:test'] = { locked: false, hidden: true };
+	applyAnimation(scope, 12, undefined);
+	await tick();
+	for (const id of ids) expect(root.querySelector('[data-studio="' + id + '"] .badge')).toBeNull();
+});
+
 it('keeps Camera independent of text 3D and reuses video parallax with or without a room', async () => {
 	await page.viewport(1100, 700);
 	await prepareEditor();
@@ -662,6 +695,66 @@ it('filters environments and removes the active scene from its checkmark on mobi
 	styles.compactAnimationInspector = true;
 	await tick();
 	expect(container.querySelector('.palettes button[aria-pressed=true]')).toBeTruthy();
+});
+
+it('previews Moving Capsule colors on translations before closing and undoes the entire gesture', async (context) => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+	selectPreviewLayer(project, edition, 1410);
+	const scope = animationScope(project, edition);
+	const { container } = render(ProjectEditor);
+	await pressPanel(container, '[data-studio="11"]');
+	await pressPanel(container, '.library [data-animation="11-3"]');
+	const input = container.querySelector<HTMLInputElement>(
+		'[data-slot="11"] .word-fields input[type=color]'
+	)!;
+	const initial = getAnimation(scope, 11)?.appearance?.color;
+	const { history } = getProjectSession(project);
+	const started = performance.now();
+	let writes = 0;
+	for (let i = 0; i < 120; i++) {
+		input.value = '#' + (0x123400 + i).toString(16);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		if (getAnimation(scope, 11)?.appearance?.color === input.value) writes++;
+	}
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+	context.task.meta.bench = [
+		'COLOR BENCH CAPSULE',
+		performance.now() - started,
+		writes,
+		getAnimation(scope, 11)?.appearance?.color
+	];
+	console.error(
+		'COLOR BENCH CAPSULE',
+		performance.now() - started,
+		writes,
+		getAnimation(scope, 11)?.appearance?.color
+	);
+	history.undo();
+	await tick();
+	for (const color of ['#1f0404', '#2480dd']) {
+		input.value = color;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		await expect.poll(() => getAnimation(scope, 11)?.appearance?.color).toBe(color);
+		expect(history.inTransaction).toBe(true);
+	}
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(getAnimation(scope, 11)?.variant).toBe(3);
+	expect(getAnimation(scope, 11)?.appearance?.color).toBe(initial);
+	input.value = '#012abc';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	input.dispatchEvent(new Event('cancel'));
+	await tick();
+	expect(history.inTransaction).toBe(false);
+	expect(getAnimation(scope, 11)?.appearance?.color).toBe(initial);
 });
 
 it('shows shared translation timings and keeps Current Word Only editable under Spiral', async () => {
@@ -1548,10 +1641,14 @@ it('stacks word animations, toggles individual cards and clears only the current
 	const glowColor = container.querySelector<HTMLInputElement>(
 		'[data-slot="11"] .word-fields input[type=color]'
 	)!;
-	glowColor.value = '#ca6d27';
+	for (const color of ['#ee3456', '#ca6d27']) {
+		glowColor.value = color;
+		glowColor.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		await expect.poll(() => getAnimation(scope, 11)?.additional?.[1].appearance?.color).toBe(color);
+	}
 	glowColor.dispatchEvent(new Event('change', { bubbles: true }));
 	await tick();
-	expect(getAnimation(scope, 11)?.additional?.[1].appearance?.color).toBe('#ca6d27');
 	expect(getAnimation(scope, 11)?.appearance?.color).toBe('#65e6ca');
 	rows[1].click();
 	await tick();

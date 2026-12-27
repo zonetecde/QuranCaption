@@ -71,6 +71,7 @@
 	const supported = $derived(availableEffects(scope));
 	const slots = $derived(animations ? animationSlots(scope) : []);
 	const motion = $derived(project.content.cameraMotion);
+	const environment = $derived(project.content.environment);
 	const effects = $derived(effectGroups.filter((g) => g.category !== 'word-by-word-highlight'));
 	const memory = $derived(
 		panelContext(project, animations ? 'animation-navigation' : 'style-navigation')
@@ -187,11 +188,17 @@
 	}
 </script>
 
-{#snippet row(id: string | number, label: string, icon: string, disabled = false, n = 0)}
+{#snippet row(
+	id: string | number,
+	label: string,
+	icon: string,
+	disabled = false,
+	n: number | boolean = false
+)}
 	<button
 		type="button"
 		class="entry"
-		class:enabled={n > 0}
+		class:enabled={!!n}
 		data-studio={id}
 		data-family={id === 11 || id === 'word-by-word-highlight'
 			? 'word-by-word-highlight'
@@ -205,8 +212,11 @@
 	>
 		<span class="material-icons-outlined" aria-hidden="true">{icon}</span>
 		<span class="grow">{label}</span>
-		{#if n > 0}<span class="badge" class:dot={n === 1} aria-label={$LL.common.enabled() + ' ' + n}
-				>{n > 1 ? n : ''}</span
+		{#if n}<span
+				class="badge"
+				class:dot={n === true}
+				aria-label={n === true ? $LL.common.enabled() : $LL.common.enabled() + ' ' + n}
+				>{n === true ? '' : n}</span
 			>{/if}
 		<span aria-hidden="true" class="arrow material-icons-outlined">chevron_right</span>
 	</button>
@@ -230,7 +240,9 @@
 				$copy.screenEffects(),
 				'auto_awesome',
 				false,
-				Object.keys(project.content.screenEffects).length
+				Object.keys(project.content.screenEffects).filter(
+					(id) => !project.content.layerFlags[id]?.hidden
+				).length
 			)}
 			{@render row(
 				-2,
@@ -239,11 +251,17 @@
 				false,
 				motion.filter((m) => m.enabled).length
 			)}
-			{@render row(-3, $labels.environment(), 'landscape')}
+			{@render row(
+				-3,
+				$labels.environment(),
+				'landscape',
+				false,
+				environment.kind !== 'staticScene' && (environment.mode !== 1 || environment.opacity > 0)
+			)}
 		{:else}
 			{@render row('video', $copy.composition(), 'aspect_ratio')}
 			{@render row('elements', $copy.elements(), 'dashboard_customize')}
-			{@render row('overlay', getStyleName('overlay', $LL), 'layers', false, Number(overlayActive))}
+			{@render row('overlay', getStyleName('overlay', $LL), 'layers', false, !!overlayActive)}
 			{#if project.kind === 'recitation'}{@render row('misc', $LL.style.hifzMode(), 'repeat')}{/if}
 		{/if}
 	</div>
@@ -310,7 +328,7 @@
 							id === 13 ? $copy.scenes() : $familyNames[id],
 							['login', 'all_inclusive', 'logout', 'graphic_eq', 'filter_none', 'view_in_ar'][i],
 							!supportsAnimation(scope, id),
-							count(id)
+							id >= 2 && id !== 13 ? count(id) : count(id) > 0
 						)}
 					{/each}
 				{:else}
@@ -363,7 +381,7 @@
 						disabled,
 						enabled: n > 0,
 						local: !animations && n > 0 && hasLocalChange(group),
-						count: n,
+						count: animations ? n : undefined,
 						selected:
 							!compact &&
 							browsing &&
@@ -488,6 +506,7 @@
 		cursor: default;
 	}
 	.badge {
+		flex: none;
 		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
 		color: var(--accent-primary);
 		padding: 2px 6px;

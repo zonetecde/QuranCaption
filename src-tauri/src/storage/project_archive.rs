@@ -362,7 +362,7 @@ pub async fn legacy_projects(source: String, index: Option<usize>) -> Result<Vec
                 continue;
             }
             let entry = archive.by_index(i).map_err(|e| e.to_string())?;
-            if !entry.is_file() || !entry.name().to_ascii_lowercase().ends_with(".json") {
+            if !entry.is_file() || !entry.name().map_err(|e| e.to_string())?.to_ascii_lowercase().ends_with(".json") {
                 continue;
             }
             size = size.saturating_add(entry.size());

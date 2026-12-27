@@ -96,12 +96,15 @@
 		</div>
 		<dialog
 			bind:this={viewer}
-			class="m-auto bg-transparent backdrop:bg-black/80"
+			class="h-full w-full max-h-none max-w-none bg-transparent p-0 backdrop:bg-black/80"
 			onclose={() => (expandedImageUrl = null)}
 		>
-			<button onclick={() => viewer?.close()} aria-label={$LL.common.close()}
+			<button
+				class="flex h-full w-full cursor-zoom-out items-center justify-center"
+				onclick={() => viewer?.close()}
+				aria-label={$LL.common.close()}
 				>{#if expandedImageUrl}<img
-						class="max-h-[85dvh] object-contain"
+						class="max-h-[85dvh] max-w-[95vw] object-contain"
 						src={expandedImageUrl}
 						alt={message.title}
 					/>{/if}</button

@@ -9,7 +9,7 @@ import SettingsPanel from '$lib/components/settings/Settings.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
 import ExportService, { applyExportProgress } from '$lib/services/export/ExportService';
 import { test, vi, expect, afterEach } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render, cleanup } from 'vitest-browser-svelte';
 import { tick } from 'svelte';
 import '../../../../../src/app.css';
@@ -432,6 +432,40 @@ test('renders the icon and tint of each announcement type', async () => {
 		cleanup();
 	}
 }, 30000);
+
+test('closes the announcement preview from the backdrop, image or Escape without dismissing the card', async () => {
+	loadLocale('en');
+	setLocale('en');
+	const ondismiss = vi.fn();
+	const { container } = render(HomepageMessageBanner, {
+		message: {
+			enabled: true,
+			title: 'Preview',
+			description: '',
+			button: '',
+			playStoreUrl: '',
+			qrCodeUrl: null,
+			imageUrls: [
+				'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>'
+			],
+			fingerprint: 'preview',
+			updatedAt: '',
+			campaign: { type: 'feature' }
+		},
+		ondismiss
+	});
+	const dialog = container.querySelector('dialog')!;
+	const thumbnail = container.querySelector('img')!;
+	for (const target of ['backdrop', 'image', 'Escape']) {
+		await userEvent.click(thumbnail);
+		expect(dialog.open).toBe(true);
+		if (target === 'Escape') await userEvent.keyboard('{Escape}');
+		else if (target === 'image') await userEvent.click(dialog.querySelector('img')!);
+		else await userEvent.click(dialog, { position: { x: 5, y: 5 } });
+		expect(dialog.open).toBe(false);
+	}
+	expect(ondismiss).not.toHaveBeenCalled();
+});
 
 test('refreshes campaigns, retries donations and wakes at exact deadlines on an open home', async () => {
 	loadLocale('en');

@@ -4903,6 +4903,45 @@ async function panelAction(root: HTMLElement, end: boolean, close = false): Prom
 	await tick();
 }
 
+it.each(['fr', 'id', 'en', 'ar'] as const)(
+	'keeps the project and export buttons reachable on narrow screens in %s',
+	async (lang) => {
+		await page.viewport(360, 800);
+		await prepareEditor();
+		loadLocale(lang);
+		setLocale(lang);
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		const { container } = render(TitleBar);
+		container.classList.add('editor-shell', 'flex', 'flex-col', 'overflow-hidden');
+		container.dataset.display = 'mobile';
+		container.dir = lang === 'ar' ? 'rtl' : 'ltr';
+		container.lang = lang;
+		try {
+			const toggle = container.querySelector<HTMLButtonElement>('#export-mode')!;
+			const menu = container.querySelector<HTMLButtonElement>('.name')!;
+			for (const width of [360, 320, 390, 420]) {
+				await page.viewport(width, 800);
+				await document.fonts.ready;
+				await userEvent.click(menu);
+				expect(menu.getAttribute('aria-expanded')).toBe('true');
+				await userEvent.click(menu);
+				for (const tab of [ProjectEditorTabs.Export, ProjectEditorTabs.VideoEditor]) {
+					const box = toggle.getBoundingClientRect();
+					expect(box.left).toBeGreaterThanOrEqual(0);
+					expect(box.right).toBeLessThanOrEqual(width);
+					expect(menu.offsetWidth).toBeGreaterThanOrEqual(28);
+					await userEvent.click(toggle);
+					expect(project.projectEditorState.currentTab).toBe(tab);
+				}
+			}
+		} finally {
+			setLocale('en');
+		}
+	}
+);
+
 it('keeps edit and export framing separate and restores auto fit on request', async () => {
 	await page.viewport(1440, 900);
 	await prepareEditor();

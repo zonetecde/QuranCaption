@@ -27,7 +27,7 @@ export default {
 	meaningRangesMissingVerses: 'عدد الآيات التي لم يُدرجها الذكاء الاصطناعي: {count}.',
 	meaningRangeOverLimit: 'يتجاوز هذا النطاق الحد الأقصى للمدة.',
 	exportAll: 'تصدير الكل',
-	selectVerseRange: 'حدد الآية الأولى والأخيرة للتصدير:',
+	selectVerseRange: 'اختر آية أو عبارة خاصة لكلٍّ من بداية التصدير ونهايته.',
 	selectedVerseRange: 'من {start} إلى {end}',
 	selectTimeRange: 'حدد النطاق الزمني للفيديو الخاص بك المراد تصديره:',
 	startTime: 'وقت البدء',

@@ -25,7 +25,7 @@ export default {
 	meaningRangesMissingVerses: 'The AI omitted {count:number} {{count:verse|verses}}.',
 	meaningRangeOverLimit: 'This range exceeds the maximum duration.',
 	exportAll: 'Export all',
-	selectVerseRange: 'Select the first and last verse to export:',
+	selectVerseRange: 'Choose a verse or special phrase for the start and end of the export.',
 	selectedVerseRange: '{start} to {end}',
 	selectTimeRange: 'Select the time range of your video to export:',
 	startTime: 'Start Time',

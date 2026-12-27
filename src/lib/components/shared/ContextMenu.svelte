@@ -97,6 +97,14 @@
 			const path = event.composedPath();
 			if (path.includes(node)) return;
 			if (trigger && path.includes(trigger) && event.type !== 'contextmenu') return;
+			// Le suivi de lecture fait défiler la timeline sans déplacer les boutons des autres panneaux.
+			if (
+				event.type === 'scroll' &&
+				trigger &&
+				event.target instanceof Element &&
+				!event.target.contains(trigger)
+			)
+				return;
 			close();
 		}
 

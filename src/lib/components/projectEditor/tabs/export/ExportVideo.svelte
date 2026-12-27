@@ -26,6 +26,7 @@
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { presets } from '../../selection/SubtitlePresetPicker.svelte';
 	import VerseRangeSlider from './VerseRangeSlider.svelte';
 	import { exportVerseOptions, getVerseRangeSliderIndexes } from './VerseRangeSlider';
 	import {
@@ -99,7 +100,19 @@
 	};
 	let reviewCopy = $derived($LL.export as unknown as ExportReviewCopy);
 	import { meaningSource } from '$lib/services/export/SpeechMeaningExportService';
-	const exportVerses = $derived(exportVerseOptions(globalState.getSubtitleClips));
+	const exportVerses = $derived.by(() => {
+		if (speech) return [];
+		if (opts.exportRangeMode === 'meaning') return exportVerseOptions(globalState.getSubtitleClips);
+		const units = exportVerseOptions(globalState.getSubtitleTrack.clips);
+		for (const unit of units) {
+			if (unit.surah) continue;
+			const preset = presets.find((p) => p.label === unit.key);
+			unit.key = preset
+				? $LL.editor.captionDesk.phraseNames[preset.action]()
+				: $LL.editor.predefinedLabel();
+		}
+		return units;
+	});
 	const stale = $derived(
 		!!opts.meaningRanges.length && opts.meaningSource !== meaningSource(project)
 	);

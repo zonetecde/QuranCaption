@@ -28,7 +28,7 @@ export default {
 	meaningRangesMissingVerses: 'L’IA a omis {count} {{count:verset|versets}}.',
 	meaningRangeOverLimit: 'Cette plage dépasse la durée maximale.',
 	exportAll: 'Tout exporter',
-	selectVerseRange: 'Sélectionnez le premier et le dernier verset à exporter :',
+	selectVerseRange: 'Choisissez un verset ou une formule spéciale pour chaque borne de l’export.',
 	selectedVerseRange: 'De {start} à {end}',
 	selectTimeRange: 'Sélectionnez la plage temporelle de votre vidéo à exporter :',
 	startTime: 'Début',

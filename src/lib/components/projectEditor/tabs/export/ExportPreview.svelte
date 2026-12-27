@@ -41,7 +41,7 @@
 	const timeline = $derived(globalState.getTimelineState);
 	const duration = $derived(Math.max(1, project.content.timeline.getLongestTrackDuration().ms));
 
-	const verses = $derived(suppliedVerses ?? exportVerseOptions(globalState.getSubtitleClips));
+	const verses = $derived(suppliedVerses ?? exportVerseOptions(globalState.getSubtitleTrack.clips));
 	const units = $derived(imageUnits ?? (opts.exportRangeMode === 'verse' ? verses : undefined));
 	const byTime = $derived(!imageUnits && opts.exportRangeMode === 'time');
 	const disabled = $derived(!byTime && (!units?.length || (imageUnits && !ranges.length)));

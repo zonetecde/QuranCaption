@@ -13,6 +13,39 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+it('keeps the selector usable while the timeline scrolls but closes on panel scroll', async () => {
+	const onChange = vi.fn();
+	const component = render(Select, {
+		value: 'normal',
+		options: [
+			{ value: 'normal', label: 'Normal' },
+			{ value: 'bold', label: 'Bold' }
+		],
+		onChange
+	});
+	const timeline = document.createElement('div');
+	timeline.style.cssText = 'width: 100px; overflow: auto';
+	timeline.appendChild(document.createElement('div')).style.cssText = 'width: 500px; height: 1px';
+	component.container.appendChild(timeline);
+	const trigger = component.getByRole('button', { name: 'Normal' });
+	await trigger.click();
+	await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
+	const scrolled = new Promise((resolve) =>
+		timeline.addEventListener('scroll', resolve, { once: true })
+	);
+	timeline.scrollLeft = 40;
+	await scrolled;
+	await new Promise(requestAnimationFrame);
+	expect(trigger.element().getAttribute('aria-expanded')).toBe('true');
+	await page.getByRole('menuitem', { name: 'Bold' }).click();
+	expect(onChange).toHaveBeenCalledExactlyOnceWith('bold');
+
+	await trigger.click();
+	await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
+	component.container.dispatchEvent(new Event('scroll'));
+	await expect.element(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
 it.each([1280, 390])('searches and chooses an option from the keyboard at %i px', async (width) => {
 	await page.viewport(width, 844);
 	// Le menu se ferme sur resize. Laisser le navigateur terminer le changement de taille.

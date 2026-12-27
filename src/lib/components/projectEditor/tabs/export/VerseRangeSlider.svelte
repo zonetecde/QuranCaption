@@ -381,7 +381,7 @@
 							class="absolute inset-y-0"
 							style="left: {selectedStart}%; width: {selectedEnd -
 								selectedStart}%; background:var(--accent-primary); border-right:1px solid var(--bg-primary);"
-							title={$LL.editor.surah() + ' ' + segment.surah}
+							title={segment.surah ? $LL.editor.surah() + ' ' + segment.surah : undefined}
 						></div>
 					{/if}
 				{/each}

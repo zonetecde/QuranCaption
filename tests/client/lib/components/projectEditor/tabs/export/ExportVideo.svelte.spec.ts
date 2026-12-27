@@ -8,8 +8,13 @@ import ExportPreview from '$lib/components/projectEditor/tabs/export/ExportPrevi
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import ExportImages from '$lib/components/projectEditor/tabs/export/ExportImages.svelte';
+import { retainedRanges } from '$lib/services/export/exportRanges';
 import ExportQueue from '$lib/services/export/ExportQueue';
-import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	AssetClip,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import TitleBar from '$lib/components/shell/TitleBar.svelte';
@@ -476,6 +481,43 @@ test('snaps By verse timeline handles to whole verses, including repeated recita
 	await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
 	expect(state.videoEndTime).toBe(6000);
 	expect(state.skipRanges).toEqual([{ startTime: 4500, endTime: 5500 }]);
+});
+
+test('selects Basmala and Amin around a split verse in recitation-only video exports', async () => {
+	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
+	vi.spyOn(VerseRange.prototype, 'toString').mockReturnValue('1:7');
+	globalState.getSubtitleTrack.clips = [
+		new PredefinedSubtitleClip(500, 1000, 'Basmala'),
+		new SubtitleClip(1000, 2000, 1, 7, 0, 1, 'A', [], true, true),
+		new SubtitleClip(2000, 4000, 1, 7, 2, 3, 'B', [], true, true),
+		new PredefinedSubtitleClip(4000, 5000, 'Amin')
+	];
+	const state = globalState.getExportState;
+	Object.assign(state, {
+		exportRangeMode: 'verse',
+		exportOnlyRecitation: true,
+		videoStartTime: 1000,
+		videoEndTime: 4000
+	});
+	const { container } = render(ExportVideo);
+	const start = container.querySelector<HTMLButtonElement>('[data-boundary=start]')!;
+	const end = container.querySelector<HTMLButtonElement>('[data-boundary=end]')!;
+	start.focus();
+	await userEvent.keyboard('{ArrowLeft}');
+	end.focus();
+	await userEvent.keyboard('{ArrowRight}');
+	expect(start.getAttribute('aria-valuetext')).toBe('Basmala');
+	expect(end.getAttribute('aria-valuetext')).toBe('Amin');
+	expect([state.videoStartTime, state.videoEndTime]).toEqual([500, 5000]);
+	expect(
+		retainedRanges(globalState.currentProject!, state.videoStartTime, state.videoEndTime)
+	).toEqual([{ start: 500, end: 5000 }]);
+
+	container.querySelector<HTMLButtonElement>('.rail [data-edge=start]')!.focus();
+	await userEvent.keyboard('{ArrowRight}');
+	container.querySelector<HTMLButtonElement>('.rail [data-edge=end]')!.focus();
+	await userEvent.keyboard('{ArrowLeft}');
+	expect([state.videoStartTime, state.videoEndTime]).toEqual([1000, 4000]);
 });
 
 test('edits both verse boundaries across surahs and rejects invalid or reversed ranges', async () => {

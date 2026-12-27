@@ -1,4 +1,8 @@
-import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	type Clip,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 
 export type TimedVerseRangeEntry = {
 	verseKey: string;
@@ -71,17 +75,20 @@ export function getVerseRangeSliderIndexes(
 }
 
 /** Regroupe les fragments sans fusionner les répétitions d'un même verset.
- * @param {SubtitleClip[]} clips Sous-titres du projet Quran.
+ * @param {Clip[]} clips Versets et formules prédéfinies de la piste de récitation.
  * @returns {VerseRangeSliderOption[]} Occurrences affichées par le sélecteur et la timeline.
  */
-export function exportVerseOptions(clips: SubtitleClip[]): VerseRangeSliderOption[] {
+export function exportVerseOptions(clips: Clip[]): VerseRangeSliderOption[] {
 	return buildVerseRangeSliderOptions(
-		clips.map((c) => ({
-			verseKey: c.surah + ':' + c.verse,
-			newOccurrence: !(c.startWordIndex > 0),
-			startTime: c.startTime,
-			endTime: c.endTime
-		}))
+		clips
+			.filter((c) => c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip)
+			.filter((c) => c.endTime > c.startTime)
+			.map((c) => ({
+				verseKey: c instanceof SubtitleClip ? c.getVerseKey() : c.predefinedSubtitleType,
+				newOccurrence: c instanceof PredefinedSubtitleClip || !(c.startWordIndex > 0),
+				startTime: c.startTime,
+				endTime: c.endTime
+			}))
 	);
 }
 

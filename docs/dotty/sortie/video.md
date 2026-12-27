@@ -8,8 +8,9 @@ and listen to both joins. A saved project remains editable; the rendered file is
 
 ### Export the whole video, selected verses or a time range
 
-1. Choose **Export → Video**. With **By verse**, select the first and last verse. With **By time**,
-   enter start and end or use the cursor controls. **Reset** clears the range choice.
+1. Choose **Export → Video**. With **By verse**, set each boundary to a whole verse or a special
+   phrase. For example, start at Basmala and end at Amin to include both. With **By time**, enter
+   start and end or use the cursor controls. **Reset** clears the range choice.
 2. In **By time**, use **Add skip range** to omit a section inside the selection. Compare the marked
    time with **Output**. If nothing remains, remove or shorten a skip.
 3. Choose **Play selection**. Check starts, ends and every join. **Fit all** changes the timeline

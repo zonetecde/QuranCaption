@@ -27,7 +27,7 @@ export default {
 	meaningRangesMissingVerses: '{count} ayat tidak disertakan oleh AI.',
 	meaningRangeOverLimit: 'Rentang ini melebihi durasi maksimum.',
 	exportAll: 'Ekspor semua',
-	selectVerseRange: 'Pilih ayat pertama dan terakhir yang ingin diekspor:',
+	selectVerseRange: 'Pilih ayat atau frasa khusus untuk awal dan akhir ekspor.',
 	selectedVerseRange: '{start} sampai {end}',
 	selectTimeRange: 'Pilih rentang waktu video yang ingin diekspor:',
 	startTime: 'Waktu mulai',

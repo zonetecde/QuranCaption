@@ -4,7 +4,7 @@ import { applyCameraPreset, cameraTargets } from '$lib/services/styles/OverlayLa
 import { legacyEditionCandidates } from '$lib/classes/translations/Edition';
 import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
 import { editionInfo, presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
-import type { PresetGroup, StyleName } from '$lib/classes/styles/types';
+import { presetGroup, type PresetGroup, type StyleName } from '$lib/classes/styles/types';
 import { getRiwayahForFontFamily, isNonHafsRiwayah } from '../quran/RiwayahProvider';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { readStyles } from '$lib/classes/styles/styleDocument';
@@ -80,25 +80,6 @@ export function autoMatch(
 		}
 	}
 	return map;
-}
-
-/** @param {string} target Cible. @param {string} category Catégorie du catalogue.
- * @param {string} id Propriété, dont les animations déclarées dans la catégorie de position.
- * @returns {PresetGroup} Groupe éditable. */
-export function presetGroup(target: string, category: string, id: string): PresetGroup {
-	if (id === 'animation-11') return 'words';
-	if (id.startsWith('animation-')) return 'animations';
-	if (target === 'global')
-		return category === 'general'
-			? 'layout'
-			: ['overlay', 'video-frame'].includes(category)
-				? 'effects'
-				: 'elements';
-	if (category === 'animation') return 'animations';
-	if (category === 'word-by-word-highlight') return 'words';
-	if (category === 'positioning') return 'layout';
-	if (!['general', 'text'].includes(category)) return 'effects';
-	return /^arabic(?:-quran|-citation)?$/.test(target) ? 'source' : 'translations';
 }
 
 /** @param {Record<string,unknown>} raw Élément temporel. @param {number} from Durée source. @param {number} to Durée cible.

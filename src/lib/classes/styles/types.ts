@@ -71,6 +71,26 @@ export const presetGroups = [
 	'screen'
 ] as const;
 export type PresetGroup = (typeof presetGroups)[number];
+
+/** @param {string} target Cible. @param {string} category Catégorie du catalogue.
+ * @param {string} id Propriété, dont les animations déclarées dans la catégorie de position.
+ * @returns {PresetGroup} Groupe éditable. */
+export function presetGroup(target: string, category: string, id: string): PresetGroup {
+	if (id === 'animation-11') return 'words';
+	if (id.startsWith('animation-')) return 'animations';
+	if (target === 'global')
+		return category === 'general'
+			? 'layout'
+			: ['overlay', 'video-frame'].includes(category)
+				? 'effects'
+				: 'elements';
+	if (category === 'animation') return 'animations';
+	if (category === 'word-by-word-highlight') return 'words';
+	if (category === 'positioning') return 'layout';
+	if (!['general', 'text'].includes(category)) return 'effects';
+	return /^arabic(?:-quran|-citation)?$/.test(target) ? 'source' : 'translations';
+}
+
 export type PresetProduct = 'quran-caption-v4' | 'minbar-caption-v4';
 export type PresetTranslation = { name: string; language: string; label: string; rtl: boolean };
 export interface VideoStyleFileData {

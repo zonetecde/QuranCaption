@@ -1,7 +1,10 @@
 import { chooseOption, openOptions } from '../../../select';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { quranPart } from '$lib/core/speechParts';
-import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
+import {
+	translationCatalog,
+	type Resource
+} from '$lib/services/translations/translationCatalog.svelte';
 import { page } from 'vitest/browser';
 import TranslationsEditor from '$lib/components/projectEditor/tabs/translationsEditor/TranslationsEditor.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -49,18 +52,23 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
 					{ sura: 20, aya: 3, translation: 'ولهذا قال', footnotes: '' }
 				]
 			};
-		if (command === 'resource_list')
-			return {
-				'qc-arabic': {
-					item: {
-						id: 'qc-arabic',
-						language: 'ar',
-						direction: 'rtl',
-						author: 'Tafsir Al-Saadi',
-						version: '1'
-					}
-				}
+		if (command === 'resource_list') {
+			const item: Resource = {
+				id: 'qc-arabic',
+				version: '1',
+				language: 'ar',
+				direction: 'rtl',
+				title: 'Arabic Tafsir - Al-Saadi',
+				author: 'Tafsir Al-Saadi',
+				source: 'https://quranenc.com/en/browse/arabic_saadi',
+				description: '',
+				size: 1,
+				fonts: 0,
+				sha256: '',
+				file: ''
 			};
+			return { [item.id]: { bytes: item.size, item } };
+		}
 		if (command === 'resource_catalog') return { items: [], synced: 1 };
 	})
 }));

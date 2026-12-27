@@ -1,6 +1,7 @@
 export type AIReasoningMode = 'auto' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'maximum';
 type ConcreteAIReasoningMode = Exclude<AIReasoningMode, 'auto'>;
 export type AIReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'max' | 'xhigh';
+export type AdvancedTrimReasoningEffort = 'none' | 'low' | 'medium' | 'high';
 export type TextAIProvider =
 	| 'openai'
 	| 'gemini'

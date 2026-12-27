@@ -110,6 +110,42 @@ test.each([
 	}
 });
 
+test('isolates repeated styles from local overrides, temporary previews and later edits', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const last = new SubtitleClip(300, 450, 1, 3, 0, 0, 'الرحمن', [], false, false, {});
+	globalState.getSubtitleTrack.clips.push(last);
+	const scenes = nativeCaptions(project);
+	const rows = scenes.slice(0, 3).map((scene) => scene.rows.find((row) => row.id === 'arabic')!);
+	expect(rows.map((row) => row.styles['max-line'])).toEqual([2, 1, 2]);
+	rows[0].styles['max-line'] = 7;
+	expect(rows[2].styles['max-line']).toBe(2);
+	const temporary = nativeCaptions(project, 30, undefined, undefined, (style, clip) =>
+		style.id === 'max-line' && clip === last.id ? 4 : undefined
+	);
+	expect(temporary[2].rows.find((row) => row.id === 'arabic')?.styles['max-line']).toBe(4);
+	project.content.videoStyle.getStylesOfTarget('arabic').setStyle('max-line', 5);
+	const [preview] = nativeCaptions(project, 30, [320, 340]);
+	expect(preview.rows.find((row) => row.id === 'arabic')?.styles['max-line']).toBe(5);
+	expect(rows[2].styles['max-line']).toBe(2);
+});
+
+test('keeps the previous surah in a gap starting at a zero-length subtitle', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const track = globalState.getSubtitleTrack;
+	track.clips[1] = new SubtitleClip(150, 150, 2, 1, 0, 0, 'الم', [], false, false, {});
+	project.content.videoStyle
+		.getStylesOfTarget('global')
+		.categories[0].styles.push(
+			new Style({ id: 'show-surah-name', value: true }),
+			new Style({ id: 'surah-name-always-show', value: true }),
+			new Style({ id: 'surah-name-format', value: '<number>' })
+		);
+	const [gap] = nativeCaptions(project, 30, [150, 200]);
+	expect(gap.rows.find((row) => row.id === 'surah-name')?.runs[0].text).toBe('1');
+});
+
 test('shares the exact NTSC clock across playback, caption windows and full export', () => {
 	setup('uniform');
 	const project = globalState.currentProject!;

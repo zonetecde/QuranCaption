@@ -2001,7 +2001,7 @@ it('selects, undoes and restores calligraphy only for its reciter', async () => 
 		await userEvent.click(buttons[2]);
 		expect(decodeProject(encodeProject(project)).detail.reciterCalligraphy).toBe(1042);
 		const input = panel.querySelector<HTMLInputElement>('[data-style="reciter-name"] input')!;
-		await userEvent.fill(input, 'Ahmad Bin Ali Taleb');
+		await userEvent.fill(input, 'Ahmad bin Talib');
 		await userEvent.keyboard('{Enter}');
 		await tick();
 		expect(project.detail.reciterCalligraphy).toBeNull();

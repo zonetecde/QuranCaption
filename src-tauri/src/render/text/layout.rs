@@ -3,6 +3,19 @@ use super::{key, Cache, FontSizeLimit, Layout, Line, Run, Shaped, State, Upload,
 use std::sync::Arc;
 use unicode_bidi::{bidi_class, BidiClass, BidiInfo, Level};
 
+/// Sélectionne le sukūn courbe de QuranWBW sur la seule copie destinée au dessin.
+fn indopak_sukun<'a>(text: &'a str, font: &str, s: &State<'_>) -> std::borrow::Cow<'a, str> {
+    if font == "IndoPak"
+        && (s.r.id == "arabic" || s.r.id.starts_with("arabic-echo-"))
+        && s.string("mushaf-style") == "Indopak"
+        && text.contains('\u{06e1}')
+    {
+        text.replace('\u{06e1}', "\u{0652}").into()
+    } else {
+        text.into()
+    }
+}
+
 /// Préserve les avances arabes, même pour la basmala QPC1 codée en ASCII.
 fn letter_spacing(text: &str, font: &str, requested: f32) -> f32 {
     if requested != 0.
@@ -341,7 +354,7 @@ impl Cache {
                     if !t.is_empty() {
                         let extra = letter_spacing(t, name, requested);
                         let (mut id, mut shaped) = self.shape_madd(
-                            t,
+                            &indopak_sukun(t, name, &inline),
                             name,
                             weight,
                             italic,
@@ -861,6 +874,46 @@ fn word_guides_fit() {
             assert!(guide.left + path.bounds().right() * guide.size <= 1.001);
         }
     }
+}
+
+/// Le sukūn de 114:1 et 13:2 change de tracé sans toucher aux autres signes ni à la source.
+#[test]
+fn indopak_sukun_rendering() {
+    let row: super::Row = serde_json::from_value(serde_json::json!({
+        "id": "arabic",
+        "styles": {"mushaf-style": "Indopak", "other:mushaf-style": "Uthmani"},
+        "runs": [{"text": "قُلۡ الۡاَمۡرَ رَبِّكُمۡ"}, {"part": "other:"}]
+    }))
+    .unwrap();
+    let s = State::new(&row, 0., 1.);
+    let source = row.runs[0].text.as_str();
+    let display = indopak_sukun(source, "IndoPak", &s);
+    assert_eq!(display, "قُلْ الْاَمْرَ رَبِّكُمْ");
+    let other_marks = "\u{0652}\u{06df}\u{06e0}\u{06d9}";
+    assert_eq!(indopak_sukun(other_marks, "IndoPak", &s), other_marks);
+    assert_eq!(indopak_sukun(source, "Hafs", &s), source);
+    let echo = super::Row {
+        id: "arabic-echo-1-2".into(),
+        styles: row.styles.clone(),
+        ..Default::default()
+    };
+    assert_eq!(
+        indopak_sukun(source, "IndoPak", &State::new(&echo, 0., 1.)),
+        display
+    );
+    assert_eq!(
+        indopak_sukun(source, "IndoPak", &s.inline(&row.runs[1])),
+        source
+    );
+    let mut cache = Cache::default();
+    let (_, original) = cache
+        .shape(source, "IndoPak", 400, false, true, 0.)
+        .unwrap();
+    let (_, drawn) = cache
+        .shape(&display, "IndoPak", 400, false, true, 0.)
+        .unwrap();
+    assert_eq!(original.advance, drawn.advance);
+    assert_ne!(original.paths, drawn.paths);
 }
 
 /// Les deux basmalas gardent leur largeur naturelle sans affecter la ponctuation latine.

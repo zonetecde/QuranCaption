@@ -463,7 +463,11 @@ describe('Native project rendering', () => {
 	it('composes visible video tracks from the background up', () => {
 		const first = new AssetTrack(TrackType.Video);
 		const plan = new AssetClip(0, 1000, 2);
-		plan.adjustments = { chroma: true, color: '#00ff00', opacity: 70 };
+		plan.adjustments = { chroma: true, color: '#00ff00', opacity: 70, blur: 12, saturation: -50 };
+		plan.curves.exposure = [
+			{ time: 0, value: -1 },
+			{ time: 500, value: 1 }
+		];
 		first.clips = [plan];
 		const extra = new AssetTrack(TrackType.Video);
 		extra.clips = [new AssetClip(0, 1000, 1)];
@@ -486,6 +490,9 @@ describe('Native project rendering', () => {
 			tolerance: 28,
 			softness: 12,
 			spill: 60,
+			blur: 12,
+			saturation: -50,
+			exposure: plan.curves.exposure,
 			opacity: 70
 		});
 		project.content.timeline.tracks.reverse();

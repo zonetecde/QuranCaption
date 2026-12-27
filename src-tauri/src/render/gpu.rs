@@ -537,7 +537,7 @@ impl Gpu {
                 &self.filter,
             );
         }
-        const BYTES: usize = 16 * 16;
+        const BYTES: usize = 21 * 16;
         let stride = BYTES.next_multiple_of(limits.min_uniform_buffer_offset_alignment as usize);
         let count = layers.picture.len();
         let total = stride * count;
@@ -557,13 +557,13 @@ impl Gpu {
             let next_clip = layer.incoming.as_ref().unwrap_or(&layer.main);
             let b = layers.texture_view(next_clip.id);
             let (main, next) = (a.texture(), b.texture());
-            let mut values = [[0.; 4]; 16];
+            let mut values = [[0.; 4]; 21];
             values[0] = [view.rect[2], view.rect[3], layer.weight, layer.effect];
             values[1] = layer.settings;
             values[2] = layer.color;
-            for (base, clip, texture) in [(3, &layer.main, main), (9, next_clip, next)] {
+            for (base, clip, texture) in [(3, &layer.main, main), (11, next_clip, next)] {
                 let (w, h) = (texture.width() as f32, texture.height() as f32);
-                values[base..base + 6].copy_from_slice(&clip.values);
+                values[base..base + 8].copy_from_slice(&clip.values);
                 values[base + 3][0] = w / h;
                 if clip.natural_size {
                     // Au zoom neutre, ne pas agrandir les petits logos jusqu'au bord du cadre.
@@ -575,17 +575,21 @@ impl Gpu {
             if let Some(frame) = geometry.as_deref_mut() {
                 frame.media(layer.main.track_id, &values[3..9], layers.mask(&layer.main));
                 if layer.incoming.is_some() && layer.weight > 0. {
-                    frame.media(next_clip.track_id, &values[9..15], layers.mask(next_clip));
+                    frame.media(next_clip.track_id, &values[11..17], layers.mask(next_clip));
                 }
             }
             let z = layer.main.z;
+            // Même résolution de référence que le flou de l'overlay.
+            let ratio = view.rect[2] / view.rect[3];
+            values[20][2] = (1080. * ratio).min(1920.);
+            values[20][3] = (1920. / ratio).min(1080.);
             let (_, layout) = if z > 0 {
                 let [scale, _, x, y] = foreground.0;
-                values[7][2] = view.rect[0] + x * view.rect[2] / logical[0];
-                values[7][3] = view.rect[1] + y * view.rect[3] / logical[1];
+                values[20][0] = view.rect[0] + x * view.rect[2] / logical[0];
+                values[20][1] = view.rect[1] + y * view.rect[3] / logical[1];
                 values[0][0] *= scale;
                 values[0][1] *= scale;
-                values[15] = view.clip;
+                values[19] = view.clip;
                 self.overlay_pipeline.get_or_insert_with(|| {
                     Self::media_pipeline(&self.device, self.format, "overlay")
                 })

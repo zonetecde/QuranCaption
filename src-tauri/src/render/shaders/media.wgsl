@@ -5,6 +5,8 @@ struct Clip {
     source: vec4f,
     scale: vec4f,
     crop: vec4f,
+    tone: vec4f,
+    color: vec4f,
 }
 struct VideoTrack {
     frame: vec4f,
@@ -13,6 +15,7 @@ struct VideoTrack {
     main: Clip,
     incoming: Clip,
     bounds: vec4f,
+    viewport: vec4f,
 }
 @group(0) @binding(0) var<uniform> track: VideoTrack;
 @group(0) @binding(1) var current_picture: texture_2d<f32>;
@@ -44,9 +47,7 @@ fn media_uv(uv: vec2f, clip: Clip) -> vec2f {
 }
 
 /// Retourne le clip en alpha prémultiplié avec sa propre transparence et couleur de découpe.
-fn sample_clip(image: texture_2d<f32>, uv: vec2f, clip: Clip) -> vec4f {
-    let pos = media_uv(uv, clip);
-    if any(pos < clip.crop.xy) || any(pos >= clip.crop.zw) { return vec4f(0.0); }
+fn keyed_sample(image: texture_2d<f32>, pos: vec2f, clip: Clip) -> vec4f {
     let rgba = textureSampleLevel(image, linear_filter, pos, 0.0);
     var rgb = rgba.rgb;
     var alpha = rgba.a * clamp(clip.mix.z, 0.0, 1.0);
@@ -58,6 +59,50 @@ fn sample_clip(image: texture_2d<f32>, uv: vec2f, clip: Clip) -> vec4f {
     return vec4f(rgb * alpha, alpha);
 }
 
+/// Corrige la couleur après la découpe chromatique, sans modifier la couverture.
+fn grade(rgba: vec4f, clip: Clip) -> vec4f {
+    let c = clip.color;
+    let t = clip.tone;
+    if rgba.a <= 0.0 || (all(t == vec4f(0.0)) && all(c == vec4f(0.0))) { return rgba; }
+    let luma = vec3f(0.2126, 0.7152, 0.0722);
+    var rgb = rgba.rgb / rgba.a * exp2(t.x);
+    rgb *= vec3f(1.0) + vec3f(c.y + c.z * 0.5, -c.z, -c.y + c.z * 0.5) * 0.35;
+    let y = clamp(dot(rgb, luma), 0.0, 1.0);
+    rgb += vec3f((t.z * (1.0 - y) + t.w * y) * y * (1.0 - y) * 2.0);
+    rgb = (rgb - 0.5) * (1.0 + t.y) + 0.5;
+    let gray = vec3f(dot(rgb, luma));
+    var chroma = rgb - gray;
+    if c.w != 0.0 {
+        let axis = vec3f(0.57735027);
+        chroma = chroma * cos(c.w) + cross(axis, chroma) * sin(c.w)
+            + axis * dot(axis, chroma) * (1.0 - cos(c.w));
+        chroma -= vec3f(dot(chroma, luma));
+    }
+    rgb = gray + chroma * (1.0 + c.x);
+    return vec4f(clamp(rgb, vec3f(0.0), vec3f(1.0)) * rgba.a, rgba.a);
+}
+
+/// Échantillonne une spirale dans le cadre recadré, avant de mélanger les pistes.
+fn sample_clip(image: texture_2d<f32>, uv: vec2f, clip: Clip) -> vec4f {
+    let pos = media_uv(uv, clip);
+    if any(pos < clip.crop.xy) || any(pos >= clip.crop.zw) { return vec4f(0.0); }
+    if clip.scale.z <= 0.0 { return grade(keyed_sample(image, pos, clip), clip); }
+    let radius = clip.scale.z / track.viewport.zw;
+    let dx = media_uv(uv + vec2f(radius.x, 0.0), clip) - pos;
+    let dy = media_uv(uv + vec2f(0.0, radius.y), clip) - pos;
+    let inset = min(0.5 / vec2f(textureDimensions(image)), (clip.crop.zw - clip.crop.xy) * 0.5);
+    var sum = vec4f(0.0);
+    var direction = vec2f(1.0, 0.0);
+    for (var i = 0; i < 32; i++) {
+        let f = (f32(i) + 0.5) / 32.0;
+        let offset = (dx * direction.x + dy * direction.y) * (2.4 * sqrt(f));
+        let p = clamp(pos + offset, clip.crop.xy + inset, clip.crop.zw - inset);
+        sum += keyed_sample(image, p, clip) * (1.0 - f);
+        direction = mat2x2f(-0.737369, 0.675490, -0.675490, -0.737369) * direction;
+    }
+    return grade(sum / 16.0, clip);
+}
+
 /// Samples the existing project-space clip without revealing content beyond its frame.
 fn sample_in_frame(image: texture_2d<f32>, uv: vec2f, clip: Clip) -> vec4f {
     if any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0)) { return vec4f(0.0); }
@@ -66,6 +111,12 @@ fn sample_in_frame(image: texture_2d<f32>, uv: vec2f, clip: Clip) -> vec4f {
 
 /// Blurs in project space so differently sized sources have the same apparent blur.
 fn blurred_clip(image: texture_2d<f32>, uv: vec2f, clip: Clip, radius: vec2f) -> vec4f {
+    // Combine les rayons pour éviter deux boucles de flou imbriquées pendant le fondu.
+    if clip.scale.z > 0.0 {
+        var merged = clip;
+        merged.scale.z = length(vec2f(clip.scale.z, radius.x * track.viewport.z * 0.707107));
+        return sample_clip(image, uv, merged);
+    }
     var rgba = vec4f(0.0);
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
@@ -180,7 +231,7 @@ fn composite(v: Vertex) -> vec4f {
 /// Maps output pixels back to the same media coordinates after background filtering.
 @fragment fn overlay(v: Vertex) -> @location(0) vec4f {
     let pixel = v.position.xy;
-    let uv = (pixel - track.main.scale.zw) / track.frame.xy;
+    let uv = (pixel - track.viewport.xy) / track.frame.xy;
     if any(pixel < track.bounds.xy) || any(pixel >= track.bounds.zw)
         || any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0)) { return vec4f(0.0); }
     return composite(Vertex(v.position, uv));

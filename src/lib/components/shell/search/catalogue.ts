@@ -289,6 +289,11 @@ export function catalogue(
 		'editor.nativePreview.key editor.nativePreview.tolerance editor.nativePreview.softness editor.nativePreview.spill editor.nativePreview.opacity editor.touchTimeline.transform editor.touchTimeline.position editor.touchTimeline.anchor editor.touchTimeline.crop editor.touchTimeline.left editor.touchTimeline.right editor.touchTimeline.top editor.touchTimeline.bottom editor.touchTimeline.linkZoom editor.touchTimeline.flipX editor.touchTimeline.flipY editor.animateImageZoom editor.imageZoomEnd',
 		'editor.touchTimeline.inspector'
 	);
+	section(
+		{ area: video, group: 'video' },
+		'editor.nativePreview.blur editor.nativePreview.exposure editor.nativePreview.contrast editor.nativePreview.shadows editor.nativePreview.highlights editor.nativePreview.saturation editor.nativePreview.temperature editor.nativePreview.tint editor.nativePreview.hue',
+		'editor.touchTimeline.inspector'
+	);
 	for (const field of ['scale', 'rotation'])
 		add(
 			{ area: video, group: 'video', field },

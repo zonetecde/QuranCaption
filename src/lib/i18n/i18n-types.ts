@@ -4698,6 +4698,46 @@ type RootTranslation = {
 			 * O​p​a​c​i​t​y
 			 */
 			opacity: string;
+			/**
+			 * C​o​l​o​r
+			 */
+			grading: string;
+			/**
+			 * B​l​u​r
+			 */
+			blur: string;
+			/**
+			 * E​x​p​o​s​u​r​e
+			 */
+			exposure: string;
+			/**
+			 * C​o​n​t​r​a​s​t
+			 */
+			contrast: string;
+			/**
+			 * S​h​a​d​o​w​s
+			 */
+			shadows: string;
+			/**
+			 * H​i​g​h​l​i​g​h​t​s
+			 */
+			highlights: string;
+			/**
+			 * S​a​t​u​r​a​t​i​o​n
+			 */
+			saturation: string;
+			/**
+			 * T​e​m​p​e​r​a​t​u​r​e
+			 */
+			temperature: string;
+			/**
+			 * T​i​n​t
+			 */
+			tint: string;
+			/**
+			 * H​u​e
+			 */
+			hue: string;
 		};
 		recitationIntro: {
 			/**
@@ -26107,6 +26147,46 @@ export type TranslationFunctions = {
 			 * Opacity
 			 */
 			opacity: () => LocalizedString;
+			/**
+			 * Color
+			 */
+			grading: () => LocalizedString;
+			/**
+			 * Blur
+			 */
+			blur: () => LocalizedString;
+			/**
+			 * Exposure
+			 */
+			exposure: () => LocalizedString;
+			/**
+			 * Contrast
+			 */
+			contrast: () => LocalizedString;
+			/**
+			 * Shadows
+			 */
+			shadows: () => LocalizedString;
+			/**
+			 * Highlights
+			 */
+			highlights: () => LocalizedString;
+			/**
+			 * Saturation
+			 */
+			saturation: () => LocalizedString;
+			/**
+			 * Temperature
+			 */
+			temperature: () => LocalizedString;
+			/**
+			 * Tint
+			 */
+			tint: () => LocalizedString;
+			/**
+			 * Hue
+			 */
+			hue: () => LocalizedString;
 		};
 		recitationIntro: {
 			/**

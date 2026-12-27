@@ -13,6 +13,16 @@ export default {
 		tolerance: 'التسامح',
 		softness: 'النعومة',
 		spill: 'إزالة الانعكاس',
-		opacity: 'العتامة'
+		opacity: 'العتامة',
+		grading: 'الألوان',
+		blur: 'التمويه',
+		exposure: 'التعريض',
+		contrast: 'التباين',
+		shadows: 'الظلال',
+		highlights: 'الإضاءات',
+		saturation: 'التشبع',
+		temperature: 'حرارة اللون',
+		tint: 'الصبغة',
+		hue: 'درجة اللون'
 	}
 } as const;

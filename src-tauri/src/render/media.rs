@@ -94,6 +94,13 @@ pub(super) enum Curve {
     Constant(f32),
     Keys(Vec<Key>),
 }
+
+impl Default for Curve {
+    /// Valeur neutre des corrections absentes des anciens plans.
+    fn default() -> Self {
+        Self::Constant(0.)
+    }
+}
 #[derive(Clone, Debug, Deserialize)]
 pub(super) struct Key {
     pub(super) time: f64,
@@ -132,6 +139,24 @@ struct Visual {
     anchor_x: Curve,
     anchor_y: Curve,
     opacity: Curve,
+    #[serde(default)]
+    blur: Curve,
+    #[serde(default)]
+    exposure: Curve,
+    #[serde(default)]
+    contrast: Curve,
+    #[serde(default)]
+    shadows: Curve,
+    #[serde(default)]
+    highlights: Curve,
+    #[serde(default)]
+    saturation: Curve,
+    #[serde(default)]
+    temperature: Curve,
+    #[serde(default)]
+    tint: Curve,
+    #[serde(default)]
+    hue: Curve,
     left: Curve,
     right: Curve,
     top: Curve,
@@ -520,7 +545,7 @@ pub(super) struct LayerClip {
     pub z: i32,
     pub track_id: i64,
     pub natural_size: bool,
-    pub values: [[f32; 4]; 6],
+    pub values: [[f32; 4]; 8],
 }
 impl LayerClip {
     /// Prépare les six vecteurs du shader. Le rapport de la texture est renseigné par le GPU.
@@ -531,7 +556,7 @@ impl LayerClip {
                 z: 0,
                 track_id: 0,
                 natural_size: false,
-                values: [[0.; 4]; 6],
+                values: [[0.; 4]; 8],
             };
         };
         let duration = clip.edit_duration() * 1000.;
@@ -567,7 +592,7 @@ impl LayerClip {
                 [
                     p.zoom_x.at(ms) * zoom * if p.flip_x { -1. } else { 1. },
                     p.zoom_y.at(ms) * zoom * if p.flip_y { -1. } else { 1. },
-                    0.,
+                    p.blur.at(ms).clamp(0., 30.),
                     0.,
                 ],
                 [
@@ -575,6 +600,18 @@ impl LayerClip {
                     p.top.at(ms) * 0.01,
                     1. - p.right.at(ms) * 0.01,
                     1. - p.bottom.at(ms) * 0.01,
+                ],
+                [
+                    p.exposure.at(ms),
+                    p.contrast.at(ms) * 0.01,
+                    p.shadows.at(ms) * 0.01,
+                    p.highlights.at(ms) * 0.01,
+                ],
+                [
+                    p.saturation.at(ms) * 0.01,
+                    p.temperature.at(ms) * 0.01,
+                    p.tint.at(ms) * 0.01,
+                    p.hue.at(ms).to_radians(),
                 ],
             ],
         }

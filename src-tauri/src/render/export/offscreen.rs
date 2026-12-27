@@ -959,6 +959,62 @@ fn screen_cost() {
     }
 }
 
+/// Vérifie les pixels de part et d'autre d'une limite rouge/bleu avec les deux flous.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un adaptateur wgpu"]
+fn clip_grade_and_overlay_blur() {
+    use serde_json::{from_value, json};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("split.png");
+    image::RgbImage::from_fn(384, 216, |x, _| {
+        image::Rgb(if x < 192 { [255, 0, 0] } else { [0, 0, 255] })
+    })
+    .save(&path)
+    .unwrap();
+    let mut surface = create(Arc::default(), [384, 216], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let mut frame = |blur: i32, overlay: i32, saturation: i32| {
+        let captions = from_value(json!([{"start":0,"end":1000,"size":[384,216],"output":[384,216],
+            "rows":[{"id":"global","styles":{"overlay-enable":1,"overlay-opacity":0,"overlay-blur":overlay}}]}])).unwrap();
+        surface
+            .gpu
+            .captions(Arc::new(text::Atlas::default().prepare(captions).unwrap()));
+        let settings = json!({"x":0,"y":0,"zoomX":100,"zoomY":100,"rotation":0,
+            "anchorX":50,"anchorY":50,"opacity":100,"left":0,"right":0,"top":0,"bottom":0,
+            "fill":false,"flipX":false,"flipY":false,"zoom":1,"chroma":false,"color":[0,1,0],
+            "tolerance":28,"softness":12,"spill":60,"blur":blur,"saturation":saturation});
+        let mut media: media::ProjectMedia = from_value(json!({
+            "fps":30,"duration":1,"audios":[],"videos":[{"id":1,"path":path,"start":0,"end":1,
+            "offset":0,"image":true,"repeat":false,"appearance":{"volume":100,"balance":0,
+            "fadeIn":0,"fadeOut":0,"settings":settings}}]
+        }))
+        .unwrap();
+        media.resolve(false).unwrap();
+        let mut pixel = [0; 3];
+        surface
+            .still(&media, &buffer, 100., |bytes, _, _| {
+                let i = (108 * 384 + 188) * 4;
+                pixel.copy_from_slice(&bytes[i..i + 3]);
+                Ok(())
+            })
+            .unwrap();
+        pixel
+    };
+    let sharp = frame(0, 0, 0);
+    let soft = frame(20, 0, 0);
+    let both = frame(20, 20, 0);
+    assert!(
+        sharp[0] > soft[0] && soft[0] > both[0],
+        "{sharp:?} {soft:?} {both:?}"
+    );
+    let gray = frame(20, 20, -100);
+    assert!(
+        gray[0] > 0 && gray[0] == gray[1] && gray[1] == gray[2],
+        "{gray:?}"
+    );
+}
+
 /// Vérifie le déterminisme, les réglages déclarés et la protection, sur de vrais pixels GPU.
 #[cfg(all(test, desktop))]
 #[test]

@@ -1138,6 +1138,40 @@ function adjust(control: HTMLInputElement, ...values: string[]): void {
 	}
 }
 
+it.each([AssetType.Video, AssetType.Image])(
+	'resets %s color without clearing blur or fades',
+	async (type) => {
+		globalState.settings = new Settings();
+		const asset = new Asset();
+		asset.type = type;
+		globalState.currentProject!.content.assets.push(asset);
+		const track = globalState.getVideoTrack;
+		const clip = new AssetClip(0, 1000, asset.id);
+		clip.adjustments = { fadeIn: 100 };
+		track.clips = [clip];
+		ProjectHistoryManager.resetForCurrentProject();
+		const { container } = render(ClipInspector, { selected: { track, clip } });
+		const grading = container.querySelector<HTMLDetailsElement>('details.grading')!;
+		grading.open = true;
+		expect(grading.querySelectorAll('input[type=range]')).toHaveLength(8);
+		for (const [id, value] of [
+			['blur', '12'],
+			['saturation', '-50'],
+			['hue', '90']
+		]) {
+			const slider = container.querySelector<HTMLInputElement>(
+				`[data-property="${id}"] input[type=range]`
+			)!;
+			adjust(slider, value);
+			slider.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+		await tick();
+		expect(clip.adjustments).toMatchObject({ blur: 12, saturation: -50, hue: 90 });
+		grading.querySelector<HTMLButtonElement>('summary .reset')!.click();
+		expect(clip.adjustments).toEqual({ blur: 12, fadeIn: 100 });
+	}
+);
+
 it.each([TrackType.Video, TrackType.Audio])(
 	'groups %s slider changes by gesture and supports shortcuts without blur',
 	async (type) => {

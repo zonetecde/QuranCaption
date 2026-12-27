@@ -13,6 +13,16 @@ export default {
 		tolerance: 'Tolérance',
 		softness: 'Douceur',
 		spill: 'Reflets verts',
-		opacity: 'Opacité'
+		opacity: 'Opacité',
+		grading: 'Couleur',
+		blur: 'Flou',
+		exposure: 'Exposition',
+		contrast: 'Contraste',
+		shadows: 'Ombres',
+		highlights: 'Hautes lumières',
+		saturation: 'Saturation',
+		temperature: 'Température',
+		tint: 'Teinte',
+		hue: 'Rotation de teinte'
 	}
 } as const;

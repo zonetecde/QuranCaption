@@ -471,6 +471,9 @@ fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
         ),
     );
     incoming["editStart"] = serde_json::json!(0.6);
+    incoming["appearance"]["settings"]["blur"] = serde_json::json!(8);
+    incoming["appearance"]["settings"]["saturation"] =
+        serde_json::json!([{"time":0,"value":-100},{"time":100,"value":0}]);
     let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
         "fps": 30000, "fpsDenominator": 1001, "duration": 1.25, "audios": [],
         "videos": [
@@ -487,7 +490,9 @@ fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
     assert_eq!(at[0].main.values[4][0], 1.5);
     assert_eq!(at[1].main.values[4][0], 2.5);
     let incoming = at[1].incoming.as_ref().unwrap().values;
-    assert_eq!(incoming[4], [1.25, -1., 0., 0.]);
+    assert_eq!(incoming[4], [1.25, -1., 8., 0.]);
+    assert!((incoming[7][0] + 0.5).abs() < 0.0001);
+    assert_eq!(at[1].main.values[7], [0.; 4]);
     assert!((incoming[3][3] - 1.).abs() < 0.0001);
     assert!((incoming[1][2] - 0.4).abs() < 0.0001);
     assert_eq!(incoming[5][2], 0.9);

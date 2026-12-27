@@ -1,5 +1,5 @@
 import { keyframeModes, sampleCurve, writeKey, type Keyframe } from './keyframes';
-/** Bornes et valeurs neutres des réglages animables, en pourcentage ou en degrés. */
+/** Bornes et valeurs neutres des réglages animables du clip. */
 export const clipParameters = {
 	x: [0, -200, 200],
 	y: [0, -200, 200],
@@ -9,6 +9,15 @@ export const clipParameters = {
 	anchorX: [50, 0, 100],
 	anchorY: [50, 0, 100],
 	opacity: [100, 0, 100],
+	blur: [0, 0, 30],
+	exposure: [0, -3, 3],
+	contrast: [0, -100, 100],
+	shadows: [0, -100, 100],
+	highlights: [0, -100, 100],
+	saturation: [0, -100, 100],
+	temperature: [0, -100, 100],
+	tint: [0, -100, 100],
+	hue: [0, -180, 180],
 	left: [0, 0, 100],
 	right: [0, 0, 100],
 	top: [0, 0, 100],

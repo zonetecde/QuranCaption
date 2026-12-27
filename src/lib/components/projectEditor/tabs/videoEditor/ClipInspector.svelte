@@ -140,6 +140,16 @@
 	const transform = [...position, ...zoom, 'rotation', 'anchorX', 'anchorY'] as const;
 	const crop = ['left', 'right', 'top', 'bottom'] as const;
 	const key = ['tolerance', 'softness', 'spill'] as const;
+	const grading = [
+		'exposure',
+		'contrast',
+		'shadows',
+		'highlights',
+		'saturation',
+		'temperature',
+		'tint',
+		'hue'
+	] as const;
 
 	/** @param {number} ms Temps local en millisecondes. @returns {void} Recale la prévisualisation. */
 	function seek(ms: number): void {
@@ -220,7 +230,7 @@
 			} else if (ids === key) {
 				delete p.chroma;
 				delete p.color;
-			} else if (ids !== crop) {
+			} else if (ids !== crop && ids !== grading) {
 				resetFades(p);
 			}
 		});
@@ -351,7 +361,13 @@
 			min,
 			max,
 			0.1,
-			id === 'rotation' ? '°' : '%',
+			id === 'rotation' || id === 'hue'
+				? '°'
+				: id === 'blur'
+					? 'px'
+					: id === 'exposure'
+						? 'EV'
+						: '%',
 			blocked,
 			(value) => edit(id, value)
 		)}
@@ -605,9 +621,16 @@
 							{/if}
 						</details>
 						<details open>
-							{@render section($copy.composition(), ['opacity'])}
+							{@render section($copy.composition(), ['opacity', 'blur'])}
 							{@render property(target, 'opacity', chroma.opacity())}
+							{@render property(target, 'blur', chroma.blur())}
 							{@render fades(p, duration)}
+						</details>
+						<details class="grading">
+							{@render section(chroma.grading(), grading)}
+							{#each grading as id (id)}
+								{@render property(target, id, chroma[id]())}
+							{/each}
 						</details>
 						<details>
 							{@render section($copy.crop(), crop)}
@@ -625,7 +648,7 @@
 								>
 								<input
 									type="color"
-									onclick={pickColor}
+									use:pickColor
 									aria-label={chroma.key()}
 									value={p.color ?? '#00ff00'}
 									use:inputHistory={'chroma color'}
@@ -923,6 +946,44 @@
 		input[type='range']:hover::-webkit-slider-thumb,
 		input[type='range']:active::-webkit-slider-thumb {
 			background: var(--accent-primary);
+		}
+		.grading {
+			--ramp: #17191f, #80858e, #fff;
+		}
+		[data-property='contrast'] {
+			--ramp: #888, #aaa, #333, #fff;
+		}
+		[data-property='shadows'] {
+			--ramp: #08090d, #424759, #969fb3;
+		}
+		[data-property='highlights'] {
+			--ramp: #656b79, #bcc4d3, #fff;
+		}
+		[data-property='saturation'] {
+			--ramp: #878787, #c58888, #ff3030;
+		}
+		[data-property='temperature'] {
+			--ramp: #429bff, #d6dbe2, #ffab36;
+		}
+		[data-property='tint'] {
+			--ramp: #46cf89, #d6dbe2, #ef62ca;
+		}
+		[data-property='hue'] {
+			--ramp: #42deda, #527bff, #d65bff, #ff5757, #ffda44, #53da79, #42deda;
+		}
+		.grading input[type='range']::-webkit-slider-runnable-track {
+			background: linear-gradient(to right, var(--ramp));
+			height: 5px;
+			border-radius: 5px;
+		}
+		.grading input[type='range']::-webkit-slider-thumb {
+			margin-top: -3px;
+			border: 2px solid white;
+			box-shadow: 0 0 2px #000;
+			background: #303844;
+		}
+		.grading input[type='range'] {
+			direction: ltr;
 		}
 		input[type='checkbox'] {
 			width: 15px;

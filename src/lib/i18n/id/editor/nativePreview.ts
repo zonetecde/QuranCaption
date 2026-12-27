@@ -13,6 +13,16 @@ export default {
 		tolerance: 'Toleransi',
 		softness: 'Kelembutan',
 		spill: 'Bias hijau',
-		opacity: 'Opasitas'
+		opacity: 'Opasitas',
+		grading: 'Warna',
+		blur: 'Buram',
+		exposure: 'Pencahayaan',
+		contrast: 'Kontras',
+		shadows: 'Bayangan',
+		highlights: 'Sorotan',
+		saturation: 'Saturasi',
+		temperature: 'Suhu warna',
+		tint: 'Rona warna',
+		hue: 'Corak'
 	}
 } as const;

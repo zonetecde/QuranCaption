@@ -13,6 +13,16 @@ export default {
 		tolerance: 'Tolerance',
 		softness: 'Softness',
 		spill: 'Despill',
-		opacity: 'Opacity'
+		opacity: 'Opacity',
+		grading: 'Color',
+		blur: 'Blur',
+		exposure: 'Exposure',
+		contrast: 'Contrast',
+		shadows: 'Shadows',
+		highlights: 'Highlights',
+		saturation: 'Saturation',
+		temperature: 'Temperature',
+		tint: 'Tint',
+		hue: 'Hue'
 	}
 } as const;

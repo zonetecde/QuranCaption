@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import Exporter from '$lib/services/export/Exporter';
@@ -156,7 +157,10 @@
 				}
 				if (active) preview = cues;
 			} catch (reason) {
-				if (active) error = String(reason);
+				if (active) {
+					AnalyticsService.diagnose('subtitles_export', 'render', reason);
+					error = String(reason);
+				}
 			} finally {
 				if (active) busy = false;
 			}
@@ -294,8 +298,10 @@
 			!preview.length ||
 			!subtitleExportTargets.some((t) => opts.includedTarget[t])}
 		onclick={() =>
-			Exporter.exportSubtitles(project, opts).catch((reason) => toast.error(String(reason)))}
-		>{$LL.export.exportSubtitlesHeading()}</button
+			Exporter.exportSubtitles(project, opts).catch((reason) => {
+				AnalyticsService.diagnose('subtitles_export', 'write', reason);
+				toast.error(String(reason));
+			})}>{$LL.export.exportSubtitlesHeading()}</button
 	>
 </footer>
 

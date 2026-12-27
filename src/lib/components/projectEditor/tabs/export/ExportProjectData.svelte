@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import Exporter from '$lib/services/export/Exporter';
@@ -95,6 +96,7 @@
 					Exporter.exportSubtitlesJson
 				][mode](project, names[mode]);
 			} catch (error) {
+				AnalyticsService.diagnose('data_export', 'write', error);
 				toast.error(String(error));
 			} finally {
 				busy = false;

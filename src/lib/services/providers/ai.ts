@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { invoke } from '@tauri-apps/api/core';
 import type { AdvancedTrimReasoningEffort } from '../ai/AIReasoning';
 import type { Provider } from './request';
@@ -28,5 +29,15 @@ const commands = {
 export function nativeAi<Batch, Result>(
 	operation: keyof typeof commands
 ): Provider<AiInput<Batch>, Result> {
-	return (input) => invoke(commands[operation], { request: input });
+	return (input, options) =>
+		invoke<Result>(commands[operation], { request: input }).catch((error) => {
+			if (!options.signal?.aborted && options.isCurrent?.() !== false)
+				AnalyticsService.diagnose(
+					operation === 'split' ? 'subtitle_split' : 'translation_' + operation,
+					'request',
+					error,
+					{ mode: 'personal' }
+				);
+			throw error;
+		});
 }

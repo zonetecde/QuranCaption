@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { isAndroid } from '$lib/platform/capabilities';
 import * as env from '$app/env/public';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -113,6 +114,7 @@ function buildCommunityUrl(path: string): URL {
  */
 async function assertOk(response: Response): Promise<void> {
 	if (response.ok) return;
+	AnalyticsService.diagnose('preset', 'request', undefined, { httpStatus: response.status });
 	let message = `Style library API returned ${response.status}.`;
 	try {
 		const body = (await response.json()) as { error?: string };

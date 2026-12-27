@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { scheduleThumbnail } from '../project/projectThumbnail';
 import { importStylePreset } from '$lib/services/styles/StylePresetApplicationService';
 import { Asset } from '$lib/classes/media/Asset.svelte';
@@ -160,6 +161,7 @@ export class BatchStyleService {
 				item.style.appliedAt = new Date();
 				completed++;
 			} catch (error) {
+				AnalyticsService.diagnose('batch_style', 'apply', error);
 				item.style.status = 'failed';
 				item.style.progress = 0;
 				item.style.error = String(error);

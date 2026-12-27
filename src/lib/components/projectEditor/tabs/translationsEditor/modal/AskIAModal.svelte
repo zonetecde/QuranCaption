@@ -128,6 +128,7 @@
 		error = '';
 		if (
 			!task.start({
+				operation: 'translation_trim',
 				project: origin,
 				title:
 					taskMessages($LL.editor).taskTrim() +

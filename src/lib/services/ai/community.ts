@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { getAppVersion, getUpdateTarget, isAndroid } from '$lib/platform/capabilities';
 import { get, writable } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
@@ -334,6 +335,16 @@ export async function community(
 		void fetch(url, { method: 'DELETE', headers }).catch(() => {});
 	}
 	const batch = !!input.context.batchId;
+	const operation =
+		input.task === 'chat'
+			? 'dotty'
+			: typeof input.context.kind === 'string'
+				? input.context.kind
+				: 'community';
+	const startedAt = Date.now();
+	let step = 'request';
+	let code: string | undefined;
+	let httpStatus: number | undefined;
 	const release = await acquireSlot(input.task === 'chat' ? 0 : batch ? 2 : 1, signal);
 	signal.addEventListener('abort', stop, { once: true });
 	try {
@@ -344,6 +355,7 @@ export async function community(
 		let pendingUntil: number | undefined;
 		for (;;) {
 			signal.throwIfAborted();
+			step = first ? 'request' : 'wait';
 			let response;
 			try {
 				response = await fetch(
@@ -360,7 +372,10 @@ export async function community(
 				failures = 0;
 			} catch {
 				signal.throwIfAborted();
-				if (++failures > 3) throw new Error(copy.network());
+				if (++failures > 3) {
+					code = 'network';
+					throw new Error(copy.network());
+				}
 				await waitForRetry(1500, signal);
 				continue;
 			}
@@ -372,7 +387,10 @@ export async function community(
 					continue;
 				}
 			}
+			httpStatus = response.status;
+			code = response.ok ? 'invalid_response' : undefined;
 			const data = await communityResponse(input.task, response, background);
+			httpStatus = code = undefined;
 			if (response.status === 202) {
 				first = false;
 				const { progress } = data;
@@ -388,6 +406,7 @@ export async function community(
 						: 15 * 60_000);
 				if (Date.now() >= pendingUntil) {
 					stop();
+					code = 'expired';
 					throw new Error(copy.expired());
 				}
 				if (batch) {
@@ -407,6 +426,8 @@ export async function community(
 				continue;
 			}
 
+			step = 'response';
+			code = 'invalid_response';
 			if (
 				data.version !== 1 ||
 				data.id !== input.id ||
@@ -421,6 +442,13 @@ export async function community(
 				receipt.finish = (valid) => {
 					delete receipt.finish;
 					if (valid === undefined) return stop();
+					if (!valid && !signal.aborted)
+						AnalyticsService.diagnose(operation, 'validate', undefined, {
+							mode: 'community',
+							startedAt,
+							code: 'invalid_response',
+							attempt: input.context.retryOf ? 2 : 1
+						});
 					void fetch(url + '?validation=' + (valid ? 'valid' : 'invalid'), {
 						method: 'DELETE',
 						headers
@@ -429,6 +457,16 @@ export async function community(
 			} else stop();
 			return data.result;
 		}
+	} catch (error) {
+		if (!signal.aborted)
+			AnalyticsService.diagnose(operation, step, error, {
+				mode: 'community',
+				startedAt,
+				code,
+				httpStatus,
+				attempt: input.context.retryOf ? 2 : 1
+			});
+		throw error;
 	} finally {
 		signal.removeEventListener('abort', stop);
 		if (batch)

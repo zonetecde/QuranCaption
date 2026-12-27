@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { prepareCalligraphy } from '$lib/render/calligraphy';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import { installResource } from '$lib/services/translations/translationCatalog.svelte';
@@ -138,6 +139,7 @@
 			calligraphy = 'ready';
 		} catch {
 			afterPack = undefined;
+			AnalyticsService.diagnose('font', 'initialize', undefined);
 			calligraphy = 'failed';
 		}
 	}
@@ -534,6 +536,11 @@
 				if (captions && !response.error) sentPilot = path?.id;
 				if (!ready && response.preparing?.[0] === revision) phase = response.preparing[1];
 				if (response.error) {
+					AnalyticsService.diagnose(
+						'preview',
+						action === 'load' ? 'initialize' : 'render',
+						response.error
+					);
 					error = response.error;
 					sentPilot = undefined;
 					loading = starting = false;
@@ -588,6 +595,7 @@
 					restoreViewportAt ??= performance.now() + 300;
 					return;
 				}
+				AnalyticsService.diagnose('preview', action === 'load' ? 'initialize' : 'render', e);
 				error = String(e);
 				loading = starting = false;
 				invalidateGeometry();

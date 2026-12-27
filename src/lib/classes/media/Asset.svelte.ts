@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { isAndroid, isWindows } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { AssetType, SourceType } from '../enums.js';
@@ -178,6 +179,13 @@ export class Asset extends SerializableBase {
 			this.durationLoadState = 'error';
 
 			const ffprobeError = this.parseFfprobeError(error);
+			AnalyticsService.diagnose('media_import', 'decode', error, {
+				code: ffprobeError
+					? ffprobeError.code === 'FFPROBE_EXEC_FAILED'
+						? 'process_exit'
+						: 'engine_unavailable'
+					: undefined
+			});
 			if (ffprobeError) {
 				this.probeFailure =
 					isWindows && ffprobeError.code !== 'FFPROBE_EXEC_FAILED' ? 'settings' : 'error';

@@ -24,7 +24,9 @@ vi.mock('$lib/runes/globalState.svelte', () => ({
 }));
 vi.mock('$lib/classes/settings/Settings.svelte', () => ({ default: { save: vi.fn() } }));
 vi.mock('$lib/services/styles/FontProvider', () => ({ default: { loadLayout: vi.fn() } }));
-vi.mock('$lib/services/app/AnalyticsService', () => ({ AnalyticsService: { track: vi.fn() } }));
+vi.mock('$lib/services/app/AnalyticsService', () => ({
+	AnalyticsService: { track: vi.fn(), diagnose: vi.fn() }
+}));
 vi.mock('$lib/services/translations/translationCatalog.svelte', async (original) => ({
 	...(await original<typeof import('$lib/services/translations/translationCatalog.svelte')>()),
 	library: { catalogs: {}, installed: {}, progress: {} },

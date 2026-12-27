@@ -183,6 +183,7 @@
 		const signal = controller.signal;
 		if (
 			!task.start({
+				operation: 'segmentation',
 				project,
 				title: application === 'align' ? copy.align() : $LL.editor.aiSegmentationHeading(),
 				audio: true,
@@ -280,6 +281,19 @@
 			}
 		} finally {
 			if (outcome === 'failed' && !signal.aborted) {
+				const phase =
+					stage === 'checking' || stage === 'preparing'
+						? 'prepare'
+						: stage === 'uploading'
+							? 'upload'
+							: stage.startsWith('queued_')
+								? 'wait'
+								: stage === 'reviewing'
+									? 'apply'
+									: importing
+										? 'import'
+										: 'request';
+				AnalyticsService.diagnose('segmentation', phase, error, { ...workflow, outcome: 'failed' });
 				const detail = segmentationDiagnostic(error || $LL.editor.segmentationFailed());
 				diagnostic = [
 					'Quran Caption / ' + system,
@@ -291,7 +305,6 @@
 				].join('\n');
 				error = detail.split('\n')[0].slice(0, 240) || $LL.editor.segmentationFailed();
 			}
-			AnalyticsService.trackSegmentationUsage(workflow, outcome);
 			clearInterval(timer);
 			draft = undefined;
 			running = false;
@@ -300,6 +313,10 @@
 			if (outcome === 'canceled') task.stopped = true;
 			if (signal.aborted && mounted) close();
 			await task.finish(error);
+			AnalyticsService.trackSegmentationUsage(
+				workflow,
+				task.error && outcome !== 'canceled' ? 'failed' : outcome
+			);
 		}
 	}
 </script>

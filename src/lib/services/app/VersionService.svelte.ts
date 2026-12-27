@@ -137,7 +137,7 @@ class UpdateService {
 				redirect: 'error',
 				signal: AbortSignal.timeout(6000)
 			});
-			if (!response.ok) throw new Error('Update service unavailable');
+			if (!response.ok) throw new Error('Update service unavailable HTTP ' + response.status);
 			const data = (await response.json()) as Partial<ReleaseResponse>;
 			if (
 				!Array.isArray(data?.history) ||
@@ -161,8 +161,9 @@ class UpdateService {
 			this.checkState =
 				target.platform === 'android' && playCode === undefined ? 'playUnavailable' : 'ready';
 			return { update, history: data.history };
-		} catch {
+		} catch (error) {
 			if (request === this.#request) {
+				AnalyticsService.diagnose('update', 'request', error);
 				this.latestUpdate = null;
 				this.history = [];
 				this.checkState = 'unavailable';
@@ -265,7 +266,8 @@ class UpdateService {
 			this.updateState = 'done';
 			stage = 'restart';
 			await relaunch();
-		} catch {
+		} catch (error) {
+			AnalyticsService.diagnose('update', stage, error);
 			this.updateError = stage;
 			if (stage === 'download') this.failedDownloadVersion = entry.version;
 			this.updateState = 'error';

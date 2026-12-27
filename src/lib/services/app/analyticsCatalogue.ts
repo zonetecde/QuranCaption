@@ -57,10 +57,10 @@ export const catalogue = {
 	ai_translation_finished: ai,
 	ai_bold_finished: ai,
 	ai_wbw_translation_finished: ai,
-	ai_segmentation_finished: ai,
+	ai_segmentation_finished: ai + ' operation',
 	batch_created: 'item_count project_type',
 	batch_stage_completed:
-		result + ' stage item_count completed_count failed_count skipped_count needs_review_count',
+		result + ' stage mode item_count completed_count failed_count skipped_count needs_review_count',
 	subtitles_exported: project + ' format included_target_count subtitles_count outcome',
 	ytb_chapters_exported: project + ' chapters_count outcome',
 	images_exported: project + ' outcome item_count',
@@ -69,10 +69,22 @@ export const catalogue = {
 	quran_auth_finished: result,
 	quran_bookmark_changed: 'outcome change_count failed_count',
 	reflection_finished: 'outcome',
-	error: 'error_count'
+	error: 'error_count',
+	error_diagnostic:
+		project +
+		' ' +
+		result +
+		' operation diagnostic_step diagnostic_code http_status os_code mode provider attempt source_line source_column'
 } as const;
 export type EventName = keyof typeof catalogue;
 const choices: Record<string, string> = {
+	operation:
+		'javascript startup task segmentation word_timing hifz madd dotty community translation_trim translation_bold translation_wbw translation_review subtitle_split detect_subtitle_corrections detect_subtitle_references add_speech_tashkeel rearrange_subtitle_words suggest_meaning_export_ranges project_translation meaning_export transcribe_audio_chunk project autosave backup migration settings media_import media_download media_effect media_tools yt-dlp deno stock_media recitation resource font preset preview video_export image_export export_queue export_history subtitles_export chapters_export data_export youtube youtube_metadata hugging_face quran_auth bookmark reflection update batch batch_media batch_segmentation batch_translation batch_export batch_style feedback',
+	diagnostic_step:
+		'exception rejection initialize read write open save index import request wait response validate apply finish prepare download install detect decode render encode publish refresh upload connect disconnect authorization manifest store restart',
+	diagnostic_code:
+		'unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http storage_full permission missing busy conflict invalid_input invalid_response empty_response invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit codec decode integrity write_failed window_closed',
+	provider: 'groq elevenlabs',
 	setup_surface: 'startup settings',
 	archive: '7z zip bundled',
 	install_phase: 'downloading verifying extracting testing',
@@ -93,7 +105,7 @@ const choices: Record<string, string> = {
 	reason: 'network integrity size storage canceled unknown',
 	error_category: 'authorization manifest download install store restart',
 	stage:
-		'media_import segmentation translation_add translation_fetch style_apply video_export youtube_chapters_export subtitle_json_export',
+		'media_import segmentation translation_add translation_fetch ai_trim ai_split style_apply video_export youtube_chapters_export subtitle_json_export',
 	codec: 'H.264 H.265 VP9 ProRes',
 	encoder: 'hardware software',
 	ratio: 'portrait landscape square',
@@ -122,6 +134,11 @@ export function allowed(event: EventName, input: UnknownRecord): UnknownRecord {
 	for (const k of catalogue[event].split(' ')) {
 		const v = input[k];
 		if (!k || v == null) continue;
+		if (event === 'error_diagnostic' && typeof v === 'number') {
+			if (!Number.isInteger(v)) continue;
+			if (k === 'http_status' && (v < 400 || v > 599)) continue;
+			if (k === 'attempt' && (v < 1 || v > 100)) continue;
+		}
 		const pattern = k.endsWith('_version') ? versionPattern : ranges[k];
 		if (pattern) {
 			if (typeof v === 'string' && pattern.test(v)) out[k] = v;
@@ -131,5 +148,16 @@ export function allowed(event: EventName, input: UnknownRecord): UnknownRecord {
 			if (typeof v === 'boolean') out[k] = v;
 		} else if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 2147483647) out[k] = v;
 	}
+	// Derive the dashboard filters from validated fields, including when replaying offline events.
+	if (event === 'error_diagnostic') out.error_kind = 'diagnostic';
+	else if (event === 'error') out.error_kind = 'summary';
+	else if (event.endsWith('_failed') || out.outcome === 'failed') out.error_kind = 'failure';
+	else if (
+		Number(out.failed_count) > 0 ||
+		Number(out.failed) > 0 ||
+		(out.outcome === 'partial' && event !== 'batch_stage_completed')
+	)
+		out.error_kind = 'partial';
+	if (out.error_kind) out.is_error = true;
 	return out;
 }

@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import {
 	installResource,
 	packBytes,
@@ -84,6 +85,7 @@ export class QPCFontProvider {
 				corpusRevision.update((value) => value + 1);
 			})
 			.catch((error) => {
+				AnalyticsService.diagnose('font', 'read', error);
 				this.layouts.delete(version);
 				throw error;
 			});

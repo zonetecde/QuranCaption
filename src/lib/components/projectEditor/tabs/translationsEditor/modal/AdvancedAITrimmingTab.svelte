@@ -328,6 +328,7 @@
 		}
 		if (
 			!task.start({
+				operation: 'translation_trim',
 				project: sourceProject,
 				title:
 					taskMessages($LL.editor).taskTrim() +
@@ -470,6 +471,10 @@
 						}
 
 						if (validation.errors.length > 0) {
+							AnalyticsService.diagnose('translation_trim', 'validate', undefined, {
+								...analyticsWorkflow,
+								code: 'invalid_response'
+							});
 							reportLines.push(`${batchLabel} (${verseKeys})`, ...validation.errors);
 							for (const error of validation.errors) {
 								addActivity('failed', error, 'error', batch.batchId);
@@ -477,6 +482,12 @@
 						}
 
 						if (applyReport.errors.length > 0) {
+							AnalyticsService.diagnose(
+								'translation_trim',
+								'apply',
+								applyReport.errors[0],
+								analyticsWorkflow
+							);
 							reportLines.push(...applyReport.errors);
 							for (const error of applyReport.errors) {
 								addActivity('failed', error, 'error', batch.batchId);

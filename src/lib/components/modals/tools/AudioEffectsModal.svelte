@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
@@ -187,6 +188,7 @@
 			});
 			previewAudio.play();
 		} catch (error) {
+			AnalyticsService.diagnose('media_effect', 'render', error);
 			console.error('Audio effect preview failed:', error);
 			toast.error(toolsCopy.audioEffectPreviewFailed({ error: String(error) }));
 			await stopPreview();
@@ -241,6 +243,7 @@
 			toast.success(toolsCopy.audioEffectSuccess({ effect: effect.label }));
 			close();
 		} catch (error) {
+			AnalyticsService.diagnose('media_effect', 'apply', error);
 			console.error('Audio effect failed:', error);
 			if (!destroyed) toast.error(toolsCopy.audioEffectFailed({ error: String(error) }));
 		} finally {

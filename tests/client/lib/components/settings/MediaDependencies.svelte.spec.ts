@@ -12,7 +12,9 @@ import MediaInstallHelp from '$lib/components/settings/MediaInstallHelp.svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: vi.fn() }));
-vi.mock('$lib/services/app/AnalyticsService', () => ({ AnalyticsService: { track: vi.fn() } }));
+vi.mock('$lib/services/app/AnalyticsService', () => ({
+	AnalyticsService: { track: vi.fn(), diagnose: vi.fn() }
+}));
 vi.mock('$lib/components/export/monitor', () => ({ copyExportText: vi.fn() }));
 vi.mock('$lib/platform/capabilities', () => ({
 	isMobile: false,

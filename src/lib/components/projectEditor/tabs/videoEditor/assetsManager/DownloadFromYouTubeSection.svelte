@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import DownloadButton from './DownloadButton.svelte';
 	import { importAsset } from './importAsset';
@@ -143,6 +144,9 @@
 		} catch (error) {
 			const errorMessage = error instanceof Error ? error.message : String(error);
 			missingDependencies = errorMessage === 'media_dependencies_missing';
+			AnalyticsService.diagnose('media_download', 'download', error, {
+				code: missingDependencies ? 'engine_unavailable' : undefined
+			});
 			downloadError = missingDependencies
 				? get(LL).settings.mediaDependencies.requiredForYouTube()
 				: errorMessage === 'invalid_download_options'

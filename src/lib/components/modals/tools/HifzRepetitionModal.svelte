@@ -219,6 +219,7 @@
 		if (!confirmed || !current()) return;
 		if (
 			!task.start({
+				operation: 'hifz',
 				project,
 				title: get(LL).tools.hifzRepetition(),
 				audio: true,

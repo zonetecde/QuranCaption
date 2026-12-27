@@ -107,6 +107,7 @@
 				if (first && !connected) await sync;
 			}
 		} catch (error) {
+			AnalyticsService.diagnose('startup', 'initialize', error);
 			console.error('Resource setup', error);
 			first = true;
 		} finally {

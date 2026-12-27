@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import type { DownloadProgress } from '$lib/services/media/DownloadWithProgress';
 import { notifyLongTaskCompletion } from '$lib/services/app/UserAttentionService';
 
@@ -101,6 +102,7 @@ export async function runAudioDownload(params: {
 			skipWhenFocused: true
 		});
 	} catch (error) {
+		AnalyticsService.diagnose('recitation', 'download', error);
 		console.error('Audio download error:', error);
 		await notifyLongTaskCompletion({
 			title: params.errorTitle,

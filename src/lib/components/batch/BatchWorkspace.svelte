@@ -1244,6 +1244,8 @@
 			onUpdate: (item) => refreshProjectRow(item),
 			onProgress: (progress) => (translationProgress = progress)
 		});
+		const tracking = AnalyticsService.trackBatchStageStarted('ai_split', items.length);
+		const mode = community ? 'community' : 'personal';
 		try {
 			const result = await service.aiSplitLongSubtitles(
 				batch,
@@ -1252,6 +1254,19 @@
 				aiSettings,
 				community
 			);
+			const terminal = reconcileBatchStageTerminalCounts({
+				total: items.length,
+				...result,
+				needsReview: 0,
+				threw: !!result.interruption
+			});
+			AnalyticsService.trackBatchStageCompleted(tracking, 'ai_split', terminal.outcome, {
+				mode,
+				item_count: items.length,
+				completed_count: result.completed,
+				skipped_count: result.skipped,
+				failed_count: terminal.failed
+			});
 			batch = await BatchService.load(batch.id);
 			queueError = result.interruption ?? '';
 			const message = batchMessage('aiBatchOperationSummary', {
@@ -1262,6 +1277,11 @@
 			if (result.failed > 0) toast.error(message);
 			else toast.success(message);
 		} catch (splitError) {
+			AnalyticsService.diagnose('batch_translation', 'finish', splitError, { ...tracking, mode });
+			AnalyticsService.trackBatchStageCompleted(tracking, 'ai_split', 'failed', {
+				mode,
+				item_count: items.length
+			});
 			queueError = String(splitError);
 		} finally {
 			workflow.finish('translation');
@@ -1301,8 +1321,23 @@
 			onUpdate: (item) => refreshProjectRow(item),
 			onProgress: (progress) => (translationProgress = progress)
 		});
+		const tracking = AnalyticsService.trackBatchStageStarted('ai_trim', items.length);
+		const mode = community ? 'community' : 'personal';
 		try {
 			const result = await service.aiTrimEdition(batch, items, editionName, aiSettings, community);
+			const terminal = reconcileBatchStageTerminalCounts({
+				total: items.length,
+				...result,
+				needsReview: 0,
+				threw: !!result.interruption
+			});
+			AnalyticsService.trackBatchStageCompleted(tracking, 'ai_trim', terminal.outcome, {
+				mode,
+				item_count: items.length,
+				completed_count: result.completed,
+				skipped_count: result.skipped,
+				failed_count: terminal.failed
+			});
 			batch = await BatchService.load(batch.id);
 			selectActiveTranslationEdition(editionName);
 			queueError = result.interruption ?? '';
@@ -1314,6 +1349,11 @@
 			if (result.failed > 0) toast.error(message);
 			else toast.success(message);
 		} catch (trimError) {
+			AnalyticsService.diagnose('batch_translation', 'finish', trimError, { ...tracking, mode });
+			AnalyticsService.trackBatchStageCompleted(tracking, 'ai_trim', 'failed', {
+				mode,
+				item_count: items.length
+			});
 			queueError = String(trimError);
 		} finally {
 			workflow.finish('translation');
@@ -1487,6 +1527,7 @@
 				'segmentation',
 				terminal.outcome,
 				{
+					mode: configuration.mode === 'api' ? 'cloud' : 'local',
 					item_count: eligibleProjects.length,
 					completed_count: segmentationProgress.completed,
 					needs_review_count: segmentationProgress.needsReview,

@@ -9,10 +9,13 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 const mocks = vi.hoisted(() => ({
 	createNote: vi.fn(),
 	publishNote: vi.fn(),
-	track: vi.fn()
+	track: vi.fn(),
+	diagnose: vi.fn()
 }));
 
-vi.mock('$lib/services/app/AnalyticsService', () => ({ AnalyticsService: { track: mocks.track } }));
+vi.mock('$lib/services/app/AnalyticsService', () => ({
+	AnalyticsService: { track: mocks.track, diagnose: mocks.diagnose }
+}));
 vi.mock('$lib/services/quran/QuranAuthService.svelte', () => ({
 	quranAuthService: {
 		status: 'connected',
@@ -89,6 +92,7 @@ test.each(['private', 'public'] as const)(
 		await tick();
 		expect(failingRequest).toHaveBeenCalledTimes(1);
 		expect(mocks.track).toHaveBeenCalledWith('reflection_finished', { outcome: 'failed' });
+		expect(mocks.diagnose).toHaveBeenCalledWith('reflection', 'publish', expect.any(Error));
 		expect(JSON.parse(localStorage.getItem('v4/reflection/42')!)).toMatchObject({
 			draft: 'Preserved reflection',
 			action: null,

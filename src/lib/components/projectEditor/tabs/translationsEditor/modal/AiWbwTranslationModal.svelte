@@ -412,6 +412,7 @@
 		}
 		if (
 			!task.start({
+				operation: 'translation_wbw',
 				project: sourceProject,
 				title:
 					taskMessages($LL.editor).taskWbw() +
@@ -554,6 +555,10 @@
 						}
 
 						if (validation.errors.length > 0) {
+							AnalyticsService.diagnose('translation_wbw', 'validate', undefined, {
+								...analyticsWorkflow,
+								code: 'invalid_response'
+							});
 							reportLines.push(batchLabel, ...validation.errors);
 							for (const error of validation.errors) {
 								addActivity('failed', error, 'error', batch.batchId);
@@ -561,6 +566,12 @@
 						}
 
 						if (applyReport.errors.length > 0) {
+							AnalyticsService.diagnose(
+								'translation_wbw',
+								'apply',
+								applyReport.errors[0],
+								analyticsWorkflow
+							);
 							reportLines.push(...applyReport.errors);
 							for (const error of applyReport.errors) {
 								addActivity('failed', error, 'error', batch.batchId);

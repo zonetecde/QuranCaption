@@ -340,7 +340,8 @@
 			pendingAction = null;
 			localStorage.removeItem(PENDING_REFLECTION_KEY);
 			AnalyticsService.track('reflection_finished', { outcome: 'completed' });
-		} catch {
+		} catch (error) {
+			AnalyticsService.diagnose('reflection', 'publish', error);
 			AnalyticsService.track('reflection_finished', { outcome: 'failed' });
 			submitFailed = true;
 			stage = 'composer';

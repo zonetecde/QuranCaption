@@ -299,6 +299,13 @@ export function installResource(id: string, force = false): Promise<void> {
 				failure_stage: stage,
 				reason
 			});
+			if (reason !== 'canceled')
+				AnalyticsService.diagnose(
+					id.startsWith('qpc') || id === 'calligraphy' ? 'font' : 'resource',
+					stage === 'catalog' ? 'refresh' : 'install',
+					error,
+					{ startedAt: started, code: reason === 'unknown' ? undefined : reason }
+				);
 			library.failures[id] = true;
 			throw error;
 		})

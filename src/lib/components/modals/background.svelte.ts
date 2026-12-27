@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { taskMessages } from '$lib/i18n/tasks';
 import { getContext, tick } from 'svelte';
 import { get } from 'svelte/store';
@@ -12,6 +13,7 @@ export const tasks = $state<{ items: ToolTask[] }>({ items: [] });
 const nativeTail = { segmentation: Promise.resolve(), hifz: Promise.resolve() };
 
 type Options = {
+	operation?: string;
 	project: Project;
 	title: string;
 	editions?: string[];
@@ -42,6 +44,7 @@ export class ToolTask {
 	error = $state('');
 	closed = false;
 	private lock?: Reservation;
+	private startedAt = 0;
 	private disposed = false;
 	private next?: () => void;
 	private controller = new AbortController();
@@ -71,6 +74,7 @@ export class ToolTask {
 		};
 		if (!reserve(lock)) return false;
 		this.lock = lock;
+		this.startedAt = Date.now();
 		this.options = options;
 		if (options.session) options.session.background = true;
 		this.controller = new AbortController();
@@ -190,6 +194,14 @@ export class ToolTask {
 		this.error ||= error;
 		if (this.options.session) this.options.session.background = false;
 		this.partial = partial || !!this.options.session?.partial;
+		const operation = this.options.operation ?? 'task';
+		const context = { mode: this.options.session?.method, startedAt: this.startedAt };
+		if (operation !== 'segmentation' && !this.stopped && (this.error || this.partial)) {
+			AnalyticsService.diagnose(operation, 'finish', this.error, {
+				...context,
+				outcome: this.partial ? 'partial' : 'failed'
+			});
+		}
 		this.waiting = false;
 		try {
 			const { getProjectSession } = await import('$lib/editor/session/projectSession');
@@ -197,6 +209,7 @@ export class ToolTask {
 			const { ProjectService } = await import('$lib/services/project/ProjectService');
 			await ProjectService.saveAndIndex(this.options.project, false);
 		} catch (e) {
+			AnalyticsService.diagnose(operation, 'save', e, { ...context, outcome: 'failed' });
 			this.error = String(e);
 		} finally {
 			release(this.lock);

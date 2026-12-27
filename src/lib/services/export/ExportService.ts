@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { promptSession, beginQueue } from '$lib/services/app/promptSession.svelte';
 import { youtubePassages } from './youtubeMetadata';
@@ -82,6 +83,9 @@ let indexErrorVisible = false;
  * @returns {void}
  */
 function reportIndexError(error: unknown, recovered = false): void {
+	AnalyticsService.diagnose('export_history', 'index', error, {
+		outcome: recovered ? 'partial' : 'failed'
+	});
 	if (indexErrorVisible) {
 		console.error(error);
 		return;

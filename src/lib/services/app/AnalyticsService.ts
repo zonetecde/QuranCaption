@@ -1,4 +1,5 @@
 import { allowed, catalogue, sections, type EventName } from './analyticsCatalogue';
+import { classifyFailure, type DiagnosticContext } from './analyticsDiagnostics';
 import { optedOut, outbox } from './analyticsOutbox';
 import * as env from '$app/env/public';
 import { browser } from '$app/env';
@@ -21,6 +22,8 @@ export type BatchAnalyticsStage =
 	| 'segmentation'
 	| 'translation_add'
 	| 'translation_fetch'
+	| 'ai_trim'
+	| 'ai_split'
 	| 'style_apply'
 	| 'video_export'
 	| 'youtube_chapters_export'
@@ -668,7 +671,12 @@ export class AnalyticsService {
 		status: AnalyticsWorkflowStatus,
 		properties?: UnknownRecord
 	): void {
-		this.completeWorkflow('ai_segmentation_finished', workflow, status, properties);
+		this.completeWorkflow('ai_segmentation_finished', workflow, status, {
+			operation: ['personal', 'community', 'manual'].includes(workflow.mode ?? '')
+				? 'subtitle_split'
+				: 'segmentation',
+			...properties
+		});
 	}
 
 	/**
@@ -1098,14 +1106,95 @@ export class AnalyticsService {
 		});
 	}
 
+	private static readonly diagnosticTimes = new Map<string, number>();
+	private static readonly diagnosed = new WeakSet<Error>();
+
+	/**
+	 * Report one technical symptom without allowing a failing loop to fill the outbox.
+	 * @param {string} operation Closed catalogue operation.
+	 * @param {string} step Closed catalogue phase.
+	 * @param {unknown} error Raw local failure, never sent.
+	 * @param {DiagnosticContext} context Bounded facts about the failed operation.
+	 * @returns {void} Instrumentation must never affect application behavior.
+	 */
+	static diagnose(
+		operation: string,
+		step: string,
+		error: unknown,
+		context: DiagnosticContext = {}
+	): void {
+		try {
+			if (
+				this.state === 'disabled' ||
+				this.state === 'failed' ||
+				(error instanceof Error && this.diagnosed.has(error))
+			)
+				return;
+			const fields = classifyFailure(error, context);
+			if (!fields) return;
+			const now = Date.now();
+			const key = [
+				operation,
+				step,
+				fields.diagnostic_code,
+				fields.http_status,
+				fields.os_code,
+				context.mode,
+				context.provider,
+				context.attempt,
+				context.workflowId,
+				context.line,
+				context.column
+			].join('/');
+			for (const [k, at] of this.diagnosticTimes) {
+				if (now - at < 30000) break;
+				this.diagnosticTimes.delete(k);
+			}
+			if (this.diagnosticTimes.has(key) || this.diagnosticTimes.size >= 30) return;
+			this.diagnosticTimes.set(key, now);
+			if (error instanceof Error) this.diagnosed.add(error);
+			this.track('error_diagnostic', {
+				operation,
+				diagnostic_step: step,
+				...fields,
+				mode: context.mode,
+				provider: context.provider,
+				workflow_id: context.workflowId,
+				attempt: context.attempt,
+				outcome: context.outcome,
+				duration_ms: context.startedAt === undefined ? undefined : now - context.startedAt,
+				source_line: context.line,
+				source_column: context.column
+			});
+		} catch {
+			// A rejection can itself be an object with throwing getters.
+		}
+	}
+
 	/**
 	 * Tracks an application error without messages, stacks, logs, or paths.
-	 * @param {Error} error Application error used only for its stable kind.
+	 * @param {unknown} error Local error or rejection.
+	 * @param {'exception'|'rejection'} [step] Source of this error.
+	 * @param {number} [line] Script line.
+	 * @param {number} [column] Script column.
 	 * @returns {void}
 	 */
-	static trackError(error: Error): void {
-		if (this.reportedErrors.has(error)) return;
-		if (error instanceof Error) this.reportedErrors.add(error);
+	static trackError(
+		error: unknown,
+		step: 'exception' | 'rejection' = 'exception',
+		line?: number,
+		column?: number
+	): void {
+		try {
+			if (error instanceof Error) {
+				if (this.reportedErrors.has(error) || error.name === 'AbortError') return;
+				this.reportedErrors.add(error);
+			}
+		} catch {
+			// A rejected proxy may no longer be readable.
+			return;
+		}
 		this.errors = Math.min(100000, this.errors + 1);
+		this.diagnose('javascript', step, error, { line, column });
 	}
 }

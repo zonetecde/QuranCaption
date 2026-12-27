@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import { taskMessages } from '$lib/i18n/tasks';
 	import { background } from '$lib/components/modals/background.svelte';
@@ -137,6 +138,7 @@
 		if (isRunning) return;
 		if (
 			!task.start({
+				operation: 'project_translation',
 				project,
 				title:
 					taskMessages($LL.editor).taskTranslate() +
@@ -309,6 +311,7 @@
 		if (isRunning || !providerConfigured()) return;
 		if (
 			!task.start({
+				operation: 'project_translation',
 				project,
 				title:
 					taskMessages($LL.editor).taskTranslate() +
@@ -392,6 +395,11 @@
 							);
 							if (disposed) return;
 							const validation = validateAIProjectTranslationBatch(batch, response.parsed);
+							if (validation.errors.length)
+								AnalyticsService.diagnose('project_translation', 'validate', undefined, {
+									mode: 'personal',
+									code: 'invalid_response'
+								});
 							previews[batchIndex].status = validation.errors.length ? 'failed' : 'completed';
 							previews[batchIndex].texts = validation.validItems.map((success) =>
 								success.reviewReason

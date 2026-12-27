@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { Quran } from '$lib/classes/quran/Quran';
 import { parseVerseRef } from './verse-ref';
 import { invokeSegmentation } from './operation';
@@ -84,6 +85,10 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 		return { ...response, segments: segments.map((s) => updates.get(s) ?? s) };
 	} catch (error) {
 		signal?.throwIfAborted();
+		AnalyticsService.diagnose('word_timing', 'response', error, {
+			mode: 'cloud',
+			outcome: 'partial'
+		});
 		return { ...response, warning: [response.warning, String(error)].filter(Boolean).join(' · ') };
 	}
 }

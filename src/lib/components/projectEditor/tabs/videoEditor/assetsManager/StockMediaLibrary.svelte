@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import './mediaSources.css';
@@ -294,6 +295,7 @@
 				pinterestBookmarks = response.pinterestBookmarks;
 			}
 		} catch (e) {
+			if (!signal.aborted) AnalyticsService.diagnose('stock_media', 'request', e);
 			if (!signal.aborted) lib.error = e instanceof Error ? e.message : String(e);
 		} finally {
 			if (!signal.aborted) {
@@ -365,6 +367,7 @@
 			if (importAsset(project.content, prepared))
 				toast.success(get(LL).editor.downloadSuccessful());
 		} catch (e) {
+			AnalyticsService.diagnose('stock_media', 'download', e);
 			toast.error(get(LL).editor.stockMediaDownloadError({ error: String(e) }));
 		} finally {
 			globalState.stockMediaLibrary.downloadingId = null;

@@ -112,6 +112,7 @@
 		try {
 			auth = await invoke<AuthStatus>('youtube_connect');
 		} catch (connectError) {
+			AnalyticsService.diagnose('youtube', 'connect', connectError);
 			error = formatError(connectError);
 		} finally {
 			isConnecting = false;
@@ -234,6 +235,11 @@
 				url: uploaded.url,
 				error: uploaded.warning
 			});
+			if (uploaded.warning)
+				AnalyticsService.diagnose('youtube', 'publish', uploaded.warning, {
+					...analyticsWorkflow,
+					outcome: 'partial'
+				});
 			AnalyticsService.trackYouTubeUploadFinished(
 				analyticsWorkflow,
 				uploaded.warning ? 'partial' : 'completed',
@@ -244,6 +250,7 @@
 				}
 			);
 		} catch (uploadError) {
+			AnalyticsService.diagnose('youtube', 'upload', uploadError, analyticsWorkflow);
 			AnalyticsService.trackYouTubeUploadFinished(analyticsWorkflow, 'failed', {
 				...analyticsProperties,
 				failure_stage: stage

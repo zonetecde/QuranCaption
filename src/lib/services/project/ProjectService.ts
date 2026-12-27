@@ -846,6 +846,7 @@ export class ProjectService {
 
 			await this.importStandalone(rawProject, projectId);
 		} catch (error) {
+			AnalyticsService.diagnose('project', 'import', error);
 			if (!assetsPathExisted && (await exists(assetsPath))) {
 				await remove(assetsPath, { recursive: true });
 			}
@@ -945,6 +946,7 @@ export class ProjectService {
 				if (batchId !== null) members.set(projectId, batchId);
 				imported++;
 			} catch (error) {
+				AnalyticsService.diagnose('backup', 'import', error);
 				console.warn(`Failed to import backup project ${projectId}:`, error);
 				invalid++;
 			}

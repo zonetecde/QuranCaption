@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import type Settings from '$lib/classes/settings/Settings.svelte';
 import { reportSettings } from './reportSettings';
 import type { Project } from '$lib/classes/project/Project';
@@ -239,6 +240,7 @@ export async function deliver(
 		const data = await response.json().catch(() => null);
 		if (draft.id !== id || owner !== current()) throw Error();
 		if (!response.ok) {
+			AnalyticsService.diagnose('feedback', 'response', undefined, { httpStatus: response.status });
 			if ([400, 413, 415, 422, 429, 507].includes(response.status)) draft.pending = null;
 			switch (response.status) {
 				case 409:
@@ -288,6 +290,8 @@ export async function deliver(
 		draft.files = [];
 		draft.values = {};
 	} catch (e) {
+		if (draft.id === id && owner === current())
+			AnalyticsService.diagnose('feedback', prepared ? 'request' : 'prepare', e);
 		if (draft.id === id)
 			draft.error =
 				!prepared || owner !== current()

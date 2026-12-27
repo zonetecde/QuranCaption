@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { scheduleThumbnail } from '$lib/services/project/projectThumbnail';
 import ExportQueue from '$lib/services/export/ExportQueue';
 import ExportService from '$lib/services/export/ExportService';
@@ -77,6 +78,7 @@ export function startAutosave(project: Project) {
 			failed = false;
 		} catch (error) {
 			if (controller.signal.aborted || globalState.currentProject !== project) return;
+			if (!failed) AnalyticsService.diagnose('autosave', 'save', error);
 			console.error('Autosave failed', error);
 			clearScheduled();
 			timer = setTimeout(whenFree, 3000);
@@ -141,6 +143,7 @@ export async function saveForLeave(project: Project): Promise<(() => boolean) | 
 			project === globalState.currentProject && valid() && !globalState.shared.wbwEdit.requestClose;
 		return stillSaved;
 	} catch (error) {
+		AnalyticsService.diagnose('project', 'save', error);
 		console.error('Project save failed', error);
 		toast.error(get(LL).home.anErrorOccurred());
 	}

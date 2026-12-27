@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -26,7 +27,8 @@
 		error = '';
 		try {
 			status = await invoke<AccountStatus>('hugging_face_account_status');
-		} catch {
+		} catch (failure) {
+			AnalyticsService.diagnose('hugging_face', 'refresh', failure);
 			error = copy.huggingFaceValidationFailed();
 		} finally {
 			isLoading = false;
@@ -42,7 +44,8 @@
 			status = await invoke<AccountStatus>('hugging_face_account_connect', { token });
 			token = '';
 			isExpanded = false;
-		} catch {
+		} catch (failure) {
+			AnalyticsService.diagnose('hugging_face', 'connect', failure);
 			error = copy.huggingFaceInvalidToken();
 		} finally {
 			isLoading = false;
@@ -56,7 +59,8 @@
 		try {
 			await invoke('hugging_face_account_disconnect');
 			status = { configured: false, valid: false, username: null };
-		} catch {
+		} catch (failure) {
+			AnalyticsService.diagnose('hugging_face', 'disconnect', failure);
 			error = copy.huggingFaceValidationFailed();
 		} finally {
 			isLoading = false;

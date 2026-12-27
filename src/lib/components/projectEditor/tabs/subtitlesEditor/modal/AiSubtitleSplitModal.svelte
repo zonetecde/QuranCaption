@@ -283,6 +283,7 @@
 		}
 		if (
 			!task.start({
+				operation: 'subtitle_split',
 				project: sourceProject,
 				title: $LL.editor.aiSemanticSplitAssistant(),
 				session,
@@ -379,6 +380,13 @@
 					if (!isCurrent()) break;
 					const validationFailures = batch.segments.length - validation.validSegments.length;
 					const batchFailures = validationFailures + applyReport.erroredSegments;
+					if (validationFailures)
+						AnalyticsService.diagnose('subtitle_split', 'validate', undefined, {
+							...analyticsWorkflow,
+							code: 'invalid_response'
+						});
+					if (applyReport.erroredSegments)
+						AnalyticsService.diagnose('subtitle_split', 'apply', undefined, analyticsWorkflow);
 					successfulSegments += applyReport.appliedSegments;
 					failedSegments += batchFailures;
 					appliedSplits += applyReport.appliedSplits;

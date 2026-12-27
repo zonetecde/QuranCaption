@@ -92,6 +92,7 @@
 		resetResults();
 		if (
 			!task.start({
+				operation: 'detect_subtitle_references',
 				project,
 				title: copy.title(),
 				session: manualSession,

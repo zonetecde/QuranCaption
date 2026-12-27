@@ -53,14 +53,20 @@ export const load = async () => {
 		RecitersManager.loadReciters(),
 		SpeakersManager.loadSpeakers(),
 		loadSurahNameTranslations()
-	]);
+	]).catch((error) => {
+		AnalyticsService.diagnose('startup', 'initialize', error);
+		throw error;
+	});
 	if (!embedded && location.pathname !== '/exporter' && !exportsLoaded) {
 		exportsLoaded = true;
 		if (isTauri() && globalState.settings && !globalState.settings.legacySettingsImported) {
 			const { migrateSettings } = await import('$lib/services/project/migration/settings');
 			await migrateSettings(globalState.settings);
 		}
-		await ExportService.loadExports().catch(console.error);
+		await ExportService.loadExports().catch((error) => {
+			AnalyticsService.diagnose('export_history', 'read', error);
+			console.error(error);
+		});
 	}
 };
 
@@ -79,27 +85,26 @@ if (!embedded && location.pathname !== '/exporter')
 // main.ts ou entrypoint
 window.addEventListener('error', (event) => {
 	event.preventDefault();
+	if (import.meta.env.PROD)
+		AnalyticsService.trackError(event.error, 'exception', event.lineno, event.colno);
 	showErrorDialog(event.error);
 });
 
 window.addEventListener('unhandledrejection', (event) => {
 	console.error(event);
-	// event.preventDefault();
-	// showErrorDialog(event.reason as Error);
+	if (import.meta.env.PROD) AnalyticsService.trackError(event.reason, 'rejection');
 });
 
-function showErrorDialog(error: Error) {
+function showErrorDialog(error: unknown) {
 	console.error(error);
+	let details = '';
+	try {
+		if (error != null) details = JSON.stringify(error, Object.getOwnPropertyNames(error), 2);
+	} catch {
+		// Circular objects cannot be displayed as JSON.
+	}
 
 	const L = i18nObject('en'); // fallback to English for error cases
 
-	ModalManager.errorModal(
-		L.common.unexpectedError(),
-		L.common.sorryErrorMessage(),
-		JSON.stringify(error, Object.getOwnPropertyNames(error), 2)
-	);
-
-	if (import.meta.env.PROD) {
-		AnalyticsService.trackError(error);
-	}
+	ModalManager.errorModal(L.common.unexpectedError(), L.common.sorryErrorMessage(), details);
 }

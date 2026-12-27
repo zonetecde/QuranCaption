@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import type {
 	Batch,
 	BatchProjectItem,
@@ -349,6 +350,10 @@ export class BatchSegmentationService {
 				} catch (error) {
 					if (!deferCloud(error instanceof Error ? error.message : String(error), false))
 						throw error;
+					AnalyticsService.diagnose('batch_segmentation', 'wait', error, {
+						mode: 'cloud',
+						code: 'rate_limit'
+					});
 					await this.waitForCloud(first, false);
 					cloudBatch = await this.createCloudBatch(configuration);
 				}
@@ -527,11 +532,20 @@ export class BatchSegmentationService {
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			if (cloudBatch && deferCloud(message, this.cloudCpu) && !retry) {
+				AnalyticsService.diagnose('batch_segmentation', 'wait', error, {
+					mode: 'cloud',
+					code: 'rate_limit',
+					attempt: 1
+				});
 				item.segmentation.status = 'queued';
 				this.notify(item, 'queued');
 				return;
 			}
 			item.segmentation.status = 'failed';
+			AnalyticsService.diagnose('batch_segmentation', 'finish', error, {
+				mode: configuration.mode === 'api' ? 'cloud' : 'local',
+				attempt: retry ? 2 : 1
+			});
 			item.segmentation.error = message;
 			item.segmentation.completedAt = new Date();
 			this.notify(item, 'failed');

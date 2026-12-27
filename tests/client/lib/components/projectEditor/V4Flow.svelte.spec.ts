@@ -148,6 +148,7 @@ vi.mock('$lib/services/app/DiscordService', () => ({
 }));
 vi.mock('$lib/services/app/AnalyticsService', () => ({
 	AnalyticsService: {
+		diagnose: vi.fn(),
 		track: vi.fn(),
 		checkpoint: vi.fn(),
 		trackProjectOpened: vi.fn(),

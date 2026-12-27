@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import { inputHistory } from '../../inputHistory';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
@@ -303,6 +304,7 @@
 				await session.confirm();
 				session.finish();
 			} else if (session.method === 'personal' && aiSettings) {
+				let httpStatus: number | undefined;
 				try {
 					const response = await fetch(aiSettings.textAiApiEndpoint, {
 						method: 'POST',
@@ -320,6 +322,7 @@
 							)
 						)
 					});
+					httpStatus = response.status;
 					if (!response.ok)
 						throw new Error(get(LL).common.aiApiError({ status: String(response.status) }));
 					const text = extractTextFromResponse(await response.json());
@@ -327,6 +330,18 @@
 					validation = validateResponse(parseAiJsonResponse<unknown>(text));
 				} catch (error) {
 					assertSourceUnchanged();
+					const invalidResponse = httpStatus !== undefined && httpStatus < 300;
+					if (!task.signal.aborted)
+						AnalyticsService.diagnose(
+							'meaning_export',
+							invalidResponse ? 'validate' : 'request',
+							error,
+							{
+								mode: 'personal',
+								httpStatus,
+								code: invalidResponse ? 'invalid_response' : undefined
+							}
+						);
 					console.error('[ExportVideo] Failed to generate meaning ranges via API:', error);
 					fallback(exportCopy.meaningRangesGenerationFailed());
 				}
@@ -1461,6 +1476,7 @@
 					try {
 						await startVideoExport();
 					} catch (err) {
+						AnalyticsService.diagnose('video_export', 'prepare', err);
 						toast.error(String(err));
 					} finally {
 						busy = false;

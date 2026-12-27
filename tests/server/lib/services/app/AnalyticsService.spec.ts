@@ -24,6 +24,7 @@ vi.mock('$lib/platform/capabilities', () => ({
 }));
 
 type AnalyticsInternals = {
+	diagnosticTimes: Map<string, number>;
 	state: 'idle' | 'initializing' | 'ready' | 'disabled' | 'failed';
 	eventQueue: Array<{ eventName: string; properties?: Record<string, unknown> }>;
 	appOpenTracked: boolean;
@@ -34,6 +35,7 @@ type AnalyticsInternals = {
 const internals = AnalyticsService as unknown as AnalyticsInternals;
 
 beforeEach(() => {
+	internals.diagnosticTimes.clear();
 	internals.appOpenTracked = false;
 	internals.state = 'idle';
 	internals.eventQueue = [];
@@ -153,7 +155,12 @@ describe('analytics surface and queue', () => {
 			http_status: 'https://private',
 			duration_ms: -1
 		});
-		expect(internals.eventQueue.at(-1)?.properties).toEqual({ ...safe, app_locale: 'en' });
+		expect(internals.eventQueue.at(-1)?.properties).toEqual({
+			...safe,
+			app_locale: 'en',
+			is_error: true,
+			error_kind: 'failure'
+		});
 	});
 
 	it('rejects undeclared events and untrusted dimensions', () => {
@@ -197,6 +204,145 @@ describe('analytics surface and queue', () => {
 		AnalyticsService.track('project_opened');
 
 		expect(internals.eventQueue.map((event) => event.properties?.app_locale)).toEqual(['fr', 'id']);
+	});
+});
+
+describe('structured error diagnostics', () => {
+	it.each([
+		['error', { error_count: 7 }, 'summary'],
+		['error_diagnostic', { is_error: false }, 'diagnostic'],
+		['app_update_failed', {}, 'failure'],
+		['video_export_failed', {}, 'failure'],
+		['ai_translation_finished', { outcome: 'failed' }, 'failure'],
+		['batch_stage_completed', { outcome: 'partial', failed_count: 1 }, 'partial'],
+		['migration_completed', { failed: 1 }, 'partial'],
+		['youtube_upload_finished', { outcome: 'partial' }, 'partial']
+	] as const)('classifies %s for the shared error dashboard', (event, properties, kind) => {
+		AnalyticsService.track(event, properties);
+		expect(internals.eventQueue[0].properties).toMatchObject({ is_error: true, error_kind: kind });
+	});
+
+	it('excludes cancellations, reviews, interruptions and caller-supplied error flags', () => {
+		AnalyticsService.track('video_export_canceled', { outcome: 'canceled' });
+		AnalyticsService.track('batch_stage_completed', {
+			outcome: 'partial',
+			failed_count: 0,
+			needs_review_count: 2
+		});
+		AnalyticsService.track('project_editing_session_completed', { outcome: 'interrupted' });
+		AnalyticsService.track('project_created', {
+			is_error: true,
+			error_kind: 'failure',
+			failed_count: 5
+		});
+		expect(internals.eventQueue).toHaveLength(4);
+		for (const { properties } of internals.eventQueue) {
+			expect(properties).not.toHaveProperty('is_error');
+			expect(properties).not.toHaveProperty('error_kind');
+		}
+	});
+
+	it.each([
+		['Cloud alignment failed (429): SENSITIVE', 'rate_limit', 429],
+		['Text AI API error (401): Bearer SENSITIVE', 'unauthorized', 401],
+		['STT_HTTP_503', 'http', 503],
+		['batch item request (429) [retry-after: 8]', 'rate_limit', 429],
+		['AI API error: 429', 'rate_limit', 429],
+		['QRTT inference timed out', 'engine_timeout', undefined],
+		['state_unsafe_mutation', 'unsafe_mutation', undefined],
+		['No space left on device (os error 28)', 'storage_full', undefined],
+		['C:\\Users\\SENSITIVE\\note.txt', 'unknown', undefined]
+	])('retains the class and no raw data for %s', (message, code, http) => {
+		AnalyticsService.diagnose('segmentation', 'request', new Error(message), { mode: 'cloud' });
+		const first = internals.eventQueue[0];
+		expect(first.eventName).toBe('error_diagnostic');
+		expect(first.properties).toMatchObject({
+			operation: 'segmentation',
+			diagnostic_code: code,
+			mode: 'cloud',
+			diagnostic_step: 'request'
+		});
+		expect(first.properties?.http_status).toBe(http);
+		if (message.includes('os error')) expect(first.properties?.os_code).toBe(28);
+		expect(JSON.stringify(first)).not.toContain('SENSITIVE');
+	});
+
+	it('drops arbitrary values, private fields, and cancellations before persistence', () => {
+		AnalyticsService.diagnose('preview', 'render', new DOMException('SENSITIVE', 'AbortError'));
+		AnalyticsService.diagnose('video_export', 'render', 'EXPORT_CANCELLED');
+		expect(internals.eventQueue).toHaveLength(0);
+		AnalyticsService.track('error_diagnostic', {
+			operation: 'SENSITIVE',
+			diagnostic_code: 'SENSITIVE',
+			diagnostic_step: 'SENSITIVE',
+			provider: 'SENSITIVE',
+			message: 'SENSITIVE',
+			stack: 'SENSITIVE',
+			workflow_id: 'SENSITIVE',
+			response: { content: 'SENSITIVE' },
+			http_status: 'SENSITIVE',
+			source_line: -10
+		});
+		expect(JSON.stringify(internals.eventQueue)).not.toContain('SENSITIVE');
+		expect(internals.eventQueue[0].properties).not.toHaveProperty('source_line');
+	});
+
+	it('keeps retries distinct and ignores unreadable rejections and invalid diagnostic numbers', () => {
+		const proxy = Proxy.revocable({}, {});
+		proxy.revoke();
+		AnalyticsService.trackError(proxy.proxy, 'rejection');
+		for (const attempt of [1, 1, 2]) {
+			AnalyticsService.diagnose('segmentation', 'request', 'HTTP 503', { attempt });
+		}
+		expect(internals.eventQueue.map((entry) => entry.properties?.attempt)).toEqual([1, 2]);
+		AnalyticsService.track('error_diagnostic', { http_status: 200, attempt: 101, os_code: 3.5 });
+		expect(internals.eventQueue[2].properties).not.toHaveProperty('http_status');
+		expect(internals.eventQueue[2].properties).not.toHaveProperty('attempt');
+		expect(internals.eventQueue[2].properties).not.toHaveProperty('os_code');
+	});
+
+	it('limits noisy rendering errors, preserves distinct causes and reports again after cooldown', () => {
+		const now = vi.spyOn(Date, 'now').mockReturnValue(100000);
+		for (let i = 0; i < 80; i++) AnalyticsService.diagnose('preview', 'render', 'wgpu panic');
+		AnalyticsService.diagnose('preview', 'render', 'MULTITRACK_RESOURCE_LIMIT');
+		expect(internals.eventQueue).toHaveLength(2);
+		now.mockReturnValue(131000);
+		AnalyticsService.diagnose('preview', 'render', 'wgpu panic');
+		expect(internals.eventQueue).toHaveLength(3);
+	});
+
+	it('keeps segmentation and semantic splitting distinct and links the failure to its result', () => {
+		const workflow = AnalyticsService.trackSegmentationStarted({ mode: 'local' });
+		AnalyticsService.diagnose('segmentation', 'prepare', 'QRTT launch', workflow);
+		AnalyticsService.trackSegmentationUsage(workflow, 'failed');
+		AnalyticsService.trackSegmentationUsage(
+			AnalyticsService.trackSegmentationStarted({ mode: 'community' }),
+			'completed'
+		);
+		expect(internals.eventQueue.map((e) => e.properties?.operation)).toEqual([
+			'segmentation',
+			'segmentation',
+			'subtitle_split'
+		]);
+		expect(internals.eventQueue[0].properties?.workflow_id).toBe(workflow.workflowId);
+		expect(internals.eventQueue[1].properties?.workflow_id).toBe(workflow.workflowId);
+	});
+
+	it('sends a rejection once, with bounded location details only for exceptions', () => {
+		const failure = new TypeError('SENSITIVE');
+		AnalyticsService.trackError(failure, 'rejection');
+		AnalyticsService.trackError(failure);
+		AnalyticsService.trackError(new SyntaxError('SENSITIVE'), 'exception', 42, 17);
+		expect(internals.eventQueue).toHaveLength(2);
+		expect(internals.eventQueue[0].properties).toMatchObject({
+			diagnostic_step: 'rejection',
+			diagnostic_code: 'type_error'
+		});
+		expect(internals.eventQueue[1].properties).toMatchObject({
+			source_line: 42,
+			source_column: 17
+		});
+		expect(JSON.stringify(internals.eventQueue)).not.toContain('SENSITIVE');
 	});
 });
 
@@ -430,6 +576,16 @@ describe('typed analytics workflow construction', () => {
 				http_status: 503,
 				detail: 'SENSITIVE'
 			});
+			push('error_diagnostic', {
+				operation: 'translation_review',
+				diagnostic_step: 'validate',
+				diagnostic_code: 'invalid_response',
+				response: 'SENSITIVE',
+				mode: 'community',
+				provider: 'SENSITIVE',
+				source: 'SENSITIVE',
+				stack: 'SENSITIVE'
+			});
 			await vi.advanceTimersByTimeAsync(500);
 			expect(send).not.toHaveBeenCalled();
 			Object.assign(navigator, { onLine: true });
@@ -439,9 +595,26 @@ describe('typed analytics workflow construction', () => {
 			const body = send.mock.calls[0][1].body;
 			expect(body).toBe(send.mock.calls[1][1].body);
 			expect(body).not.toContain('SENSITIVE');
+			expect(JSON.parse(body).batch[2]).toMatchObject({
+				event: 'error_diagnostic',
+				properties: {
+					is_error: true,
+					error_kind: 'diagnostic',
+					operation: 'translation_review',
+					diagnostic_step: 'validate',
+					diagnostic_code: 'invalid_response',
+					mode: 'community'
+				}
+			});
 			expect(JSON.parse(body).batch[1]).toMatchObject({
 				event: 'media_tools_install_failed',
-				properties: { archive: '7z', install_step: 'download', http_status: 503 }
+				properties: {
+					archive: '7z',
+					install_step: 'download',
+					http_status: 503,
+					is_error: true,
+					error_kind: 'failure'
+				}
 			});
 			expect(JSON.parse(body).batch[0].properties).toMatchObject({
 				platform: 'android',

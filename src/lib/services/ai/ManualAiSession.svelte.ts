@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import {
 	community,
 	CommunityLimit,
@@ -360,7 +361,7 @@ export class ManualAiSession {
 		}
 		return Promise.all(
 			prepared.map(({ requestId }, index) =>
-				this.waitForReply(offset + index, requestId, requests[index].validate)
+				this.waitForReply(offset + index, requestId, requests[index].validate, kind)
 			)
 		);
 	}
@@ -422,12 +423,14 @@ export class ManualAiSession {
 	 * @param {number} index Index du prompt dans la session.
 	 * @param {string} requestId Identifiant attendu dans l'enveloppe.
 	 * @param {(response: unknown) => T} validate Validateur du lot.
+	 * @param {string} kind Identifiant de l’outil pour le diagnostic.
 	 * @returns {Promise<T>} Résultat validé.
 	 */
 	private waitForReply<T>(
 		index: number,
 		requestId: string,
-		validate: (response: unknown) => T
+		validate: (response: unknown) => T,
+		kind: string
 	): Promise<T> {
 		const step = this.steps[index];
 		return new Promise<T>((resolve, reject) => {
@@ -466,6 +469,10 @@ export class ManualAiSession {
 							reject(error);
 							return;
 						}
+						AnalyticsService.diagnose(kind === 'local' ? this.action : kind, 'validate', error, {
+							mode: 'manual',
+							code: 'invalid_response'
+						});
 						step.error = error instanceof Error ? error.message : getManualAiCopy().invalidJson();
 					}
 				}

@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { downloadFileWithProgress } from '../media/DownloadWithProgress';
 import { QdcRecitationService } from '../quran/QdcRecitationService';
 import { scheduleThumbnail } from '../project/projectThumbnail';
@@ -221,6 +222,7 @@ export class BatchMediaService {
 			await this.saveNow();
 		} catch (error) {
 			item.media.status = 'failed';
+			AnalyticsService.diagnose('batch_media', 'import', error);
 			item.media.error = this.readableError(error);
 			this.notify(item, 'failed');
 			await this.saveNow().catch(() => undefined);

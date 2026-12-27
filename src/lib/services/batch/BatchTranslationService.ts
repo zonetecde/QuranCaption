@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { writable } from '$lib/editor/session/taskLocks';
@@ -358,6 +359,7 @@ export class BatchTranslationService {
 					this.onUpdate?.(item, edition.name, 'saving');
 				}
 			} catch (error) {
+				AnalyticsService.diagnose('batch_translation', 'apply', error);
 				for (const edition of editions) {
 					const state = this.getState(item, edition);
 					if (!['not_added', 'adding'].includes(state.status)) continue;
@@ -465,6 +467,7 @@ export class BatchTranslationService {
 				this.onUpdate?.(item, editionName, 'saving');
 				result.completed++;
 			} catch (error) {
+				AnalyticsService.diagnose('batch_translation', 'apply', error);
 				state.status = 'failed';
 				state.error = String(error);
 				state.progress = 0;
@@ -608,6 +611,9 @@ export class BatchTranslationService {
 				result.completed++;
 			} catch (error) {
 				if (error instanceof CommunityDenied) result.interruption = error.message;
+				AnalyticsService.diagnose('subtitle_split', 'apply', error, {
+					mode: community ? 'community' : 'personal'
+				});
 				console.error('[Batch AI Split] Project failed', {
 					projectId: item.projectId,
 					projectName: item.projectName,
@@ -798,6 +804,9 @@ export class BatchTranslationService {
 				result.completed++;
 			} catch (error) {
 				if (error instanceof CommunityDenied) result.interruption = error.message;
+				AnalyticsService.diagnose('translation_trim', 'apply', error, {
+					mode: community ? 'community' : 'personal'
+				});
 				console.error('[Batch AI Trim] Project failed', {
 					projectId: item.projectId,
 					projectName: item.projectName,

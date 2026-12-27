@@ -143,6 +143,7 @@
 		errorMessage = '';
 		if (
 			!task.start({
+				operation: 'detect_subtitle_corrections',
 				project,
 				title: copy.title(),
 				session: manualSession,

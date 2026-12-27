@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { startRun, finishRun, type BatchRun } from '$lib/services/export/batchRuns';
 import { promptSession } from '$lib/services/app/promptSession.svelte';
 import { videoFileExtension } from '$lib/constants/export';
@@ -551,6 +552,7 @@ export class BatchExportService {
 					item.export.exportedAt = new Date();
 					completed++;
 				} catch (error) {
+					AnalyticsService.diagnose('batch_export', 'finish', error);
 					item.export.status = 'failed';
 					promptSession.failed = true;
 					item.export.error = String(error);

@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { retained } from './taskLocks';
 import type { Project } from '$lib/classes/project/Project';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -71,6 +72,7 @@ export async function openProject(source: number | Promise<Project>): Promise<bo
 		return true;
 	} catch (error) {
 		if (current()) {
+			AnalyticsService.diagnose('project', 'open', error);
 			console.error(error);
 			toast.error(get(LL).common.unexpectedError());
 		}

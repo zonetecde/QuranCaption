@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { taskMessages } from '$lib/i18n/tasks';
 
 	import { background } from '$lib/components/modals/background.svelte';
@@ -237,6 +238,7 @@
 		}
 		if (
 			!task.start({
+				operation: 'translation_review',
 				project: sourceProject,
 				title: $LL.editor.reviewTranslationsWithAi(),
 				editions: tracks,
@@ -322,7 +324,13 @@
 						);
 
 						const validation = validateAiTranslationReviewBatchResult(batch, response.parsed);
-						if (validation.errors.length > 0) throw new Error(validation.errors.join(' '));
+						if (validation.errors.length > 0) {
+							AnalyticsService.diagnose('translation_review', 'validate', undefined, {
+								mode: session.method,
+								code: 'invalid_response'
+							});
+							throw new Error(validation.errors.join(' '));
+						}
 						issues.push(...validation.issues);
 						successfulBatches++;
 						successfullyCheckedSegments += batchSegmentCount;

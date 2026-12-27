@@ -297,6 +297,7 @@
 		if (!sourceProject) return;
 		if (
 			!task.start({
+				operation: 'translation_bold',
 				project: sourceProject,
 				title:
 					taskMessages($LL.editor).taskBold() +
@@ -425,6 +426,10 @@
 					}
 
 					if (validation.errors.length > 0) {
+						AnalyticsService.diagnose('translation_bold', 'validate', undefined, {
+							...analyticsWorkflow,
+							code: 'invalid_response'
+						});
 						reportLines.push(`${currentBatchLabel}`, ...validation.errors);
 						for (const error of validation.errors) {
 							addActivity('failed', error, 'error', batch.batchId);
@@ -432,6 +437,12 @@
 					}
 
 					if (applyReport.errors.length > 0) {
+						AnalyticsService.diagnose(
+							'translation_bold',
+							'apply',
+							applyReport.errors[0],
+							analyticsWorkflow
+						);
 						reportLines.push(...applyReport.errors);
 						for (const error of applyReport.errors) {
 							addActivity('failed', error, 'error', batch.batchId);

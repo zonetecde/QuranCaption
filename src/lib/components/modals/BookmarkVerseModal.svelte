@@ -57,6 +57,7 @@
 			selectedCollectionIds = [...verseState.selectedCollectionIds];
 			bookmarkIdsByCollectionId = verseState.bookmarkIdsByCollectionId;
 		} catch (error) {
+			AnalyticsService.diagnose('bookmark', 'request', error);
 			errorMessage =
 				error instanceof Error && error.message.trim().length > 0
 					? error.message
@@ -111,6 +112,7 @@
 			isCreateFormOpen = false;
 			toast.success(get(LL).common.collectionCreated({ name: createdCollection.name }));
 		} catch (error) {
+			AnalyticsService.diagnose('bookmark', 'request', error);
 			createErrorMessage =
 				error instanceof Error && error.message.trim().length > 0
 					? error.message
@@ -149,7 +151,8 @@
 			try {
 				await quranAuthService.addVerseToCollection(collection.id, surah, verse);
 				addedCount += 1;
-			} catch {
+			} catch (error) {
+				AnalyticsService.diagnose('bookmark', 'apply', error);
 				failedAddCount += 1;
 				failedOperations.push(`add to "${collection.name}"`);
 			}
@@ -166,7 +169,8 @@
 				}
 				await quranAuthService.removeVerseFromCollection(collection.id, bookmarkId);
 				removedCount += 1;
-			} catch {
+			} catch (error) {
+				AnalyticsService.diagnose('bookmark', 'apply', error);
 				failedRemoveCount += 1;
 				failedOperations.push(`remove from "${collection.name}"`);
 			}

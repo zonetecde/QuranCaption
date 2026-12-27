@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Exporter from '$lib/services/export/Exporter';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -43,6 +44,7 @@
 		try {
 			await Exporter.exportImages(globalState.currentProject!, range);
 		} catch (error) {
+			AnalyticsService.diagnose('image_export', 'prepare', error);
 			console.error('Failed to start image export:', error);
 			toast.error(get(LL).common.unexpectedError());
 		} finally {

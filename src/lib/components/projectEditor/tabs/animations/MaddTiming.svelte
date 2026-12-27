@@ -102,6 +102,7 @@
 		let percent = $state<number>();
 		if (
 			!task.start({
+				operation: 'madd',
 				project: owner,
 				audio: true,
 				trayOnly: true,

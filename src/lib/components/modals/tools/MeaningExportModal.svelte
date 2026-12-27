@@ -63,6 +63,7 @@
 		if (busy) return;
 		if (
 			!task.start({
+				operation: 'suggest_meaning_export_ranges',
 				project,
 				title: copy.title(),
 				session: manualSession,

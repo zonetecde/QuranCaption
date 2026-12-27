@@ -170,6 +170,7 @@
 					if (saved?.jpeg) created++;
 				}
 			} catch (error) {
+				AnalyticsService.diagnose('migration', 'import', error);
 				console.warn(error);
 			}
 			progress++;

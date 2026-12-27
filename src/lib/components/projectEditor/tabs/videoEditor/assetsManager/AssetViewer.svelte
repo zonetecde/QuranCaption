@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 	import { addToEditorTimeline } from './insertMedia';
@@ -275,6 +276,7 @@
 				toast.success(get(LL).editor.redownloadSuccessful(), { id: toastId });
 			}
 		} catch (error) {
+			AnalyticsService.diagnose('media_download', 'download', error);
 			console.error('Re-download error:', error);
 			toast.error(get(LL).editor.errorRedownloading({ error: String(error) }), {
 				id: toastId,

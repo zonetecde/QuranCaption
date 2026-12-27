@@ -131,6 +131,7 @@ class QuranAuthService {
 
 			await openUrl(authorizationUrl.toString());
 		} catch (error) {
+			AnalyticsService.diagnose('quran_auth', 'connect', error, this.authAnalyticsWorkflow ?? {});
 			this.finishAuthAnalytics('failed');
 			await this.clearPendingVerifier();
 			this.setError(error, get(LL).settings.unableToStartSignIn());
@@ -165,6 +166,10 @@ class QuranAuthService {
 
 		const handoffToken = parsedUrl.searchParams.get('handoff_token');
 		if (!handoffToken) {
+			AnalyticsService.diagnose('quran_auth', 'response', undefined, {
+				...this.authAnalyticsWorkflow,
+				code: 'invalid_response'
+			});
 			this.finishAuthAnalytics('failed');
 			this.setError(
 				new Error('Missing handoff token in deep link.'),
@@ -199,6 +204,7 @@ class QuranAuthService {
 			this.finishAuthAnalytics('completed');
 			toast.success(get(LL).settings.connectedToQuranCom());
 		} catch (error) {
+			AnalyticsService.diagnose('quran_auth', 'connect', error, this.authAnalyticsWorkflow ?? {});
 			this.finishAuthAnalytics('failed');
 			this.setError(error, get(LL).settings.unableToCompleteSignIn());
 			throw error;
@@ -232,6 +238,7 @@ class QuranAuthService {
 			await this.persistSession(refreshed);
 			return refreshed;
 		} catch (error) {
+			AnalyticsService.diagnose('quran_auth', 'refresh', error);
 			await this.disconnect('session_expired');
 			this.setError(error, get(LL).settings.sessionExpired());
 			return null;

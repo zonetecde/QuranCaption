@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Icon from '../shared/Icon.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
@@ -27,6 +28,7 @@
 			if (result === 'saved') toast.success(get(LL).settings.backupExported());
 			if (result === 'empty') toast(get(preferences).empty());
 		} catch (error) {
+			AnalyticsService.diagnose('backup', 'write', error);
 			console.error('Failed to export projects backup:', error);
 			await ModalManager.errorModal(
 				get(LL).settings.backupExportFailed(),
@@ -71,6 +73,7 @@
 			}
 			toast.success(importSummary);
 		} catch (error) {
+			AnalyticsService.diagnose('backup', 'import', error);
 			console.error('Failed to import projects backup:', error);
 			await ModalManager.errorModal(
 				get(LL).settings.backupImportFailed(),

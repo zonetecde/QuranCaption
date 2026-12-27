@@ -139,7 +139,8 @@
 			}
 		} catch (failure) {
 			const codes = showError(failure, updates ? 'Check updates' : 'Detect media tools');
-			if (!updates) {
+			if (updates) AnalyticsService.diagnose('media_tools', 'refresh', failure);
+			else {
 				AnalyticsService.track('media_tools_detection_failed', {
 					setup_surface: setupSurface,
 					...codes
@@ -204,6 +205,7 @@
 				window.dispatchEvent(new Event('qc-media-tools'));
 			}
 		} catch (failure) {
+			if (!media) AnalyticsService.diagnose(tool.package, 'install', failure);
 			if (failure === 'catalogue_changed') await refresh(false);
 			const codes = showError(
 				failure,

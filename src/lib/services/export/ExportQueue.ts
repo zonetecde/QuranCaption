@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { exists } from '@tauri-apps/plugin-fs';
 import { videoEncoding } from './videoEncoding';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -115,6 +116,8 @@ export default class ExportQueue {
 				await invoke('reserve_export_media', { exportId, paths: mediaPaths(project), destination });
 				break;
 			} catch (error) {
+				if (error !== 'EXPORT_FILE_EXISTS')
+					AnalyticsService.diagnose('export_queue', 'prepare', error);
 				if (error === 'MEDIA_IN_USE') throw new Error(get(LL).exporterMonitor.mediaInUse());
 				if (error !== 'EXPORT_FILE_EXISTS') throw error;
 				options = { ...options, allowOverwrite: false };
@@ -130,6 +133,7 @@ export default class ExportQueue {
 			await ExportService.saveProject(project);
 			await ExportService.addExport(project, { ...options, finalFilePath: destination });
 		} catch (error) {
+			AnalyticsService.diagnose('export_queue', 'save', error);
 			await ExportService.cleanup(id);
 			throw error;
 		}

@@ -74,6 +74,7 @@
 		if (busy) return;
 		if (
 			!task.start({
+				operation: 'rearrange_subtitle_words',
 				project,
 				title: copy.rearrangeTitle(),
 				session: manualSession,

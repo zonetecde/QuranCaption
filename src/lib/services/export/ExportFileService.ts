@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { exists } from '@tauri-apps/plugin-fs';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { get } from 'svelte/store';
@@ -44,7 +45,10 @@ export default class ExportFileService {
 					await publish?.(candidate, overwrite);
 					return { path: candidate, overwrite };
 				} catch (error) {
-					if (overwrite || error !== 'EXPORT_EXISTS') throw error;
+					if (overwrite || error !== 'EXPORT_EXISTS') {
+						AnalyticsService.diagnose('data_export', 'write', error);
+						throw error;
+					}
 				}
 			}
 			candidate = await ExportService.constrainFilePathLength(
@@ -138,6 +142,9 @@ export default class ExportFileService {
 				fileName,
 				content,
 				folder: globalState.settings?.persistentUiState.androidExportFolder
+			}).catch((error) => {
+				AnalyticsService.diagnose('data_export', 'write', error);
+				throw error;
 			});
 			if (!uri) return '';
 			return trackInExportMonitor

@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { invoke } from '@tauri-apps/api/core';
 import { request, type RequestOptions } from './request';
 import type { AIReasoningEffort } from '../ai/AIReasoning';
@@ -47,5 +48,17 @@ export function requestSpeech<K extends keyof SpeechCommands>(
 	payload: { request: SpeechCommands[K] },
 	options: RequestOptions
 ): Promise<unknown> {
-	return request((input) => invoke(command, input), payload, options);
+	return request((input) => invoke(command, input), payload, options).catch((error) => {
+		if (!options.signal?.aborted && options.isCurrent?.() !== false)
+			AnalyticsService.diagnose(
+				command === 'run_ai_project_translation_batch_streaming' ? 'project_translation' : command,
+				'request',
+				error,
+				{
+					mode: 'personal',
+					provider: 'provider' in payload.request ? payload.request.provider : undefined
+				}
+			);
+		throw error;
+	});
 }

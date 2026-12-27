@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import Exporter from '$lib/services/export/Exporter';
 	import type { YouTubeChaptersChoice } from '$lib/services/export/youtubeChapters';
@@ -251,8 +252,11 @@
 	><button
 		class="primary"
 		disabled={!text.trim()}
-		onclick={() => Exporter.exportYtbChapters(globalState.currentProject!, text)}
-		>{$LL.export.exportYoutubeChapters()}</button
+		onclick={() =>
+			Exporter.exportYtbChapters(globalState.currentProject!, text).catch((reason) => {
+				AnalyticsService.diagnose('chapters_export', 'write', reason);
+				throw reason;
+			})}>{$LL.export.exportYoutubeChapters()}</button
 	>
 </footer>
 

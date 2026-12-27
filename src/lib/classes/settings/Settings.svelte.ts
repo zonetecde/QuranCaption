@@ -332,7 +332,7 @@ export default class Settings extends SerializableBase {
 			);
 			if (presets) settings.savedVideoStylePresets = presets;
 		});
-		this.pendingSave = save.catch(() => {});
+		this.pendingSave = save.catch((error) => AnalyticsService.diagnose('settings', 'save', error));
 		return save;
 	}
 
@@ -370,7 +370,8 @@ export default class Settings extends SerializableBase {
 		let settingsData: Record<string, unknown>;
 		try {
 			settingsData = JSON.parse(fileContent);
-		} catch {
+		} catch (error) {
+			AnalyticsService.diagnose('settings', 'decode', error);
 			const backupPath = `${filePath}.corrupt-${Date.now()}`;
 			await copyFile(filePath, backupPath);
 			console.warn('Invalid settings JSON backed up to', backupPath);

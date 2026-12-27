@@ -10,7 +10,8 @@ const native = vi.hoisted(() => ({
 	prepareWindowClose: vi.fn(),
 	relaunch: vi.fn(),
 	openUrl: vi.fn(),
-	track: vi.fn()
+	track: vi.fn(),
+	diagnose: vi.fn()
 }));
 vi.mock('$lib/platform/capabilities', () => ({
 	get isAndroid() {
@@ -39,7 +40,7 @@ vi.mock('@tauri-apps/plugin-updater', () => ({
 	}
 }));
 vi.mock('$lib/services/app/AnalyticsService', () => ({
-	AnalyticsService: { track: native.track }
+	AnalyticsService: { track: native.track, diagnose: native.diagnose }
 }));
 vi.mock('$lib/editor/session/saveBeforeLeave', () => ({
 	prepareWindowClose: native.prepareWindowClose
@@ -115,6 +116,7 @@ test('clears a stale update and distinguishes network failure from a current ver
 	await expect(VersionService.checkForUpdates()).resolves.toBeNull();
 	expect(VersionService.latestUpdate).toBeNull();
 	expect(VersionService.checkState).toBe('unavailable');
+	expect(native.diagnose).toHaveBeenCalledWith('update', 'request', expect.any(Error));
 	fetcher.mockResolvedValueOnce(feed(null));
 	await expect(VersionService.checkForUpdates()).resolves.toMatchObject({ update: null });
 	expect(VersionService.checkState).toBe('ready');

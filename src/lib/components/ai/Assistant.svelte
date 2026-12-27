@@ -666,7 +666,10 @@
 				if (valid() && project === owner && open && current?.messages.includes(entry))
 					preview = { id: entry.id, urls: images.map((image) => URL.createObjectURL(image)) };
 			}
-		} catch {
+		} catch (error) {
+			AnalyticsService.diagnose('dotty', action === 'apply' ? 'apply' : 'render', error, {
+				mode: 'community'
+			});
 			tip = copy.proposalUnavailable();
 		} finally {
 			loading = '';

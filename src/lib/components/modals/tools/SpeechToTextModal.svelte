@@ -147,6 +147,7 @@
 			if (!isCurrent()) throw new Error(copy.sourceChanged());
 			if (
 				!task.start({
+					operation: 'transcribe_audio_chunk',
 					project,
 					title: copy.title(),
 					audio: true,

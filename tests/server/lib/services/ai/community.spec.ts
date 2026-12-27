@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import {
 	batchPositions,
 	community,
+	type CommunityReceipt,
 	CommunityDenied,
 	CommunityLimit
 } from '$lib/services/ai/community';
@@ -27,8 +29,29 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+});
+
+it('distinguishes a mismatched success envelope from a rejected tool result', async () => {
+	const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
+	const request = { ...input, context: { kind: 'translation_wbw' } };
+	const envelope = { ...request, version: 1, projectId: null, result: 'SENSITIVE' };
+	fetchMock
+		.mockResolvedValueOnce(Response.json({ ...envelope, revision: 1 }))
+		.mockResolvedValueOnce(Response.json(envelope))
+		.mockResolvedValueOnce(new Response(null, { status: 204 }));
+	const signal = new AbortController().signal;
+	await expect(community(request, signal)).rejects.toThrow();
+	const receipt: CommunityReceipt = {};
+	await community(request, signal, undefined, false, receipt);
+	receipt.finish?.(false);
+	expect(track.mock.calls.map(([, props]) => props?.diagnostic_step)).toEqual([
+		'response',
+		'validate'
+	]);
+	expect(JSON.stringify(track.mock.calls)).not.toContain('SENSITIVE');
 });
 
 it.each(['capacity', 'concurrent', 'deployment', 'installation'])(

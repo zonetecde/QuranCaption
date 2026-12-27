@@ -27,6 +27,42 @@ Le fichier d’inventaire réel est livré séparément, sans identifiant indivi
 garantit ni son exécution ni sa réception. Avant diffusion, aucune volumétrie V4 schéma 4 n’est
 extrapolée à partir des schémas antérieurs.
 
+## Diagnostics d’erreur
+
+Pour regrouper les erreurs dans un tableau de bord PostHog, appliquer le filtre de propriété
+d’événement `is_error = true`. La propriété `error_kind` distingue quatre catégories.
+
+| Valeur       | Utilisation                                                                      |
+| ------------ | -------------------------------------------------------------------------------- |
+| `failure`    | Échecs finaux, y compris les événements dont le nom se termine par `_failed`.    |
+| `partial`    | Résultats partiels avec incident, dont les lots avec au moins un échec.          |
+| `diagnostic` | Symptômes techniques, y compris ceux suivis d’une reprise.                       |
+| `summary`    | Bilan à la fermeture. Utiliser la somme de `error_count` pour ce seul événement. |
+
+Pour compter les opérations en échec, sélectionner `failure` et, si souhaité, `partial`. Un
+diagnostic et un bilan peuvent concerner un même incident. Ne pas additionner ces quatre catégories
+pour compter des incidents uniques. Les lots seulement ignorés ou à revoir et les annulations
+simples restent hors du filtre. Les propriétés sont recalculées à l’envoi à partir des champs
+validés. Les événements déjà reçus dans PostHog conservent leur schéma d’origine.
+
+Dans PostHog, filtrer sur `error_diagnostic`, puis regrouper par `operation`, `diagnostic_step` et
+`diagnostic_code`. Comparer les versions et les plateformes. Pour une segmentation cloud, filtrer
+sur `operation = segmentation` et `mode = cloud`. Le code `rate_limit` avec `http_status = 429`
+signale une limitation de requêtes. Le code `invalid_response` à l’étape `validate` signale une
+réponse reçue mais inutilisable, même si le serveur a répondu 200.
+
+Un diagnostic décrit un incident qui peut être suivi d’une reprise. Quand `workflow_id` est présent,
+le rapprocher du résultat final du même traitement. Les installations FFmpeg gardent leurs
+événements `media_tools_detection_failed` et `media_tools_install_failed`. Le bilan `error` compte
+séparément les exceptions et rejets à la sortie.
+
+La classification est locale. Selon le contexte, elle conserve le statut HTTP, le code système, le
+mode IA, le fournisseur, le numéro de tentative, la durée ou la ligne et la colonne du script. Les
+messages bruts, contenus des réponses, chemins, clés et piles d’appels sont exclus. Une même erreur
+relayée est dédupliquée et les répétitions d’une signature sont limitées à une par fenêtre de 30
+secondes, avec au plus 30 signatures sur cette période. Les diagnostics suivent les règles de
+télémétrie secondaire et la file hors connexion.
+
 ## Transport
 
 [File locale](../src/lib/services/app/analyticsOutbox.ts) de 200 événements maximum sur sept jours,

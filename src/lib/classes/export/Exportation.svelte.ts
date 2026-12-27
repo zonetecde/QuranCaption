@@ -219,6 +219,8 @@ export default class Exportation extends SerializableBase {
 			[ExportState.Exported, ExportState.Error, ExportState.Canceled].includes(state)
 		) {
 			this.analyticsTerminalTracked = true;
+			if (state === ExportState.Error)
+				AnalyticsService.diagnose('image_export', 'render', this.errorLog);
 			AnalyticsService.track('images_exported', {
 				project_type: this.sourceKind,
 				outcome:
@@ -274,6 +276,10 @@ export default class Exportation extends SerializableBase {
 		if (state === ExportState.Exported) {
 			AnalyticsService.trackVideoExported(workflow, properties);
 		} else if (state === ExportState.Error) {
+			AnalyticsService.diagnose('video_export', 'render', this.errorLog, {
+				...workflow,
+				outcome: 'failed'
+			});
 			AnalyticsService.trackVideoExportFailed(workflow, properties);
 		} else {
 			AnalyticsService.trackVideoExportCanceled(workflow, properties);

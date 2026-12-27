@@ -206,6 +206,7 @@
 			parse();
 		} catch (error) {
 			if (isAndroid && String(error).includes('File picker cancelled')) return;
+			AnalyticsService.diagnose('batch', 'import', error);
 			creationError = get(LL).batch.readFailed({ error: String(error) });
 		} finally {
 			isReading = false;
@@ -259,6 +260,7 @@
 			globalState.currentBatchId = batch.id;
 			globalState.currentPage = 'batch-workspace';
 		} catch (error) {
+			AnalyticsService.diagnose('batch', 'import', error);
 			creationError = get(LL).batch.createFailed({ error: String(error) });
 		} finally {
 			isCreating = false;

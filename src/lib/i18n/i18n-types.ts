@@ -4976,6 +4976,14 @@ type RootTranslation = {
 			 */
 			apply: string;
 			/**
+			 * Y​o​u​ ​e​d​i​t​e​d​ ​s​u​b​t​i​t​l​e​s​ ​o​r​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​f​t​e​r​ ​s​e​n​d​i​n​g​ ​t​h​i​s​ ​r​e​q​u​e​s​t​.​ ​A​p​p​l​y​i​n​g​ ​a​l​l​ ​A​I​ ​c​h​a​n​g​e​s​ ​w​i​l​l​ ​o​v​e​r​w​r​i​t​e​ ​y​o​u​r​ ​e​d​i​t​s​ ​t​o​ ​t​h​e​ ​a​f​f​e​c​t​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​s​.​ ​C​a​n​c​e​l​ ​t​o​ ​k​e​e​p​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​v​e​r​s​i​o​n​.
+			 */
+			trimConflict: string;
+			/**
+			 * A​p​p​l​y​ ​A​I​ ​c​h​a​n​g​e​s
+			 */
+			applyAiChanges: string;
+			/**
 			 * D​e​c​l​i​n​e
 			 */
 			decline: string;
@@ -26203,6 +26211,14 @@ export type TranslationFunctions = {
 			 * Apply
 			 */
 			apply: () => LocalizedString;
+			/**
+			 * You edited subtitles or translations after sending this request. Applying all AI changes will overwrite your edits to the affected translations. Cancel to keep the current version.
+			 */
+			trimConflict: () => LocalizedString;
+			/**
+			 * Apply AI changes
+			 */
+			applyAiChanges: () => LocalizedString;
 			/**
 			 * Decline
 			 */

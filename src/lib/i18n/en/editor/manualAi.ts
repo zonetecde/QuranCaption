@@ -38,6 +38,9 @@ export default {
 		reasoningSummary: 'Reasoning summary',
 		noProject: 'No project',
 		apply: 'Apply',
+		trimConflict:
+			'You edited subtitles or translations after sending this request. Applying all AI changes will overwrite your edits to the affected translations. Cancel to keep the current version.',
+		applyAiChanges: 'Apply AI changes',
 		decline: 'Decline',
 		tools: 'Tools',
 		expand: 'Expand',

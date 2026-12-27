@@ -38,6 +38,9 @@ export default {
 		reasoningSummary: 'Résumé du raisonnement',
 		noProject: 'Sans projet',
 		apply: 'Appliquer',
+		trimConflict:
+			'Attention, vous avez modifié des sous-titres ou des traductions depuis le lancement de la demande. Appliquer tous les changements de l’IA remplacera vos modifications dans les traductions concernées. Annulez pour conserver la version actuelle.',
+		applyAiChanges: 'Appliquer les changements de l’IA',
 		decline: 'Refuser',
 		tools: 'Outils',
 		expand: 'Agrandir',

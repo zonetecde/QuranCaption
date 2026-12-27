@@ -974,6 +974,54 @@ test('uses all cached segments without sending a model request and waits for app
 	}
 });
 
+test.each([true, false])(
+	'asks before overwriting one edit among 50 community translations (apply: %s)',
+	async (apply) => {
+		setupProject('Source words', 25);
+		localStorage.setItem(consentKey, '1');
+		try {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (url: string) =>
+					Response.json(
+						url.includes('/limits?')
+							? []
+							: Array(25).fill([
+									[0, 0],
+									[1, 1]
+								])
+					)
+				)
+			);
+			const modal = render(AskIAModal, { close: vi.fn(), edition });
+			await modal.getByRole('button', { name: 'Send', exact: true }).click();
+			const applyButton = modal.getByRole('button', { name: 'Apply', exact: true });
+			await expect.element(applyButton).toBeVisible();
+			const translations = globalState.getSubtitleClips.map(
+				(clip) => clip.translations[edition.name]
+			);
+			translations[24].text = 'My edit';
+			const before = translations.map((t) => t.text);
+			const confirm = page.getByRole('button', { name: 'Apply AI changes', exact: true });
+			await expect.element(confirm).not.toBeInTheDocument();
+			await applyButton.click();
+			await expect.element(confirm).toBeVisible();
+			expect(translations.map((t) => t.text)).toEqual(before);
+			await (apply ? confirm : page.getByRole('button', { name: 'Cancel', exact: true })).click();
+			await expect.element(confirm).not.toBeInTheDocument();
+			if (apply) {
+				await expect
+					.poll(() => translations.map((t) => t.text))
+					.toEqual(Array.from({ length: 50 }, (_, i) => (i % 2 ? 'words' : 'Source')));
+				expect(ProjectHistoryManager.undo()).toBe(true);
+			}
+			expect(translations.map((t) => t.text)).toEqual(before);
+		} finally {
+			localStorage.removeItem(consentKey);
+		}
+	}
+);
+
 test('shows transient Community AI summaries and clears them before review', async () => {
 	localStorage.setItem(consentKey, '1');
 	try {

@@ -750,15 +750,19 @@ function getAiSegment(
  * @param {Edition} edition Edition de traduction a modifier.
  * @param {AdvancedTrimValidationSuccess[]} validVerses Versets valides renvoyes par la validation.
  * @param {Project} project Projet destinataire.
+ * @param {boolean} [overwrite] Remplacer après confirmation uniquement les cibles encore présentes.
  * @returns {AdvancedTrimApplyReport} Rapport d'application des trims.
  */
 export function applyAdvancedTrimValidationSuccess(
 	edition: Edition,
 	validVerses: AdvancedTrimValidationSuccess[],
-	project: Project
+	project: Project,
+	overwrite = false
 ): AdvancedTrimApplyReport {
-	const background = retained(project.detail.id) === project;
-	const live = background ? taskTargets(project, getProjectSubtitleClips(project)) : undefined;
+	const live =
+		overwrite || retained(project.detail.id) === project
+			? taskTargets(project, getProjectSubtitleClips(project))
+			: undefined;
 	return applyTask(project, () =>
 		editTranslations(
 			project,

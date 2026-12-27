@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { taskMessages } from '$lib/i18n/tasks';
 	import { background } from '$lib/components/modals/background.svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	const task = background();
 	const origin = globalState.currentProject!;
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
@@ -115,13 +116,14 @@
 			error = $LL.translations.noEligibleVerseBatch();
 			return;
 		}
+		const community = session.method === 'community';
 		const unchanged = trackTrimSources(sourceProject, edition, requested);
 		/** @param {AdvancedTrimVerseCandidate[]} [verses] Lot à vérifier. @returns {void} */
-		function assertSourceUnchanged(verses = requested): void {
-			if (task.stopped || !sourceProject) throw new DOMException('', 'AbortError');
+		function assertCanApply(verses = requested): void {
+			if (disposed || task.stopped || !sourceProject) throw new DOMException('', 'AbortError');
 			const lock = translationLock(sourceProject, [edition.name]);
 			if (lock) throw new Error(lock);
-			if (!unchanged(verses)) throw new Error(copy.sourceChanged());
+			if (!community && !unchanged(verses)) throw new Error(copy.sourceChanged());
 		}
 		error = '';
 		if (
@@ -149,11 +151,10 @@
 			session.start();
 			session.totalSteps = runBatches.length;
 			try {
-				const community = session.method === 'community';
 				const cached = community
 					? await lookupTrims(edition, runBatches, session.signal)
 					: new Map<number, AdvancedTrimValidationSuccess>();
-				if (community) assertSourceUnchanged();
+				if (community) assertCanApply();
 				const pending = cached.size
 					? buildAdvancedTrimBatches(
 							runBatches.flatMap((b) => b.verses).filter((v) => !cached.has(v.index)),
@@ -178,7 +179,7 @@
 						 * @returns {AdvancedTrimValidationSuccess[]} Traductions validées pour le lot.
 						 */
 						validate: (parsed: unknown) => {
-							assertSourceUnchanged(batch.verses);
+							assertCanApply(batch.verses);
 							const validation = validateAdvancedTrimBatchResult(batch, parsed);
 							if (
 								validation.errors.length ||
@@ -202,9 +203,20 @@
 							)
 						: undefined
 				);
-				assertSourceUnchanged();
+				assertCanApply();
+				// Seuls les résultats disponibles sont concernés si la réponse est partielle.
+				const overwrite = community && !unchanged(all.map(({ candidate }) => candidate));
+				if (overwrite) {
+					if (
+						!(await ModalManager.confirmModal(copy.trimConflict(), false, {
+							confirm: copy.applyAiChanges()
+						}))
+					)
+						throw new DOMException('', 'AbortError');
+					assertCanApply();
+				}
 				session.finish();
-				await applyTranslations(all);
+				await applyTranslations(all, overwrite);
 				AnalyticsService.trackTranslationUsage(workflow, 'completed', {
 					item_count: all.length,
 					completed_count: all.length
@@ -232,13 +244,22 @@
 	/**
 	 * Applique tous les lots validés dans l'historique existant.
 	 * @param {AdvancedTrimValidationSuccess[]} results Traductions validées.
+	 * @param {boolean} overwrite L’utilisateur a confirmé le remplacement des modifications.
 	 * @returns {Promise<void>}
 	 */
-	async function applyTranslations(results: AdvancedTrimValidationSuccess[]): Promise<void> {
+	async function applyTranslations(
+		results: AdvancedTrimValidationSuccess[],
+		overwrite: boolean
+	): Promise<void> {
 		if (!session.ready || applying) throw new DOMException('', 'AbortError');
 		applying = true;
 		try {
-			const report = applyAdvancedTrimValidationSuccess(edition, results, sourceProject!);
+			const report = applyAdvancedTrimValidationSuccess(
+				edition,
+				results,
+				sourceProject!,
+				overwrite
+			);
 			if (report.erroredSegments) {
 				task.partial = report.appliedSegments > 0;
 				task.error = report.errors[0] || taskMessages($LL.editor).taskFailed();

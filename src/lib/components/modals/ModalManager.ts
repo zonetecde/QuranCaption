@@ -185,7 +185,7 @@ export default class ModalManager {
 	static async confirmModal(
 		text: string,
 		yesNo: boolean = false,
-		alternative?: { confirm: string; label: string; choose: () => void }
+		alternative?: ComponentProps<typeof Confirm>['alternative']
 	): Promise<boolean> {
 		return new Promise<boolean>((resolve) => {
 			// Créer un conteneur pour le modal

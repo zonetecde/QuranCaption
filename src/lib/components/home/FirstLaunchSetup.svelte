@@ -15,6 +15,7 @@
 	import LanguageSwitcher from '../shared/LanguageSwitcher.svelte';
 	import { copyExportText } from '../export/monitor';
 	import MediaDependencies from '../settings/MediaDependencies.svelte';
+	import MediaInstallHelp from '../settings/MediaInstallHelp.svelte';
 	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
 
 	let { complete }: { complete: () => void } = $props();
@@ -27,6 +28,8 @@
 	let first = $state<boolean>();
 	let mediaReady = $state<boolean | undefined>(native ? true : undefined);
 	let bundleDiagnostic = $state('');
+	let packageManager = $state<string | null>();
+	let retriedBundle = $state(false);
 	let preparing = $state(true);
 	let fontReady = $state(false);
 	const connected = $derived(Object.values(library.catalogs).some((catalog) => !!catalog?.synced));
@@ -35,7 +38,9 @@
 
 	/** @returns {Promise<void>} Teste les outils fournis par le paquet macOS ou Linux. */
 	async function checkBundle(): Promise<void> {
+		retriedBundle = mediaReady === false;
 		mediaReady = undefined;
+		const context = { setup_surface: 'startup', archive: 'bundled' };
 		try {
 			const tools = await invoke<
 				{
@@ -43,24 +48,41 @@
 					resolved_path: string | null;
 					version_output: string | null;
 					error_code: string | null;
+					package_manager?: string | null;
 					attempts: { outcome: string }[];
 				}[]
 			>('diagnose_media_binaries', { requiredOnly: true });
+			packageManager = tools[0]?.package_manager;
 			bundleDiagnostic = tools
 				.map(
 					(tool) =>
 						`${tool.name}: ${tool.error_code ?? (tool.version_output?.startsWith(tool.name + ' version ') ? 'OK' : 'Invalid version')} · ${tool.attempts.map((attempt) => attempt.outcome).join(', ')}`
 				)
 				.join('\n');
-			mediaReady = ['ffmpeg', 'ffprobe'].every((name) =>
-				tools.some(
-					(tool) =>
-						tool.name === name &&
-						tool.resolved_path &&
-						tool.version_output?.startsWith(name + ' version ')
-				)
+			const failed = ['ffmpeg', 'ffprobe'].find(
+				(name) =>
+					!tools.some(
+						(tool) =>
+							tool.name === name &&
+							tool.resolved_path &&
+							tool.version_output?.startsWith(name + ' version ')
+					)
 			);
+			mediaReady = !failed;
+			if (failed) {
+				const tool = tools.find((item) => item.name === failed);
+				AnalyticsService.track('media_tools_detection_failed', {
+					...context,
+					install_step: failed,
+					error_code:
+						tool?.error_code?.toLowerCase() ?? (tool?.resolved_path ? 'invalid_version' : 'missing')
+				});
+			} else if (retriedBundle) AnalyticsService.track('media_tools_detected', context);
 		} catch (error) {
+			AnalyticsService.track('media_tools_detection_failed', {
+				...context,
+				error_code: 'invoke_failed'
+			});
 			console.error('FFmpeg / FFprobe', error);
 			bundleDiagnostic =
 				'diagnose_media_binaries: ' + String(error).replace(/\/Users\/[^/]+/g, '/Users/…');
@@ -198,9 +220,18 @@
 							>{$LL.export.copyErrorButton()}</button
 						>
 					</details>
+					{#if retriedBundle}
+						<MediaInstallHelp
+							manager={import.meta.env.TAURI_ENV_PLATFORM === 'macos' ? 'brew' : packageManager}
+						/>
+					{/if}
 					{#if resourcesReady}
-						<button class="underline underline-offset-2" onclick={complete}
-							>{$LL.settings.mediaDependencies.skip()}</button
+						<button
+							class="underline underline-offset-2"
+							onclick={() => {
+								AnalyticsService.track('media_tools_skipped', { setup_surface: 'startup' });
+								complete();
+							}}>{$LL.settings.mediaDependencies.skip()}</button
 						>
 					{/if}
 				</div>

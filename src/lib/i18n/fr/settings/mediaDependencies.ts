@@ -29,6 +29,16 @@ export default {
 			testing: 'Test de l’installation…'
 		},
 		skip: 'Continuer sans installer',
+		manual: {
+			title: 'Installer FFmpeg manuellement',
+			windows: 'Ouvrez PowerShell, collez cette commande et appuyez sur Entrée. WinGet est requis.',
+			macos: 'Ouvrez Terminal, collez cette commande et appuyez sur Entrée. Homebrew est requis.',
+			linux:
+				'Lancez cette commande dans un terminal. Certaines distributions limitent les codecs disponibles.',
+			other: 'Installez FFmpeg et FFprobe avec votre gestionnaire de paquets.',
+			after:
+				'Une fois la commande terminée, cliquez ici sur « {button} », même si FFmpeg était déjà installé.'
+		},
 		skipWarning:
 			'L’aperçu, l’import, le traitement audio et l’export peuvent être indisponibles jusqu’à l’installation des outils multimédias dans les paramètres.',
 		error: {

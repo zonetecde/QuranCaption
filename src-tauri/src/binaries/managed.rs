@@ -114,6 +114,9 @@ pub enum DependencyError {
     Detailed {
         code: Box<DependencyError>,
         detail: String,
+        step: &'static str,
+        os_code: Option<i32>,
+        http_status: Option<u16>,
     },
 }
 
@@ -121,6 +124,7 @@ pub enum DependencyError {
 #[serde(rename_all = "camelCase")]
 pub struct DependencyStatus {
     package: Package,
+    windows_build: Option<u32>,
     zip_size: Option<u64>,
     state: &'static str,
     installed_version: Option<String>,
@@ -168,6 +172,22 @@ fn report(code: DependencyError, error: impl std::fmt::Display) -> DependencyErr
     DependencyError::Detailed {
         code: Box::new(code),
         detail: error.to_string(),
+        step: "unknown",
+        os_code: None,
+        http_status: None,
+    }
+}
+
+/// Sépare les codes de diagnostic du texte local qui peut contenir un chemin privé.
+fn io_failure(code: DependencyError, step: &'static str, error: io::Error) -> DependencyError {
+    let detail = format!("{step}: {error}");
+    log::warn!("media-tools: {detail}");
+    DependencyError::Detailed {
+        code: Box::new(code),
+        detail,
+        step,
+        os_code: error.raw_os_error(),
+        http_status: None,
     }
 }
 
@@ -321,6 +341,7 @@ impl Dependencies {
 
     /// Combine l'état des outils gérés et des installations Windows déjà compatibles.
     fn status(&self) -> Vec<DependencyStatus> {
+        let windows_build = sysinfo::System::kernel_version().and_then(|v| v.parse().ok());
         let installed = Package::ALL.map(|package| self.installed(package));
         let release = self.release.lock().unwrap().clone();
         Package::ALL
@@ -362,6 +383,7 @@ impl Dependencies {
                 };
                 DependencyStatus {
                     package,
+                    windows_build,
                     zip_size: (package == Package::Media && payload.sha256 == MEDIA_7Z_HASH)
                         .then_some(MEDIA_ZIP_SIZE),
                     state,
@@ -465,13 +487,24 @@ async fn download(
     path: &Path,
     channel: &Channel<DependencyProgress>,
 ) -> Result<(), DependencyError> {
-    let io_error = |error| {
-        report(
-            DependencyError::Installation,
-            format!("Write download: {error}"),
-        )
+    let io_error = |error| io_failure(DependencyError::Installation, "write_download", error);
+    let network_error = |error: reqwest::Error| {
+        let mut failure = report(DependencyError::Network, &error);
+        if let DependencyError::Detailed {
+            step, http_status, ..
+        } = &mut failure
+        {
+            *step = if error.is_timeout() {
+                "timeout"
+            } else if error.is_connect() {
+                "connect"
+            } else {
+                "download"
+            };
+            *http_status = error.status().map(|status| status.as_u16());
+        }
+        failure
     };
-    let network_error = |error| report(DependencyError::Network, error);
     let mut response = client(Duration::from_secs(20 * 60))?
         .get(&payload.url)
         .send()
@@ -486,7 +519,11 @@ async fn download(
     while let Some(chunk) = response.chunk().await.map_err(network_error)? {
         received += chunk.len() as u64;
         if received > payload.size {
-            return Err(DependencyError::Verification);
+            return Err(io_failure(
+                DependencyError::Verification,
+                "archive_size",
+                io::Error::other("Download too large"),
+            ));
         }
         digest.update(&chunk);
         file.write_all(&chunk).await.map_err(io_error)?;
@@ -497,15 +534,39 @@ async fn download(
     }
     file.flush().await.map_err(io_error)?;
     progress(channel, "verifying", received, payload.size);
-    if received != payload.size || format!("{:x}", digest.finalize()) != payload.sha256 {
-        return Err(DependencyError::Verification);
+    if received != payload.size {
+        return Err(io_failure(
+            DependencyError::Verification,
+            "archive_size",
+            io::Error::other("Incomplete download"),
+        ));
+    }
+    if format!("{:x}", digest.finalize()) != payload.sha256 {
+        return Err(io_failure(
+            DependencyError::Verification,
+            "archive_hash",
+            io::Error::other("Unexpected archive SHA-256"),
+        ));
     }
     Ok(())
 }
 
+/// Attend un verrou Windows temporaire sans rejouer l'extraction ni ignorer les erreurs d'intégrité.
+fn retry_locked<T>(mut operation: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for delay in [100, 200, 400, 800, 1600] {
+        match operation() {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(Duration::from_millis(delay));
+            }
+            result => return result,
+        }
+    }
+    operation()
+}
+
 /// Extrait une entrée à destination d'un fichier choisi par l'application.
 fn copy_entry(reader: &mut dyn Read, directory: &Path, file: &PayloadFile) -> io::Result<()> {
-    let mut output = File::create_new(directory.join(&file.name))?;
+    let mut output = retry_locked(|| File::create_new(directory.join(&file.name)))?;
     if io::copy(&mut reader.take(file.size + 1), &mut output)? != file.size {
         return Err(io::Error::other("Unexpected extracted size"));
     }
@@ -528,8 +589,8 @@ fn extract(
             copy_entry(&mut entry, directory, &payload.files[0])
         }
         Package::Media if payload.url.ends_with(".zip") => {
-            let mut archive =
-                zip::ZipArchive::new(File::open(archive)?).map_err(io::Error::other)?;
+            let mut archive = zip::ZipArchive::new(retry_locked(|| File::open(archive))?)
+                .map_err(io::Error::other)?;
             for file in &payload.files {
                 let path = format!("ffmpeg-{}-full_build/bin/{}", payload.version, file.name);
                 let mut entry = archive.by_name(&path).map_err(io::Error::other)?;
@@ -540,7 +601,7 @@ fn extract(
         Package::Media => {
             // BCJ2 alterne les lectures par octet entre plusieurs flux. Charger l'archive
             // déjà vérifiée en mémoire évite de repositionner le fichier à chaque lecture.
-            let source = Cursor::new(fs::read(archive)?);
+            let source = Cursor::new(retry_locked(|| fs::read(archive))?);
             let mut archive =
                 sevenz_rust2::ArchiveReader::new(source, sevenz_rust2::Password::empty())
                     .map_err(io::Error::other)?;
@@ -566,8 +627,11 @@ fn test_media(directory: &Path) -> io::Result<()> {
     let output = sample
         .to_str()
         .ok_or_else(|| io::Error::other("Invalid media tool path"))?;
-    windows_probe::output(
-        &directory.join("ffmpeg.exe"),
+    let probe = |name: &str, args: &[&str]| {
+        retry_locked(|| windows_probe::output(&directory.join(name), args))
+    };
+    probe(
+        "ffmpeg.exe",
         &[
             "-v",
             "error",
@@ -582,8 +646,8 @@ fn test_media(directory: &Path) -> io::Result<()> {
             output,
         ],
     )?;
-    let codec = windows_probe::output(
-        &directory.join("ffprobe.exe"),
+    let codec = probe(
+        "ffprobe.exe",
         &[
             "-v",
             "error",
@@ -599,7 +663,7 @@ fn test_media(directory: &Path) -> io::Result<()> {
     if codec.trim() != "h264" {
         return Err(io::Error::other("FFprobe could not verify the sample"));
     }
-    fs::remove_file(sample)
+    retry_locked(|| fs::remove_file(&sample))
 }
 
 /// Nettoie les dossiers de préparation d'une installation interrompue sous le verrou Windows.
@@ -628,11 +692,9 @@ pub async fn install_media_dependency(
         return Err(DependencyError::Unavailable);
     }
     let manager = MANAGER.get().ok_or(DependencyError::Unavailable)?;
-    let io_error = |step: &str, error: io::Error| {
-        report(DependencyError::Installation, format!("{step}: {error}"))
-    };
+    let io_error = |step, error| io_failure(DependencyError::Installation, step, error);
     let root = manager.root.join(package.directory());
-    fs::create_dir_all(&root).map_err(|e| io_error("Create folder", e))?;
+    fs::create_dir_all(&root).map_err(|e| io_error("create_folder", e))?;
     // Windows libère le verrou même si le processus est interrompu.
     let lock = OpenOptions::new()
         .create(true)
@@ -646,7 +708,7 @@ pub async fn install_media_dependency(
             } else {
                 DependencyError::Installation
             };
-            report(code, format!("Lock folder: {error}"))
+            io_failure(code, "lock_folder", error)
         })?;
     let previous = tauri::async_runtime::spawn_blocking(move || manager.installed(package))
         .await
@@ -678,48 +740,40 @@ pub async fn install_media_dependency(
     let staging = tempfile::Builder::new()
         .prefix(".stage-")
         .tempdir_in(&root)
-        .map_err(|e| io_error("Create staging folder", e))?;
+        .map_err(|e| io_error("create_staging_folder", e))?;
     let archive = staging.path().join("download");
     download(&payload, &archive, &on_progress).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let dir = staging.path();
         progress(&on_progress, "extracting", payload.size, payload.size);
-        extract(package, &payload, &archive, dir).map_err(|e| io_error("Extract", e))?;
+        extract(package, &payload, &archive, dir).map_err(|e| io_error("extract", e))?;
         if archive.is_file() {
-            fs::remove_file(&archive).map_err(|e| io_error("Remove archive", e))?;
+            retry_locked(|| fs::remove_file(&archive))
+                .map_err(|e| io_error("remove_archive", e))?;
         }
         progress(&on_progress, "testing", payload.size, payload.size);
         for file in &payload.files {
-            manager
-                .verified_file(&dir.join(&file.name), file)
-                .map_err(|error| report(DependencyError::Verification, error))?;
+            retry_locked(|| manager.verified_file(&dir.join(&file.name), file))
+                .map_err(|e| io_failure(DependencyError::Verification, "verify_executable", e))?;
         }
         for name in package.tools() {
-            windows_probe::check(&dir.join(format!("{name}.exe")), name)
+            retry_locked(|| windows_probe::check(&dir.join(format!("{name}.exe")), name))
                 .map_err(|e| io_error(name, e))?;
         }
         if package == Package::Media {
-            test_media(dir).map_err(|e| io_error("Test MP4", e))?;
+            test_media(dir).map_err(|e| io_error("test_mp4", e))?;
         }
         let receipt = serde_json::to_vec(&release.receipt)
             .map_err(|error| report(DependencyError::Installation, error))?;
-        fs::write(dir.join("receipt.json"), receipt).map_err(|e| io_error("Write receipt", e))?;
+        retry_locked(|| fs::write(dir.join("receipt.json"), &receipt))
+            .map_err(|e| io_error("write_receipt", e))?;
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
         let suffix = dir.file_name().unwrap_or_default().to_string_lossy();
         let ready = root.join(format!("ready-{revision:020}-{time:039}-{suffix}"));
-        // Windows peut encore verrouiller les exécutables juste après les sondes.
-        for attempt in 0..=4 {
-            match fs::rename(dir, &ready) {
-                Ok(()) => break,
-                Err(e) if attempt < 4 && matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
-                    std::thread::sleep(Duration::from_millis(100 << attempt));
-                }
-                Err(e) => return Err(io_error("Publish folder", e)),
-            }
-        }
+        retry_locked(|| fs::rename(dir, &ready)).map_err(|e| io_error("publish_folder", e))?;
         for outdated in manager.publications(package) {
             if outdated != ready
                 && !previous
@@ -740,6 +794,68 @@ pub async fn install_media_dependency(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Vérifie la reprise après un verrou et la remontée immédiate d'un disque plein.
+    #[test]
+    fn retries_only_windows_locks() {
+        let mut attempts = 0;
+        let result = retry_locked(|| {
+            attempts += 1;
+            Err::<(), _>(io::Error::from_raw_os_error(if attempts == 1 {
+                32
+            } else {
+                112
+            }))
+        });
+        assert_eq!(attempts, 2);
+        let failure = io_failure(
+            DependencyError::Installation,
+            "extract",
+            result.unwrap_err(),
+        );
+        let data = serde_json::to_value(failure).unwrap();
+        assert_eq!(data["code"], "installation");
+        assert_eq!(data["step"], "extract");
+        assert_eq!(data["os_code"], 112);
+    }
+
+    /// Vérifie les deux archives publiées dans un dossier isolé, sans toucher aux outils de l'utilisateur.
+    #[test]
+    #[ignore = "Télécharge les archives Windows de FFmpeg (340 Mo)"]
+    fn install_real_media_archives() {
+        let temp = tempfile::tempdir().unwrap();
+        let release = verify_receipt(
+            Receipt {
+                document: SEED.into(),
+                signature: None,
+            },
+            "",
+        )
+        .unwrap();
+        let revision = release.catalogue.revision;
+        assert!(MANAGER
+            .set(Dependencies {
+                root: temp.path().join("Données de test").join("media-tools"),
+                key: String::new(),
+                release: Mutex::new(release),
+                verified: Mutex::default(),
+            })
+            .is_ok());
+        for zip in [false, true] {
+            let result = tauri::async_runtime::block_on(install_media_dependency(
+                Package::Media,
+                revision,
+                true,
+                Some(zip),
+                Channel::new(|_| Ok(())),
+            ))
+            .unwrap_or_else(|e| panic!("zip={zip}: {}", serde_json::to_string(&e).unwrap()));
+            assert!(result
+                .iter()
+                .any(|tool| tool.package == Package::Media && tool.state == "installed"));
+            eprintln!("FFmpeg + FFprobe OK (zip={zip})");
+        }
+    }
 
     /// Le catalogue intégré est valide, mais toute modification non signée est rejetée.
     #[test]

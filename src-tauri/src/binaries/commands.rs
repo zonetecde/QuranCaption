@@ -24,6 +24,9 @@ pub struct BinaryDiagnosticResult {
     pub attempts: Vec<binaries::BinaryResolutionAttempt>,
     /// Première ligne de version si exécutable.
     pub version_output: Option<String>,
+    /// Gestionnaire de paquets disponible pour l'installation manuelle sous Linux.
+    #[cfg(target_os = "linux")]
+    pub package_manager: Option<&'static str>,
 }
 
 /// Convertit une erreur de résolution ffprobe en message attendu côté frontend.
@@ -86,6 +89,14 @@ pub async fn diagnose_media_binaries(required_only: Option<bool>) -> Vec<BinaryD
                 error_details: debug.error_details,
                 attempts: debug.attempts,
                 version_output,
+                #[cfg(target_os = "linux")]
+                package_manager: ["apt-get", "pacman", "dnf", "zypper", "apk"]
+                    .into_iter()
+                    .find(|name| {
+                        ["/usr/bin", "/sbin", "/usr/sbin"]
+                            .iter()
+                            .any(|dir| std::path::Path::new(dir).join(name).is_file())
+                    }),
             }
         })
         .collect()

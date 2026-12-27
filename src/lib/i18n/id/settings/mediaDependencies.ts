@@ -27,6 +27,15 @@ export default {
 			testing: 'Menguji instalasi…'
 		},
 		skip: 'Lanjutkan tanpa menginstal',
+		manual: {
+			title: 'Instal FFmpeg secara manual',
+			windows: 'Buka PowerShell, tempel perintah ini dan tekan Enter. WinGet diperlukan.',
+			macos: 'Buka Terminal, tempel perintah ini dan tekan Return. Homebrew diperlukan.',
+			linux:
+				'Jalankan perintah ini di terminal. Beberapa distribusi membatasi codec yang tersedia.',
+			other: 'Instal FFmpeg dan FFprobe dengan pengelola paket Anda.',
+			after: 'Setelah selesai, klik “{button}” di sini meskipun FFmpeg sudah terinstal.'
+		},
 		skipWarning:
 			'Pratinjau, impor, pemrosesan audio, dan ekspor mungkin tidak tersedia hingga Anda memasang alat media di Pengaturan.',
 		error: {

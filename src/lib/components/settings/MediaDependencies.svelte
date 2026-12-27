@@ -2,8 +2,10 @@
 	import { Channel, invoke } from '@tauri-apps/api/core';
 	import { onMount } from 'svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	import { copyExportText } from '../export/monitor';
+	import MediaInstallHelp from './MediaInstallHelp.svelte';
 
 	let {
 		onRequiredState,
@@ -22,6 +24,7 @@
 		revision: number;
 		size: number;
 		zipSize?: number | null;
+		windowsBuild?: number;
 	};
 	type Progress = {
 		phase: 'downloading' | 'verifying' | 'extracting' | 'testing';
@@ -38,11 +41,15 @@
 
 	const names = { media: 'FFmpeg FFprobe', 'yt-dlp': 'yt-dlp', deno: 'Deno' };
 	let tools = $state<Tool[]>([]);
+	const mediaTool = $derived(tools.find((tool) => tool.package === 'media'));
+	const mediaReady = $derived(mediaTool?.state === 'installed' || mediaTool?.state === 'detected');
 	let checking = $state(false);
 	let checkedUpdates = $state(false);
 	let error = $state<ErrorKey>();
 	let diagnostic = $state('');
 	let zipRetry = $state<Tool>();
+	let manual = $state(false);
+	const setupSurface = $derived(onRequiredState ? 'startup' : 'settings');
 	let active = $state<Package>();
 	let progress = $state<Progress>();
 	const copy = $derived($LL.settings.mediaDependencies);
@@ -59,13 +66,13 @@
 	 * Conserve le diagnostic sans les chemins locaux du compte Windows.
 	 * @param {unknown} failure Erreur native ou échec de la commande.
 	 * @param {string} step Opération en cours.
-	 * @returns {void}
+	 * @returns {Record<string, unknown>} Codes techniques sans texte libre pour la télémétrie.
 	 */
-	function showError(failure: unknown, step: string): void {
-		const code =
-			failure && typeof failure === 'object' && 'code' in failure ? failure.code : failure;
-		const detail =
-			failure && typeof failure === 'object' && 'detail' in failure ? failure.detail : failure;
+	function showError(failure: unknown, step: string): Record<string, unknown> {
+		const native =
+			failure && typeof failure === 'object' ? (failure as Record<string, unknown>) : {};
+		const code = native.code ?? failure;
+		const detail = String(native.detail ?? failure);
 		error =
 			typeof code === 'string' && Object.hasOwn(copy.error, code)
 				? (code as ErrorKey)
@@ -73,31 +80,72 @@
 		diagnostic = [
 			step,
 			error,
-			String(detail)
-				.replace(/(?:[a-z]:[\\/]|\\\\)[^\r\n]*/gi, '[path]')
-				.slice(0, 2048)
+			detail.replace(/(?:[a-z]:[\\/]|\\\\)[^\r\n]*/gi, '[path]').slice(0, 2048)
 		]
 			.filter((line, i, lines) => lines.indexOf(line) === i)
 			.join('\n');
+		const kind = [
+			['timed out', 'timeout'],
+			['exited with', 'process_exit'],
+			['feature missing', 'missing_feature'],
+			['Incompatible', 'incompatible'],
+			['could not verify the sample', 'invalid_sample'],
+			['Unexpected executable size', 'executable_size'],
+			['Unexpected executable SHA-256', 'executable_hash']
+		].find(([message]) => detail.includes(message))?.[1];
+		return {
+			error_code: error,
+			install_step: native.step,
+			os_code: native.os_code,
+			http_status: native.http_status,
+			diagnostic_kind: kind
+		};
 	}
 
 	/**
 	 * Relève les outils locaux, avec consultation du catalogue signé si demandée.
 	 * @param {boolean} updates Recherche de nouvelles versions.
+	 * @param {boolean} recheck Nouvelle détection demandée par l'utilisateur.
 	 * @returns {Promise<void>} Fin de la vérification.
 	 */
-	async function refresh(updates: boolean): Promise<void> {
+	async function refresh(updates: boolean, recheck = false): Promise<void> {
 		checking = true;
-		zipRetry = undefined;
-		error = undefined;
+		if (!recheck || (!manual && !zipRetry)) {
+			zipRetry = undefined;
+			error = undefined;
+			manual = false;
+		}
 		checkedUpdates = false;
 		try {
 			tools = await invoke<Tool[]>(
 				updates ? 'media_dependencies_check_updates' : 'media_dependencies_status'
 			);
 			checkedUpdates = updates;
+			if (recheck) {
+				AnalyticsService.track(
+					mediaReady ? 'media_tools_detected' : 'media_tools_detection_failed',
+					{
+						setup_surface: setupSurface,
+						windows_build: mediaTool?.windowsBuild,
+						error_code: mediaReady ? undefined : (mediaTool?.state ?? 'missing')
+					}
+				);
+				if (mediaReady) {
+					zipRetry = undefined;
+					error = undefined;
+					manual = false;
+					window.dispatchEvent(new Event('qc-media-tools'));
+				}
+			}
 		} catch (failure) {
-			showError(failure, updates ? 'Check updates' : 'Detect media tools');
+			const codes = showError(failure, updates ? 'Check updates' : 'Detect media tools');
+			if (!updates) {
+				AnalyticsService.track('media_tools_detection_failed', {
+					setup_surface: setupSurface,
+					...codes
+				});
+				manual = recheck;
+			}
 		} finally {
 			checking = false;
 			reportRequiredState();
@@ -113,13 +161,26 @@
 	async function install(tool: Tool, useZip = false): Promise<void> {
 		active = tool.package;
 		zipRetry = undefined;
+		manual = false;
+		const started = Date.now();
+		const media = tool.package === 'media';
+		const context = {
+			setup_surface: setupSurface,
+			archive: useZip ? 'zip' : '7z',
+			tool_release: tool.availableVersion,
+			revision: tool.revision,
+			windows_build: tool.windowsBuild
+		};
+		if (media) AnalyticsService.track('media_tools_install_started', context);
 		const total = useZip ? (tool.zipSize ?? tool.size) : tool.size;
 		progress = { phase: 'downloading', received: 0, total };
 		error = undefined;
 		checkedUpdates = false;
 		try {
 			const onProgress = new Channel<Progress>();
-			onProgress.onmessage = (event) => (progress = event);
+			onProgress.onmessage = (event) => {
+				if (active === tool.package) progress = event;
+			};
 			tools = await invoke<Tool[]>('install_media_dependency', {
 				package: tool.package,
 				revision: tool.revision,
@@ -128,15 +189,42 @@
 					tool.state === 'incompatible' || (tool.state === 'installed' && !tool.updateAvailable),
 				onProgress
 			});
-			if (tool.package === 'media') window.dispatchEvent(new Event('qc-media-tools'));
+			if (media) {
+				if (!mediaReady) {
+					throw {
+						code: 'installation',
+						step: 'postcheck',
+						detail: copy.state[mediaTool?.state ?? 'missing']()
+					};
+				}
+				AnalyticsService.track('media_tools_installed', {
+					...context,
+					duration_ms: Date.now() - started
+				});
+				window.dispatchEvent(new Event('qc-media-tools'));
+			}
 		} catch (failure) {
 			if (failure === 'catalogue_changed') await refresh(false);
-			showError(
+			const codes = showError(
 				failure,
 				`${names[tool.package]} ${tool.availableVersion} (r${tool.revision})${useZip ? ' ZIP' : ''} · ${progress.phase} · ${progress.received}/${progress.total} B`
 			);
 			if (tool.zipSize && error && ['installation', 'network', 'verification'].includes(error)) {
 				zipRetry = tool;
+			}
+			if (media) {
+				manual =
+					useZip ||
+					error === 'unavailable' ||
+					(!tool.zipSize && error !== 'busy' && error !== 'catalogue_changed');
+				AnalyticsService.track('media_tools_install_failed', {
+					...context,
+					...codes,
+					install_phase: progress.phase,
+					received_bytes: progress.received,
+					total_bytes: progress.total,
+					duration_ms: Date.now() - started
+				});
 			}
 		} finally {
 			active = undefined;
@@ -147,12 +235,7 @@
 
 	/** @returns {void} Débloque le démarrage uniquement après validation native du couple FFmpeg et FFprobe. */
 	function reportRequiredState(): void {
-		onRequiredState?.(
-			tools.some(
-				(tool) =>
-					tool.package === 'media' && (tool.state === 'installed' || tool.state === 'detected')
-			)
-		);
+		onRequiredState?.(mediaReady);
 	}
 
 	onMount(() => void refresh(false));
@@ -235,7 +318,7 @@
 			class="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-primary"
 		>
 			<p>{copy.error[error]()}</p>
-			{#if zipRetry?.zipSize}
+			{#if zipRetry?.zipSize && !checking}
 				{@const retryTool = zipRetry}
 				<button
 					type="button"
@@ -254,10 +337,18 @@
 					>{$LL.export.copyErrorButton()}</button
 				>
 			</details>
+			{#if manual}
+				<MediaInstallHelp manager="winget" />
+			{/if}
 			{#if onSkip && !active && !checking}
 				<p class="mt-3">{copy.skipWarning()}</p>
-				<button type="button" class="mt-1 underline underline-offset-2" onclick={onSkip}
-					>{copy.skip()}</button
+				<button
+					type="button"
+					class="mt-1 underline underline-offset-2"
+					onclick={() => {
+						AnalyticsService.track('media_tools_skipped', { setup_surface: setupSurface });
+						onSkip?.();
+					}}>{copy.skip()}</button
 				>
 			{/if}
 		</div>
@@ -269,7 +360,7 @@
 			type="button"
 			class="rounded-lg border border-color px-3 py-2 text-sm text-primary hover:bg-accent disabled:opacity-50"
 			disabled={checking || !!active}
-			onclick={() => void refresh(false)}
+			onclick={() => void refresh(false, true)}
 		>
 			{copy.recheck()}
 		</button>

@@ -6,6 +6,8 @@ const result = 'workflow_id duration_ms outcome';
 const ai =
 	project + ' ' + result + ' mode item_count completed_count failed_count needs_review_count';
 const update = 'method target_version error_category';
+const mediaTools = 'setup_surface archive tool_release revision windows_build';
+const mediaFailure = ' error_code install_step os_code http_status diagnostic_kind';
 const video =
 	project +
 	' ' +
@@ -28,6 +30,13 @@ export const catalogue = {
 	app_update_started: update,
 	app_update_failed: update,
 	resources_finished: result + ' failure_stage reason',
+	media_tools_install_started: mediaTools,
+	media_tools_installed: mediaTools + ' duration_ms',
+	media_tools_install_failed:
+		mediaTools + mediaFailure + ' install_phase received_bytes total_bytes duration_ms',
+	media_tools_detection_failed: mediaTools + mediaFailure,
+	media_tools_detected: mediaTools,
+	media_tools_skipped: 'setup_surface',
 	migration_completed:
 		result +
 		' origin detected selected clean warnings skipped failed missing_media local_translations incidents',
@@ -64,6 +73,15 @@ export const catalogue = {
 } as const;
 export type EventName = keyof typeof catalogue;
 const choices: Record<string, string> = {
+	setup_surface: 'startup settings',
+	archive: '7z zip bundled',
+	install_phase: 'downloading verifying extracting testing',
+	install_step:
+		'create_folder lock_folder create_staging_folder write_download connect timeout download archive_size archive_hash extract remove_archive verify_executable ffmpeg ffprobe test_mp4 write_receipt publish_folder postcheck unknown',
+	error_code:
+		'unavailable busy catalogue_changed network verification installation missing incompatible binary_not_found binary_not_executable binary_exec_failed invalid_version invoke_failed',
+	diagnostic_kind:
+		'timeout process_exit missing_feature incompatible invalid_sample executable_size executable_hash',
 	project_type: 'speech recitation',
 	outcome: 'completed partial failed canceled skipped available interrupted',
 	origin: 'new v3 minbar returning first unknown mixed',
@@ -87,6 +105,7 @@ const flags =
 		' '
 	);
 const ranges: Record<string, RegExp> = {
+	tool_release: /^\d{1,6}\.\d{1,6}(?:\.\d{1,6})?$/,
 	workflow_id: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
 	resolution: /^\d{1,5}x\d{1,5}$/,
 	languages: /^(?:[a-z]{2,3}|other|unknown)(?:,(?:[a-z]{2,3}|other|unknown)){0,19}$/,

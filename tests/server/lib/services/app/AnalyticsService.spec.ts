@@ -4,8 +4,7 @@ import {
 	AnalyticsService,
 	isMainAnalyticsSurface,
 	reconcileBatchStageTerminalCounts,
-	sanitizeAnalyticsProperties,
-	type AnalyticsWorkflow
+	sanitizeAnalyticsProperties
 } from '$lib/services/app/AnalyticsService';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
@@ -133,6 +132,30 @@ describe('analytics privacy sanitizer', () => {
 });
 
 describe('analytics surface and queue', () => {
+	it('keeps bounded media installation diagnostics without local paths or process output', () => {
+		const safe = {
+			archive: 'zip',
+			tool_release: '9.1',
+			revision: 3,
+			windows_build: 26100,
+			setup_surface: 'startup',
+			install_phase: 'testing',
+			install_step: 'ffprobe',
+			error_code: 'installation',
+			os_code: 32,
+			received_bytes: 4321,
+			total_bytes: 4321
+		};
+		AnalyticsService.track('media_tools_install_failed', {
+			...safe,
+			detail: 'C:\\Users\\Private\\ffprobe.exe',
+			diagnostic_kind: 'private stderr',
+			http_status: 'https://private',
+			duration_ms: -1
+		});
+		expect(internals.eventQueue.at(-1)?.properties).toEqual({ ...safe, app_locale: 'en' });
+	});
+
 	it('rejects undeclared events and untrusted dimensions', () => {
 		AnalyticsService.track('private_event');
 		AnalyticsService.track('project_created', {
@@ -401,6 +424,12 @@ describe('typed analytics workflow construction', () => {
 				source: 'SENSITIVE',
 				project_name: 'SENSITIVE'
 			});
+			push('media_tools_install_failed', {
+				archive: '7z',
+				install_step: 'download',
+				http_status: 503,
+				detail: 'SENSITIVE'
+			});
 			await vi.advanceTimersByTimeAsync(500);
 			expect(send).not.toHaveBeenCalled();
 			Object.assign(navigator, { onLine: true });
@@ -410,6 +439,10 @@ describe('typed analytics workflow construction', () => {
 			const body = send.mock.calls[0][1].body;
 			expect(body).toBe(send.mock.calls[1][1].body);
 			expect(body).not.toContain('SENSITIVE');
+			expect(JSON.parse(body).batch[1]).toMatchObject({
+				event: 'media_tools_install_failed',
+				properties: { archive: '7z', install_step: 'download', http_status: 503 }
+			});
 			expect(JSON.parse(body).batch[0].properties).toMatchObject({
 				platform: 'android',
 				project_type: 'speech',

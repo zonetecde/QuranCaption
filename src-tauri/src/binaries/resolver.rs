@@ -184,6 +184,17 @@ fn test_binary_version(binary: &str, binary_name: &str) -> Result<(), (String, S
     match cmd.output() {
         Ok(output) => {
             if output.status.success() {
+                // Un lanceur défectueux ne doit pas masquer une installation système valide.
+                if matches!(binary_name, "ffmpeg" | "ffprobe")
+                    && !String::from_utf8_lossy(&output.stdout)
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                        .trim()
+                        .starts_with(&format!("{binary_name} version "))
+                {
+                    return Err(("exec_failed".into(), "Invalid version output".into()));
+                }
                 Ok(())
             } else {
                 let stderr = String::from_utf8_lossy(&output.stderr);
@@ -220,6 +231,21 @@ fn test_binary_version(binary: &str, binary_name: &str) -> Result<(), (String, S
     })
 }
 
+/// Retrouve les alias WinGet et le paquet portable Gyan même si le PATH du processus est ancien.
+#[cfg(windows)]
+fn winget_candidates(root: &Path, bin: &str) -> Vec<PathBuf> {
+    let mut paths = vec![root.join("Links").join(bin)];
+    let package = root.join("Packages/Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe");
+    for entry in std::fs::read_dir(package).into_iter().flatten().flatten() {
+        let version = entry.file_name();
+        let version = version.to_string_lossy();
+        if version.starts_with("ffmpeg-") && version.ends_with("-full_build") {
+            paths.push(entry.path().join("bin").join(bin));
+        }
+    }
+    paths
+}
+
 /// Tente de resoudre un binaire et retourne le chemin retenu plus les tentatives.
 fn resolve_binary_with_attempts(
     name: &str,
@@ -251,6 +277,16 @@ fn resolve_binary_with_attempts(
             .flat_map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
             .filter(|dir| dir.is_absolute())
             .map(|dir| (dir.join(&bin), "system_path")),
+    );
+    #[cfg(windows)]
+    let candidates = candidates.chain(
+        [("LOCALAPPDATA", "Microsoft/WinGet"), ("ProgramFiles", "WinGet")]
+            .into_iter()
+            .filter(|_| matches!(name, "ffmpeg" | "ffprobe"))
+            .filter_map(|(var, folder)| std::env::var_os(var).map(|p| PathBuf::from(p).join(folder)))
+            .filter(|root| root.is_absolute())
+            .flat_map(|root| winget_candidates(&root, &bin))
+            .map(|path| (path, "winget")),
     );
     for (path, source) in candidates {
         if path.is_file() {
@@ -338,6 +374,25 @@ pub fn resolve_binary_detailed(name: &str) -> Result<String, BinaryResolveError>
 /// Retourne le chemin du binaire quand il est resolu, sinon `None`.
 pub fn resolve_binary(name: &str) -> Option<String> {
     resolve_binary_detailed(name).ok()
+}
+
+/// La détection doit retrouver une installation WinGet créée pendant la session, même sans lien.
+#[cfg(windows)]
+#[test]
+fn detects_new_winget_package() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let bin = root.join(
+        "Packages/Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe/ffmpeg-9.1-full_build/bin",
+    );
+    assert_eq!(
+        winget_candidates(root, "ffmpeg.exe"),
+        [root.join("Links/ffmpeg.exe")]
+    );
+    std::fs::create_dir_all(&bin).unwrap();
+    for name in ["ffmpeg.exe", "ffprobe.exe"] {
+        assert!(winget_candidates(root, name).contains(&bin.join(name)));
+    }
 }
 
 /// Retourne un diagnostic complet de resolution d'un binaire.

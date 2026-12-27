@@ -21,18 +21,18 @@ jobs:
       CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
       VITE_IOS_SMOKE: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           lfs: true
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-apple-ios-sim,aarch64-apple-ios,x86_64-apple-ios
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
           cache-on-failure: true
@@ -44,7 +44,7 @@ jobs:
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in reversed(list(json.load(sys.stdin)["devices"].items())) if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - run: npm ci --no-audit --prefer-offline
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         id: xcode
         with:
           path: src-tauri/gen/apple
@@ -56,7 +56,7 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: npx tauri ios init --ci --skip-targets-install
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         if: steps.xcode.outputs.cache-hit != 'true'
         with:
           path: src-tauri/gen/apple
@@ -112,7 +112,7 @@ jobs:
           "$ffmpeg" -v error -i evidence/result.mp4 -map 0:a:0 -ac 1 -ar 8000 -f s16le - | python3 -c 'import array,sys; samples=array.array("h",sys.stdin.buffer.read()); assert 21000 <= len(samples) <= 27000 and max(samples)>500, "Invalid audio track"'
           "$ffmpeg" -v error -ss 1.5 -i evidence/result.mp4 -frames:v 1 evidence/export.png
           "$ffmpeg" -v error -i evidence/result.mp4 -fps_mode passthrough -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: iphone-${{ github.run_id }}

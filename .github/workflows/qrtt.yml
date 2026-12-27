@@ -25,10 +25,10 @@ jobs:
       # Preserve empty context lines in the patches and match the upstream Rust sources.
       - if: runner.os == 'Windows'
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: hussein12347/qrtt-rust
           ref: ${{ env.QRTT_REV }}
@@ -97,7 +97,7 @@ jobs:
           fi
           node scripts/qrtt/test.mjs
           node scripts/qrtt/test.mjs --published
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: qrtt-${{ matrix.platform }}
           if-no-files-found: error

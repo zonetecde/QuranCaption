@@ -16,18 +16,18 @@ jobs:
       CARGO_INCREMENTAL: '0'
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           lfs: true
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: 1.99.1
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
           cache-on-failure: true
@@ -41,7 +41,7 @@ jobs:
             xdg-utils desktop-file-utils ffmpeg mesa-vulkan-drivers xvfb xauth pulseaudio fonts-dejavu-core dbus-x11
           bash scripts/distribution/linux-media.sh
       - run: npm ci
-      - uses: actions/cache@v4
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         id: qrtt
         with:
           path: src-tauri/binaries/qrtt
@@ -68,7 +68,7 @@ jobs:
             python3 tests/linux/smoke.py "$RUNNER_TEMP/package/usr/bin/qurancaption"
             APPIMAGE_EXTRACT_AND_RUN=1 python3 tests/linux/smoke.py src-tauri/target/debug/bundle/appimage/*.AppImage
           '
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: linux-smoke

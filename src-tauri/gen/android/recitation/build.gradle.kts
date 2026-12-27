@@ -1,12 +1,20 @@
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.dynamic-feature")
     id("org.jetbrains.kotlin.android")
 }
 
 val nativeRoot = rootProject.extra["qrttRoot"] as File
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_1_8
+    }
+}
+
 android {
     namespace = "com.qurancaption.recitation"
     compileSdk = 36
@@ -21,7 +29,6 @@ android {
     // FFmpegKit fournit déjà le runtime C++ dans le module de base.
     packaging.jniLibs.excludes += "**/libc++_shared.so"
     sourceSets.getByName("main").jniLibs.srcDir(nativeRoot)
-    kotlinOptions { jvmTarget = "1.8" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8

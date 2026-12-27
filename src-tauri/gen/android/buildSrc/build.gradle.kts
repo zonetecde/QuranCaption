@@ -18,5 +18,8 @@ repositories {
 
 dependencies {
     compileOnly(gradleApi())
-    implementation("com.android.tools.build:gradle:8.5.1")
+    implementation("com.android.tools.build:gradle-api:8.10.1")
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-jre")
+    }
 }

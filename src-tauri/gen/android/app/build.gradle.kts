@@ -1,6 +1,8 @@
 import java.util.Properties
 import java.io.FileInputStream
 
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -23,6 +25,12 @@ val keystoreProperties = Properties().apply {
 
 val qrttDev = providers.gradleProperty("qrttDev").orNull == "true"
 val qrttPlay = findProject(":recitation") != null
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_1_8
+    }
+}
 
 android {
     compileSdk = 36
@@ -95,9 +103,6 @@ android {
             )
         }
     }
-    kotlinOptions {
-        jvmTarget = "1.8"
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
@@ -112,6 +117,10 @@ rust {
 }
 
 dependencies {
+    implementation(platform("com.fasterxml.jackson:jackson-bom:2.21.7"))
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android")
+    }
     if (qrttDev) {
         tasks.named("preBuild").configure { dependsOn(":prepareQrtt") }
         debugImplementation("net.java.dev.jna:jna:5.17.0@aar")

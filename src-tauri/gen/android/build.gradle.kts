@@ -7,8 +7,19 @@ buildscript {
         mavenCentral()
     }
     dependencies {
+        // Kotlin 2.4 nécessite une version de R8 plus récente que celle fournie par AGP 8.10.
+        classpath("com.android.tools:r8:9.1.57")
         classpath("com.android.tools.build:gradle:8.10.1")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath(platform("io.netty:netty-bom:4.1.142.Final"))
+        constraints {
+            classpath("com.google.guava:guava:33.7.2-jre")
+            classpath("org.apache.commons:commons-compress:1.28.0")
+            classpath("org.bitbucket.b_c:jose4j:0.9.7")
+            classpath("org.jdom:jdom2:2.0.6.1")
+            classpath("org.bouncycastle:bcpkix-jdk18on:1.87")
+            classpath("org.bouncycastle:bcprov-jdk18on:1.87")
+        }
     }
 }
 

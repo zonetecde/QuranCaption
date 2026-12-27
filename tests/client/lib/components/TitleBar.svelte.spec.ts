@@ -5,7 +5,7 @@ import { i18nObject } from '$lib/i18n/i18n-util';
 import { catalogue } from '$lib/components/shell/search/catalogue';
 import { indexWords, rank } from '$lib/components/shell/search/rank';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import '../../../../src/app.css';

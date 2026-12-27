@@ -9,9 +9,11 @@ import {
 } from '$lib/services/app/AnalyticsService';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
-vi.mock('$app/environment', () => ({ browser: true }));
-vi.mock('$env/dynamic/public', () => ({
-	env: { PUBLIC_POSTHOG_KEY: 'test-key', PUBLIC_POSTHOG_HOST: 'https://analytics.test' }
+vi.mock('$app/env', () => ({ browser: true }));
+vi.mock('$app/env/public', () => ({
+	PUBLIC_POSTHOG_KEY: 'test-key',
+	PUBLIC_POSTHOG_HOST: 'https://analytics.test',
+	PUBLIC_ANALYTICS_SECONDARY: undefined
 }));
 vi.mock('$lib/platform/capabilities', () => ({
 	getAppVersion: async () => '4.0.5',

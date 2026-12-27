@@ -1,6 +1,6 @@
 import { isAndroid } from '$lib/platform/capabilities';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { render, cleanup } from 'vitest-browser-svelte';
 import { get } from 'svelte/store';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';

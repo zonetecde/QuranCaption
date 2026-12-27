@@ -1,6 +1,6 @@
 import { wordEditor, readWord } from '$lib/editor/styles/wordStyles.svelte';
 import WordTools from '$lib/components/projectEditor/tabs/styleEditor/WordTools.svelte';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { tick } from 'svelte';

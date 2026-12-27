@@ -1,6 +1,6 @@
 import { chooseOption, openOptions } from './select';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../../../../src/app.css';
 

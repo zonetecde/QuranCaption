@@ -1,5 +1,5 @@
 import { textPart } from '$lib/core/speechParts';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import '../../../../../src/app.css';
 import MeaningExportModal from '$lib/components/modals/tools/MeaningExportModal.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';

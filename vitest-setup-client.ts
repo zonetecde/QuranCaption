@@ -1,5 +1,4 @@
-/// <reference types="@vitest/browser/matchers" />
-/// <reference types="@vitest/browser/providers/playwright" />
+/// <reference types="@vitest/browser-playwright" />
 
 type SvelteKitDevGlobal = {
 	env?: Record<string, string>;

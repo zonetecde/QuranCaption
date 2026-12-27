@@ -1,5 +1,5 @@
 import { isAndroid } from '$lib/platform/capabilities';
-import { env } from '$env/dynamic/public';
+import * as env from '$app/env/public';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import type { VideoStyleFileData } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';

@@ -1,5 +1,5 @@
 import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
-import { env } from '$env/dynamic/public';
+import * as env from '$app/env/public';
 
 const DEFAULT_API_BASE_URL = 'https://api.qurancaption.com';
 

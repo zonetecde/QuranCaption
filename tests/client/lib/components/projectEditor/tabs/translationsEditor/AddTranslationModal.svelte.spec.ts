@@ -2,7 +2,7 @@ import { chooseOption, openOptions } from '../../../select';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { quranPart } from '$lib/core/speechParts';
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import TranslationsEditor from '$lib/components/projectEditor/tabs/translationsEditor/TranslationsEditor.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -49,7 +49,18 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
 					{ sura: 20, aya: 3, translation: 'ولهذا قال', footnotes: '' }
 				]
 			};
-		if (command === 'resource_list') return { 'qc-arabic': { item: { version: '1' } } };
+		if (command === 'resource_list')
+			return {
+				'qc-arabic': {
+					item: {
+						id: 'qc-arabic',
+						language: 'ar',
+						direction: 'rtl',
+						author: 'Tafsir Al-Saadi',
+						version: '1'
+					}
+				}
+			};
 		if (command === 'resource_catalog') return { items: [], synced: 1 };
 	})
 }));

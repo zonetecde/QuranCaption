@@ -1,6 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
+import { playwright } from '@vitest/browser-playwright';
+import svelteConfig from './svelte.options.js';
 
 const vitestBrowserHeadless =
 	Reflect.get(globalThis, 'process')?.env?.VITEST_BROWSER_HEADLESS !== 'false';
@@ -25,7 +27,7 @@ export default defineConfig({
 			: {}
 	},
 	envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
-	plugins: [tailwindcss(), sveltekit()],
+	plugins: [tailwindcss(), sveltekit(svelteConfig)],
 	// Sur ordinateur, garder les règles lg de Tailwind et des composants en accord avec Display.
 	css:
 		platform && !android && platform !== 'ios'
@@ -57,11 +59,10 @@ export default defineConfig({
 				extends: './vite.config.ts',
 				test: {
 					name: 'client',
-					environment: 'browser',
 					browser: {
 						enabled: true,
 						headless: vitestBrowserHeadless,
-						provider: 'playwright',
+						provider: playwright(),
 						instances: [{ browser: 'chromium' }]
 					},
 					include: ['tests/client/**/*.{test,spec}.{js,ts}'],

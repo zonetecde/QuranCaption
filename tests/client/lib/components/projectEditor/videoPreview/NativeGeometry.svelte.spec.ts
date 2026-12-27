@@ -34,7 +34,10 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import type { Layer } from '$lib/render/nativeCaptions';
 import { previewSize } from '$lib/render/previewSize';
 
-vi.mock('@tauri-apps/api/event', () => ({ listen: async () => vi.fn() }));
+vi.mock('@tauri-apps/api/event', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/event')>()),
+	listen: async () => vi.fn()
+}));
 vi.mock('@tauri-apps/api/core', async (original) => ({
 	...(await original<typeof import('@tauri-apps/api/core')>()),
 	invoke: vi.fn(),

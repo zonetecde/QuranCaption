@@ -14,7 +14,7 @@ import {
 	SubtitleClip
 } from '$lib/classes/timeline/clips/Clip.svelte';
 import '../../../../../../src/app.css';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { display } from '$lib/runes/display.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -38,8 +38,13 @@ import VideoPreviewWorkspace from '$lib/components/projectEditor/videoPreview/Vi
 import RecitersManager, { Reciter } from '$lib/classes/quran/Reciter';
 import { loadingPreviews } from '$lib/services/project/projectThumbnail';
 
-vi.mock('@tauri-apps/api/event', () => ({ listen: async () => vi.fn(), emit: vi.fn() }));
-vi.mock('@tauri-apps/api/webview', () => ({
+vi.mock('@tauri-apps/api/event', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/event')>()),
+	listen: async () => vi.fn(),
+	emit: vi.fn()
+}));
+vi.mock('@tauri-apps/api/webview', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/webview')>()),
 	getCurrentWebview: () => ({ onDragDropEvent: async () => vi.fn() })
 }));
 vi.mock(

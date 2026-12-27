@@ -47,6 +47,7 @@ import { Status } from '$lib/classes/project/Status';
 
 describe('BatchService persistence', () => {
 	beforeEach(() => {
+		vi.restoreAllMocks();
 		storage.clear();
 		autoSegmentationMocks.runImportedForProject.mockReset();
 		vi.spyOn(ProjectService, 'ensureFolder').mockResolvedValue('/app-data/batches');

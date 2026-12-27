@@ -1,6 +1,6 @@
 import { chooseOption } from '../select';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import '../../../../../src/app.css';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Asset } from '$lib/classes/media/Asset.svelte';

@@ -1,7 +1,7 @@
 import { Edition } from '$lib/classes/translations/Edition';
 import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import '../../../../../../../src/app.css';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { cleanup, render } from 'vitest-browser-svelte';

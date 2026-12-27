@@ -1,6 +1,6 @@
 import 'material-icons/iconfont/material-icons.css';
 import { render, cleanup } from 'vitest-browser-svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { tick } from 'svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import PresetLibrary from '$lib/components/projectEditor/tabs/styleEditor/presets/components/PresetLibrary.svelte';

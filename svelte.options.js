@@ -1,25 +1,15 @@
 import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
-/** @type {import('@sveltejs/kit').Config} */
+/** @type {import('@sveltejs/kit/vite').Config} */
 const config = {
 	// Consult https://svelte.dev/docs/kit/integrations
 	// for more information about preprocessors
 	preprocess: vitePreprocess(),
-	vitePlugin: {
-		experimental: {
-			disableSvelteResolveWarnings: true
-		}
-	},
-
-	kit: {
-		// Vitest ne doit pas réécrire les modules surveillés par la fenêtre Tauri en développement.
-		outDir: process.env.VITEST ? '.svelte-kit/vitest' : '.svelte-kit',
-		adapter: adapter(),
-		paths: {
-			relative: false
-		}
-	},
+	outDir: process.env.VITEST ? '.svelte-kit/vitest' : '.svelte-kit',
+	adapter: adapter(),
+	alias: { $lib: 'src/lib' },
+	paths: { relative: false },
 
 	compilerOptions: {
 		warningFilter: (warning) => {

@@ -1,7 +1,7 @@
 import { chooseOption, openOptions } from '../../../select';
 import 'material-icons/iconfont/material-icons.css';
 import '../../../../../../../src/app.css';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { render, cleanup } from 'vitest-browser-svelte';
 import { test, vi, expect, afterEach } from 'vitest';
 import { mockIPC, clearMocks } from '@tauri-apps/api/mocks';

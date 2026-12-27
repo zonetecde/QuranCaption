@@ -21,7 +21,10 @@ vi.mock('$lib/components/modals/ModalManager', () => ({
 	default: { mediaDependenciesSettings: vi.fn() }
 }));
 vi.mock('$lib/editor/session/projectSession', () => ({ editorSignal: vi.fn() }));
-vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
+vi.mock('@tauri-apps/api/event', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/event')>()),
+	listen: mocks.listen
+}));
 vi.mock('$lib/services/project/ProjectService', () => ({
 	ProjectService: { getAssetFolderForProject: mocks.getAssetFolderForProject }
 }));

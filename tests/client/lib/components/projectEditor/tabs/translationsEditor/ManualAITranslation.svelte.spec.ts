@@ -3,7 +3,7 @@ import CommunityNotice from '$lib/components/ai/CommunityNotice.svelte';
 import { communityResponse, incoming, storedNotices, consentKey } from '$lib/services/ai/community';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../../../../../../../src/app.css';
 import 'material-icons/iconfont/material-icons.css';

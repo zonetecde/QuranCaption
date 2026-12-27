@@ -1,7 +1,7 @@
 import { chooseOption } from '../select';
 import { afterEach, expect, test, vi } from 'vitest';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';

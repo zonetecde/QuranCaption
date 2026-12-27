@@ -18,7 +18,7 @@ import {
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
 	AssetClip,
@@ -1922,6 +1922,10 @@ it('keeps element settings expanded and inert until enabled without flashing the
 		await tick();
 		const panel = container.querySelector(`[data-category="${layer}"]`)!;
 		expect(panel.classList.contains('highlight')).toBe(false);
+		if (layer === 'overlay') {
+			[...panel.querySelectorAll('details')].at(-1)!.open = true;
+			await expect.poll(() => panel.querySelector(`[data-style="${field}"]`)).toBeTruthy();
+		}
 		const child = panel.querySelector<HTMLElement>(`[data-style="${field}"]`)!;
 		expect(child.inert).toBe(true);
 		if (layer === 'surah-name') {

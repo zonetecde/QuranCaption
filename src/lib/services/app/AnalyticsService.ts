@@ -1,7 +1,7 @@
 import { allowed, catalogue, sections, type EventName } from './analyticsCatalogue';
 import { optedOut, outbox } from './analyticsOutbox';
-import { env } from '$env/dynamic/public';
-import { browser } from '$app/environment';
+import * as env from '$app/env/public';
+import { browser } from '$app/env';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { getAppVersion, getUpdateTarget } from '$lib/platform/capabilities';
 import type { UnknownRecord } from '$lib/types/common';

@@ -4,7 +4,7 @@
 	import TaskTray from '$lib/components/modals/TaskTray.svelte';
 	import { isMobile } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { library } from '$lib/services/translations/translationCatalog.svelte';
 	import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
 	import { isLocale } from '$lib/i18n/i18n-util';

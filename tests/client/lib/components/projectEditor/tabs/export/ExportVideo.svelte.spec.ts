@@ -1,7 +1,7 @@
 import { chooseOption, openOptions } from '../../../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import ExportPreview from '$lib/components/projectEditor/tabs/export/ExportPreview.svelte';

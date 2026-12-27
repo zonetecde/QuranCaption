@@ -3,7 +3,7 @@ import Exporter from '$lib/services/export/Exporter';
 import { open } from '@tauri-apps/plugin-dialog';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { tick } from 'svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import toast from 'svelte-5-french-toast';
 import '../../../../../src/app.css';
 import { cleanup, render } from 'vitest-browser-svelte';

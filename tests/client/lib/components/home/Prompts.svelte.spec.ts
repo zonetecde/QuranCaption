@@ -9,7 +9,7 @@ import SettingsPanel from '$lib/components/settings/Settings.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
 import ExportService, { applyExportProgress } from '$lib/services/export/ExportService';
 import { test, vi, expect, afterEach } from 'vitest';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { render, cleanup } from 'vitest-browser-svelte';
 import { tick } from 'svelte';
 import '../../../../../src/app.css';

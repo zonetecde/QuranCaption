@@ -16,7 +16,8 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	invoke: vi.fn()
 }));
 
-vi.mock('@tauri-apps/api/event', () => ({
+vi.mock('@tauri-apps/api/event', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/event')>()),
 	emit: vi.fn(async () => undefined),
 	listen: async () => vi.fn()
 }));

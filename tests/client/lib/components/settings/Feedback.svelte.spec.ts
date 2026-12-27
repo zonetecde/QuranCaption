@@ -1,5 +1,5 @@
 import { cleanup, render } from 'vitest-browser-svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
 import { fillPresetThumbnails } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/localActions';
@@ -232,10 +232,13 @@ test('aligns About actions, opens only an offered update above settings and resu
 	await page.viewport(1440, 900);
 	ui.settingsTab = 'about';
 	const resolve = vi.fn();
-	const scan = vi.mocked(migration.discover).mockResolvedValue({
-		sources: [{ origin: 'Quran Caption 3', path: 'x', name: '1.json' }],
-		denied: []
-	});
+	const scan = vi
+		.mocked(migration.discover)
+		.mockClear()
+		.mockResolvedValue({
+			sources: [{ origin: 'Quran Caption 3', path: 'x', name: '1.json' }],
+			denied: []
+		});
 	const offer = {
 		id: 'v4',
 		version: '4.0.1',

@@ -1,7 +1,7 @@
 import { chooseOption } from '../select';
 import { afterEach, beforeEach, test, expect, vi } from 'vitest';
 import { render, cleanup } from 'vitest-browser-svelte';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { tick } from 'svelte';
 import '../../../../../src/app.css';
 import TitleBar from '$lib/components/shell/TitleBar.svelte';

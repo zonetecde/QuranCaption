@@ -1,5 +1,5 @@
 import { chooseOption } from '../../../../select';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getProjectSession } from '$lib/editor/session/projectSession';

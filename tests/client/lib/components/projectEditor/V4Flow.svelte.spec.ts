@@ -1,5 +1,5 @@
 import { chooseOption, openOptions } from '../select';
-import type {} from '@vitest/browser/providers/playwright';
+import type {} from '@vitest/browser-playwright';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
 import { invoke } from '@tauri-apps/api/core';
@@ -51,7 +51,7 @@ import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/T
 import Exporter from '$lib/services/export/Exporter';
 import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
-import { page, userEvent, cdp } from '@vitest/browser/context';
+import { page, userEvent, cdp } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';

@@ -182,6 +182,21 @@ it.each(['speech', 'recitation'] as const)(
 	}
 );
 
+it('preserves current and future text tags when sharing a preset', async () => {
+	initializeClassRegistry();
+	const content = await ProjectContent.getDefaultProjectContent();
+	const format =
+		'Surah <transliteration>, Ayah <min-range> - <max-range><br><translation-fr> <future-tag_2>';
+	content.videoStyle.getStylesOfTarget('global').setStyle('surah-name-format', format);
+	const { data } = await packPreset(content.videoStyle.exportStylesData(new Set(), content));
+	validatePreset(data);
+	const target = await ProjectContent.getDefaultProjectContent();
+	applyStylePresetToProject({ projectContent: target, data });
+	expect(target.videoStyle.getStylesOfTarget('global').getEffectiveValue('surah-name-format')).toBe(
+		format
+	);
+});
+
 it('keeps portable CSS in selected layers, reports omissions and rejects unsafe imports', async () => {
 	initializeClassRegistry();
 	const content = await ProjectContent.getDefaultProjectContent();

@@ -386,9 +386,7 @@ export function validatePreset(data: VideoStyleFileData): void {
 			if (
 				/^(?:__className|__proto__|prototype|constructor|path|url|src)$/i.test(k) ||
 				(typeof v === 'string' &&
-					/(?:[a-z]+:\/|\\|(?:^|\/)\.\.\/|(?:javascript|data|blob):|<(?!number>|transliteration>|surah>|verse>|arabic>|name>|translation>|reciter>)\s*\/?[a-z]|url\s*\(|@import)/i.test(
-						v
-					))
+					/(?:[a-z]+:\/|\\|(?:^|\/)\.\.\/|(?:javascript|data|blob):|url\s*\(|@import)/i.test(v))
 			)
 				throw Error('Unsafe preset');
 			if (k === 'ayah-container-image' && typeof v !== 'string') throw Error('Invalid image');

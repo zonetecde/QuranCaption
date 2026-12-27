@@ -77,6 +77,7 @@ export class ManualAiSession {
 	startedAt = $state(0);
 	needsConsent = $state(false);
 	private controller?: AbortController;
+	batchId?: string;
 	private thread = '';
 	partial = $state(false);
 	background = false;
@@ -308,7 +309,7 @@ export class ManualAiSession {
 							id,
 							thread: this.thread,
 							revision: 0,
-							context: { kind, trims: requests[index].trims },
+							context: { kind, batchId: this.batchId, trims: requests[index].trims },
 							message: step.prompt + feedback
 						},
 						signal,

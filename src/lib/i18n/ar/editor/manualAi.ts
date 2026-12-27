@@ -33,6 +33,7 @@ export default {
 		stop: 'إيقاف',
 		waiting: 'جارٍ إعداد الرد…',
 		thinking: 'جارٍ التفكير…',
+		queuePosition: 'في قائمة الانتظار، الترتيب {position}',
 		waitHint: 'قد يستغرق هذا بعض الوقت.',
 		writingReply: 'جارٍ كتابة الرد…',
 		reasoningSummary: 'ملخّص التفكير',

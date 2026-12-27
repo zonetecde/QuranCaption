@@ -33,6 +33,7 @@ export default {
 		stop: 'Arrêter',
 		waiting: 'Réponse en cours…',
 		thinking: 'Réflexion en cours…',
+		queuePosition: 'En attente, position {position}',
 		waitHint: 'Cela peut prendre un peu de temps.',
 		writingReply: 'Rédaction de la réponse…',
 		reasoningSummary: 'Résumé du raisonnement',

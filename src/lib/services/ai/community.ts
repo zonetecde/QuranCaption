@@ -169,7 +169,12 @@ export async function communityResponse(
 }
 
 export type AccessMethod = 'personal' | 'manual' | 'community';
-export type CommunityProgress = { summary?: string; phase?: 'thinking' | 'writing' };
+export const batchPositions = writable(new Map<string, number>());
+export type CommunityProgress = {
+	position?: number;
+	summary?: string;
+	phase?: 'thinking' | 'writing';
+};
 export type CommunityRequest = {
 	id: string;
 	thread: string;
@@ -202,11 +207,12 @@ export function installation(): string {
 // Le chat et les outils partagent les mêmes places, tous projets confondus.
 export const COMMUNITY_CONCURRENCY = 2;
 let available = COMMUNITY_CONCURRENCY;
-const waiting = new Set<() => void>();
+const waiting = new Map<() => void, number>();
 
-/** @param {AbortSignal} signal Annulation de cette demande.
+/** @param {number} priority Classe de priorité locale.
+ * @param {AbortSignal} signal Annulation de cette demande.
  * @returns {Promise<void>} Attend une place dans l'ordre d'arrivée sans contacter le serveur. */
-async function acquireSlot(signal: AbortSignal): Promise<void> {
+async function acquireSlot(priority: number, signal: AbortSignal): Promise<void> {
 	signal.throwIfAborted();
 	if (available > 0) {
 		available--;
@@ -224,7 +230,7 @@ async function acquireSlot(signal: AbortSignal): Promise<void> {
 			signal.removeEventListener('abort', cancel);
 			resolve();
 		}
-		waiting.add(start);
+		waiting.set(start, Date.now() + priority * 20000);
 		signal.addEventListener('abort', cancel, { once: true });
 	});
 }
@@ -301,13 +307,15 @@ export async function community(
 	function stop() {
 		void fetch(url, { method: 'DELETE', headers }).catch(() => {});
 	}
-	await acquireSlot(signal);
+	const batch = !!input.context.batchId;
+	await acquireSlot(input.task === 'chat' ? 0 : batch ? 2 : 1, signal);
 	signal.addEventListener('abort', stop, { once: true });
 	try {
 		let first = true;
 		let retries = 0;
 		const deadline = Date.now() + 240_000;
 		let failures = 0;
+		const queueDeadline = Date.now() + 10 * 60_000;
 		for (let polls = 0; polls < 240; ) {
 			signal.throwIfAborted();
 			let response;
@@ -340,15 +348,31 @@ export async function community(
 			}
 			const data = await communityResponse(input.task, response, background);
 			if (response.status === 202) {
-				polls++;
 				first = false;
 				const { progress } = data;
+				const position =
+					Number.isSafeInteger(progress?.position) && progress.position > 0
+						? Number(progress.position)
+						: undefined;
+				if (position && Date.now() >= queueDeadline) {
+					stop();
+					throw new Error(copy.expired());
+				}
+				if (!position) polls++;
+				if (batch) {
+					batchPositions.update((positions) => {
+						if (position) positions.set(input.id, position);
+						else positions.delete(input.id);
+						return positions;
+					});
+				}
 				signal.throwIfAborted();
 				onPending?.({
+					position,
 					summary: typeof progress?.summary === 'string' ? progress.summary : undefined,
 					phase: progress?.phase
 				});
-				await waitForRetry(850, signal);
+				await waitForRetry(position ? 1500 : 850, signal);
 				continue;
 			}
 
@@ -372,7 +396,12 @@ export async function community(
 		throw new Error(copy.expired());
 	} finally {
 		signal.removeEventListener('abort', stop);
-		const next = waiting.values().next().value;
+		if (batch)
+			batchPositions.update((positions) => {
+				positions.delete(input.id);
+				return positions;
+			});
+		const next = [...waiting].sort((a, b) => a[1] - b[1])[0]?.[0];
 		if (next) next();
 		else available++;
 		usageRevision.update((n) => n + 1);

@@ -516,6 +516,7 @@ export class BatchTranslationService {
 			});
 		};
 		reportProgress();
+		const batchId = community ? crypto.randomUUID() : undefined;
 		const concurrency = community ? COMMUNITY_CONCURRENCY : BATCH_TRANSLATION_CONCURRENCY;
 		await runBatchWorkerPool(items, concurrency, async (item) => {
 			if (result.interruption) {
@@ -545,6 +546,7 @@ export class BatchTranslationService {
 				const errors: string[] = [];
 				let appliedSplits = 0;
 				const session = community ? new ManualAiSession('community') : undefined;
+				if (session) session.batchId = batchId;
 				session?.start();
 				for (const [batchIndex, splitBatch] of buildAiSubtitleSplitBatches(candidates).entries()) {
 					console.info('[Batch AI Split] Running AI batch', {
@@ -656,6 +658,7 @@ export class BatchTranslationService {
 			});
 		};
 		reportProgress();
+		const batchId = community ? crypto.randomUUID() : undefined;
 		const concurrency = community ? COMMUNITY_CONCURRENCY : BATCH_TRANSLATION_CONCURRENCY;
 		await runBatchWorkerPool(items, concurrency, async (item) => {
 			if (result.interruption) {
@@ -708,6 +711,7 @@ export class BatchTranslationService {
 				const reviewWarnings: string[] = [];
 				let appliedSegments = 0;
 				const session = community ? new ManualAiSession('community') : undefined;
+				if (session) session.batchId = batchId;
 				session?.start();
 				const cached = session
 					? await lookupTrims(edition, [{ verses: candidates }], session.signal)

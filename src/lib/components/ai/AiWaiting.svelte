@@ -37,11 +37,13 @@
 			aria-hidden="true"
 		></span>
 		<span role="status" class="font-medium text-primary"
-			>{activity?.phase === 'writing'
-				? copy.writingReply()
-				: activity?.phase === 'thinking'
-					? copy.thinking()
-					: copy.waiting()}</span
+			>{activity?.position
+				? copy.queuePosition({ position: String(activity.position) })
+				: activity?.phase === 'writing'
+					? copy.writingReply()
+					: activity?.phase === 'thinking'
+						? copy.thinking()
+						: copy.waiting()}</span
 		>
 		<span class="ms-auto text-xs tabular-nums text-secondary" dir="ltr" role="timer"
 			>{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</span

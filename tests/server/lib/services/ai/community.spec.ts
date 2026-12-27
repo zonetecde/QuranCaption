@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import { community, CommunityDenied, CommunityLimit } from '$lib/services/ai/community';
+import {
+	batchPositions,
+	community,
+	CommunityDenied,
+	CommunityLimit
+} from '$lib/services/ai/community';
 
 const input = {
 	task: 'tool',
@@ -114,9 +119,9 @@ it('shares two slots between chat and tools and cancels queued requests locally'
 	expect(started).toEqual(['0', '1']);
 	controllers[2].abort();
 	await vi.advanceTimersByTimeAsync(850);
-	expect(started).toEqual(['0', '1', '3', '4']);
+	expect(started).toEqual(['0', '1', '3', '5']);
 	await vi.advanceTimersByTimeAsync(2000);
-	expect(started).toEqual(['0', '1', '3', '4', '5']);
+	expect(started).toEqual(['0', '1', '3', '5', '4']);
 	expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/2'))).toBe(false);
 	expect((await results).map((r) => (r.status === 'fulfilled' ? r.value : r.reason.name))).toEqual([
 		'0',
@@ -126,6 +131,30 @@ it('shares two slots between chat and tools and cancels queued requests locally'
 		'4',
 		'5'
 	]);
+});
+
+it('shows live queue positions without consuming generation polls or resubmitting the batch', async () => {
+	const controller = new AbortController();
+	const update = vi.fn();
+	fetchMock.mockImplementation(async (_url, options) => {
+		if (options.method === 'DELETE') return new Response(null, { status: 204 });
+		return Response.json(
+			{ progress: { position: fetchMock.mock.calls.length === 1 ? 3 : 1 } },
+			{ status: 202 }
+		);
+	});
+	const pending = community({ ...input, context: { batchId: 'batch' } }, controller.signal, update);
+	const check = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+	await vi.advanceTimersByTimeAsync(1);
+	expect(update.mock.lastCall?.[0].position).toBe(3);
+	await vi.advanceTimersByTimeAsync(365000);
+	expect(update.mock.lastCall?.[0].position).toBe(1);
+	expect(fetchMock.mock.calls.filter(([, o]) => o.method === 'POST')).toHaveLength(1);
+	controller.abort();
+	await check;
+	expect(fetchMock.mock.calls.at(-1)?.[1].method).toBe('DELETE');
+	const unsubscribe = batchPositions.subscribe((positions) => expect(positions.size).toBe(0));
+	unsubscribe();
 });
 
 it('cancels a chat while waiting for capacity without retrying', async () => {

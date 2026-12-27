@@ -96,6 +96,8 @@ export function reviewTranslation(
 	if (timeline.getSubtitleTrack().locked || timeline.translations[edition.name]?.locked) return;
 	const current = clip.translations[edition.name];
 	current.updateStatus('reviewed', edition, project);
+	// Les traductions SRT sont propres aux plages de temps qui ont été importées.
+	if (edition.source === 'srt-import') return;
 	if (!(clip instanceof SubtitleClip) || !(current instanceof VerseTranslation)) return;
 	const clips = timeline.getRecitationTrack().clips;
 	const index = clips.indexOf(clip);

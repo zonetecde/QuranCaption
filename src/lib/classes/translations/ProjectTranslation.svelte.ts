@@ -492,7 +492,7 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	getPredefinedSubtitleTranslation(edition: Edition, type: string): PredefinedSubtitleTranslation {
-		if (edition.personal) {
+		if (edition.personal || edition.source === 'srt-import') {
 			const manual = new PredefinedSubtitleTranslation('');
 			manual.status = 'to translate';
 			return manual;

@@ -14,13 +14,16 @@ import { CustomTextTrack } from '$lib/classes/timeline/tracks/CustomTextTrack.sv
 import { reviewTranslation } from '$lib/editor/translations/translationEdits';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { annotatedVerse } from '$lib/services/translations/footnotes';
-import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Edition } from '$lib/classes/translations/Edition';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
-import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	CustomTextClip,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -104,6 +107,20 @@ it('keeps an imported SRT local to the original clips when a new verse is added'
 		(reopened.content.timeline.getRecitationTrack().clips[0] as SubtitleClip).translations[name]
 			.text
 	).toBe('From the file');
+});
+
+it('keeps a new Basmala blank in an SRT edition while filling a catalogue edition', async () => {
+	const project = await setup('recitation');
+	const translations = project.content.projectTranslation;
+	const name = 'captions.srt';
+	translations.addedTranslationEditions.push(
+		new Edition('srt-test', name, name, 'English', 'ltr', 'srt-import', '', '', ''),
+		new Edition('en-test', 'en-test', 'Edition', 'English', 'ltr', '', '', '', '')
+	);
+	const clip = new PredefinedSubtitleClip(0, 1000, 'Basmala', '', false, null, translations);
+
+	expect(clip.translations[name]).toMatchObject({ text: '', status: 'to translate' });
+	expect(clip.translations['en-test'].text).not.toBe('');
 });
 
 it('rejects a late lock before committing any track', async () => {

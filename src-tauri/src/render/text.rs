@@ -54,7 +54,7 @@ pub struct Caption {
     camera_path_id: Option<u64>,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Clone, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct WordAppearance {
     size: Option<f32>,
@@ -88,7 +88,7 @@ struct WordAppearance {
     css: Option<String>,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Clone, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct Run {
     guides: Option<[String; 2]>,
@@ -239,6 +239,10 @@ impl Atlas {
                 let mut h = DefaultHasher::new();
                 c.size.map(f32::to_bits).hash(&mut h);
                 r.subtitle.hash(&mut h);
+                // La césure des traductions dépend des groupes de lecture, y compris les liens manuels.
+                if let Some(camera) = r.camera.as_ref().filter(|c| c.by_word()) {
+                    camera.groups.hash(&mut h);
+                }
                 for run in &r.runs {
                     run.guides.hash(&mut h);
                     for m in &run.madds {

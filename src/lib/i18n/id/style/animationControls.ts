@@ -349,6 +349,8 @@ export default {
 		cameraEnd: 'Aktifkan kembali 3D',
 		cameraPaused: 'Gerakan dijeda oleh 3D',
 		cameraMissing: 'Takarir utuh karena waktu kata belum akurat',
+		cameraNonLinear:
+			'Beberapa kata dalam terjemahan berulang atau berubah urutan. Takarir ini mungkin sulit diikuti.',
 		cameraAuto: 'Otomatis',
 		cameraBlock: 'Per takarir',
 		cameraWord: 'Per kata',

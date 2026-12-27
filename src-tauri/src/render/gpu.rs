@@ -1418,9 +1418,8 @@ fn preview_geometry_matches_export() {
             reference = Some(visible);
         }
     }
-    // La scène conserve ses groupes de caméra, mais ne montre que le mot récité. Le médaillon
-    // suit le dernier des deux madds, même après un retour en arrière.
-    for (variant, rhythm) in [(0, 0), (0, 2), (20, 0)] {
+    // La 3D garde les deux mots liés. Le mot isolé reprend la main dès qu'elle est désactivée.
+    for (variant, rhythm, enabled) in [(0, 0, false), (0, 0, true), (0, 2, true), (20, 0, true)] {
         let mut isolated = scene.clone();
         let row = &mut isolated["rows"][1];
         row["curves"] = json!({});
@@ -1428,7 +1427,7 @@ fn preview_geometry_matches_export() {
         row["times"] = json!([[0, 200], [200, 1000]]);
         row["styles"] = json!({
             "text-color":"#ffffff","font-size":52,"verse-number-color":"#ff0000",
-            "animation-13":json!({"variant":variant,"camera":{"rhythm":rhythm,"groupHighlight":1,"drift":0}}).to_string(),
+            "animation-13":json!({"variant":variant,"enabled":enabled,"camera":{"rhythm":rhythm,"groupHighlight":1,"drift":0}}).to_string(),
             "animation-11":r#"{"variant":20,"sync":"word","maddMin":100,"additional":[{"variant":13,"sync":"word","fadeIn":0,"fadeOut":0}]}"#
         });
         if variant == 20 {
@@ -1459,16 +1458,23 @@ fn preview_geometry_matches_export() {
                 .filter(|q| q[4][0] == 1. && q[3][3] > 0.)
                 .collect();
             assert!(!glyphs.is_empty());
-            assert_eq!(glyphs.iter().any(|q| q[3][0] == 0.), time == 100.);
+            assert_eq!(
+                glyphs.iter().any(|q| q[3][0] == 0.),
+                enabled || time == 100.
+            );
             // Le fondu de 300 ms doit finir 80 ms avant la coupe à 1 000 ms.
             assert_eq!(glyphs.iter().any(|q| q[3][1] == 0.), time > 620.);
             let layers = serde_json::to_value(&geometry).unwrap();
             assert_eq!(layers["layers"][0]["frame"][2], 608.);
-            // Un seul mot éditable, même pendant le madd et après un retour en arrière.
-            assert_eq!(layers["words"].as_array().unwrap().len(), 1);
+            let words = layers["words"].as_array().unwrap();
+            assert_eq!(words.len(), if enabled { 2 } else { 1 });
             assert_eq!(
-                layers["words"][0][0],
-                if time == 100. { "first" } else { "second" }
+                words.iter().any(|w| w[0] == "first"),
+                enabled || time == 100.
+            );
+            assert_eq!(
+                words.iter().any(|w| w[0] == "second"),
+                enabled || time > 100.
             );
             if time == 550. {
                 assert!(glyphs
@@ -1479,6 +1485,7 @@ fn preview_geometry_matches_export() {
                 // Sans dérive de caméra, ni la première lettre ni le pivot 3D ne bougent.
                 let first = glyphs
                     .iter()
+                    .filter(|q| q[3][0] != 0. && q[3][1] != 0.)
                     .max_by(|a, b| a[0][0].total_cmp(&b[0][0]))
                     .unwrap();
                 let position = [first[0][0], first[14][0], first[14][1]];
@@ -1530,11 +1537,16 @@ fn preview_geometry_matches_export() {
                 .iter()
                 .find(|q| q[4][0] == 1. && q[1][2] == 1.)
                 .unwrap();
-            let bars: Vec<_> = frame
+            let mut bars: Vec<_> = frame
                 .2
                 .iter()
                 .filter(|q| q[4][0] == 0. && q[3][3] > 0.)
                 .collect();
+            if orbit {
+                // La 3D montre aussi les deux décors du plan précédent.
+                assert_eq!(bars.len(), 7);
+                bars.retain(|q| q[14] == bridge[14]);
+            }
             // Draw RTL, capsule et Reading Bar couvrent le même mot. Quill suit sa lecture.
             assert_eq!(bars.len(), 5);
             let right = bridge[0][0] + bridge[0][2];

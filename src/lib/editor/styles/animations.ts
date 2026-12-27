@@ -929,7 +929,20 @@ export function animationSlots(scope: EffectScope) {
 				: [slot]
 		);
 	const camera = slots.some((s) => s.family === 13 && s.animation && s.animation.enabled !== false);
-	return slots.map((s) => ({ ...s, paused: camera && (s.family < 3 || s.family === 12) }));
+	const madd = slots.some(
+		(s) =>
+			s.family === 11 &&
+			s.animation?.variant === maddStretch.variant &&
+			s.animation.enabled !== false
+	);
+	return slots.map((s) => ({
+		...s,
+		paused:
+			camera &&
+			(s.family < 3 ||
+				s.family === 12 ||
+				(s.family === 11 && (s.animation?.variant === 13 || (s.animation?.variant === 6 && !madd))))
+	}));
 }
 
 /** @param {number} family Native slot. @param {Animation} a Settings.

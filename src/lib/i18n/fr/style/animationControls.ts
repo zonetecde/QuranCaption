@@ -370,6 +370,8 @@ export default {
 		cameraEnd: 'Rétablir la 3D',
 		cameraPaused: 'Mouvement suspendu par la 3D',
 		cameraMissing: 'Sous-titres animés en bloc faute de repères fiables',
+		cameraNonLinear:
+			'Certains mots traduits se répètent ou changent d’ordre. Ces sous-titres peuvent être difficiles à suivre.',
 		cameraAuto: 'Automatique',
 		cameraBlock: 'Par sous-titre',
 		cameraWord: 'Mot par mot',

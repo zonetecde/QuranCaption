@@ -293,11 +293,14 @@ impl<'a> Effect<'a> {
                     s.r.times
                         .get(s.active)
                         .map_or(0., |[start, end]| d.travel.min((end - start) * 0.68));
-                if planes {
+                if planes || s.split_reading(line, false) {
                     for group in
                         words.chunk_by(|x, y| s.r.runs[x.index].words == s.r.runs[y.index].words)
                     {
-                        let level = self.phase(s, &s.r.runs[group[0].index]).level;
+                        let Some(word) = group.iter().find(|w| !s.r.runs[w.index].verse) else {
+                            continue;
+                        };
+                        let level = self.phase(s, &s.r.runs[word.index]).level;
                         if level > 0. {
                             if let Some([x, width]) = s.line_span(group, 0., false) {
                                 paint_marker(x, line.y, width, level, 0.)
@@ -341,7 +344,10 @@ impl<'a> Effect<'a> {
                     let Some([x, width]) = s.line_span(group, 0., false) else {
                         continue;
                     };
-                    let phase = self.phase(s, &s.r.runs[group[0].index]);
+                    let Some(word) = group.iter().find(|w| !s.r.runs[w.index].verse) else {
+                        continue;
+                    };
+                    let phase = self.phase(s, &s.r.runs[word.index]);
                     let p = phase.read;
                     let active = (p * TAU * 0.5).sin().max(0.);
                     let mid = x + width * 0.5;

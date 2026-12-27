@@ -245,7 +245,8 @@ impl Pose {
                     6 => dx = (t - 0.5) * 95. * k,
                     7 => sx += 0.08 * k * t,
                     8 => dy = -17. * wave * k,
-                    9 => sx += 0.12 * wave * k,
+                    // La pulsation d'un mot long ne doit pas recouvrir ses voisins.
+                    9 => sx += 0.12 * wave * k * (h / w.max(1.)).min(1.),
                     10 => continue, // Le reflet est évalué par fragment.
                     11 => {
                         center[1] -= 150.;
@@ -315,7 +316,7 @@ impl Run {
         })
     }
 
-    /// Le numéro partage le repère du dernier mot, y compris dans une traduction.
+    /// Le numéro partage le repère du mot placé à son extrémité du verset.
     pub(super) fn joins_number(&self, other: &Run) -> bool {
         self.verse != other.verse && self.words.iter().any(|i| other.words.contains(i))
     }
@@ -355,6 +356,62 @@ impl State<'_> {
             }
         }
         r
+    }
+
+    /// Répartit un seul trait sur les fragments liés, sans traverser un mot étranger
+    /// ni recommencer à zéro au changement de ligne.
+    pub(super) fn underline_span(
+        &self,
+        lines: &[Line],
+        row: usize,
+        word: usize,
+        number: bool,
+        progress: f32,
+    ) -> Option<Point> {
+        let run = &self.r.runs[lines[row].words[word].index];
+        let current = run.words.contains(&self.active);
+        let matches = |w: &super::Word| {
+            let other = &self.r.runs[w.index];
+            (number || !other.verse)
+                && if current {
+                    other.words.contains(&self.active)
+                } else {
+                    other.words == run.words
+                }
+        };
+        let mut total = 0.;
+        let mut selected = None;
+        for (i, line) in lines.iter().enumerate() {
+            let mut first = 0;
+            while first < line.words.len() {
+                if !matches(&line.words[first]) {
+                    first += 1;
+                    continue;
+                }
+                let mut end = first + 1;
+                let mut left = line.words[first].x;
+                let mut right = left + line.words[first].width;
+                while let Some(w) = line.words.get(end).filter(|w| matches(w)) {
+                    left = left.min(w.x);
+                    right = right.max(w.x + w.width);
+                    end += 1;
+                }
+                if i == row && (first..end).contains(&word) {
+                    let owner = (first..end)
+                        .find(|&j| !self.r.runs[line.words[j].index].verse)
+                        .unwrap_or(first);
+                    if word != owner {
+                        return None;
+                    }
+                    selected = Some((left, right, total));
+                }
+                total += right - left;
+                first = end;
+            }
+        }
+        let (left, right, before) = selected?;
+        let width = (total * progress - before).clamp(0., right - left);
+        Some([if self.rtl() { right - width } else { left }, width])
     }
 
     /// Le numéro partage le fond de son groupe 3D, sans participer au suivi de lecture.
@@ -412,6 +469,64 @@ impl State<'_> {
         (right > left).then(|| [left, right - left])
     }
 
+    /// Détecte un mot étranger entre deux fragments du même repère de lecture.
+    pub(super) fn split_reading(&self, line: &Line, cumulative: bool) -> bool {
+        let mut seen = false;
+        let mut gap = false;
+        for w in &line.words {
+            let run = &self.r.runs[w.index];
+            if run.verse {
+                continue;
+            }
+            if self.marked(run, cumulative) {
+                if gap {
+                    return true;
+                }
+                seen = true;
+            } else if seen {
+                gap = true;
+            }
+        }
+        false
+    }
+
+    /// Distingue la portion déjà lue du seul mot actif.
+    pub(super) fn marked(&self, run: &Run, cumulative: bool) -> bool {
+        if cumulative {
+            self.reading(run).first.is_some_and(|p| p > 0.)
+        } else {
+            run.words.contains(&self.active)
+        }
+    }
+
+    /// Conserve le marqueur unique sans allocation, sauf pour les groupes discontinus.
+    pub(super) fn markers(
+        &self,
+        line: &Line,
+        pad: f32,
+        capsule: Option<(&[Line], f64, bool)>,
+    ) -> impl Iterator<Item = [f32; 3]> {
+        let mut fragments = Vec::new();
+        let single = if self.current_word().is_some() && self.split_reading(line, false) {
+            let selected = |w: &super::Word| {
+                let run = &self.r.runs[w.index];
+                (!run.verse || capsule.is_some_and(|(_, _, link)| link)) && self.marked(run, false)
+            };
+            for chunk in line.words.chunk_by(|x, y| selected(x) == selected(y)) {
+                if !selected(&chunk[0]) {
+                    continue;
+                }
+                let x = chunk.iter().map(|w| w.x).fold(f32::MAX, f32::min);
+                let end = chunk.iter().map(|w| w.x + w.width).fold(f32::MIN, f32::max);
+                fragments.push([x - pad, line.y, end - x + 2. * pad]);
+            }
+            None
+        } else {
+            self.marker(line, pad, capsule)
+        };
+        single.into_iter().chain(fragments)
+    }
+
     /// Suit le mot précédent en largeur et en hauteur, y compris au changement de ligne.
     pub(super) fn marker(
         &self,
@@ -424,10 +539,16 @@ impl State<'_> {
             let mut left = f32::MAX;
             let mut right = f32::MIN;
             let mut joined = false;
+            let mut gap = false;
             for (j, word) in line.words.iter().enumerate() {
                 let run = &self.r.runs[word.index];
                 if !run.words.contains(&i) {
+                    gap |= left < right && !run.verse;
                     continue;
+                }
+                // Ne pas repartir d'un rectangle englobant des mots étrangers.
+                if gap && !run.verse {
+                    return None;
                 }
                 let linked = run.verse
                     && capsule.is_some_and(|(_, _, link)| link)
@@ -831,7 +952,7 @@ fn reading_line_excludes_verse_number() {
         "animation-13".into(),
         serde_json::json!(r#"{"variant":0,"camera":{"rhythm":2}}"#),
     );
-    row.camera = super::camera::Camera::prepare(&row);
+    row.camera = super::camera::Camera::prepare(&mut row);
     let state = State::new(&row, 150., 0.);
     let last = &line.words[1..];
     assert_eq!(state.line_span(last, 4., false), Some([-4., 50.]));
@@ -846,4 +967,54 @@ fn reading_line_excludes_verse_number() {
             Some([left, 0., 46. - left])
         );
     }
+
+    // Deux mots liés en arabe lisent la même largeur depuis la droite, numéro facultatif.
+    row.runs[0].words = vec![1];
+    let state = State::new(&row, 150., 0.);
+    let lines = std::slice::from_ref(&line);
+    assert_eq!(
+        state.underline_span(lines, 0, 0, false, 0.5),
+        Some([51., 29.])
+    );
+    assert_eq!(state.underline_span(lines, 0, 1, false, 0.5), None);
+    assert_eq!(
+        state.underline_span(lines, 0, 0, true, 0.5),
+        Some([40., 40.])
+    );
+
+    row.id = "en".into();
+    row.runs[2].verse = false;
+    row.runs[2].words = vec![0];
+    let state = State::new(&row, 150., 0.);
+    let split = Line {
+        words: vec![word(0, 0.), word(2, 30.), word(1, 60.)],
+        ..Default::default()
+    };
+    let lines = std::slice::from_ref(&split);
+    assert_eq!(
+        state.underline_span(lines, 0, 0, false, 0.75),
+        Some([0., 20.])
+    );
+    assert_eq!(
+        state.underline_span(lines, 0, 2, false, 0.75),
+        Some([60., 10.])
+    );
+    assert_eq!(
+        state.markers(&split, 0., None).collect::<Vec<_>>(),
+        [[0., 0., 20.], [60., 0., 20.]]
+    );
+    let lines = [
+        Line {
+            words: vec![word(0, 0.)],
+            ..Default::default()
+        },
+        Line {
+            words: vec![word(1, 10.)],
+            ..Default::default()
+        },
+    ];
+    assert_eq!(
+        state.underline_span(&lines, 1, 0, false, 0.75),
+        Some([10., 10.])
+    );
 }

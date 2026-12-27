@@ -17680,6 +17680,10 @@ type RootTranslation = {
 			 */
 			cameraMissing: string;
 			/**
+			 * S​o​m​e​ ​t​r​a​n​s​l​a​t​e​d​ ​w​o​r​d​s​ ​r​e​p​e​a​t​ ​o​r​ ​a​p​p​e​a​r​ ​o​u​t​ ​o​f​ ​o​r​d​e​r​.​ ​T​h​e​s​e​ ​c​a​p​t​i​o​n​s​ ​m​a​y​ ​b​e​ ​h​a​r​d​ ​t​o​ ​f​o​l​l​o​w​.
+			 */
+			cameraNonLinear: string;
+			/**
 			 * A​u​t​o​m​a​t​i​c
 			 */
 			cameraAuto: string;
@@ -38886,6 +38890,10 @@ export type TranslationFunctions = {
 			 * Captions using block motion due to missing or inconsistent timing
 			 */
 			cameraMissing: () => LocalizedString;
+			/**
+			 * Some translated words repeat or appear out of order. These captions may be hard to follow.
+			 */
+			cameraNonLinear: () => LocalizedString;
 			/**
 			 * Automatic
 			 */

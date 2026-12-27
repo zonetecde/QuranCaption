@@ -441,7 +441,7 @@ function content(
 				links.set(i, times.length);
 				times.push([wordTimeMs(originS, w.start), wordTimeMs(originS, w.end)]);
 			}
-			// Dans une fusion, le préfixe et le dernier mot peuvent appartenir à deux clips.
+			// Le numéro reste attaché à l'extrémité où il est affiché, même en cas de fusion.
 			const previous = clips[index - 1];
 			if (
 				pendingNumber &&
@@ -455,9 +455,9 @@ function content(
 				pendingNumber = { ...verseNumberRun(c, id, '', sourceRevision.editWords), text: label };
 				if (prefix) runs.push(pendingNumber);
 			}
-			if (pendingNumber && c.isLastWordsOfVerse) {
-				const last = links.get(c.endWordIndex - c.startWordIndex);
-				if (last !== undefined) pendingNumber.words = [last];
+			if (pendingNumber && !pendingNumber.words && links.size) {
+				const anchor = suffix ? times.length - 1 : times.length - links.size;
+				pendingNumber.words = [anchor];
 			}
 			for (const token of tokenizeTranslationText(tr.text)) {
 				const i = token.wordIndex;

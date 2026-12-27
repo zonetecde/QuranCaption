@@ -18,7 +18,7 @@
 	import WordTimingActions from '../subtitlesEditor/WordTimingActions.svelte';
 	import { animationLabels as labels } from './animationLabels';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
-	import { hasMapping } from '../styleEditor/styleDependencies';
+	import { hasCameraMapping, hasDiscontinuousMapping } from '../styleEditor/styleDependencies';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	let { scope }: { scope: EffectScope } = $props();
 	const prefix = $props.id();
@@ -36,23 +36,28 @@
 	const rhythm = $derived(value('rhythm'));
 	const direction = $derived(value('reverse'));
 	const transition = $derived(value('transition'));
-	const missing = $derived(
-		rhythm === 1
-			? []
-			: scope.project.content.timeline.getSubtitleTrack().clips.filter((c) => {
-					if ((scope.clips.length && !scope.clips.includes(c.id)) || !isTimedSubtitle(c))
-						return false;
-					const current = getAnimation({ ...scope, clips: [c.id] }, 13);
-					if (!current || current.enabled === false || current.camera?.rhythm === 1) return false;
-					return (
-						needsWordTiming(scope.project, c) ||
-						c.alignmentMetadata?.words.some(
-							(w, i, words) => w.start >= w.end || (i > 0 && words[i - 1].end > w.start)
-						) ||
-						(scope.layer !== 'arabic' && !hasMapping(c, scope.layer))
-					);
-				})
-	);
+	const { missing, irregular } = $derived.by(() => {
+		const clips = scope.project.content.timeline.getSubtitleTrack().clips;
+		const missing: (typeof clips)[number][] = [];
+		const irregular: (typeof clips)[number][] = [];
+		const selected = new Set(scope.clips);
+		for (const c of clips) {
+			if ((selected.size && !selected.has(c.id)) || !isTimedSubtitle(c)) continue;
+			const current = getAnimation({ ...scope, clips: [c.id] }, 13);
+			if (!current || current.enabled === false || current.camera?.rhythm === 1) continue;
+			if (
+				needsWordTiming(scope.project, c) ||
+				c.alignmentMetadata?.words.some(
+					(w, i, words) => w.start >= w.end || (i > 0 && words[i - 1].end > w.start)
+				) ||
+				(scope.layer !== 'arabic' && !hasCameraMapping(c, scope.layer))
+			)
+				missing.push(c);
+			else if (scope.layer !== 'arabic' && hasDiscontinuousMapping(c, scope.layer))
+				irregular.push(c);
+		}
+		return { missing, irregular };
+	});
 	type FieldKey = Exclude<CameraKey, 'neighbors' | 'past' | 'future'>;
 	const sections = $derived<[string, readonly FieldKey[]][]>([
 		[
@@ -232,41 +237,47 @@
 			/>
 		</div>
 
-		{#if missing.length}
-			<details class="py-2 text-secondary">
-				<summary>{missing.length} {$labels.cameraMissing()}</summary>
-				{#each missing as clip (clip.id)}
-					<button
-						class="p-2 text-accent"
-						type="button"
-						onclick={() =>
-							(scope.project.projectEditorState.timeline.movePreviewTo =
-								scope.project.projectEditorState.timeline.cursorPosition =
-									clip.startTime)}>{(clip.startTime / 1000).toFixed(2)} s</button
+		{#each [missing, irregular] as affected, i}
+			{#if affected.length}
+				<details class="py-2 text-secondary">
+					<summary class:text-amber-400={i === 1}
+						>{i === 1
+							? $labels.cameraNonLinear()
+							: missing.length + ' ' + $labels.cameraMissing()}</summary
 					>
-				{/each}
-				{#if scope.layer !== 'arabic'}
-					<button
-						class="text-accent"
-						type="button"
-						onclick={() =>
-							(scope.project.projectEditorState.currentTab = ProjectEditorTabs.Translations)}
-						>{$LL.status.translations()} ↗</button
-					>
-				{:else if scope.project.kind === 'speech'}
-					<button
-						class="text-accent"
-						type="button"
-						onclick={() =>
-							(scope.project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor)}
-						>{$LL.status.subtitlesEditor()} ↗</button
-					>
-				{:else}<WordTimingActions
-						inline
-						disabled={scope.project.content.timeline.getRecitationTrack().isLocked()}
-					/>{/if}
-			</details>
-		{/if}
+					{#each affected as clip (clip.id)}
+						<button
+							class="p-2 text-accent"
+							type="button"
+							onclick={() =>
+								(scope.project.projectEditorState.timeline.movePreviewTo =
+									scope.project.projectEditorState.timeline.cursorPosition =
+										clip.startTime)}>{(clip.startTime / 1000).toFixed(2)} s</button
+						>
+					{/each}
+					{#if scope.layer !== 'arabic'}
+						<button
+							class="text-accent"
+							type="button"
+							onclick={() =>
+								(scope.project.projectEditorState.currentTab = ProjectEditorTabs.Translations)}
+							>{$LL.status.translations()} ↗</button
+						>
+					{:else if scope.project.kind === 'speech'}
+						<button
+							class="text-accent"
+							type="button"
+							onclick={() =>
+								(scope.project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor)}
+							>{$LL.status.subtitlesEditor()} ↗</button
+						>
+					{:else}<WordTimingActions
+							inline
+							disabled={scope.project.content.timeline.getRecitationTrack().isLocked()}
+						/>{/if}
+				</details>
+			{/if}
+		{/each}
 	</details>
 	{#each sections as [title, keys], index (index)}
 		{#if keys.length}

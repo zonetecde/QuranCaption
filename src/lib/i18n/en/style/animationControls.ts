@@ -347,6 +347,8 @@ export default {
 		cameraEnd: 'Restore 3D',
 		cameraPaused: 'Motion paused by 3D',
 		cameraMissing: 'Captions using block motion due to missing or inconsistent timing',
+		cameraNonLinear:
+			'Some translated words repeat or appear out of order. These captions may be hard to follow.',
 		cameraAuto: 'Automatic',
 		cameraBlock: 'Per caption',
 		cameraWord: 'Word by word',

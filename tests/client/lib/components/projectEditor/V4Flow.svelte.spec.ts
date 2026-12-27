@@ -663,6 +663,33 @@ it('filters environments and removes the active scene from its checkmark on mobi
 	expect(container.querySelector('.palettes button[aria-pressed=true]')).toBeTruthy();
 });
 
+it('shows shared translation timings and keeps Current Word Only editable under Spiral', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+	const clip = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	const tr = clip.translations[edition] as VerseTranslation;
+	tr.setWbwRange(1, 2, 4);
+	selectPreviewLayer(project, edition, 1410);
+	const scope = animationScope(project, edition);
+	const { container } = render(ProjectEditor);
+	await tick();
+	await pressPanel(container, '[data-studio="13"]');
+	await pressPanel(container, '.library [data-animation="13-2"]');
+	const message = get(animationLabels).cameraNonLinear();
+	expect(container.querySelector('[data-slot="13"]')?.textContent).toContain(message);
+	tr.setWbwRange(1, 3, 4);
+	await tick();
+	expect(container.querySelector('[data-slot="13"]')?.textContent).not.toContain(message);
+	await pressPanel(container, '[data-studio="11"]');
+	await pressPanel(container, '.library [data-animation="11-13"]');
+	expect(getAnimation(scope, 11)?.variant).toBe(13);
+	expect(getAnimation(scope, 13)?.variant).toBe(2);
+});
+
 it('previews Orbit without writing, applies it and undoes the scene', async () => {
 	await page.viewport(1100, 700);
 	await prepareEditor();

@@ -198,8 +198,9 @@ impl Cache {
         peak_density: &mut f32,
     ) -> Result<Arc<Layout>, String> {
         let only = s.animations(11).any(|a| a.variant == 13);
+        let camera = s.r.camera.as_ref().filter(|c| c.by_word());
         let link_number = only
-            || s.r.camera.as_ref().is_some_and(|c| c.by_word())
+            || camera.is_some()
             || s.r.runs.iter().any(|r| r.verse_reveal.is_some())
             || s.animations(11)
                 .any(|a| s.word_look(a).apply_to_verse_number);
@@ -548,8 +549,30 @@ impl Cache {
                             && line.width + gap + width > limit + 0.01)
                 {
                     let mut next = Line::default();
+                    // Déplacer le groupe entier avant la projection, sans annuler les sauts
+                    // explicites ni empêcher une césure si le groupe dépasse à lui seul la largeur.
+                    if let Some(cam) = camera.filter(|_| !*nl) {
+                        let group = cam.group(parts[index].0);
+                        let first = line
+                            .words
+                            .iter()
+                            .rposition(|word| cam.group(parts[word.index].0) != group)
+                            .map_or(0, |i| i + 1);
+                        if first > 0 && first < line.words.len() {
+                            let x = line.words[first].x;
+                            if line.width - x + gap + width <= limit + 0.01 {
+                                next.words = line.words.split_off(first);
+                                for word in &mut next.words {
+                                    word.x -= x;
+                                }
+                                next.width = line.width - x;
+                                let prev = line.words.last().unwrap();
+                                line.width = prev.x + prev.width;
+                            }
+                        }
+                    }
                     // Garder le mot et le numéro ensemble si la paire tient sur la ligne suivante.
-                    if link_number && !*nl && line.words.len() > 1 {
+                    if next.words.is_empty() && link_number && !*nl && line.words.len() > 1 {
                         let last = line.words.last().unwrap();
                         let run = &s.r.runs[parts[index].0];
                         if last.width + gap + width <= limit

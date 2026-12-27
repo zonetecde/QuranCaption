@@ -11,9 +11,12 @@ pub(super) struct Camera {
     enabled: Option<bool>,
     camera: HashMap<String, f32>,
     #[serde(skip)]
-    groups: Vec<usize>,
+    pub(super) groups: Vec<usize>,
     #[serde(skip)]
     times: Vec<[f64; 2]>,
+    /// Plans de la phrase qui reviennent au premier plan à plusieurs instants.
+    #[serde(skip)]
+    shared: Vec<Vec<usize>>,
 }
 
 /// Un lien relie le mot d’indice i à son prédécesseur. Une chaîne manuelle reste indivisible.
@@ -37,6 +40,67 @@ fn group_words(row: &Row, count: usize) -> (Vec<usize>, Vec<[f64; 2]>) {
         times.push([row.times[start][0], row.times[i - 1][1]]);
     }
     (ids, times)
+}
+
+/// Reconstruit les plans d'une traduction non linéaire sur la seule copie de rendu.
+/// Un mot partagé apparaît une fois par plan, dans l'ordre de la phrase sur ce plan.
+fn translation_groups(row: &mut Row, ids: &[usize], ensemble: bool) -> Option<Vec<usize>> {
+    let mut order = Vec::new();
+    let mut covered = vec![false; ids.len()];
+    for (i, run) in row.runs.iter().enumerate() {
+        if run.verse {
+            let group = run
+                .words
+                .last()
+                .and_then(|&w| ids.get(w))
+                .copied()
+                .unwrap_or(0);
+            order.push((group, i));
+        } else if !run.text.trim().is_empty() {
+            if run.words.is_empty() {
+                return None;
+            }
+            for &w in &run.words {
+                order.push((*ids.get(w)?, i));
+                covered[w] = true;
+            }
+        }
+    }
+    if covered.contains(&false) {
+        return None;
+    }
+    // Quand la phrase reste visible, chaque fragment garde son emplacement et toutes
+    // ses dates de lecture. Seul le premier lien détermine son plan de départ.
+    if ensemble {
+        let mut group = 0;
+        return Some(
+            row.runs
+                .iter()
+                .map(|run| {
+                    if let Some(&i) = run.words.first() {
+                        group = ids.get(i).copied().unwrap_or(group);
+                    }
+                    group
+                })
+                .collect(),
+        );
+    }
+    order.sort_unstable();
+    order.dedup();
+    let mut groups = Vec::new();
+    let mut runs = Vec::new();
+    for (group, i) in order {
+        if !runs.is_empty() && i > 0 && row.runs[i - 1].text.trim().is_empty() {
+            runs.push(row.runs[i - 1].clone());
+            groups.push(group);
+        }
+        let mut run = row.runs[i].clone();
+        run.words.retain(|&w| ids.get(w) == Some(&group));
+        runs.push(run);
+        groups.push(group);
+    }
+    row.runs = runs;
+    Some(groups)
 }
 
 // Les deux poids séparent le flou des voisins de la distance au plan de lecture.
@@ -117,14 +181,11 @@ impl Row {
             if camera.get("groupHighlight", 0.) == 0. || !camera.by_word() {
                 return;
             }
-            self.times.clone_from(&camera.times);
-            for (run, &group) in self.runs.iter_mut().zip(&camera.groups) {
-                if !run.words.is_empty() {
-                    run.words = vec![group];
-                }
-            }
-        } else if !self.links.is_empty() {
-            let (ids, times) = group_words(self, 1);
+        }
+        if self.camera.is_some() || !self.links.is_empty() {
+            // Conserver les silences de lecture et les liens multiples des phrases assemblées.
+            let count = self.camera.as_ref().map_or(1, Camera::group_size);
+            let (ids, times) = group_words(self, count);
             self.times = times;
             for run in &mut self.runs {
                 for index in &mut run.words {
@@ -147,7 +208,6 @@ impl<'a> State<'a> {
         let last = camera.times.len() - 1;
         let own = camera.window(if start { 0 } else { last }, start);
         if (self.time - edge).abs() > own as f64
-            || self.animations(11).any(|a| a.variant == 13)
             || self.r.styles.contains_key("preview-motion")
             || self.r.styles.contains_key(if start {
                 "camera-no-prev"
@@ -189,13 +249,22 @@ impl<'a> State<'a> {
     }
 }
 impl Camera {
+    /// Taille du groupe automatique, sans couper les chaînes manuelles.
+    fn group_size(&self) -> usize {
+        if self.get("rhythm", 0.) as usize == 3 {
+            self.get("count", 2.).clamp(2., 12.) as usize
+        } else {
+            1
+        }
+    }
+
     /// Lit les réglages de la scène, sans modifier la définition partagée.
     fn get(&self, key: &str, default: f32) -> f32 {
         self.camera.get(key).copied().unwrap_or(default)
     }
 
     /// Une correspondance manquante invalide le découpage de ce seul sous-titre.
-    pub(super) fn prepare(row: &Row) -> Option<Self> {
+    pub(super) fn prepare(row: &mut Row) -> Option<Self> {
         let mut scene: Self =
             serde_json::from_str(row.styles.get("animation-13")?.as_str()?).ok()?;
         if scene.enabled == Some(false) || scene.variant >= 27 || row.runs.is_empty() {
@@ -219,12 +288,11 @@ impl Camera {
         {
             return Some(scene);
         }
-        let count = if mode == 3 {
-            scene.get("count", 2.).clamp(2., 12.) as usize
-        } else {
-            1
-        };
-        let (ids, times) = group_words(row, count);
+        let (ids, mut times) = group_words(row, scene.group_size());
+        // La caméra couvre le clip, même si les repères de récitation s'arrêtent un peu avant.
+        // La mise en surbrillance, elle, garde les bornes audio d'origine.
+        times[0][0] = start;
+        times.last_mut().unwrap()[1] = end;
         let mut last = 0;
         let mut started = false;
         let mut groups = Vec::with_capacity(row.runs.len());
@@ -254,14 +322,46 @@ impl Camera {
                 || first >= ids.len()
                 || r.words.iter().any(|&i| ids.get(i) != Some(&ids[first]))
             {
-                return Some(scene);
+                break;
             }
             started = true;
             last = *r.words.last().unwrap();
             groups.push(ids[first]);
         }
-        if !started || last + 1 != row.times.len() {
-            return Some(scene);
+        if groups.len() != row.runs.len() || !started || last + 1 != row.times.len() {
+            if row.id == "arabic" || row.id.is_empty() {
+                return Some(scene);
+            }
+            let ensemble = matches!(scene.variant, 21..=23) && scene.get("transition", 0.) != 1.;
+            let Some(mut reordered) = translation_groups(row, &ids, ensemble) else {
+                return Some(scene);
+            };
+            if ensemble {
+                for (run, plane) in row.runs.iter().zip(&mut reordered) {
+                    if run.words.len() < 2 {
+                        continue;
+                    }
+                    let mut links: Vec<_> = run
+                        .words
+                        .iter()
+                        .filter_map(|&w| ids.get(w).copied())
+                        .collect();
+                    links.sort_unstable();
+                    links.dedup();
+                    if links.len() > 1 {
+                        let offset = scene
+                            .shared
+                            .iter()
+                            .position(|v| *v == links)
+                            .unwrap_or_else(|| {
+                                scene.shared.push(links);
+                                scene.shared.len() - 1
+                            });
+                        *plane = times.len() + offset;
+                    }
+                }
+            }
+            groups = reordered;
         }
         scene.groups = groups;
         scene.times = times;
@@ -276,6 +376,19 @@ impl Camera {
     /// Index du panneau associé au fragment déjà façonné.
     pub(super) fn group(&self, index: usize) -> usize {
         self.groups.get(index).copied().unwrap_or(0)
+    }
+
+    /// Un mot partagé conserve son point d'assemblage et remonte à chaque lecture.
+    fn plane_position(&self, index: usize, cursor: f32) -> (usize, f32) {
+        if index < self.times.len() {
+            return (index, index as f32 - cursor);
+        }
+        let links = &self.shared[index - self.times.len()];
+        let distance = links
+            .iter()
+            .map(|&i| (i as f32 - cursor).abs())
+            .fold(f32::MAX, f32::min);
+        (links[0], distance)
     }
 
     /// La part de trajet dans une unité respecte sa durée et son palier de lecture.
@@ -651,7 +764,8 @@ impl Camera {
             let legacy = get(if past { "past" } else { "future" }, 1.) * count;
             get(if past { "previous" } else { "following" }, legacy)
         };
-        let mut boxes = vec![[f32::MAX, f32::MAX, f32::MIN, f32::MIN]; self.times.len()];
+        let mut boxes =
+            vec![[f32::MAX, f32::MAX, f32::MIN, f32::MIN]; self.times.len() + self.shared.len()];
         let pinned = s.madd().is_some_and(|a| a.madd_fixed != Some(false))
             && s.r.runs.iter().any(|run| !run.madds.is_empty());
         // Les glyphes sont émis après les fonds. Ne jamais cadrer une barre sans son texte.
@@ -663,7 +777,7 @@ impl Camera {
                 }
                 // Le cadrage reste stable pendant le fondu entre deux groupes, même à rebours.
                 if q[14][2] != 0. {
-                    let t = (1. - (q[14][0] - cursor).abs()).max(0.);
+                    let t = (1. - self.plane_position(q[14][0] as usize, cursor).1.abs()).max(0.);
                     q[3][3] *= t * t * (3. - 2. * t);
                 }
             }
@@ -693,9 +807,23 @@ impl Camera {
         let mut depths = vec![0.; boxes.len()];
         let spatial = self.variant >= 15 && mode != 1;
         let ensemble = spatial && matches!(self.variant, 21..=23);
+        // Cadrer la phrase assemblée une seule fois. Une contrainte par mot déforme
+        // l'espacement et laisse sortir les deux extrémités lors d'un zoom.
+        let frame = (ensemble && safe).then(|| {
+            boxes
+                .iter()
+                .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[2]),
+                        b[3].max(p[3]),
+                    ]
+                })
+        });
         let flight = spatial || (mode != 1 && get("zTravel", 0.) > 0.);
         for (index, [l, top, r, bottom]) in boxes.into_iter().enumerate() {
-            let delta = index as f32 - cursor;
+            let (origin, delta) = self.plane_position(index, cursor);
             let n = delta.abs();
             let neighbors = if delta < 0. { previous } else { following };
             let mut background = (neighbors + 1. - n).clamp(0., 1.) * (1. - outside);
@@ -709,13 +837,13 @@ impl Camera {
                 continue;
             }
             let amount = n.min(1.);
-            let [a, b] = self.times[index];
+            let [a, b] = self.times[origin];
             let comfort = ((b - a) as f32 / 380.).clamp(0., 1.);
             let travel = if mode == 1 { 0.12 } else { 0.4 + 0.6 * comfort };
-            let target = dir * (base + index as f32);
+            let target = dir * (base + origin as f32);
             let eye = target - dir * (delta * travel + drift) * strength;
             let [dx_world, dy_world, dz, turn] = if flight {
-                self.flight(index, delta, time, s.r.ranges[0], dir)
+                self.flight(origin, delta, time, s.r.ranges[0], dir)
             } else {
                 [0.; 4]
             };
@@ -734,6 +862,7 @@ impl Camera {
             let yaw = yaw.clamp(-1.1, 1.1);
             let px = (l + r) * 0.5;
             let py = (top + bottom) * 0.5;
+            let [l, top, r, bottom] = frame.unwrap_or([l, top, r, bottom]);
             let zoom = if ensemble {
                 1.25
             } else if self.groups.is_empty() {
@@ -828,9 +957,20 @@ impl Camera {
                 defocus = far.max(1. - near);
                 if ensemble {
                     // Conserver les emplacements du texte façonné, notamment l'ordre des mots arabes.
-                    sx += (px * tr[2] - py * tr[3]) * scale;
-                    sy += (py * tr[2] + px * tr[3]) * scale;
+                    let (x, y) = if frame.is_some() {
+                        (px - (l + r) * 0.5, py - (top + bottom) * 0.5)
+                    } else {
+                        (px, py)
+                    };
+                    let dx = x * tr[2] - y * tr[3];
+                    let dy = y * tr[2] + x * tr[3];
+                    sx += dx * u[0] + dy * v[0];
+                    sy += dx * u[1] + dy * v[1];
                     alpha = (1. - outside).clamp(0., 1.);
+                    if self.variant == 21 {
+                        // Atténuer les plans voisins qui croisent la ligne de lecture.
+                        alpha *= 1. - amount * amount * (3. - 2. * amount) * (1. - distant.min(1.));
+                    }
                 } else if spatial {
                     let fade = (amount * amount * (3. - 2. * amount)).max(fade);
                     alpha = 1. - fade;
@@ -949,7 +1089,12 @@ impl Camera {
                     frame.project_word(key, &s.r.id, q);
                 }
             }
-            if index == active && !s.neighbor && (layout.is_none() || q[3][3] > 0.) {
+            if !s.neighbor
+                && (layout.is_none() || q[3][3] > 0.)
+                && (index == active
+                    || index >= self.times.len()
+                        && self.shared[index - self.times.len()].contains(&active))
+            {
                 if frame.is_some() {
                     for x in [q[0][0], q[0][0] + q[0][2]] {
                         for y in [q[0][1], q[0][1] + q[0][3]] {
@@ -1075,7 +1220,7 @@ fn camera_direction() {
                 }
                 row.styles
                     .insert("animation-13".into(), json!(scene.to_string()));
-                let camera = Camera::prepare(&row).unwrap();
+                let camera = Camera::prepare(&mut row).unwrap();
                 assert_eq!(camera.get("reverse", 0.), reverse.unwrap_or(expected));
             }
         }
@@ -1088,14 +1233,73 @@ fn camera_timing() {
     use serde_json::json;
     let mut row:Row=serde_json::from_value(json!({"ranges":[[0,800]],"styles":{"animation-13":r#"{"variant":0,"camera":{"rhythm":3,"count":2}}"#},
         "times":[[0,200],[200,205],[250,800]],"runs":[{"text":"رب","words":[0]},{"text":"رب","words":[1]},{"text":"رب","words":[2]},{"text":"٣","verse":true}]})).unwrap();
-    let scene = Camera::prepare(&row).unwrap();
+    let scene = Camera::prepare(&mut row).unwrap();
     assert_eq!(scene.groups, [0, 0, 1, 1]);
     assert_eq!(scene.times, [[0., 205.], [250., 800.]]);
+    row.times[0][0] = 45.;
+    row.times[2][1] = 770.;
+    row.camera = Camera::prepare(&mut row);
+    let scene = row.camera.as_mut().unwrap();
+    assert_eq!(scene.times, [[0., 205.], [250., 800.]]);
+    scene.camera.insert("groupHighlight".into(), 1.);
     row.times[1][0] = 100.;
-    assert!(Camera::prepare(&row).unwrap().groups.is_empty());
+    assert!(Camera::prepare(&mut row).unwrap().groups.is_empty());
     row.times[1][0] = 200.;
     row.runs[1].words.clear();
-    assert!(Camera::prepare(&row).unwrap().groups.is_empty());
+    assert!(Camera::prepare(&mut row).unwrap().groups.is_empty());
+    row.runs[1].words.push(1);
+    row.group_highlights();
+    assert_eq!(row.times, [[45., 205.], [250., 770.]]);
+}
+
+/// Un même mot peut servir dans deux plans sans être répété à l'intérieur d'un groupe lié.
+#[test]
+fn translation_reading_groups() {
+    use serde_json::json;
+    let data = json!({
+        "id":"en","subtitle":true,"ranges":[[0,900]],
+        "times":[[0,300],[300,600],[600,900]],
+        "runs":[{"text":"a","words":[0]},{"text":" "},{"text":"b","words":[1,2],"edit":"keep"},
+                {"text":" "},{"text":"c","words":[0]}],
+        "styles":{"animation-13":r#"{"variant":2,"camera":{"rhythm":2}}"#}
+    });
+    let mut row: Row = serde_json::from_value(data.clone()).unwrap();
+    let camera = Camera::prepare(&mut row).unwrap();
+    assert_eq!(camera.groups, [0, 0, 0, 1, 1, 2, 2]);
+    assert_eq!(
+        row.runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+        "a c b b"
+    );
+    assert_eq!(row.runs[4].words, [1]);
+    assert_eq!(row.runs[6].words, [2]);
+    assert_eq!(row.runs[6].edit, row.runs[4].edit);
+    for variant in 21..=23 {
+        let mut row: Row = serde_json::from_value(data.clone()).unwrap();
+        let animation = json!({"variant":variant,"camera":{"rhythm":2,"groupHighlight":1}});
+        row.styles
+            .insert("animation-13".into(), json!(animation.to_string()));
+        row.camera = Camera::prepare(&mut row);
+        let camera = row.camera.as_ref().unwrap();
+        assert!(camera.by_word());
+        let shared = camera.group(2);
+        assert_eq!(camera.plane_position(shared, 1.), (1, 0.));
+        assert_eq!(camera.plane_position(shared, 2.), (1, 0.));
+        assert_eq!(camera.plane_position(shared, 1.5), (1, 0.5));
+        row.group_highlights();
+        assert_eq!(
+            row.runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+            "a b c"
+        );
+        assert_eq!(row.runs[2].words, [1, 2]);
+    }
+    let mut row: Row = serde_json::from_value(data.clone()).unwrap();
+    row.links = vec![1, 2];
+    assert_eq!(Camera::prepare(&mut row).unwrap().groups, [0; 5]);
+    assert_eq!(row.runs.len(), 5);
+    let mut row: Row = serde_json::from_value(data).unwrap();
+    row.runs[2].words.clear();
+    assert!(!Camera::prepare(&mut row).unwrap().by_word());
+    assert_eq!(row.runs.len(), 5);
 }
 
 /// Les liens priment sur les groupes automatiques et restent indépendants de la surbrillance.
@@ -1130,14 +1334,14 @@ fn camera_links_and_continuity() {
 #[test]
 fn camera_depth_motion() {
     use serde_json::json;
-    let row: Row = serde_json::from_value(json!({
+    let mut row: Row = serde_json::from_value(json!({
         "subtitle":true,"ranges":[[0,1200]],"links":[1],
         "times":[[0,300],[300,600],[600,1200]],
         "runs":(0..3).map(|i|json!({"text":"رب","words":[i]})).collect::<Vec<_>>(),
         "styles":{"animation-13":r#"{"variant":17,"camera":{"rhythm":2}}"#}
     }))
     .unwrap();
-    let mut scene = Camera::prepare(&row).unwrap();
+    let mut scene = Camera::prepare(&mut row).unwrap();
     assert_eq!(scene.groups, [0, 0, 1]);
     let sample = |scene: &Camera, t: f64| {
         let (_, cursor) = scene.position(t, [0.; 2]);

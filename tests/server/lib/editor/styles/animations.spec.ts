@@ -60,7 +60,12 @@ import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import type { EffectScope } from '$lib/editor/styles/styleEffects';
 import {
+	hasCameraMapping,
+	hasDiscontinuousMapping
+} from '$lib/components/projectEditor/tabs/styleEditor/styleDependencies';
+import {
 	animationName,
+	animationSlots,
 	animationScope,
 	cameraScene,
 	changeCamera,
@@ -337,6 +342,34 @@ it('reopens Orbit with Gallery on clips 4 to 6 and the original 2D motion on cli
 	expect(getAnimation({ ...scope, clips: ids }, 13)?.variant).toBe(0);
 	expect(history.undo()).toBe(true);
 	expect(getAnimation(scope, 13)).toBeUndefined();
+});
+
+it('warns for reordered, split or shared words, independent of mapping edit order', () => {
+	const { timeline, projectTranslation } = target().project.content;
+	const clip = timeline.getRecitationTrack().clips.find((c) => c instanceof SubtitleClip)!;
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	const tr = clip.translations[edition] as VerseTranslation;
+	tr.wbwRanges = [
+		{ arabicWordIndex: 1, startUnitIndex: 2, endUnitIndex: 3 },
+		{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 1 }
+	];
+	expect(hasDiscontinuousMapping(clip, edition)).toBe(false);
+	tr.text = 'a b c d';
+	expect(hasCameraMapping(clip, edition)).toBe(true);
+	tr.wbwRanges[0].arabicWordIndex = 99;
+	expect(hasCameraMapping(clip, edition)).toBe(false);
+	tr.wbwRanges[0].arabicWordIndex = 1;
+	tr.text = 'a b c d e';
+	expect(hasCameraMapping(clip, edition)).toBe(false);
+	expect(tr.wbwRanges[0].arabicWordIndex).toBe(1);
+	tr.wbwRanges[0].startUnitIndex = 1;
+	expect(hasDiscontinuousMapping(clip, edition)).toBe(true);
+	tr.wbwRanges[0].startUnitIndex = 2;
+	tr.wbwRanges.push({ arabicWordIndex: 0, startUnitIndex: 4, endUnitIndex: 4 });
+	expect(hasDiscontinuousMapping(clip, edition)).toBe(true);
+	tr.wbwRanges.pop();
+	tr.wbwRanges[1].arabicWordIndex = 2;
+	expect(hasDiscontinuousMapping(clip, edition)).toBe(true);
 });
 
 it('preserves local camera exceptions, mixed settings and the previous 2D motion', () => {
@@ -1158,7 +1191,7 @@ it('keeps the Arabic verse number with the last word by default and allows norma
 	}
 });
 
-it('styles each displayed number separately and shares the final word timing without adding a word', () => {
+it('anchors each styled number to the displayed end of the verse without adding a word', () => {
 	const { project } = target();
 	const { timeline, videoStyle, projectTranslation } = project.content;
 	const clip = timeline.getRecitationTrack().clips.find((c) => c instanceof SubtitleClip)!;
@@ -1210,7 +1243,8 @@ it('styles each displayed number separately and shares the final word timing wit
 		(row) => row.id === edition
 	)!;
 	expect(partial.runs[0].verse).toBe(true);
-	expect(partial.runs[0].words).toBeUndefined();
+	expect(partial.runs[0].words).toEqual([0]);
+	expect(partial.times).toHaveLength(4);
 	clip.isLastWordsOfVerse = true;
 	resetWords(project);
 	expect(readWord(project, number.edit!)?.color).toBeNull();
@@ -1218,6 +1252,19 @@ it('styles each displayed number separately and shares the final word timing wit
 	expect(readWord(project, number.edit!)?.color).toBe('#123456');
 	arabic.setStyle('show-verse-number', false);
 	expect(listCaptionRuns(project, clip, 'arabic').some((run) => run.verse)).toBe(false);
+});
+
+it('shows which word effects are suspended while the 3D camera drives reading', () => {
+	const scope = target();
+	applyAnimation(scope, 11, {
+		...defaultAnimation(11, 2),
+		additional: [defaultAnimation(11, 6), defaultAnimation(11, 13)]
+	});
+	for (const enabled of [true, false]) {
+		applyAnimation(scope, 13, { variant: 2, enabled });
+		const slots = animationSlots(scope).filter((slot) => slot.family === 11);
+		expect(slots.map((slot) => slot.paused)).toEqual([false, enabled, enabled]);
+	}
 });
 
 it('keeps individual formatting independent from word timing, locking, clearing animations and undo', () => {

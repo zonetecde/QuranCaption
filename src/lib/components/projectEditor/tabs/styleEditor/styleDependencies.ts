@@ -11,7 +11,11 @@ import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { needsWordTiming } from '$lib/services/segmentation/review';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { ClipWithTranslation, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import {
+	getTranslationWordCount,
+	SpeechTranslation,
+	VerseTranslation
+} from '$lib/classes/translations/Translation.svelte';
 
 /**
  * @param {StylesData} styles Styles de la cible.
@@ -62,6 +66,46 @@ export function hasMapping(clip: Clip, target: string): boolean {
 	if (translation instanceof SpeechTranslation)
 		return Object.values(translation.parts).some((part) => part.wbwRanges?.length);
 	return translation instanceof VerseTranslation && translation.wbwRanges.length > 0;
+}
+
+/** @param {Clip} clip Source clip. @param {string} target Translation edition.
+ * @returns {boolean} Whether every translated word has a timing for the 3D camera. */
+export function hasCameraMapping(clip: Clip, target: string): boolean {
+	if (!(clip instanceof ClipWithTranslation)) return false;
+	const tr = clip.translations?.[target];
+	if (!(tr instanceof VerseTranslation)) return hasMapping(clip, target);
+	let next = 0;
+	const ranges = tr.getNormalizedWbwRanges(clip.text.split(' ').filter(Boolean).length);
+	for (const r of ranges.sort((a, b) => a.startUnitIndex - b.startUnitIndex)) {
+		if (r.startUnitIndex > next) return false;
+		next = Math.max(next, r.endUnitIndex + 1);
+	}
+	return next > 0 && next >= getTranslationWordCount(tr.text);
+}
+
+/** @param {Clip} clip Source clip. @param {string} target Translation edition.
+ * @returns {boolean} Whether a reading repeats words or jumps across the translated sentence. */
+export function hasDiscontinuousMapping(clip: Clip, target: string): boolean {
+	if (!(clip instanceof ClipWithTranslation)) return false;
+	const tr = clip.translations?.[target];
+	const parts =
+		tr instanceof SpeechTranslation
+			? Object.values(tr.parts)
+			: tr instanceof VerseTranslation
+				? [tr]
+				: [];
+	return parts.some((part) => {
+		const ranges = [...(part?.wbwRanges ?? [])].sort(
+			(a, b) => a.arabicWordIndex - b.arabicWordIndex || a.startUnitIndex - b.startUnitIndex
+		);
+		let end = -1;
+		for (const [i, range] of ranges.entries()) {
+			const same = i > 0 && ranges[i - 1].arabicWordIndex === range.arabicWordIndex;
+			if (range.startUnitIndex > end + 1 || (!same && range.startUnitIndex <= end)) return true;
+			end = Math.max(end, range.endUnitIndex);
+		}
+		return false;
+	});
 }
 
 /**

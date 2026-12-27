@@ -453,6 +453,80 @@ fn preset_matches_png() {
     );
 }
 
+/// Un groupe de traduction tient sur sa ligne, même en fin de phrase et après une recherche.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn translation_spiral() {
+    use serde_json::{from_value, json};
+    let mut surface = create(Arc::default(), [832, 468], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let media = from_value(json!({"duration":60,"videos":[],"audios":[]})).unwrap();
+    let mut runs = Vec::new();
+    for (text, group) in "not those You are displeased with, or those who are astray."
+        .split_whitespace()
+        .zip([0, 1, 1, 1, 1, 2, 3, 4, 4, 4, 4])
+    {
+        if !runs.is_empty() {
+            runs.push(json!({"text":" "}));
+        }
+        runs.push(json!({"text":text,"words":[group]}));
+    }
+    let mut scene = json!([{
+        "start":38975,"end":52950,"size":[1920,1080],"output":[832,468],
+        "rows":[{"id":"global"},{"id":"en","subtitle":true,"runs":runs,"ranges":[[38975,52950]],
+        "times":[[38975,39685],[39685,41335],[41335,42785],[42785,44195],[44195,52950]],
+        "styles":{"font-size":60,"font-family":"Georgia","width":80,"text-color":"#ffffff",
+          "animation-13":r#"{"variant":2,"camera":{"rhythm":2}}"#}}]
+    }]);
+    let mut render = |scene: &serde_json::Value, t, preview| {
+        let atlas = text::Atlas::default()
+            .prepare(from_value(scene.clone()).unwrap())
+            .unwrap();
+        surface.gpu.captions(Arc::new(atlas));
+        surface.gpu.preview = preview;
+        let mut bytes = Vec::new();
+        surface
+            .still(&media, &buffer, t, |pixels, _, _| {
+                bytes.extend_from_slice(pixels);
+                Ok(())
+            })
+            .unwrap();
+        bytes
+    };
+    let last = render(&scene, 51020., true);
+    let aligned = render(&scene, 42460., true);
+    assert!(last == render(&scene, 51020., false));
+    scene[0]["rows"][1]["runs"][2]["words"] = json!([1, 2]);
+    let shared = render(&scene, 42460., false);
+    scene[0]["rows"][1]["styles"]["animation-11"] = json!(r#"{"variant":13,"sync":"word"}"#);
+    assert!(shared == render(&scene, 42460., true));
+    scene[0]["rows"][1]["styles"]["animation-13"] = json!(r#"{"variant":2,"enabled":false}"#);
+    let isolated = render(&scene, 42460., true);
+    scene[0]["rows"][1]["styles"]
+        .as_object_mut()
+        .unwrap()
+        .remove("animation-13");
+    assert!(isolated == render(&scene, 42460., false));
+    scene[0]["rows"][1]["styles"]
+        .as_object_mut()
+        .unwrap()
+        .remove("animation-11");
+    assert!(isolated != render(&scene, 42460., false));
+    let rows = last
+        .chunks_exact(832 * 4)
+        .enumerate()
+        .filter(|(_, row)| row.chunks_exact(4).any(|p| p[0] > 180))
+        .map(|(i, _)| i)
+        .collect::<Vec<_>>();
+    assert!(
+        !rows.is_empty() && rows.last().unwrap() - rows[0] < 52,
+        "{rows:?}"
+    );
+    assert!(shared != aligned);
+    assert!(shared != isolated);
+}
+
 /// La caméra globale doit déplacer le sous-titre avec l'image, même au premier dixième de pourcent.
 #[cfg(all(test, desktop))]
 #[test]

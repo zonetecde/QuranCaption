@@ -49,8 +49,13 @@ Try **Panoramic arc**, **Wave** or **Parallax** for a wide scene. **Infinite tun
 
 Use **Temporarily disable 3D** and **Restore 3D** to compare the preview with the same settings.
 **No 3D** clears 3D text for the current scope. With selected clips, use **Inherit track** to return
-to the track’s setting. Active 3D text pauses ordinary text motion on that target. Export a short
-sample and check the diacritics at the intended viewing size.
+to the track’s setting. Active 3D text pauses ordinary text motion on that target. You can toggle
+**Current Word Only** at any time. The 3D path takes priority until you turn 3D off.
+
+On a translation, a word shared by several reading groups appears once in each group. Each group
+keeps its words together when they fit on a line. If words repeat or change order, expand the
+warning in **Motion** and select a timestamp to review that caption. Use **Per caption** if the
+translation is easier to read as a whole.
 
 ## Further reading
 

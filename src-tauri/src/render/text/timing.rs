@@ -220,11 +220,13 @@ impl Row {
         }
         if self.subtitle {
             self.camera = super::camera::Camera::prepare(self);
-            // Les liens guident toujours la caméra, mais le mot isolé garde ses propres repères.
-            if !self.motion.slot(11).is_some_and(|slot| {
-                slot.items()
-                    .any(|a| a.variant == 13 && a.active(!self.times.is_empty()))
-            }) {
+            // Le mot isolé ne prend la main sur les liens qu'en dehors de la 3D.
+            if self.camera.is_some()
+                || !self.motion.slot(11).is_some_and(|slot| {
+                    slot.items()
+                        .any(|a| a.variant == 13 && a.active(!self.times.is_empty()))
+                })
+            {
                 self.group_highlights();
             }
             if self.camera.is_some() {
@@ -496,7 +498,9 @@ impl State<'_> {
             .flat_map(Animation::items)
             .filter(move |a| super::design::preset(i, a.variant).is_none())
             .filter(move |a| {
-                i != 11 || self.r.camera.is_none() || a.variant != 6 || self.madd().is_some()
+                i != 11
+                    || self.r.camera.is_none()
+                    || (a.variant != 13 && (a.variant != 6 || self.madd().is_some()))
             })
             .filter(move |a| a.active(!self.r.times.is_empty()))
             .filter_map(move |a| self.sample(i, a))
@@ -676,6 +680,26 @@ mod tests {
         let mut row: Row = serde_json::from_value(data).unwrap();
         row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         row
+    }
+
+    /// La 3D prime sur le mot isolé sans masquer les autres effets ni modifier leurs réglages.
+    #[test]
+    fn camera_overrides_current_word_only() {
+        for id in ["arabic", "en"] {
+            for enabled in [true, false] {
+                let r = row(json!({
+                    "id":id,"subtitle":true,"ranges":[[0,800]],"times":[[0,400],[400,800]],
+                    "runs":[{"text":"a","words":[0]},{"text":"b","words":[1]}],
+                    "styles":{
+                        "animation-11":r#"{"variant":9,"sync":"word","additional":[{"variant":13,"sync":"word"}]}"#,
+                        "animation-13":json!({"variant":2,"enabled":enabled}).to_string()
+                    }
+                }));
+                let s = State::new(&r, 200., 0.);
+                assert!(s.animations(11).any(|a| a.variant == 9));
+                assert_eq!(s.animations(11).any(|a| a.variant == 13), !enabled);
+            }
+        }
     }
 
     /// Une coupe sur le dernier madd doit laisser apparaître la fin du mot et le numéro.

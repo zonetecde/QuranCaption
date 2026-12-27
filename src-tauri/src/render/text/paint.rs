@@ -202,14 +202,18 @@ impl PaintRow<'_, '_> {
     /// les mêmes bornes visibles, sans modifier les masques ni la géométrie mise en cache.
     fn stretched_layout(&self) -> Option<Layout> {
         let s = self.s;
-        let fixed = s.madd()?.madd_fixed != Some(false);
-        if !self.layout.lines.iter().any(|l| l.has_madd(&s.r.runs)) {
+        let madd = s.madd();
+        let fixed = madd.is_some_and(|a| a.madd_fixed != Some(false));
+        let enlarge = s.animations(11).find(|a| a.variant == 5);
+        if enlarge.is_none()
+            && (madd.is_none() || !self.layout.lines.iter().any(|l| l.has_madd(&s.r.runs)))
+        {
             return None;
         }
         let mut l = (*self.layout).clone();
-        let enlarge = s.animations(11).find(|a| a.variant == 5);
         for (line, original) in l.lines.iter_mut().zip(&self.layout.lines) {
-            if !line.has_madd(&s.r.runs) {
+            let stretch = madd.is_some() && line.has_madd(&s.r.runs);
+            if line.words.is_empty() || (!stretch && enlarge.is_none()) {
                 continue;
             }
             let x = line.left();
@@ -238,9 +242,15 @@ impl PaintRow<'_, '_> {
                         continue;
                     }
                     let level = s.level(&s.r.runs[w.index], a);
+                    let available = if !stretch && s.r.camera.as_ref().is_some_and(|c| c.by_word())
+                    {
+                        self.scene[0]
+                    } else {
+                        (left + right - extra).max(0.)
+                    };
                     let factor = a
                         .word_scale(s.word_look(a), level)
-                        .clamp(0.01, 1. + (left + right - extra).max(0.) / w.width);
+                        .clamp(0.01, 1. + available / w.width);
                     extra += w.width * (factor - 1.);
                     w.width *= factor;
                     w.height *= factor;
@@ -250,6 +260,20 @@ impl PaintRow<'_, '_> {
                         tile.mask_scale /= factor;
                     }
                 }
+            }
+            if !stretch {
+                // Décaler les mots selon leur position visuelle, y compris sur une ligne bilingue.
+                let mut order: Vec<_> = (0..line.words.len()).collect();
+                order
+                    .sort_unstable_by(|&a, &b| original.words[a].x.total_cmp(&original.words[b].x));
+                let mut shift = -(extra * 0.5).min(left).max(extra - right);
+                for i in order {
+                    line.words[i].x += shift;
+                    shift += line.words[i].width - original.words[i].width;
+                }
+                line.width += extra;
+                line.group_bounds();
+                continue;
             }
             let room = (left + right - extra).max(0.);
             let mut stretches = Vec::new();
@@ -459,7 +483,7 @@ impl PaintRow<'_, '_> {
             if line.words.is_empty() {
                 continue;
             }
-            let measured = stretched.is_some() && line.has_madd(&s.r.runs);
+            let measured = stretched.is_some();
             let x = line.left();
             let line_pose = self.pose.group(
                 &self.slots,
@@ -501,6 +525,14 @@ impl PaintRow<'_, '_> {
                             }
                         }
                     }
+                } else if reading && s.split_reading(line, true) {
+                    for words in line.words.chunk_by(|x, y| {
+                        s.marked(&s.r.runs[x.index], true) == s.marked(&s.r.runs[y.index], true)
+                    }) {
+                        if let Some([left, width]) = s.line_span(words, pad, true) {
+                            self.bar(out, [left, top, width, h], ink, ends);
+                        }
+                    }
                 } else {
                     let bounds = if line_bg.is_empty() {
                         Some([x - pad, line.width + 2. * pad])
@@ -534,7 +566,7 @@ impl PaintRow<'_, '_> {
             }
             if camera.is_none() && marker && s.on("line-background-enable") {
                 let h = s.num("line-background-height", 0.);
-                if let Some([left, _, w]) = s.marker(line, pad, None) {
+                for [left, _, w] in s.markers(line, pad, None) {
                     self.bar(
                         out,
                         [
@@ -553,14 +585,17 @@ impl PaintRow<'_, '_> {
                 let h = l.size + 2. * look.padding_y.unwrap_or(l.size * 0.1);
                 let pad = look.padding_x.unwrap_or(l.size * 0.12);
                 // En 3D, la capsule voyage avec le plan du mot actif, pas celui du premier mot.
-                let plane = camera.filter(|_| s.madd().is_some()).and_then(|cam| {
+                let plane = camera.and_then(|cam| {
                     line.words
                         .iter()
-                        .find(|w| s.r.runs[w.index].words.contains(&s.active))
+                        .find(|w| {
+                            let run = &s.r.runs[w.index];
+                            !run.verse && run.words.contains(&s.active)
+                        })
                         .map(|w| cam.group(w.index))
                 });
                 let travel = if plane.is_some() { 0. } else { a.move_duration };
-                let marker = s.marker(
+                let marker = s.markers(
                     line,
                     pad,
                     Some((&l.lines, travel, look.apply_to_verse_number)),
@@ -575,7 +610,7 @@ impl PaintRow<'_, '_> {
                     .then_some([word.x - pad, line.y, word.width + 2. * pad])
                 });
                 let start = out.len();
-                for [left, y, w] in marker.into_iter().chain(numbers) {
+                for [left, y, w] in marker.chain(numbers) {
                     self.rect(
                         out,
                         [left, y - h * 0.5 + look.offset.unwrap_or_default(), w, h],
@@ -659,7 +694,7 @@ impl PaintRow<'_, '_> {
                 if let Some(&a) = reveal_text {
                     if !s.r.times.is_empty() {
                         let level = if r.verse && !s.word_look(a).verse && !alone {
-                            s.word_level(s.r.times.len() - 1, a)
+                            s.word_level(r.words.first().copied().unwrap_or(s.r.times.len() - 1), a)
                         } else if !r.verse && !r.words.is_empty() {
                             s.level(r, a)
                         } else {
@@ -827,18 +862,25 @@ impl PaintRow<'_, '_> {
                     );
                     match a.variant {
                         2 => {
-                            let w = width
-                                * if look.instant
-                                    || !reading.active
-                                    || r.words
-                                        .iter()
-                                        .any(|&i| i < s.active && look.keep == Some(true))
-                                {
-                                    1.
-                                } else {
-                                    reading.progress
-                                };
-                            let start = x + if rtl { width - w } else { 0. };
+                            let progress = if look.instant
+                                || !reading.active
+                                || r.words
+                                    .iter()
+                                    .any(|&i| i < s.active && look.keep == Some(true))
+                            {
+                                1.
+                            } else {
+                                reading.progress
+                            };
+                            let Some([start, w]) = s.underline_span(
+                                &l.lines,
+                                line_no,
+                                j,
+                                look.apply_to_verse_number,
+                                progress,
+                            ) else {
+                                continue;
+                            };
                             self.rect(
                                 out,
                                 [

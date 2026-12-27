@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
 	toastLoading: vi.fn(),
 	toastDismiss: vi.fn(),
 	beginStyleMutation: vi.fn(),
-	commitStyleMutation: vi.fn()
+	commitStyleMutation: vi.fn(),
+	cancelStyleMutation: vi.fn()
 }));
 
 vi.mock('$lib/platform/capabilities', () => ({
@@ -20,7 +21,11 @@ vi.mock('svelte-5-french-toast', () => ({
 	default: { loading: mocks.toastLoading, dismiss: mocks.toastDismiss }
 }));
 vi.mock('$lib/services/project/ProjectHistoryManager', () => ({
-	ProjectHistoryManager: { begin: mocks.beginStyleMutation, commit: mocks.commitStyleMutation }
+	ProjectHistoryManager: {
+		begin: mocks.beginStyleMutation,
+		commit: mocks.commitStyleMutation,
+		cancel: mocks.cancelStyleMutation
+	}
 }));
 
 describe('screen color picker', () => {
@@ -28,6 +33,33 @@ describe('screen color picker', () => {
 		cleanup();
 		vi.restoreAllMocks();
 		vi.clearAllMocks();
+	});
+
+	test('limits live color updates, flushes the last value and drops cancelled samples', async () => {
+		const onChange = vi.fn();
+		const { container } = render(ColorControl, { value: '#ffffff', onChange });
+		const input = container.querySelector<HTMLInputElement>('input[type=color]')!;
+		for (let i = 0; i < 120; i++) {
+			input.value = '#' + (0x123400 + i).toString(16);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		expect(onChange).toHaveBeenCalledExactlyOnceWith('#123400');
+		await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith('#123477'));
+		expect(onChange).toHaveBeenCalledTimes(2);
+		input.value = '#ff9922';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(onChange).toHaveBeenLastCalledWith('#ff9922');
+		expect(mocks.commitStyleMutation).toHaveBeenCalledOnce();
+
+		input.value = '#abcdef';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.value = '#000000';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('cancel'));
+		await new Promise((resolve) => setTimeout(resolve, 130));
+		expect(onChange).toHaveBeenLastCalledWith('#abcdef');
+		expect(mocks.cancelStyleMutation).toHaveBeenCalledOnce();
 	});
 
 	test('picks a live Windows preview pixel without a capture and cancels with Escape', async () => {

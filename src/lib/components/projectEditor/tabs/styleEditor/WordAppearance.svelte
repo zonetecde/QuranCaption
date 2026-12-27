@@ -2,6 +2,7 @@
 	import { desk } from '../subtitlesEditor/desk';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
 	import type { StyleName } from '$lib/classes/styles';
+	import { inputHistory } from '../../inputHistory';
 	import { pickColor } from '../../colorPicker';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { unsupportedNativeCss } from '$lib/render/nativeCss';
@@ -150,12 +151,18 @@
 		<input
 			aria-label={$copy[key]()}
 			type="color"
-			onclick={pickColor}
+			use:pickColor={(color) => {
+				if (brush) return;
+				if (direct) edit?.({ [key]: color });
+				else change({ [key]: color });
+			}}
 			value={String(value || (brush && remembered[key]) || fallback)}
-			onchange={(e) =>
-				direct
-					? edit?.({ [key]: e.currentTarget.value })
-					: change({ [key]: e.currentTarget.value })}
+			use:inputHistory={'edit word color'}
+			onchange={(e) => {
+				if (!brush) return;
+				if (direct) edit?.({ [key]: e.currentTarget.value });
+				else change({ [key]: e.currentTarget.value });
+			}}
 		/>
 	</div>
 {/snippet}

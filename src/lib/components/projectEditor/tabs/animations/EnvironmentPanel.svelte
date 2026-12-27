@@ -25,6 +25,7 @@
 	import AnimationCard from './AnimationCard.svelte';
 	import { animationScope } from '$lib/editor/styles/animations';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
+	import { pickColor } from '../../colorPicker';
 	import { inputHistory } from '../../inputHistory';
 
 	let {
@@ -378,9 +379,9 @@
 				<label
 					>{$common.color()}<input
 						type="color"
+						use:pickColor={(tint) => set({ tint })}
 						value={env.tint}
 						use:inputHistory={'edit environment'}
-						oninput={(e) => set({ tint: e.currentTarget.value })}
 					/></label
 				>
 			{/if}

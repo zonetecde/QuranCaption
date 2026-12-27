@@ -16,8 +16,6 @@
 		compact = false
 	}: { value: StyleControlValue; onChange: ApplyStyleControlValue; compact?: boolean } = $props();
 	let historyTransactionOpen = false;
-	let pickerFrame: number | undefined;
-	let pendingColor: string;
 	let isCapturingScreen = $state(false);
 	let preview = $state<HTMLElement>();
 	let videoBounds = $state<DOMRectReadOnly>();
@@ -50,10 +48,6 @@
 	 * @returns {void}
 	 */
 	function commitHistoryTransaction(): void {
-		if (pickerFrame !== undefined) {
-			cancelAnimationFrame(pickerFrame);
-			flushPickerValue();
-		}
 		if (!historyTransactionOpen) return;
 		ProjectHistoryManager.commit();
 		historyTransactionOpen = false;
@@ -67,22 +61,6 @@
 	function applyPickerValue(nextValue: string): void {
 		beginHistoryTransaction();
 		onChange(nextValue);
-	}
-
-	/** Applique la dernière couleur reçue avant le rendu ou la validation. @returns {void} */
-	function flushPickerValue(): void {
-		pickerFrame = undefined;
-		applyPickerValue(pendingColor);
-	}
-
-	/**
-	 * Regroupe les mouvements du nuancier en une modification par image.
-	 * @param {string} color Dernière couleur sélectionnée.
-	 * @returns {void}
-	 */
-	function queuePickerValue(color: string): void {
-		pendingColor = color;
-		pickerFrame ??= requestAnimationFrame(flushPickerValue);
 	}
 
 	/**
@@ -282,11 +260,14 @@
 <div class="flex items-center gap-x-2">
 	<input
 		type="color"
-		onclick={pickColor}
+		use:pickColor={applyPickerValue}
 		value={String(value)}
 		class="style-color-picker"
 		aria-label={$LL.style.groupColors()}
-		oninput={(event) => queuePickerValue(event.currentTarget.value)}
+		oncancel={() => {
+			if (historyTransactionOpen) ProjectHistoryManager.cancel();
+			historyTransactionOpen = false;
+		}}
 		onblur={commitHistoryTransaction}
 		onchange={commitHistoryTransaction}
 	/>

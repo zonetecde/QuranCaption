@@ -3,7 +3,12 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 
-	let { value, close }: { value: string; close: (color?: string) => void } = $props();
+	let {
+		value,
+		preview,
+		close
+	}: { value: string; preview: (color: string) => void; close: (color?: string) => void } =
+		$props();
 	let dialog: HTMLDialogElement;
 	let hue = $state(0);
 	let saturation = $state(0);
@@ -69,6 +74,12 @@
 	onMount(() => {
 		readHex(value);
 		dialog.showModal();
+	});
+
+	$effect(() => {
+		const next = color;
+		const frame = requestAnimationFrame(() => preview(next));
+		return () => cancelAnimationFrame(frame);
 	});
 </script>
 
@@ -161,8 +172,7 @@
 		overscroll-behavior: contain;
 	}
 	dialog::backdrop {
-		backdrop-filter: blur(var(--surface-blur));
-		background: rgb(0 0 0 / 45%);
+		background: transparent;
 	}
 	.panel {
 		display: grid;

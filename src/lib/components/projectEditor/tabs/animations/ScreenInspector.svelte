@@ -20,6 +20,7 @@
 	import { moveOverlayLayer, toggleLayer } from '$lib/services/styles/OverlayLayerService';
 	import TimedRangesControl from '../styleEditor/controls/TimedRangesControl.svelte';
 	import { screenRanges, screenTiming } from '$lib/services/styles/TimedOverlayRanges';
+	import { pickColor } from '../../colorPicker';
 	import { inputHistory } from '../../inputHistory';
 	import { layerCopy } from '../../videoPreview/layers';
 	import {
@@ -182,9 +183,9 @@
 					<label
 						>{$labels.color()}<input
 							type="color"
+							use:pickColor={(tint) => set({ tint })}
 							value={fx.tint}
 							use:inputHistory={'edit screen'}
-							oninput={(e) => set({ tint: e.currentTarget.value })}
 						/></label
 					>
 				{/if}

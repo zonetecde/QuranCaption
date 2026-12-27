@@ -5,13 +5,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
 
-const history = vi.hoisted(() => ({ begin: vi.fn(), commit: vi.fn() }));
+const history = vi.hoisted(() => ({ begin: vi.fn(), commit: vi.fn(), cancel: vi.fn() }));
 vi.mock('$lib/platform/capabilities', () => ({ isWindows: false, isAndroid: true }));
 vi.mock('$lib/services/project/ProjectHistoryManager', () => ({ ProjectHistoryManager: history }));
 
 afterEach(cleanup);
 
-test('accepts a wheel gesture as one Android color change and discards cancelled edits', async () => {
+test('previews Android wheel and brightness changes live, cancels and commits once', async () => {
 	const onChange = vi.fn();
 	const { container } = render(ColorControl, { value: '#000000', onChange });
 	const input = container.querySelector<HTMLInputElement>('input[type=color]')!;
@@ -26,11 +26,15 @@ test('accepts a wheel gesture as one Android color change and discards cancelled
 	light.dispatchEvent(new Event('input', { bubbles: true }));
 	await tick();
 	expect(hex.value).toBe('808080');
-	expect(onChange).not.toHaveBeenCalled();
+	await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith('#808080'));
+	expect(input.value).toBe('#808080');
+	expect(history.commit).not.toHaveBeenCalled();
 	document.querySelector<HTMLButtonElement>('dialog[open] .btn')!.click();
 	await tick();
 	expect(input.value).toBe('#000000');
-	expect(history.begin).not.toHaveBeenCalled();
+	expect(history.cancel).toHaveBeenCalledOnce();
+	expect(history.commit).not.toHaveBeenCalled();
+	vi.clearAllMocks();
 	input.click();
 	await tick();
 	const code = document.querySelector<HTMLInputElement>('dialog[open] input[type=text]')!;

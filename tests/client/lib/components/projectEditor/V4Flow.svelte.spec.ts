@@ -697,7 +697,7 @@ it('filters environments and removes the active scene from its checkmark on mobi
 	expect(container.querySelector('.palettes button[aria-pressed=true]')).toBeTruthy();
 });
 
-it('previews Moving Capsule colors on translations before closing and undoes the entire gesture', async (context) => {
+it('previews Moving Capsule colors on translations before closing and undoes the entire gesture', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();
 	const project = decodeProject(JSON.parse(tutorial));
@@ -714,29 +714,6 @@ it('previews Moving Capsule colors on translations before closing and undoes the
 	)!;
 	const initial = getAnimation(scope, 11)?.appearance?.color;
 	const { history } = getProjectSession(project);
-	const started = performance.now();
-	let writes = 0;
-	for (let i = 0; i < 120; i++) {
-		input.value = '#' + (0x123400 + i).toString(16);
-		input.dispatchEvent(new Event('input', { bubbles: true }));
-		await tick();
-		if (getAnimation(scope, 11)?.appearance?.color === input.value) writes++;
-	}
-	input.dispatchEvent(new Event('change', { bubbles: true }));
-	context.task.meta.bench = [
-		'COLOR BENCH CAPSULE',
-		performance.now() - started,
-		writes,
-		getAnimation(scope, 11)?.appearance?.color
-	];
-	console.error(
-		'COLOR BENCH CAPSULE',
-		performance.now() - started,
-		writes,
-		getAnimation(scope, 11)?.appearance?.color
-	);
-	history.undo();
-	await tick();
 	for (const color of ['#1f0404', '#2480dd']) {
 		input.value = color;
 		input.dispatchEvent(new Event('input', { bubbles: true }));

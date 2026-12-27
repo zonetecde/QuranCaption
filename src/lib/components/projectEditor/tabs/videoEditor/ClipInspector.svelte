@@ -648,11 +648,10 @@
 								>
 								<input
 									type="color"
-									use:pickColor
+									use:pickColor={(color) => (p.color = color)}
 									aria-label={chroma.key()}
 									value={p.color ?? '#00ff00'}
 									use:inputHistory={'chroma color'}
-									oninput={(e) => (p.color = e.currentTarget.value)}
 								/>
 								{@render resetButton($LL.common.reset() + ' · ' + chroma.key(), () =>
 									history.track('reset chroma color', () => {

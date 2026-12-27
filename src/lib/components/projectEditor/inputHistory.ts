@@ -99,6 +99,16 @@ export function inputHistory(
 		},
 		{ ...options, capture: true }
 	);
+	if (node.type === 'color')
+		node.addEventListener(
+			'cancel',
+			() => {
+				if (!editing) return;
+				editing = false;
+				untrack(() => history.cancel());
+			},
+			options
+		);
 	node.addEventListener('change', finish, options);
 	node.addEventListener('blur', finish, options);
 	if (node.type === 'range') {
@@ -129,6 +139,7 @@ export function inputHistory(
 				const redo = matchesKey(keys.EDITOR.REDO.keys, event);
 				if (!redo && !matchesKey(keys.EDITOR.UNDO.keys, event)) return;
 				event.preventDefault();
+				if (editing && node.type === 'color') node.dispatchEvent(new Event('change'));
 				finish();
 				if (redo) ProjectHistoryManager.redo();
 				else ProjectHistoryManager.undo();

@@ -287,11 +287,9 @@
 				<input
 					class="input"
 					type="color"
-					onclick={pickColor}
+					use:pickColor={(color) => change({ settings: { ...transition.settings, color } })}
 					value={transition.settings.color ?? '#000000'}
 					use:inputHistory={'edit transition color'}
-					oninput={({ currentTarget }) =>
-						change({ settings: { ...transition.settings, color: currentTarget.value } })}
 				/>
 			</label>
 		{/if}

@@ -9,7 +9,7 @@
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 
 	import AiMetricsGrid from '../../translationsEditor/modal/shared/AiMetricsGrid.svelte';
@@ -61,7 +61,7 @@
 	const isOpen = () => !controller.signal.aborted && origin === sourceProject;
 	let maxWords = $derived(sourceProject.projectEditorState.subtitlesEditor.aiSemanticSplitMaxWords);
 
-	let candidates: AiSubtitleSplitCandidate[] = $state([]);
+	let eligibleCandidates = $state.raw<AiSubtitleSplitCandidate[]>([]);
 	let isLoadingCandidates = $state(true);
 	let isRunning = $state(false);
 	const session = new ManualAiSession('community', 'subtitle_split');
@@ -79,8 +79,13 @@
 	let unlistenFns: UnlistenFn[] = [];
 	let activeBatchIds = new Set<string>();
 	let activityCounter = 0;
-	let candidatesRequestId = 0;
 
+	// Réindexer après filtrage pour que chaque réponse IA cible le bon sous-titre.
+	const candidates = $derived(
+		eligibleCandidates
+			.filter(({ wordCount }) => wordCount > maxWords)
+			.map((candidate, segmentIndex) => ({ ...candidate, segmentIndex, maxWords }))
+	);
 	const batches = $derived(buildAiSubtitleSplitBatches(candidates));
 	const totalWords = $derived(
 		candidates.reduce((total, candidate) => total + candidate.wordCount, 0)
@@ -227,27 +232,23 @@
 	/**
 	 * Charge les sous-titres éligibles et leurs mots Quran indexés.
 	 *
-	 * @param {number} requestedMaxWords Limite de mots utilisée pour cette requête.
 	 * @returns {Promise<void>} Résolution une fois la liste prête.
 	 */
-	async function loadCandidates(requestedMaxWords: number): Promise<void> {
+	async function loadCandidates(): Promise<void> {
 		if (!isOpen()) return;
-		const requestId = ++candidatesRequestId;
 		isLoadingCandidates = true;
-		candidates = [];
+		eligibleCandidates = [];
 		try {
 			const loadedCandidates = await buildAiSubtitleSplitCandidates(
-				requestedMaxWords,
+				AI_SPLIT_MIN_WORDS,
 				sourceProject
 			);
-			if (!isOpen() || requestId !== candidatesRequestId) return;
-			candidates = loadedCandidates;
+			if (isOpen()) eligibleCandidates = loadedCandidates;
 		} catch (error) {
-			if (!isOpen() || requestId !== candidatesRequestId) return;
-			candidates = [];
+			if (!isOpen()) return;
 			addActivity('failed', error instanceof Error ? error.message : String(error), 'error');
 		} finally {
-			if (requestId === candidatesRequestId) isLoadingCandidates = false;
+			if (isOpen()) isLoadingCandidates = false;
 		}
 	}
 
@@ -424,6 +425,7 @@
 			else if (!task.minimized)
 				toast.success(get(LL).editor.aiSemanticSplitApplied({ count: appliedSplits }));
 			if (manualMode && !task.active) close();
+			else if (appliedSplits > 0) void loadCandidates();
 		} catch (cause) {
 			task.error = String(cause);
 			if (!task.active) throw cause;
@@ -436,6 +438,7 @@
 	}
 
 	onMount(async () => {
+		void loadCandidates();
 		const listeners = [
 			await listen('advanced-ai-subtitle-split-status', handleStatusEvent),
 			await listen('advanced-ai-subtitle-split-chunk', handleChunkEvent),
@@ -449,14 +452,8 @@
 	onDestroy(() => {
 		controller.abort();
 		session.cancel();
-		candidatesRequestId++;
 		for (const unlisten of unlistenFns) unlisten();
 		unlistenFns = [];
-	});
-
-	$effect(() => {
-		const limit = maxWords;
-		untrack(() => void loadCandidates(limit));
 	});
 </script>
 
@@ -571,7 +568,7 @@
 				step="1"
 				value={maxWords}
 				disabled={isRunning}
-				onchange={(event) => updateMaxWords(Number((event.target as HTMLInputElement).value))}
+				oninput={(event) => updateMaxWords(event.currentTarget.valueAsNumber)}
 				class="w-full disabled:opacity-50"
 			/>
 			<div class="flex items-center justify-between text-[10px] text-thirdly">

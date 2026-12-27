@@ -714,7 +714,11 @@ impl Gpu {
         } else {
             Color::TRANSPARENT
         };
-        if env.is_some_and(|e| e.kind > 0) && overlay[1][0] == 0. && !layers.has_background {
+        if env.is_some_and(|e| e.kind > 0)
+            && overlay[2][3] <= 1.
+            && overlay[1][0] == 0.
+            && !layers.has_background
+        {
             let [r, g, b, a] = overlay[0];
             clear = Color {
                 r: (r * a) as f64,
@@ -727,13 +731,16 @@ impl Gpu {
         self.queue
             .write_buffer(&self.params, 48, bytemuck::cast_slice(&overlay));
         if let Some(frame) = geometry.as_deref_mut() {
-            if overlay[0][3] > 0. || overlay[1][1] > 0. {
+            if overlay[2][3] > 0. || overlay[1][1] > 0. {
                 frame.overlay();
             }
         }
         let ratio = view.rect[2] / view.rect[3];
-        let fast_blur =
-            self.blur.is_some() && !self.alpha && overlay[1][0] == 1. && overlay[1][1] > 0.;
+        let fast_blur = self.blur.is_some()
+            && !self.alpha
+            && overlay[2][3] == 1.
+            && overlay[1][0] == 1.
+            && overlay[1][1] > 0.;
         if fast_blur {
             let mut taps = [[0f32; 4]; 25];
             let weights = [0.05449, 0.24420, 0.40262, 0.24420, 0.05449];

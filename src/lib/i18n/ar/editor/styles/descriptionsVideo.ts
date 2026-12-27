@@ -7,6 +7,7 @@ export default {
 		overlay: 'أضف تراكب الألوان أعلى الفيديو',
 		'overlay-enable': 'تمكين أو تعطيل التراكب',
 		'overlay-color': 'لون التراكب',
+		'overlay-zones': 'إضافة تدرجات مستقلة إلى الفيديو',
 		'overlay-opacity': 'عتامة التراكب',
 		'background-overlay-mode': 'اختر اتجاه أو شكل تلاشي التراكب',
 		'background-overlay-fade-intensity': 'يتحكم في قوة الخبو عندما يكون وضع التراكب غير موحد',

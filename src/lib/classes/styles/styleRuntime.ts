@@ -22,6 +22,7 @@ export function editableCurves(
 
 export const GLOBAL_CLIP_STYLE_IDS = new Set<StyleName>([
 	'overlay-enable',
+	'overlay-zones',
 	'overlay-color',
 	'overlay-opacity',
 	'background-overlay-mode',

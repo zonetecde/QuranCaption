@@ -8,12 +8,14 @@
 	import type { Category, Style } from '$lib/classes/styles';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
+	import OverlayPanel from './OverlayPanel.svelte';
 	import StyleComponent from './Style.svelte';
 	import type { StyleControlGroup, StyleUiCopyKey } from './styleEditorTypes';
 
 	let {
 		category,
 		compactSections = false,
+		addingZone = $bindable(false),
 		visibleStyles,
 		styleGroups,
 		headerStyle,
@@ -27,6 +29,7 @@
 	}: {
 		category: Category;
 		compactSections?: boolean;
+		addingZone?: boolean;
 		visibleStyles: Style[];
 		styleGroups: StyleControlGroup[];
 		headerStyle?: Style;
@@ -53,16 +56,25 @@
 		groupVerseNumber: true
 	});
 	let folded = $state<boolean>();
+	const extras = ['overlay-blur', 'overlay-custom-css'];
+	const zones = $derived(
+		category.id === 'overlay' &&
+			(!searchActive || visibleStyles.some((s) => s.id === 'overlay-zones'))
+	);
 	$effect(() => {
 		const key = inspector.keyframe;
 		if (!key) return;
 		const group = styleGroups.find((g) => g.styles.some((s) => s.id === (key.parent ?? key.id)));
 		if (group) {
 			folded = false;
+			if (zones)
+				expanded[extras.includes(key.id) ? key.id : 'firstZone'] = key.id !== 'overlay-zones';
 			expanded[group.label ?? category.id] = true;
 		}
 	});
-	const collapsible = $derived(!display.compact && !searchActive);
+	const collapsible = $derived(
+		(!display.compact || category.id === 'video-frame') && !searchActive
+	);
 	const closed = $derived(
 		!split &&
 			collapsible &&
@@ -80,7 +92,20 @@
 	class:style-category-block-collapsed={!!headerStyle && visibleStyles.length === 0}
 	data-category={category.id}
 >
-	{#if !split}<div class="style-category-heading">
+	{#snippet toggle()}
+		{#if headerStyle}
+			<div class="style-category-header-control">
+				<StyleComponent
+					style={headerStyle}
+					{target}
+					disabled={isStyleDisabled(category, headerStyle)}
+					headerControl
+					applyValueSimple={(value) => (headerStyle.value = value as typeof headerStyle.value)}
+				/>
+			</div>
+		{/if}
+	{/snippet}
+	{#if !split && !zones}<div class="style-category-heading">
 			<InspectorHeading
 				title={category.id === 'effects'
 					? $studioLabels.filters()
@@ -94,19 +119,47 @@
 				onclick={() => (folded = !closed)}
 			/>
 
-			{#if headerStyle}
-				<div class="style-category-header-control">
-					<StyleComponent
-						style={headerStyle}
-						{target}
-						disabled={isStyleDisabled(category, headerStyle)}
-						headerControl
-						applyValueSimple={(value) => (headerStyle.value = value as typeof headerStyle.value)}
-					/>
-				</div>
-			{/if}
+			{@render toggle()}
 		</div>
 	{/if}{#if !closed}
+		{#if zones && headerStyle}
+			<OverlayPanel
+				bind:gallery={addingZone}
+				{toggle}
+				disabled={isStyleDisabled(category, headerStyle)}
+			/>
+		{/if}
+		{#if zones && !searchActive && !addingZone}
+			{#snippet control(style: Style)}
+				<StyleComponent
+					{style}
+					{target}
+					showControl
+					disabled={isStyleDisabled(category, style)}
+					applyValueSimple={(value) => (style.value = value as typeof style.value)}
+				/>
+			{/snippet}
+			{#each visibleStyles.filter((s) => extras.includes(s.id)) as style (style.id)}
+				<details bind:open={expanded[style.id]}>
+					<InspectorHeading title={getStyleName(style.id, $LL)} />
+					{#if expanded[style.id]}{@render control(style)}{/if}
+				</details>
+			{/each}
+			{#if visibleStyles.length > 1}
+				<details bind:open={expanded.firstZone}>
+					<InspectorHeading title={$studioLabels.firstZone()} />
+					{#if expanded.firstZone}
+						<div class="style-control-list">
+							{#each visibleStyles.filter((s) => s.id !== 'overlay-zones' && !extras.includes(s.id)) as style (style.id)}
+								{@render control(style)}
+							{/each}
+						</div>
+					{/if}
+				</details>
+			{/if}
+		{/if}
+	{/if}
+	{#if !closed && (!zones || (searchActive && !addingZone))}
 		<div class="style-control-groups">
 			{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
 				{@const nameToggle =
@@ -135,7 +188,7 @@
 							</div>
 						{/if}
 						<div class="style-control-list">
-							{#each nameToggle ? group.styles.slice(1) : group.styles as style (style.id)}
+							{#each nameToggle ? group.styles.slice(1) : group.styles.filter((s) => s.id !== 'overlay-zones') as style (style.id)}
 								<StyleComponent
 									{style}
 									target={custom ? undefined : target}

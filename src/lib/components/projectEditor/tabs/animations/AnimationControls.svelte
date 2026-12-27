@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BezierEditor from '../BezierEditor.svelte';
 	import Select from '$lib/components/shared/Select.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import ColorControl from '../styleEditor/controls/ColorControl.svelte';
@@ -53,26 +54,7 @@
 		updateAnimation(scope, family, { ...a, ...patch });
 	}
 
-	type Curve = Extract<Animation['easing'], number[]>;
-	let draft = $state.raw<Curve>();
-	const curve = $derived(draft ?? (Array.isArray(easing) ? easing : undefined));
-	/** @param {PointerEvent} event Captured control point. @param {number} index X coordinate in the curve.
-	 * @returns {void} Preview both coordinates and commit once on release. */
-	function movePoint(event: PointerEvent, index: number): void {
-		const button = event.currentTarget as HTMLButtonElement;
-		if (!button.hasPointerCapture(event.pointerId) || !curve) return;
-		const rect = button.parentElement!.getBoundingClientRect();
-		const next: Curve = [...curve];
-		next[index] = Math.max(
-			0,
-			Math.min(1, Math.round((100 * (event.clientX - rect.left)) / rect.width) / 100)
-		);
-		next[index + 1] = Math.max(
-			0,
-			Math.min(1, Math.round((100 * (rect.bottom - event.clientY)) / rect.height) / 100)
-		);
-		draft = next;
-	}
+	const curve = $derived(Array.isArray(easing) ? easing : undefined);
 </script>
 
 {#snippet caption(key: string, label: string, help: string)}
@@ -398,45 +380,7 @@
 						</div>
 					</div>
 					{#if curve}
-						<div class="graph" dir="ltr">
-							<svg
-								viewBox="0 0 100 100"
-								preserveAspectRatio="none"
-								fill="none"
-								stroke="currentColor"
-							>
-								<path
-									vector-effect="non-scaling-stroke"
-									d="M0 100 L{curve[0] * 100} {100 - curve[1] * 100} M100 0 L{curve[2] * 100} {100 -
-										curve[3] * 100}"
-								/>
-								<path
-									vector-effect="non-scaling-stroke"
-									stroke="var(--accent-primary)"
-									stroke-width="2"
-									d="M0 100 C{curve[0] * 100} {100 - curve[1] * 100} {curve[2] * 100} {100 -
-										curve[3] * 100} 100 0"
-								/>
-							</svg>
-							{#each [0, 2] as index (index)}
-								<button
-									type="button"
-									title={index === 0 ? $labels.firstPointHelp() : $labels.secondPointHelp()}
-									style:left={curve[index] * 100 + '%'}
-									style:bottom={curve[index + 1] * 100 + '%'}
-									onpointerdown={(e) => {
-										if (e.button === 0 && e.isPrimary)
-											e.currentTarget.setPointerCapture(e.pointerId);
-									}}
-									onpointermove={(e) => movePoint(e, index)}
-									onpointerup={() => {
-										if (draft) change({ easing: draft });
-										draft = undefined;
-									}}
-									onlostpointercapture={() => (draft = undefined)}
-								></button>
-							{/each}
-						</div>
+						<BezierEditor value={curve} onChange={(easing) => change({ easing })} />
 						{#each curve as value, i (i)}
 							{@const label = ['x₁', 'y₁', 'x₂', 'y₂'][i]}
 							<div class="field" dir="ltr">
@@ -489,34 +433,6 @@
 </div>
 
 <style>
-	.graph {
-		height: 105px;
-		position: relative;
-		margin: 18px 10px;
-		color: var(--text-secondary);
-		background: var(--bg-primary);
-		border-radius: 5px;
-	}
-	.graph svg {
-		width: 100%;
-		height: 100%;
-		overflow: visible;
-	}
-	.graph button {
-		position: absolute;
-		transform: translate(-50%, 50%);
-		width: 14px;
-		height: 14px;
-		border: 2px solid var(--text-primary);
-		border-radius: 50%;
-		background: var(--accent-primary);
-		cursor: grab;
-		touch-action: none;
-	}
-	.graph button:active {
-		cursor: grabbing;
-	}
-
 	.controls {
 		container-type: inline-size;
 		font-size: 12px;

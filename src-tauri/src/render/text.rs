@@ -28,7 +28,11 @@ fn instance(base: [Color; 8]) -> Instance {
     q[..8].copy_from_slice(&base);
     q
 }
-pub type Uniforms = [Color; 5];
+// Quatre vecteurs de paramètres et 32 échantillons par zone, comme dans scene.wgsl.
+const ZONE_STRIDE: usize = 12;
+const MAX_ZONES: usize = 15;
+pub type Uniforms = [Color; ZONE_STRIDE * MAX_ZONES];
+const EMPTY_OVERLAY: Uniforms = [[0.; 4]; ZONE_STRIDE * MAX_ZONES];
 pub const SIDE: u32 = 2048;
 
 /// Intervalles disjoints, en millisecondes absolues. La résolution logique est celle du plan de travail.
@@ -114,6 +118,7 @@ struct StyleKey(f64, Value, #[serde(default)] super::media::Interpolation);
 #[serde(default)]
 struct Row {
     id: String,
+    zones: Vec<Row>,
     z: i32,
     subtitle: bool,
     styles: Styles,
@@ -956,9 +961,40 @@ pub struct Upload<'a> {
 }
 
 impl State<'_> {
-    /// Prépare la teinte, son masque et les paramètres de la courbe du shader.
+    /// Conserve les images clés de la première zone et empile les autres dans l'ordre du panneau.
     fn overlay(&self) -> Uniforms {
         let visibility = self.num("overlay-enable", 0.).clamp(0., 1.);
+        let mut params = EMPTY_OVERLAY;
+        if visibility == 0. {
+            return params;
+        }
+        let mut count = 0;
+        for i in 0..self.r.zones.len().clamp(1, MAX_ZONES) {
+            let zone = self.r.zones.get(i).map(|row| &row.styles);
+            if zone.is_some_and(|z| z.get("hidden") == Some(&Value::Bool(true))) {
+                continue;
+            }
+            let state = if i == 0 {
+                *self
+            } else {
+                State::new(&self.r.zones[i], self.time, 0.)
+            };
+            let bezier = zone
+                .and_then(|z| z.get("bezier"))
+                .and_then(|v| serde_json::from_value::<Color>(v.clone()).ok());
+            let start = count * ZONE_STRIDE;
+            state.overlay_zone(visibility, bezier, &mut params[start..start + ZONE_STRIDE]);
+            if params[start][3] > 0. {
+                count += 1;
+            }
+        }
+        params[1][1] = self.num("overlay-blur", 0.).clamp(0., 30.);
+        params[2][3] = count as f32;
+        params
+    }
+
+    /// Échantillonne la courbe une fois par image pour tous les pixels du masque.
+    fn overlay_zone(&self, visibility: f32, bezier: Option<Color>, params: &mut [Color]) {
         let opacity = (visibility * self.num("overlay-opacity", 1.)).clamp(0., 1.);
         let mut color = self.ink("overlay-color");
         let mode = match &*self.string("background-overlay-mode") {
@@ -1001,26 +1037,31 @@ impl State<'_> {
             color[3] = 1.;
         }
         color[3] *= opacity;
-        let blur = if visibility > 0. {
-            self.num("overlay-blur", 0.).clamp(0., 30.)
-        } else {
-            0.
-        };
-        [
-            color,
-            [mode as f32, blur, named, other],
-            [coverage, softness, inverted as u8 as f32, 0.],
-            [
-                self.num("background-overlay-fade-position-x", 0.5)
-                    .clamp(0., 1.),
-                self.num("background-overlay-fade-position-y", 0.5)
-                    .clamp(0., 1.),
-                self.num("background-overlay-fade-width", 1.).clamp(0.1, 2.),
-                self.num("background-overlay-fade-height", 1.)
-                    .clamp(0.1, 2.),
-            ],
-            curve,
-        ]
+        params[0] = color;
+        params[1] = [mode as f32, 0., named, other];
+        params[2] = [coverage, softness, inverted as u8 as f32, 0.];
+        params[3] = [
+            self.num("background-overlay-fade-position-x", 0.5)
+                .clamp(0., 1.),
+            self.num("background-overlay-fade-position-y", 0.5)
+                .clamp(0., 1.),
+            self.num("background-overlay-fade-width", 1.).clamp(0.1, 2.),
+            self.num("background-overlay-fade-height", 1.)
+                .clamp(0.1, 2.),
+        ];
+        let sharp = self.string("background-overlay-fade-curve") == "sharp";
+        for (i, sample) in params[4..].iter_mut().flatten().enumerate() {
+            let t = (i + 1) as f32 / 32.;
+            *sample = if let Some(points) = bezier {
+                timing::Easing::Bezier(points).apply(t)
+            } else if sharp {
+                (t - 0.5).mul_add(8., 0.5).clamp(0., 1.)
+            } else {
+                let j = i / 8;
+                let from = if j == 0 { 0. } else { curve[j - 1] };
+                from + (curve[j] - from) * ((i % 8 + 1) as f32 / 8.)
+            };
+        }
     }
 }
 
@@ -1240,6 +1281,33 @@ mod tests {
             assert_eq!(off[0][3], 0.);
             assert_eq!(off[1][1], 0.);
         }
+    }
+
+    /// La visibilité, la couleur et la courbe de chaque bord sont indépendantes.
+    #[test]
+    fn overlay_zones() {
+        let mut row: Row = serde_json::from_value(json!({
+            "styles": {"overlay-enable": 1, "overlay-opacity": 0.3, "overlay-color":"#ff0000",
+                "background-overlay-mode":"fade-down", "overlay-blur": 2},
+            "zones": [{ "styles": {} }, { "styles": {
+                "background-overlay-mode":"fade-up", "overlay-color":"#0000ff",
+                "overlay-opacity":0.8, "bezier":[0.5, 0., 0.5, 0.]
+            }}]
+        }))
+        .unwrap();
+        let p = State::new(&row, 0., 0.).overlay();
+        assert_eq!(p[2][3], 2.);
+        assert_eq!(p[0], [1., 0., 0., 0.3]);
+        assert_eq!(p[ZONE_STRIDE], [0., 0., 1., 0.8]);
+        assert_eq!(p[7][3], 0.5);
+        assert!((p[ZONE_STRIDE + 7][3] - 0.125).abs() < 0.001);
+        row.zones[0].styles.insert("hidden".into(), json!(true));
+        let p = State::new(&row, 0., 0.).overlay();
+        assert_eq!(p[2][3], 1.);
+        assert_eq!(p[1][1], 2.);
+        assert_eq!(p[0], [0., 0., 1., 0.8]);
+        row.styles.insert("overlay-enable".into(), json!(0));
+        assert_eq!(State::new(&row, 0., 0.).overlay()[2][3], 0.);
     }
 
     /// Une coupe change la géométrie dès la première image du nouvel intervalle.

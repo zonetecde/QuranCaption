@@ -1271,7 +1271,7 @@ impl Cache {
             if let Some(frame) = geometry {
                 frame.begin(size, 0);
             }
-            return Ok(([[0.; 4]; 5], size, Vec::new(), Vec::new(), time_ms));
+            return Ok((super::EMPTY_OVERLAY, size, Vec::new(), Vec::new(), time_ms));
         };
         let t = time_ms;
         let Some(g) = c.rows.iter().find(|r| r.id == "global") else {

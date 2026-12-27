@@ -278,6 +278,7 @@ test.each(['switch', 'edit'])(
 		globalState.settings!.aiTranslationSettings.openAiApiKey = 'test-key';
 		globalState.settings!.aiTranslationSettings.textAiApiEndpoint = 'https://test.invalid';
 		// Each candidate occupies a separate batch (500 words maximum).
+		source.projectEditorState.subtitlesEditor.aiSemanticSplitMaxWords = 5;
 		const candidates = globalState.getSubtitleClips.map((subtitle, segmentIndex) => {
 			subtitle.endWordIndex = 254;
 			return {
@@ -328,19 +329,40 @@ test.each(['switch', 'edit'])(
 test('validates semantic split boundaries manually and cancels without editing subtitles', async () => {
 	const subtitle = globalState.getSubtitleClips[0];
 	subtitle.endWordIndex = 5;
-	vi.mocked(buildAiSubtitleSplitCandidates).mockResolvedValue([
-		{
-			segmentIndex: 0,
-			verseKey: '1:1',
-			startTime: 0,
-			endTime: 2000,
-			wordCount: 6,
-			maxWords: 5,
-			words: Array.from({ length: 6 }, (_, index) => ({ index, arabic: `word${index}` })),
-			subtitle
-		}
-	]);
+	vi.mocked(buildAiSubtitleSplitCandidates)
+		.mockClear()
+		.mockResolvedValue([
+			{
+				segmentIndex: 0,
+				verseKey: '1:1',
+				startTime: 0,
+				endTime: 2000,
+				wordCount: 6,
+				maxWords: 5,
+				words: Array.from({ length: 6 }, (_, index) => ({ index, arabic: `word${index}` })),
+				subtitle
+			}
+		]);
 	const component = render(AiSubtitleSplitModal, { close: vi.fn() });
+	const slider = component.container.querySelector<HTMLInputElement>('input[type="range"]')!;
+	const limit = component.container.querySelector<HTMLInputElement>('#ai-split-max-words')!;
+	const metrics = ['Segments', 'Words', 'Resulting chunks'];
+	for (const [value, segments, words, chunks] of [
+		['2', '1', '6', '3'],
+		['6', '0', '0', '0'],
+		['5', '1', '6', '2']
+	]) {
+		slider.value = value;
+		slider.dispatchEvent(new Event('input', { bubbles: true }));
+		await expect.poll(() => limit.value).toBe(value);
+		expect(
+			metrics.map(
+				(label) =>
+					component.getByText(label, { exact: true }).element().nextElementSibling?.textContent
+			)
+		).toEqual([segments, words, chunks]);
+	}
+	expect(buildAiSubtitleSplitCandidates).toHaveBeenCalledTimes(1);
 	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await expect
 		.element(component.getByRole('button', { name: 'Prepare prompts', exact: true }))

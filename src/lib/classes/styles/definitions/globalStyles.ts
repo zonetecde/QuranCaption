@@ -79,7 +79,13 @@ export default [
 			groups: [
 				{
 					id: 'basics',
-					styleIds: ['overlay-enable', 'overlay-color', 'overlay-opacity', 'overlay-blur']
+					styleIds: [
+						'overlay-enable',
+						'overlay-zones',
+						'overlay-color',
+						'overlay-opacity',
+						'overlay-blur'
+					]
 				},
 				{
 					id: 'fade',
@@ -110,6 +116,14 @@ export default [
 				value: false,
 				valueType: 'boolean',
 				icon: 'toggle_on'
+			},
+			{
+				id: 'overlay-zones',
+				name: 'Overlay zones',
+				description: 'Add independent fades to the video',
+				value: '',
+				valueType: 'text',
+				icon: 'gradient'
 			},
 			{
 				id: 'overlay-color',
@@ -195,7 +209,7 @@ export default [
 				description: 'Choose how the fade opacity progresses through its transition',
 				value: 'linear',
 				valueType: 'select',
-				options: ['linear', 'ease-in', 'ease-out', 'smooth'],
+				options: ['linear', 'ease-in', 'ease-out', 'smooth', 'sharp'],
 				icon: 'ssid_chart'
 			},
 			{

@@ -34,6 +34,7 @@ import {
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
 import {
 	selectTimelineClip,
+	studioInspector,
 	selectedClipIds
 } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
 import {
@@ -77,6 +78,7 @@ import {
 	screenPreview
 } from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
+import { nativeCaptions } from '$lib/render/nativeCaptions';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -2070,6 +2072,143 @@ it('keeps Style open for both names and exposes separate Arabic and Latin contro
 	expect(container.querySelector('.dock [data-category="surah-name"]')).toBeTruthy();
 });
 
+it.each(
+	[390, 1440].flatMap((width) =>
+		[ProjectEditorTabs.Style, ProjectEditorTabs.Animations].map((tab) => ({ width, tab }))
+	)
+)('previews Bézier edits during a drag in $tab at $width px', async ({ width, tab }) => {
+	const root = await openPanelFixture(tab, false, width);
+	const project = globalState.currentProject!;
+	const overlay = tab === ProjectEditorTabs.Style;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	if (overlay) {
+		project.content.videoStyle.getStylesOfTarget('global').setStyle('overlay-enable', false);
+		await pressPanel(root, '[data-studio="overlay"]');
+		await pressPanel(root, '[data-zone-add="fade-top-bottom"]');
+		await pressPanel(root, '[data-zone="fade-up"] .segments button:last-child');
+	} else {
+		await pressPanel(root, '[data-studio="0"]');
+		if (root.querySelector('[data-gallery]')) await pressPanel(root, '[data-gallery]');
+		await pressPanel(root, '.library [data-animation="0-6"]');
+		await pressPanel(root, '[data-field="easing"] .curves button:last-child');
+	}
+
+	/** @returns {number[]} Control points sent to the native renderer at the playhead. */
+	function points(): number[] {
+		const rows = nativeCaptions(project, 30, [1410, 1411])[0].rows;
+		if (overlay)
+			return rows.find((row) => row.id === 'global')!.zones![1].styles.bezier as number[];
+		return JSON.parse(String(rows.find((row) => row.id === 'arabic')!.styles['animation-0']))
+			.easing;
+	}
+	const graph = root.querySelector<HTMLElement>('.graph')!;
+	const point = width === 390 ? 1 : 0;
+	const handle = graph.querySelectorAll('button')[point];
+	vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
+	const rect = graph.getBoundingClientRect();
+	const initial = points();
+	const pointer = {
+		bubbles: true,
+		pointerId: 7,
+		isPrimary: true,
+		pointerType: width === 390 ? 'touch' : 'mouse'
+	};
+	handle.dispatchEvent(
+		new PointerEvent('pointerdown', {
+			...pointer,
+			clientX: rect.left + initial[2 * point] * rect.width,
+			clientY: rect.bottom - initial[2 * point + 1] * rect.height
+		})
+	);
+	for (const x of [0.6, 0.8]) {
+		handle.dispatchEvent(
+			new PointerEvent('pointermove', {
+				...pointer,
+				clientX: rect.left + rect.width * x,
+				clientY: rect.top + rect.height / 2
+			})
+		);
+		await tick();
+		const expected = [...initial];
+		expected.splice(2 * point, 2, x, 0.5);
+		expect(points()).toEqual(expected);
+	}
+	handle.dispatchEvent(new PointerEvent('pointerup', pointer));
+	await tick();
+	expect(points()[2 * point]).toBe(0.8);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(points()).toEqual(initial);
+});
+
+it.each([390, 1440])('edits independent overlay zones at %i px', async (width) => {
+	const root = await openPanelFixture(ProjectEditorTabs.Style, width === 390, width);
+	const project = globalState.currentProject!;
+	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	styles.setStyle('overlay-enable', false);
+	styles.setStyle('video-frame-enable', false);
+	await tick();
+	const dot = '[data-studio="overlay"] .dot';
+	expect(root.querySelector(dot)).toBeNull();
+	styles.setStyle('video-frame-enable', true);
+	await tick();
+	expect(root.querySelector(dot)).toBeTruthy();
+	styles.setStyle('video-frame-enable', false);
+	await pressPanel(root, '[data-studio="overlay"]');
+	expect(root.querySelectorAll('[data-zone-add]')).toHaveLength(15);
+	const panel = '[data-style="overlay-zones"]';
+	const thumb = root.querySelector<HTMLElement>(panel + ' [data-zone-add] .thumb')!;
+	expect(thumb.clientWidth).toBeGreaterThan(60);
+	expect(thumb.clientHeight).toBeGreaterThan(38);
+	const image = new Image();
+	image.src = getComputedStyle(thumb, '::before').backgroundImage.slice(5, -2);
+	await image.decode();
+	await pressPanel(root, '[data-zone-add="fade-top-bottom"]');
+	const add = panel + ' .studio-title [data-gallery]';
+	await pressPanel(root, add);
+	expect(root.querySelectorAll('[data-zone-add]')).toHaveLength(12);
+	expect(root.querySelector('[data-zone], [data-category="video-frame"]')).toBeNull();
+	await pressPanel(root, panel + ' .studio-title button');
+	expect(root.querySelectorAll('[data-zone]')).toHaveLength(2);
+	await pressPanel(root, add);
+	await pressPanel(root, '[data-zone-add="fade-vignette"]');
+	expect(root.querySelector('[data-zone-add]')).toBeNull();
+	await pressPanel(root, '[data-zone="fade-vignette"] header button', 1);
+	expect(root.querySelectorAll('[data-zone]')).toHaveLength(2);
+	const top = '[data-zone="fade-down"]';
+	const bottom = '[data-zone="fade-up"]';
+	const handles = root.querySelectorAll<HTMLButtonElement>('#preview .guides button');
+	expect(handles).toHaveLength(2);
+	handles[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+	await tick();
+	expect(styles.getEffectiveValue('background-overlay-fade-softness')).toBe(0.25);
+	await pressPanel(root, top + ' header button');
+	expect(root.querySelectorAll('#preview .guides button')).toHaveLength(1);
+	await pressPanel(root, top + ' header button');
+	const card = root.querySelector<HTMLElement>(top + ' .settings')!;
+	expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+	const slider = root.querySelector<HTMLInputElement>(bottom + ' input[type="range"]')!;
+	expect(slider.clientWidth).toBeGreaterThan(100);
+	slider.value = '72';
+	slider.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	await pressPanel(root, top + ' .segments button', 3);
+	expect(root.querySelectorAll(top + ' .graph button')).toHaveLength(2);
+	const saved = decodeProject(encodeProject(project)).content.videoStyle.getStylesOfTarget(
+		'global'
+	);
+	expect(saved.getEffectiveValue('overlay-opacity')).toBe(0.3);
+	const zones = JSON.parse(String(saved.getEffectiveValue('overlay-zones')));
+	expect(zones[0].bezier).toHaveLength(4);
+	expect(zones[1]['overlay-opacity']).toBe(0.72);
+	expect(saved.getEffectiveValue('video-frame-enable')).toBe(false);
+	await pressPanel(root, top + ' header button', 1);
+	expect(styles.getEffectiveValue('overlay-opacity')).toBe(0.72);
+	expect(root.querySelector(top)).toBeNull();
+	await pressPanel(root, bottom + ' header button', 1);
+	expect(styles.getEffectiveValue('overlay-enable')).toBe(false);
+	expect(root.querySelectorAll('[data-zone-add]')).toHaveLength(15);
+});
+
 it('lets the video frame run independently of the overlay in Elements', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();
@@ -2149,6 +2288,60 @@ it.each([390, 1440])(
 		selectTimelineClip(track, b.id, true, false, translation);
 		await tick();
 		expect(root.querySelector(merge)).toBeNull();
+	}
+);
+
+it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
+	'switches between the clip inspector and every desktop section in %s',
+	async (tab) => {
+		const root = await openPanelFixture(tab, false, 1440);
+		const project = globalState.currentProject!;
+		const video = project.content.timeline.getMediaTrack(TrackType.Video);
+		const asset = new Asset();
+		asset.type = AssetType.Video;
+		asset.fileName = 'clip.mp4';
+		project.content.assets.push(asset);
+		const clip = new AssetClip(0, 6000, asset.id);
+		video.clips = [clip];
+		await tick();
+		const active = '.catalogue :is([data-studio], [data-family], .presets)[aria-pressed="true"]';
+		const media = '.panel-end .inspector .identity';
+		const rows =
+			tab === ProjectEditorTabs.Style
+				? [
+						'overlay',
+						'video',
+						'elements',
+						'misc',
+						'presets',
+						'layout',
+						'essentials',
+						'quran',
+						'word-by-word-highlight'
+					]
+				: ['-2', '-3', '-4', '-1', '0', '1', '2', '11', '12', '13'];
+		for (const selector of [
+			...rows.map((id) => '[data-studio="' + id + '"]'),
+			'[data-family="border"]',
+			'.catalogue .presets'
+		]) {
+			selectTimelineClip(video, clip.id, false, true);
+			await tick();
+			expect(root.querySelector(media)?.textContent, selector).toContain(asset.fileName);
+			expect(root.querySelector(active), selector).toBeNull();
+			await pressPanel(root, selector);
+			expect(studioInspector(), selector).toBeUndefined();
+			expect(root.querySelector(media), selector).toBeNull();
+			expect(root.querySelector(selector)?.getAttribute('aria-pressed'), selector).toBe('true');
+			if (selector === '[data-studio="video"]')
+				expect(
+					root.querySelector('#style-panel-video [data-style="video-dimension"]')
+				).toBeTruthy();
+			if (selector === '[data-studio="overlay"]') {
+				expect(root.querySelector('[data-style="overlay-zones"]')).toBeTruthy();
+				expect(globalState.selectedStyleVideos.map((c) => c.id)).toEqual([clip.id]);
+			}
+		}
 	}
 );
 
@@ -6356,6 +6549,11 @@ it.each([
 				await userEvent.fill(input, query);
 				await expect.poll(() => document.getElementById('feature-0')?.dataset.destination).toBe(id);
 			};
+			await ask('Overlay zones', 'style:overlay-zones');
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() => document.querySelector('[data-style="overlay-zones"]')?.clientWidth)
+				.toBeGreaterThan(0);
 			await ask('3D Motion Orbit', 'animation:13-0');
 			await userEvent.keyboard('{Escape}');
 			await ask('Camera Motion Shake', 'motion:shake');

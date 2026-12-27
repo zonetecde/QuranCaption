@@ -9,7 +9,7 @@ import { ProjectEditorTabs } from '$lib/classes/enums';
 import type { ScreenEffect } from '$lib/core/screenEffects';
 import LL from '$lib/i18n/i18n-svelte';
 import { display } from '$lib/runes/display.svelte';
-import { inspector } from '$lib/editor/selection/textSelection.svelte';
+import { inspector, showStudioPanel } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
 /** @param {string} id Identifiant stable de la carte. @returns {void} Sauvegarde uniquement les préférences. */
@@ -82,6 +82,7 @@ export function browseAnimation(
 	view?: 'text' | 'screen' | 'environment'
 ): void {
 	const state = globalState.getStylesState;
+	showStudioPanel();
 
 	if (!restore || view) {
 		if (family === 13) state.environmentTab = view === 'environment';

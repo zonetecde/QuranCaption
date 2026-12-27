@@ -42,10 +42,7 @@
 	} from '$lib/editor/selection/textSelection.svelte';
 	import TransitionInspector from '../videoEditor/TransitionInspector.svelte';
 
-	import {
-		inspectedMedia,
-		inspectedTransition
-	} from '../../timeline/timelineAssetClipboard.svelte';
+	import { inspectedMedia, studioInspector } from '../../timeline/timelineAssetClipboard.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { studioLabels } from './studioLabels';
 	import { onMount, setContext, untrack } from 'svelte';
@@ -65,17 +62,17 @@
 	const screen = $derived(animations && styles.screenMode && styles.animationTab === 'animation');
 	const compact = $derived(display.compact);
 	const media = $derived(project && inspectedMedia(true));
-	const transition = $derived(project && !compact && inspectedTransition());
+	const inspected = $derived(studioInspector());
 	const selection = $derived(project && textSelection(project));
 	const layer = $derived(selection?.layer);
 	const target = $derived(
-		animations && layer === 'global'
+		animations && (layer === 'global' || (!compact && !layer && (media || inspected)))
 			? lastSubtitleLayer(project!)
 			: compact
 				? animations && layer && !isSubtitleLayer(project!, layer) && !layer.startsWith('custom:')
 					? 'arabic'
 					: (layer ?? 'arabic')
-				: (layer ?? (media || transition ? 'global' : 'arabic'))
+				: (layer ?? (media || inspected ? 'global' : 'arabic'))
 	);
 	const listKey = $derived(compact ? 'compactWordList' : 'wordList');
 	let height = $state(0);
@@ -232,7 +229,13 @@
 
 {#snippet properties(mobile: boolean)}
 	<InspectorDock external>
-		{#if animations && (videoMotion || mobile || (!media && !['overlay', 'video-frame'].includes(target)))}
+		{#if inspected}
+			{#if 'transition' in inspected}
+				<TransitionInspector selected={inspected} />
+			{:else}
+				<ClipInspector studio selected={inspected} />
+			{/if}
+		{:else if animations && (videoMotion || mobile || !['overlay', 'video-frame'].includes(target))}
 			<div class="motion-detail">
 				<AnimationInspector layer={target}>
 					{#snippet children(hasResults, editing, hasChoice, name)}
@@ -257,10 +260,8 @@
 				{openPresetLibrary}
 				{closePresetLibrary}
 			/>
-		{:else if transition}
-			<TransitionInspector selected={transition} />
 		{:else}
-			<ClipInspector studio textLayer={target} selected={media && !layer ? media : undefined} />
+			<ClipInspector studio textLayer={target} />
 		{/if}
 	</InspectorDock>
 {/snippet}

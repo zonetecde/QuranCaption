@@ -87,6 +87,16 @@ export function inspectedMedia(
 	}
 }
 
+/** @returns {ReturnType<typeof inspectedMedia> | ReturnType<typeof inspectedTransition>} Cible qui remplace la rubrique de Style ou d’Animations sur ordinateur. */
+export function studioInspector() {
+	const project = globalState.currentProject;
+	if (!project || display.compact || textSelection(project).layer) return;
+	return (
+		inspectedTransition() ??
+		(timelineAssetSelection.current?.studioPanel ? undefined : inspectedMedia(true))
+	);
+}
+
 let clipboard = $state.raw<{ type: TrackType; data: TimelineClipboard } | null>(null);
 
 /** @param {Project} project Projet actif. @returns {void} Retire les poignées et les cibles des raccourcis sans changer l’inspecteur. */

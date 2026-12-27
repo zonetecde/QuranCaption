@@ -10,8 +10,11 @@
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
-	let { value, onChange }: { value: StyleControlValue; onChange: ApplyStyleControlValue } =
-		$props();
+	let {
+		value,
+		onChange,
+		compact = false
+	}: { value: StyleControlValue; onChange: ApplyStyleControlValue; compact?: boolean } = $props();
 	let historyTransactionOpen = false;
 	let pickerFrame: number | undefined;
 	let pendingColor: string;
@@ -282,28 +285,30 @@
 		onclick={pickColor}
 		value={String(value)}
 		class="style-color-picker"
+		aria-label={$LL.style.groupColors()}
 		oninput={(event) => queuePickerValue(event.currentTarget.value)}
 		onblur={commitHistoryTransaction}
 		onchange={commitHistoryTransaction}
 	/>
-	<button
-		type="button"
-		class="style-eyedropper flex size-8 shrink-0 items-center justify-center rounded-md border border-(--border-color) bg-(--bg-accent)"
-		title={$LL.style.groupColors()}
-		aria-label={$LL.style.groupColors()}
-		disabled={isCapturingScreen}
-		onclick={() => void openScreenColorPicker()}
-	>
-		<span class="material-icons text-base">colorize</span>
-	</button>
-	<div class="relative w-24 shrink-0">
-		<input
-			type="text"
-			value={String(value)}
-			class="w-full mono"
-			oninput={(event) => onChange((event.target as HTMLInputElement).value)}
-		/>
-	</div>
+	{#if !compact}<button
+			type="button"
+			class="style-eyedropper flex size-8 shrink-0 items-center justify-center rounded-md border border-(--border-color) bg-(--bg-accent)"
+			title={$LL.style.groupColors()}
+			aria-label={$LL.style.groupColors()}
+			disabled={isCapturingScreen}
+			onclick={() => void openScreenColorPicker()}
+		>
+			<span class="material-icons text-base">colorize</span>
+		</button>
+		<div class="relative w-24 shrink-0">
+			<input
+				type="text"
+				value={String(value)}
+				class="w-full mono"
+				oninput={(event) => onChange((event.target as HTMLInputElement).value)}
+			/>
+		</div>
+	{/if}
 </div>
 
 {#if preview}

@@ -1,8 +1,17 @@
 # Format, Anti-Collision, Overlay and Video Frame
 
-Open **Style → Composition**. Adjust the final format before the overlay. To protect a reading area,
-choose the gradient direction and coverage, then its opacity. Watch for automatic shifts when the
-number of lines changes.
+Set the format under **Style → Composition**, then open **Style → Overlay**. Select a thumbnail to
+open its settings. Use **Add** to open the gallery again. Choose another zone or use the back arrow
+to return without changes. **Top & Bottom Fade** creates two independent cards. Drag a guide in the
+preview or adjust the height on its card. Set each color, opacity and gradient separately. Use the
+pencil to edit a custom curve and the eye to hide a zone without losing its settings. **Video
+Frame** has its own switch below the zones. The blue dot beside **Overlay** means that the overlay,
+the frame or both are on.
+
+**Guides** toggles the handles on the preview. **View original** temporarily hides the overlay in
+the preview. Open **First zone settings** for keyframes, the eyedropper and the advanced mask
+controls. Blur and custom CSS are separate sections. A V3 fade with a tinted center may have an
+extra **Uniform** card to keep the center opacity unchanged.
 
 The labels below match the interface groups and controls. The controls shown depend on the project
 type, target, and whether parent options are enabled.
@@ -40,6 +49,7 @@ type, target, and whether parent options are enabled.
 
 **V4 references** — [labels](../../../src/lib/i18n/fr/editor/styles/namesVideo.ts),
 [descriptions](../../../src/lib/i18n/fr/editor/styles/descriptionsVideo.ts),
+[OverlayPanel.svelte](../../../src/lib/components/projectEditor/tabs/styleEditor/OverlayPanel.svelte),
 [StyleCategoryBlock.svelte](../../../src/lib/components/projectEditor/tabs/styleEditor/StyleCategoryBlock.svelte).
 
 [Manual contents](../README.md)

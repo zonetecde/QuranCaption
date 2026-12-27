@@ -2,7 +2,7 @@ struct Scene {
     rect: vec4f,
     clip: vec4f,
     output: vec4f,
-    overlay: array<vec4f,5>,
+    overlay: array<vec4f,180>,
     blur_taps: array<vec4f,25>,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -19,47 +19,48 @@ fn inside(uv: vec2f) -> bool {
     return all(uv >= vec2f(0.0)) && all(uv < vec2f(1.0));
 }
 
-/// Interpole entre les cinq arrêts du dégradé CSS, y compris les transitions franches.
-fn ramp(pos: f32, start: f32, end: f32) -> f32 {
+/// Interpole les 32 échantillons de la courbe préparée par zone.
+fn ramp(offset: u32, pos: f32, start: f32, end: f32) -> f32 {
     if end <= start { return step(end, pos); }
-    let t = clamp((pos - start) / (end - start), 0.0, 1.0) * 4.0;
-    let j = min(u32(t), 3u);
-    let points = scene.overlay[4];
-    let previous = vec4f(0.0, points.xyz);
-    return mix(previous[j], points[j], t - f32(j));
+    let t = clamp((pos - start) / (end - start), 0.0, 1.0) * 32.0;
+    let j = min(u32(t), 31u);
+    let next = scene.overlay[offset + 4u + j / 4u][j % 4u];
+    var prev = 0.0;
+    if j > 0u { prev = scene.overlay[offset + 4u + (j - 1u) / 4u][(j - 1u) % 4u]; }
+    return mix(prev, next, t - f32(j));
 }
 
 /// Renvoie l'opacité du masque dans le repère du projet.
-fn fade_mask(uv: vec2f) -> f32 {
-    let mode = u32(scene.overlay[1].x);
+fn fade_mask(offset: u32, uv: vec2f) -> f32 {
+    let mode = u32(scene.overlay[offset + 1u].x);
     if mode == 0u { return 1.0; }
-    let named = scene.overlay[1].z;
-    let other = scene.overlay[1].w;
-    let end = scene.overlay[2].x;
-    let width = end * scene.overlay[2].y;
+    let named = scene.overlay[offset + 1u].z;
+    let other = scene.overlay[offset + 1u].w;
+    let end = scene.overlay[offset + 2u].x;
+    let width = end * scene.overlay[offset + 2u].y;
     let start = end - width;
-    let shape = scene.overlay[3];
+    let shape = scene.overlay[offset + 3u];
     switch mode {
-        case 1u: { return mix(other, named, ramp(uv.y, start, end)); }
-        case 2u: { return mix(other, named, ramp(1.0 - uv.y, start, end)); }
-        case 4u: { return mix(named, other, ramp(uv.x, start, end)); }
-        case 5u: { return mix(named, other, ramp(1.0 - uv.x, start, end)); }
+        case 1u: { return mix(other, named, ramp(offset, uv.y, start, end)); }
+        case 2u: { return mix(other, named, ramp(offset, 1.0 - uv.y, start, end)); }
+        case 4u: { return mix(named, other, ramp(offset, uv.x, start, end)); }
+        case 5u: { return mix(named, other, ramp(offset, 1.0 - uv.x, start, end)); }
         case 3u, 6u, 7u: {
             let axis = 2.0 * select(uv.y, uv.x, mode == 6u);
             // Les deux moitiés d'une courbe non symétrique parcourent les arrêts dans le même sens.
-            var t = ramp(axis, start, end);
-            if axis >= 1.0 { t = 1.0 - ramp(axis, 2.0 - end, 2.0 - start); }
+            var t = ramp(offset, axis, start, end);
+            if axis >= 1.0 { t = 1.0 - ramp(offset, axis, 2.0 - end, 2.0 - start); }
             return select(mix(named, other, t), mix(other, named, t), mode == 3u);
         }
         case 8u: {
             let d = length(2.0 * min(uv, 1.0 - uv) / shape.zw);
-            return mix(named, other, ramp(d, start, end));
+            return mix(named, other, ramp(offset, d, start, end));
         }
         case 9u: {
-            var a = vec4f(ramp(uv.x, start, end), ramp(uv.y, start, end),
-                ramp(1.0 - uv.x, start, end), ramp(1.0 - uv.y, start, end));
+            var a = vec4f(ramp(offset, uv.x, start, end), ramp(offset, uv.y, start, end),
+                ramp(offset, 1.0 - uv.x, start, end), ramp(offset, 1.0 - uv.y, start, end));
             // Le masque inversé utilise intersect, les autres faces sont réunies avec source-over.
-            if scene.overlay[2].z > 0.5 {
+            if scene.overlay[offset + 2u].z > 0.5 {
                 a = mix(vec4f(named), vec4f(1.0), a);
                 return a.x * a.y * a.z * a.w;
             }
@@ -67,22 +68,25 @@ fn fade_mask(uv: vec2f) -> f32 {
         }
         case 10u: {
             let d = length(2.0 * (uv - shape.xy) / shape.zw);
-            return mix(other, named, ramp(d, 1.0 - width, 1.0));
+            return mix(other, named, ramp(offset, d, 1.0 - width, 1.0));
         }
         default: {
             let corner = vec2f(select(0.0, 1.0, mode == 12u || mode == 14u),
                 select(0.0, 1.0, mode >= 13u));
-            return mix(named, other, ramp(length((uv - corner) / shape.zw), start, end));
+            return mix(named, other, ramp(offset, length((uv - corner) / shape.zw), start, end));
         }
     }
 }
 
 /// Applique la couleur avant le filtre de flou.
 fn tinted(uv: vec2f) -> vec3f {
-    let tint = scene.overlay[0];
-    let base = textureSampleLevel(back, linear_filter, uv, 0.0).rgb;
-    if tint.a == 0.0 { return base; }
-    return mix(base, tint.rgb, tint.a * fade_mask(uv));
+    var rgb = textureSampleLevel(back, linear_filter, uv, 0.0).rgb;
+    for (var i = 0u; i < u32(scene.overlay[2].w); i++) {
+        let offset = 12u * i;
+        let tint = scene.overlay[offset];
+        rgb = mix(rgb, tint.rgb, tint.a * fade_mask(offset, uv));
+    }
+    return rgb;
 }
 
 /// Échantillonne le fond en pixels du projet. Sans flou, chaque source est lue une seule fois.
@@ -128,7 +132,7 @@ fn compose(pixel: vec2f) -> vec3f {
         let tap = scene.blur_taps[i];
         let at = clamp(uv + tap.xy, vec2f(0.0), vec2f(0.999999));
         let texel = textureSampleLevel(back, linear_filter, at, 0.0);
-        let opacity = mix(mask.w, mask.z, ramp(at.y, start, end));
+        let opacity = mix(mask.w, mask.z, ramp(0u, at.y, start, end));
         rgb += tap.z * mix(texel.rgb, tint.rgb, tint.a * opacity);
     }
     return vec4f(rgb, 1.0);

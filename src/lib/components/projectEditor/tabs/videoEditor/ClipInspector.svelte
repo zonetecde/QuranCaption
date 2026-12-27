@@ -714,7 +714,8 @@
 			--control: 34px;
 		}
 	}
-	.inspector:where(:not(:has(:global([data-effect-group])))) :global {
+	.inspector:where(:not(:has(:global([data-effect-group]), :global([data-style='overlay-zones']))))
+		:global {
 		header:where(:not(.studio-title)),
 		.identity,
 		.property,

@@ -7,6 +7,7 @@ export default {
 		overlay: 'Tambahkan lapisan warna di atas video',
 		'overlay-enable': 'Aktifkan atau nonaktifkan lapisan',
 		'overlay-color': 'Warna lapisan',
+		'overlay-zones': 'Tambahkan gradasi terpisah pada video',
 		'overlay-opacity': 'Opasitas lapisan',
 		'background-overlay-mode': 'Pilih arah atau bentuk fade overlay',
 		'background-overlay-fade-intensity': 'Atur kekuatan fade saat mode overlay tidak seragam',

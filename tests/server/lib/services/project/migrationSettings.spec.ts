@@ -318,6 +318,53 @@ it('keeps both products on an ID collision and deduplicates renamed Minbar libra
 	]);
 });
 
+it('splits the two sides of a V3 preset without changing a keyframed mask', () => {
+	const settings = new Settings();
+	const old = {
+		savedVideoStylePresets: [false, true].map((animated, i) => ({
+			id: i + 1,
+			name: 'Sides',
+			data: {
+				videoStyle: {
+					styles: [
+						{
+							target: 'global',
+							categories: [
+								{
+									styles: [
+										{ id: 'overlay-enable', value: true },
+										{ id: 'background-overlay-mode', value: 'fade-left-right' },
+										{
+											id: 'background-overlay-fade-coverage',
+											value: 0.8,
+											keyframes: animated
+												? [
+														{ time: 0, value: 0.8 },
+														{ time: 500, value: 0.4 }
+													]
+												: []
+										}
+									]
+								}
+							]
+						},
+						{ target: 'arabic', categories: [] }
+					]
+				}
+			}
+		}))
+	};
+	expect(mergeSettings(settings, old)).toBe(0);
+	const [still, animated] = settings.savedVideoStylePresets.map((s) => globals(s.data));
+	expect(still['background-overlay-mode']).toBe('fade-left');
+	expect(still['background-overlay-fade-coverage']).toBe(0.4);
+	expect(JSON.parse(String(still['overlay-zones']))[1]['background-overlay-mode']).toBe(
+		'fade-right'
+	);
+	expect(animated['background-overlay-mode']).toBe('fade-left-right');
+	expect(animated['overlay-zones']).toBe('');
+});
+
 it('isolates malformed presets and deduplicates valid ones', () => {
 	const settings = new Settings();
 	const old = {

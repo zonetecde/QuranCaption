@@ -7,6 +7,7 @@ export default {
 		overlay: 'Ajouter une superposition de couleur sur la vidéo',
 		'overlay-enable': 'Activer ou désactiver la superposition',
 		'overlay-color': 'Couleur de la superposition',
+		'overlay-zones': 'Ajouter des fondus indépendants à la vidéo',
 		'overlay-opacity': 'Opacité de la superposition',
 		'background-overlay-mode': 'Choisir la direction ou la forme du fondu de superposition',
 		'background-overlay-fade-intensity':

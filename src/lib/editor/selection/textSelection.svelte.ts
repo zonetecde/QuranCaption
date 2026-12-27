@@ -6,6 +6,8 @@ import type { Style, StyleName } from '$lib/classes/styles';
 
 type Selection = {
 	project: Project;
+	// Un nouveau clic sur le clip recrée la sélection et rend la main à son inspecteur.
+	studioPanel?: boolean;
 	// Un même clip source peut être sélectionné indépendamment sur plusieurs pistes.
 	layers?: Record<string, number[]>;
 } & (
@@ -34,6 +36,19 @@ type TransitionSelection = {
 	incomingId: number;
 };
 export const transitionSelection = $state<{ current?: TransitionSelection }>({});
+
+/** @returns {void} Affiche la rubrique demandée sans perdre les clips ciblés par les styles. */
+export function showStudioPanel(): void {
+	if (display.compact) return;
+	transitionSelection.current = undefined;
+	const selected = timelineAssetSelection.current;
+	if (
+		selected &&
+		!selected.studioPanel &&
+		(selected.trackType === TrackType.Video || selected.trackType === TrackType.Audio)
+	)
+		timelineAssetSelection.current = { ...selected, studioPanel: true };
+}
 
 /** @param {Project} project Active document. @returns {boolean} Whether the timeline owns text selection. */
 export function usesTimelineSelection(project: Project): boolean {

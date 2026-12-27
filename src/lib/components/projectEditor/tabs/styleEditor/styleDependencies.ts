@@ -116,7 +116,8 @@ export function isStyleInactive(
 	if (category === 'video-frame')
 		return id !== 'video-frame-enable' && !isFeatureEnabled('video-frame-enable');
 	if (category === 'overlay') {
-		if (id !== 'overlay-enable' && !isFeatureEnabled('overlay-enable')) return true;
+		if (id !== 'overlay-enable' && id !== 'overlay-zones' && !isFeatureEnabled('overlay-enable'))
+			return true;
 		const overlayModes = values('background-overlay-mode').map(String);
 		if (
 			[

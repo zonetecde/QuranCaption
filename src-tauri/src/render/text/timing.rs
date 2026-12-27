@@ -22,14 +22,14 @@ enum Unit {
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(untagged)]
-enum Easing {
+pub(super) enum Easing {
     Named(Curve),
     Bezier([f32; 4]),
 }
 
 impl Easing {
     /// Inverse l'abscisse de la Bézier monotone avant de lire l'ordonnée.
-    fn apply(self, t: f32) -> f32 {
+    pub(super) fn apply(self, t: f32) -> f32 {
         if t <= 0. || t >= 1. {
             return t;
         }

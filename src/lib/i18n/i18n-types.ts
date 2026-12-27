@@ -6527,6 +6527,10 @@ type RootTranslation = {
 			 */
 			'overlay-color': string;
 			/**
+			 * O​v​e​r​l​a​y​ ​z​o​n​e​s
+			 */
+			'overlay-zones': string;
+			/**
 			 * O​v​e​r​l​a​y​ ​O​p​a​c​i​t​y
 			 */
 			'overlay-opacity': string;
@@ -6575,11 +6579,11 @@ type RootTranslation = {
 			 */
 			uniform: string;
 			/**
-			 * F​a​d​e​ ​U​p
+			 * B​o​t​t​o​m​ ​f​a​d​e
 			 */
 			'fade-up': string;
 			/**
-			 * F​a​d​e​ ​D​o​w​n
+			 * T​o​p​ ​f​a​d​e
 			 */
 			'fade-down': string;
 			/**
@@ -6642,6 +6646,10 @@ type RootTranslation = {
 			 * E​a​s​e​ ​O​u​t
 			 */
 			'ease-out': string;
+			/**
+			 * S​h​a​r​p
+			 */
+			sharp: string;
 			/**
 			 * S​m​o​o​t​h
 			 */
@@ -7452,6 +7460,10 @@ type RootTranslation = {
 			 * C​o​l​o​r​ ​o​f​ ​t​h​e​ ​o​v​e​r​l​a​y
 			 */
 			'overlay-color': string;
+			/**
+			 * A​d​d​ ​i​n​d​e​p​e​n​d​e​n​t​ ​f​a​d​e​s​ ​t​o​ ​t​h​e​ ​v​i​d​e​o
+			 */
+			'overlay-zones': string;
 			/**
 			 * O​p​a​c​i​t​y​ ​o​f​ ​t​h​e​ ​o​v​e​r​l​a​y
 			 */
@@ -18556,6 +18568,78 @@ type RootTranslation = {
 		};
 		studio: {
 			/**
+			 * V​i​e​w​ ​o​r​i​g​i​n​a​l
+			 */
+			originalVideo: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​z​o​n​e
+			 */
+			zoneChoose: string;
+			/**
+			 * G​u​i​d​e​s
+			 */
+			guides: string;
+			/**
+			 * O​p​a​c​i​t​y
+			 */
+			zoneOpacity: string;
+			/**
+			 * H​e​i​g​h​t
+			 */
+			zoneHeight: string;
+			/**
+			 * W​i​d​t​h
+			 */
+			zoneWidth: string;
+			/**
+			 * S​i​z​e
+			 */
+			zoneSize: string;
+			/**
+			 * G​r​a​d​i​e​n​t
+			 */
+			gradient: string;
+			/**
+			 * S​o​f​t
+			 */
+			zoneSoft: string;
+			/**
+			 * L​i​n​e​a​r
+			 */
+			linear: string;
+			/**
+			 * S​h​a​r​p
+			 */
+			sharp: string;
+			/**
+			 * C​u​s​t​o​m​ ​c​u​r​v​e
+			 */
+			customCurve: string;
+			/**
+			 * R​e​m​o​v​e​ ​a​l​l
+			 */
+			removeZones: string;
+			/**
+			 * F​i​r​s​t​ ​z​o​n​e​ ​s​e​t​t​i​n​g​s
+			 */
+			firstZone: string;
+			/**
+			 * D​r​a​g​ ​a​ ​g​u​i​d​e​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​ ​t​o​ ​r​e​s​i​z​e​ ​a​ ​f​a​d​e​.
+			 */
+			guideHint: string;
+			/**
+			 * S​h​o​w​ ​z​o​n​e
+			 */
+			showZone: string;
+			/**
+			 * H​i​d​e​ ​z​o​n​e
+			 */
+			hideZone: string;
+			/**
+			 * R​e​m​o​v​e​ ​z​o​n​e
+			 */
+			removeZone: string;
+			/**
 			 * A​d​d
 			 */
 			add: string;
@@ -27819,6 +27903,10 @@ export type TranslationFunctions = {
 			 */
 			'overlay-color': () => LocalizedString;
 			/**
+			 * Overlay zones
+			 */
+			'overlay-zones': () => LocalizedString;
+			/**
 			 * Overlay Opacity
 			 */
 			'overlay-opacity': () => LocalizedString;
@@ -27867,11 +27955,11 @@ export type TranslationFunctions = {
 			 */
 			uniform: () => LocalizedString;
 			/**
-			 * Fade Up
+			 * Bottom fade
 			 */
 			'fade-up': () => LocalizedString;
 			/**
-			 * Fade Down
+			 * Top fade
 			 */
 			'fade-down': () => LocalizedString;
 			/**
@@ -27934,6 +28022,10 @@ export type TranslationFunctions = {
 			 * Ease Out
 			 */
 			'ease-out': () => LocalizedString;
+			/**
+			 * Sharp
+			 */
+			sharp: () => LocalizedString;
 			/**
 			 * Smooth
 			 */
@@ -28744,6 +28836,10 @@ export type TranslationFunctions = {
 			 * Color of the overlay
 			 */
 			'overlay-color': () => LocalizedString;
+			/**
+			 * Add independent fades to the video
+			 */
+			'overlay-zones': () => LocalizedString;
 			/**
 			 * Opacity of the overlay
 			 */
@@ -39678,6 +39774,78 @@ export type TranslationFunctions = {
 			more: () => LocalizedString;
 		};
 		studio: {
+			/**
+			 * View original
+			 */
+			originalVideo: () => LocalizedString;
+			/**
+			 * Choose a zone
+			 */
+			zoneChoose: () => LocalizedString;
+			/**
+			 * Guides
+			 */
+			guides: () => LocalizedString;
+			/**
+			 * Opacity
+			 */
+			zoneOpacity: () => LocalizedString;
+			/**
+			 * Height
+			 */
+			zoneHeight: () => LocalizedString;
+			/**
+			 * Width
+			 */
+			zoneWidth: () => LocalizedString;
+			/**
+			 * Size
+			 */
+			zoneSize: () => LocalizedString;
+			/**
+			 * Gradient
+			 */
+			gradient: () => LocalizedString;
+			/**
+			 * Soft
+			 */
+			zoneSoft: () => LocalizedString;
+			/**
+			 * Linear
+			 */
+			linear: () => LocalizedString;
+			/**
+			 * Sharp
+			 */
+			sharp: () => LocalizedString;
+			/**
+			 * Custom curve
+			 */
+			customCurve: () => LocalizedString;
+			/**
+			 * Remove all
+			 */
+			removeZones: () => LocalizedString;
+			/**
+			 * First zone settings
+			 */
+			firstZone: () => LocalizedString;
+			/**
+			 * Drag a guide in the preview to resize a fade.
+			 */
+			guideHint: () => LocalizedString;
+			/**
+			 * Show zone
+			 */
+			showZone: () => LocalizedString;
+			/**
+			 * Hide zone
+			 */
+			hideZone: () => LocalizedString;
+			/**
+			 * Remove zone
+			 */
+			removeZone: () => LocalizedString;
 			/**
 			 * Add
 			 */

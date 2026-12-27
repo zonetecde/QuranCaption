@@ -7,6 +7,7 @@ import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { AssetClip, Clip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { newZone } from '$lib/classes/styles/overlayZones';
 import type { Layer } from '$lib/render/nativeCaptions';
 import { migrationThumbnail, scheduleThumbnail } from '$lib/services/project/projectThumbnail';
 
@@ -26,7 +27,10 @@ it('renders subtitles and the project overlay without a video track during migra
 	const audio = content.addAssetHeadless('recitation.mp3')!;
 	content.timeline.getTrack(TrackType.Audio).clips = [new AssetClip(0, 10000, audio.id)];
 	content.timeline.getSubtitleTrack().clips = [new SpeechClip(1200, 2000, 'Hello')];
-	content.videoStyle.getStylesOfTarget('global').setStyle('overlay-enable', true);
+	const global = content.videoStyle.getStylesOfTarget('global');
+	global.setStyle('overlay-enable', true);
+	const top = newZone('fade-down');
+	global.setStyle('overlay-zones', JSON.stringify([{}, top]));
 	const render = vi.mocked(invoke).mockClear().mockResolvedValue(new ArrayBuffer(0));
 	await migrationThumbnail(project);
 	scheduleThumbnail(project, true);
@@ -43,6 +47,7 @@ it('renders subtitles and the project overlay without a video track during migra
 					expect.objectContaining({ subtitle: true }),
 					expect.objectContaining({
 						id: 'global',
+						zones: [{ styles: {} }, { styles: top }],
 						styles: expect.objectContaining({ 'overlay-enable': 1 })
 					})
 				])

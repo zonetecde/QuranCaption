@@ -31,6 +31,7 @@ import {
 	VerseTranslation,
 	type TranslationInlineStyleFlags
 } from '$lib/classes/translations/Translation.svelte';
+import { readZones } from '$lib/classes/styles/overlayZones';
 import type { Style, StyleKeyframe, StyleName } from '$lib/classes/styles';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { TrackType } from '$lib/classes/enums';
@@ -137,6 +138,7 @@ export async function resolveWordGuides(captions: { rows: Layer[] }[]): Promise<
 }
 
 export type Layer = {
+	zones?: { styles: Values }[];
 	id: string;
 	z: number;
 	styles: Values;
@@ -696,6 +698,10 @@ function layers(
 	)?.clip;
 	const global: Layer = { id: 'global', z: source.z('overlay'), runs: [], styles: {} };
 	const styles = values(source, global, media?.id, time);
+	if (styles['overlay-zones']) {
+		global.zones = readZones(styles['overlay-zones']).map((styles) => ({ styles }));
+		delete styles['overlay-zones'];
+	}
 	rows.push(global);
 	if (
 		styles['video-frame-enable'] ||

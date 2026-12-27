@@ -1,3 +1,4 @@
+import { groups, newZone } from '$lib/classes/styles/overlayZones';
 import { animationStack, type Animation } from '$lib/classes/styles/definitions/animations';
 import { transitionCutTime, type TrackTransition } from '$lib/core/transitions';
 import { previewSize } from '$lib/render/previewSize';
@@ -118,8 +119,54 @@ export function resolveEdition(
 	};
 }
 
-/** @param {Property[]} styles Propriétés sérialisées. @returns {object} Valeurs et courbes du document V4. */
-export function block(styles: Property[]) {
+/** @param {Data} values Réglages V3 effectifs. @param {Data} curves Images clés de cette portée.
+ * @returns {Data} Zones V4 conservant la couleur et les arrêts du masque V3. */
+function overlay(values: Data, curves: Data): Data {
+	const mode = 'background-overlay-mode';
+	const opacity = 'overlay-opacity';
+	const coverage = 'background-overlay-fade-coverage';
+	const softness = 'background-overlay-fade-softness';
+	const intensity = 'background-overlay-fade-intensity';
+	const curve = 'background-overlay-fade-curve';
+	const id = String(values[mode] ?? 'uniform');
+	const color = String(values['overlay-color'] ?? '#000000');
+	const vertical = id === 'fade-top-bottom';
+	const single = { 'overlay-zones': '' };
+	// Un masque animé ou inversé conserve son interpolation native et ses images clés.
+	if (
+		(!vertical && id !== 'fade-left-right') ||
+		values['background-overlay-fade-invert'] ||
+		!/^#[0-9a-f]{6}$/i.test(color) ||
+		values['overlay-custom-css'] ||
+		Object.keys(curves).some((key) => key.includes('overlay-') && key !== 'overlay-blur')
+	)
+		return single;
+
+	const width = Number(values[coverage] ?? 0.75) / 2;
+	const soft = Number(values[softness] ?? 1);
+	const alpha = Number(values[opacity] ?? 0.65);
+	const base = alpha * (1 - Number(values[intensity] ?? 1));
+	const end = vertical ? 1 - width * (1 - soft) : width;
+	const shape = String(values[curve] ?? 'linear');
+	const reversed = shape === 'ease-in' ? 'ease-out' : shape === 'ease-out' ? 'ease-in' : shape;
+	// L'opacité centrale ne doit être appliquée qu'une fois, même si les deux bords sont actifs.
+	const edges = groups[id].map((edge, index) => ({
+		[mode]: edge,
+		'overlay-color': color,
+		[opacity]: base === 1 ? 0 : (alpha - base) / (1 - base),
+		[intensity]: 1,
+		[coverage]: end,
+		[softness]: vertical ? (width * soft) / end : soft,
+		[curve]: vertical === (index === 0) ? reversed : shape
+	}));
+	const extra = [{ ...newZone(edges[1][mode]), ...edges[1] }];
+	if (base > 0) extra.push({ ...newZone('uniform'), 'overlay-color': color, [opacity]: base });
+	return { ...edges[0], 'overlay-zones': JSON.stringify([{}, ...extra]) };
+}
+
+/** @param {Property[]} styles Propriétés sérialisées. @param {Data} [overrides] Réglages locaux.
+ * @param {Data} [overrideKeyframes] Courbes locales. @returns {object} Valeurs et courbes du document V4. */
+export function block(styles: Property[], overrides?: Data, overrideKeyframes?: Data) {
 	const values: Data = {},
 		curves: Data = {};
 	for (const { id, value, valueType, keyframes } of styles) {
@@ -132,6 +179,39 @@ export function block(styles: Property[]) {
 	}
 	// V3 recalculait la taille à chaque image, même avec la valeur temporaire « none ».
 	if (Number(values['max-height']) > 0) values['fit-text-to-box'] = true;
+	if ('overlay-enable' in values || 'background-overlay-mode' in values || overrides) {
+		const global = overlay(values, curves);
+		for (const clip of new Set([
+			...Object.keys(overrides ?? {}),
+			...Object.keys(overrideKeyframes ?? {})
+		])) {
+			const local: Data = { ...(overrides?.[clip] as Data) };
+			const keys = (overrideKeyframes?.[clip] ?? {}) as Data;
+			if (
+				!overrides ||
+				![...Object.keys(local), ...Object.keys(keys)].some((k) => k.includes('overlay-'))
+			)
+				continue;
+			const effective: Data = {
+				'background-overlay-mode': 'uniform',
+				'overlay-opacity': 0.65,
+				'background-overlay-fade-coverage': 0.75,
+				'background-overlay-fade-softness': 1,
+				'background-overlay-fade-curve': 'linear',
+				'background-overlay-fade-intensity': 1,
+				...values,
+				...local
+			};
+			const converted = overlay(effective, { ...curves, ...keys });
+			for (const key of new Set([...Object.keys(global), ...Object.keys(converted)])) {
+				const next = converted[key] ?? effective[key];
+				if (next !== undefined && next !== (global[key] ?? values[key])) local[key] = next;
+				else if (key in converted) delete local[key];
+			}
+			overrides[clip] = local;
+		}
+		Object.assign(values, global);
+	}
 	return { values, curves };
 }
 
@@ -295,12 +375,19 @@ export async function convertLegacy(
 	});
 	const targets = [...names.values()];
 	const rows = content.videoStyle.styles.map(
-		({ target, categories, overrides, overrideKeyframes }) => ({
-			target: names.get(target) ?? target,
-			...block(categories.flatMap((c) => c.styles)),
-			overrides,
-			overrideKeyframes
-		})
+		({ target, categories, overrides, overrideKeyframes }) => {
+			const local = target === 'global' ? { ...overrides } : undefined;
+			return {
+				target: names.get(target) ?? target,
+				...block(
+					categories.flatMap((c) => c.styles),
+					local,
+					overrideKeyframes
+				),
+				overrides: local ?? overrides,
+				overrideKeyframes
+			};
+		}
 	);
 	const global = rows.find((r) => r.target === 'global')!;
 	const fade = Math.min(3600000, Math.max(0, Number(global.values['fade-duration']) || 0));

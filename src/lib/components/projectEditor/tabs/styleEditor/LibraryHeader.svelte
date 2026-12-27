@@ -6,6 +6,7 @@
 		isSubtitleLayer,
 		inspector,
 		lastSubtitleLayer,
+		showStudioPanel,
 		textSelection
 	} from '$lib/editor/selection/textSelection.svelte';
 	import {
@@ -31,6 +32,7 @@
 	import InspectorSearch from '../InspectorSearch.svelte';
 	import { animationLabels as labels, familyNames } from '../animations/animationLabels';
 	import { browseAnimation, studioFamily } from '../animations/animationUi.svelte';
+	import { studioInspector } from '../../timeline/timelineAssetClipboard.svelte';
 	import StyleTarget, { select } from './StyleTarget.svelte';
 	import { studioLabels as copy } from './studioLabels';
 	import type { StylePanel } from './styleEditorTypes';
@@ -51,6 +53,15 @@
 	const project = $derived(globalState.currentProject!);
 	const state = $derived(project.projectEditorState.stylesEditor);
 	const compact = $derived(display.compact);
+	const overlayActive = $derived.by(() => {
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		const clips = globalState.selectedStyleVideos;
+		return (clips.length ? clips : [undefined]).some(
+			(clip) =>
+				styles.getEffectiveValue('overlay-enable', clip?.id) ||
+				styles.getEffectiveValue('video-frame-enable', clip?.id)
+		);
+	});
 	const family = $derived(studioFamily(project));
 	const video = $derived(animations ? family < -1 : layer === 'global');
 	const textLayer = $derived(layer === 'global' ? lastSubtitleLayer(project) : layer);
@@ -94,6 +105,9 @@
 					(!item.kind || item.kind === project.kind)
 			);
 	});
+	const browsing = $derived(
+		!project.projectEditorState.videoPreview.showLayers && !studioInspector()
+	);
 	const selected = $derived(
 		state.libraryTab === 'presets'
 			? 'presets'
@@ -120,10 +134,12 @@
 					].includes(hit.group!);
 		if (text && textSelection(project).layer === 'global') select(textLayer);
 		memory.query = '';
+		showStudioPanel();
 		await reveal(hit);
 	}
 	/** @param {string} id Rubrique ou effet. @returns {void} Montre un seul panneau et conserve les clips de la piste active. */
 	function openStyle(id: string): void {
+		showStudioPanel();
 		const effect = effectGroups.some((g) => g.category === id);
 		const global = ['video', 'overlay', 'misc', 'elements'].includes(id);
 		if (global && layer !== 'global') select('global');
@@ -183,7 +199,7 @@
 		{disabled}
 		aria-pressed={!compact &&
 			!disabled &&
-			!project.projectEditorState.videoPreview.showLayers &&
+			browsing &&
 			(animations ? family === id : selected === id)}
 		onclick={() => (typeof id === 'string' ? openStyle(id) : openMotion(id))}
 	>
@@ -227,7 +243,7 @@
 		{:else}
 			{@render row('video', $copy.composition(), 'aspect_ratio')}
 			{@render row('elements', $copy.elements(), 'dashboard_customize')}
-			{@render row('overlay', getStyleName('overlay', $LL), 'layers')}
+			{@render row('overlay', getStyleName('overlay', $LL), 'layers', false, Number(overlayActive))}
 			{#if project.kind === 'recitation'}{@render row('misc', $LL.style.hifzMode(), 'repeat')}{/if}
 		{/if}
 	</div>
@@ -250,10 +266,12 @@
 				type="button"
 				class="presets flex shrink-0 items-center gap-1.5 px-2.5 text-xs"
 				disabled={animations && !supportsAnimation(scope, 0)}
-				aria-pressed={animations
-					? family === -1 && (compact ? state.compactAnimationInspector : inspector.open !== false)
-					: state.libraryTab === 'presets' &&
-						(compact ? state.compactStyleInspector : inspector.open !== false)}
+				aria-pressed={browsing &&
+					(animations
+						? family === -1 &&
+							(compact ? state.compactAnimationInspector : inspector.open !== false)
+						: state.libraryTab === 'presets' &&
+							(compact ? state.compactStyleInspector : inspector.open !== false))}
 				title={animations ? $copy.animationModels() : $copy.styleModels()}
 				onclick={() => (animations ? openMotion(-1) : openStyle('presets'))}
 			>
@@ -347,7 +365,10 @@
 						local: !animations && n > 0 && hasLocalChange(group),
 						count: n,
 						selected:
-							!compact && !disabled && (animations ? family === id : selected === group.category),
+							!compact &&
+							browsing &&
+							!disabled &&
+							(animations ? family === id : selected === group.category),
 						onclick: () => (animations ? openMotion(id) : openStyle(group.category))
 					};
 				})}

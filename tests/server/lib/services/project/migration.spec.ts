@@ -206,6 +206,66 @@ it('restores Urdu reading order when V3 stored the default LTR style', async () 
 	expect(videoStyle.getStylesOfTarget(old.name).getEffectiveValue('text-direction')).toBe(false);
 });
 
+it('converts the V3 two-edge overlay once and preserves clip-specific fades and the frame', async () => {
+	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+	const raw = JSON.stringify({
+		detail: { name: 'Fades', id: 1, reciter: 'R' },
+		content: {
+			assets: [],
+			timeline: {
+				tracks: ['CustomText', 'Subtitle', 'Video', 'Audio'].map((type) => ({ type, clips: [] }))
+			},
+			projectTranslation: { addedTranslationEditions: [], versesTranslations: {} },
+			videoStyle: {
+				styles: [
+					{
+						target: 'global',
+						categories: [
+							{
+								id: 'overlay',
+								styles: [
+									{ id: 'overlay-enable', value: true },
+									{ id: 'overlay-opacity', value: 1 },
+									{ id: 'overlay-color', value: '#23010d' },
+									{ id: 'background-overlay-mode', value: 'fade-top-bottom' },
+									{ id: 'background-overlay-fade-coverage', value: 1 },
+									{ id: 'background-overlay-fade-intensity', value: 0.66 },
+									{ id: 'background-overlay-fade-curve', value: 'ease-in' },
+									{ id: 'video-frame-enable', value: true }
+								]
+							}
+						],
+						overrides: {
+							4: { 'background-overlay-mode': 'fade-left' },
+							5: { 'overlay-opacity': 0.5 }
+						}
+					},
+					{ target: 'arabic', categories: [] }
+				]
+			}
+		}
+	});
+	const { file } = await convertLegacy(parseLegacy(raw), 2);
+	const global = decodeProject(file).content.videoStyle.getStylesOfTarget('global');
+	expect(global.getEffectiveValue('background-overlay-mode')).toBe('fade-down');
+	expect(global.getEffectiveValue('background-overlay-fade-curve')).toBe('ease-out');
+	expect(global.getEffectiveValue('background-overlay-fade-softness')).toBe(0.5);
+	expect(global.getEffectiveValue('video-frame-enable')).toBe(true);
+	const [, bottom, base] = JSON.parse(String(global.getEffectiveValue('overlay-zones')));
+	expect(bottom).toMatchObject({
+		'background-overlay-mode': 'fade-up',
+		'overlay-color': '#23010d',
+		'background-overlay-fade-curve': 'ease-in'
+	});
+	expect(base['overlay-opacity']).toBeCloseTo(0.34);
+	expect(global.getEffectiveValue('background-overlay-mode', 4)).toBe('fade-left');
+	expect(global.getEffectiveValue('background-overlay-fade-curve', 4)).toBe('ease-in');
+	expect(global.getEffectiveValue('overlay-zones', 4)).toBe('');
+	const local = JSON.parse(String(global.getEffectiveValue('overlay-zones', 5)));
+	expect(local[2]['overlay-opacity']).toBeCloseTo(0.17);
+	expect(local[1]['overlay-opacity'] * 0.83 + 0.17).toBeCloseTo(0.5);
+});
+
 it('positions the fitted image within the V3 zoomed frame and keeps a fallback for missing media', async () => {
 	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
 	const raw = JSON.stringify({

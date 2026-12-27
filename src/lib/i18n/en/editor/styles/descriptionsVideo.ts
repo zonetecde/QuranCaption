@@ -7,6 +7,7 @@ export default {
 		overlay: 'Add a color overlay on top of the video',
 		'overlay-enable': 'Enable or disable the overlay',
 		'overlay-color': 'Color of the overlay',
+		'overlay-zones': 'Add independent fades to the video',
 		'overlay-opacity': 'Opacity of the overlay',
 		'background-overlay-mode': 'Choose the direction or shape of the overlay fade',
 		'background-overlay-fade-intensity': 'Controls fade strength when overlay mode is not uniform',

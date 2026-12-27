@@ -91,12 +91,13 @@
 				globalState.getStylesState.getCurrentSelection() === layer)
 	);
 	let desktopContainer: HTMLDivElement | undefined = $state();
+	let addingZone = $state(false);
 	let compactContainer: HTMLDivElement | undefined = $state();
 	const stylesContainer = $derived(display.compact ? compactContainer : desktopContainer);
 
 	/** Mémorise le défilement du panneau actif uniquement. @param {Event} event Défilement. @returns {void} */
 	function rememberPosition(event: Event): void {
-		if (stylesContainer && event.currentTarget === stylesContainer)
+		if (globalState.currentProject && stylesContainer && event.currentTarget === stylesContainer)
 			globalState.getStylesState.scrollPosition = stylesContainer.scrollTop;
 	}
 
@@ -552,7 +553,7 @@
 			return true;
 		const selection = globalState.getStylesState.currentSelection;
 		const selectedSubtitles = activeClipIds.length > 0;
-		const selectedVideos = globalState.selectedStyleVideos.length > 0;
+		const selectedVideos = layer !== 'global' && globalState.selectedStyleVideos.length > 0;
 
 		const speech = globalState.currentProject?.kind === 'speech';
 		if (
@@ -1017,7 +1018,7 @@
 					{@const current = stylePanels().find(
 						(p) => p.id === globalState.getStylesState.currentPanel
 					)}
-					{#if current}
+					{#if current && (!current.categoryIds.includes('overlay') || styleSearchQuery())}
 						<div class="px-(--studio-pad) shrink-0">
 							<StudioHeading title={getPanelLabel(current)} {layer} preview={false} />
 						</div>
@@ -1180,7 +1181,7 @@
 										categories.some((c) => c.id === 'text')
 											? categories.find((c) => c.id === 'general')
 											: undefined}
-									{#each categories.filter((c) => c !== basics) as category (category.id)}
+									{#each categories.filter((c) => c !== basics && (!addingZone || c.id !== 'video-frame')) as category (category.id)}
 										{@const visibleStyles =
 											basics && category.id === 'text'
 												? [...getVisibleStyles(basics, panel), ...getVisibleStyles(category, panel)]
@@ -1189,6 +1190,7 @@
 										{@const headerStyle = getCategoryHeaderStyle(category)}
 										{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
 											<StyleCategoryBlock
+												bind:addingZone
 												compactSections={!!layout || display.compact}
 												quran={panel.id === 'quran'}
 												{category}

@@ -13,7 +13,8 @@ import {
 import type { ClipFades } from '$lib/core/clipParameters';
 import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
-import { frameRate, timelineMsToSeconds, wordTimeMs } from '$lib/core/time';
+import type { TimeRange } from '$lib/services/export/exportRanges';
+import { frameRate, timelineMs, timelineMsToSeconds, wordTimeMs } from '$lib/core/time';
 import { upperBound, type KeyframeMode } from '$lib/core/keyframes';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { speechContent, speechReferences } from './speechCaptions';
@@ -871,18 +872,18 @@ export function nativePilot(
 /** Fige le montage et les courbes partagées entre l'aperçu et l'export.
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence de la vidéo.
- * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
+ * @param {[number, number, 'neighbors'?]} [range] Fenêtre en ms, avec voisins 3D pour le lecteur.
  * @param {SceneSource['preview']} [preview] Temporary values supplied only by the viewer.
  * @param {boolean} [editWords] Inclure les cibles de l’outil de mise en forme.
- * @param {Interval & { skipRanges?: Interval[] }} [bounds] Limites d’export pour les références et les transitions 3D.
+ * @param {Interval & { skipRanges?: Interval[], cameraRanges?: TimeRange[] }} [bounds] Limites d’export et segments conservés.
  * @param {Layer[] | number | 'pilot'} [pilot] Trajectoire autonome, révision du lecteur ou préparation du pilote seul.
  * @returns {object[]} Intervalles et images clés en temps absolu.
  */
 export function nativeCaptions(
 	project: Project,
 	fps = 30,
-	range?: [number, number],
-	bounds?: Interval & { skipRanges?: Interval[] },
+	range?: [number, number, 'neighbors'?],
+	bounds?: Interval & { skipRanges?: Interval[]; cameraRanges?: TimeRange[] },
 	preview?: SceneSource['preview'],
 	editWords = false,
 	pilot?: Layer[] | number | 'pilot'
@@ -1088,6 +1089,15 @@ export function nativeCaptions(
 					intensity: fx.keys.length ? fx.keys : fx.intensity
 				}));
 			});
+	// L’export arrondit à la microseconde, alors que les clips peuvent garder plus de décimales.
+	const cameraRanges =
+		bounds &&
+		(bounds.cameraRanges ?? [{ start: bounds.startTime, end: bounds.endTime }]).map(
+			({ start, end }) => ({
+				start: timelineMs(start),
+				end: end && Number.isFinite(end) ? timelineMs(end) : Infinity
+			})
+		);
 	const firstCut = range
 		? Math.max(
 				0,
@@ -1095,8 +1105,49 @@ export function nativeCaptions(
 			)
 		: 0;
 	const limit = range ? cuts.findIndex((t) => t >= range[1]) : -1;
-	return cuts.slice(firstCut, limit < 0 ? undefined : limit).map((start, i) => {
-		const end = cuts[firstCut + i + 1] ?? 2147483647;
+	const indices: number[] = [];
+	for (let i = firstCut; i < (limit < 0 ? cuts.length : limit); i++) indices.push(i);
+	if (range?.[2] === 'neighbors') {
+		// Le moteur consulte la scène à 1,01 ms de la jonction, même si le trajet dépasse la page.
+		const extra = new Set<number>();
+		for (const side of [0, 1]) {
+			const clip =
+				side === 0
+					? subs.find((c) => c.endTime > range[0])
+					: subs.findLast((c) => c.startTime < range[1]);
+			if (!clip || clip.startTime >= range[1] || clip.endTime <= range[0]) continue;
+			for (const id of targets) {
+				const group =
+					'visualMerges' in clip && clip.visualMerges[id]
+						? subtitles.getVisualMergeGroupForClipId(clip.id, id)
+						: null;
+				const ref = group?.firstClip ?? clip;
+				const edge = side === 0 ? ref.startTime : (group ?? clip).endTime;
+				const time = edge + (side === 0 ? -1.01 : 1.01);
+				if (
+					time < 0 ||
+					time >= subs[subs.length - 1].endTime ||
+					(time >= range[0] && time < range[1])
+				)
+					continue;
+				const styles = video.getStylesOfTarget(id);
+				if (
+					!styles.getEffectiveValue('animation-13', ref.id, edge) &&
+					!styles.getEffectiveKeyframes('animation-13', ref.id).length
+				)
+					continue;
+				const index = cuts.findLastIndex((t) => t <= time);
+				if (index >= 0 && (index < firstCut || (limit >= 0 && index >= limit))) extra.add(index);
+			}
+		}
+		if (extra.size) {
+			indices.push(...extra);
+			indices.sort((a, b) => a - b);
+		}
+	}
+	return indices.map((index, i) => {
+		const start = cuts[index];
+		const end = cuts[index + 1] ?? 2147483647;
 		while (cursor + 1 < subs.length && subs[cursor + 1].startTime <= start) cursor++;
 		const bg = subs[cursor];
 		const active = bg && start >= bg.startTime && start < bg.endTime ? bg : undefined;
@@ -1107,13 +1158,28 @@ export function nativeCaptions(
 		for (const row of rows) {
 			if (!row.styles['animation-13']) continue;
 			if (environment?.preview && row.id === env.pilot) row.styles['preview-motion'] ??= 13;
-			row.sequence ??= cursor;
 			const span = row.ranges?.[0];
-			if (span && bounds) {
-				// À une jonction exacte, seule la ligne du côté exporté porte la limite.
-				if (span[0] <= bounds.startTime && bounds.startTime < span[1])
+			// Une fusion garde l’indice de son premier clip, même en arrivant en milieu de groupe.
+			if (row.sequence === undefined) {
+				let first = cursor;
+				while (span && first > 0 && subs[first].startTime > span[0]) first--;
+				row.sequence = first;
+			}
+			if (span && cameraRanges) {
+				// Une coupe interne au même sous-titre ne doit pas isoler ses deux extrémités.
+				const a = timelineMs(span[0]);
+				const b = timelineMs(span[1]);
+				const first = cameraRanges.find((r) => r.end > a && r.start < b);
+				const last = cameraRanges.findLast((r) => r.end > a && r.start < b);
+				if (!first || !last) continue;
+				// Le moteur relie aussi les clips séparés par un silence de 1 ms au plus.
+				const merge = source.merges.get(row.id);
+				const count = merge?.row === row ? merge.group.clips.length : 1;
+				const prev = timelineMs(subs[row.sequence - 1]?.endTime ?? span[0]);
+				const next = timelineMs(subs[row.sequence + count]?.startTime ?? span[1]);
+				if (first.start >= a || (a - prev <= 1000 && first.start >= prev))
 					row.styles['camera-no-prev'] = true;
-				if (span[0] < bounds.endTime && bounds.endTime <= span[1])
+				if (last.end <= b || (next - b <= 1000 && last.end <= next))
 					row.styles['camera-no-next'] = true;
 			}
 		}

@@ -610,7 +610,8 @@ test('only isolates 3D captions at export boundaries while the Export tab is act
 	const { timeline, videoStyle } = project.content;
 	timeline.getSubtitleTrack().clips = [
 		new PredefinedSubtitleClip(0, 1000, 'Other', 'نص'),
-		new PredefinedSubtitleClip(1000, 2000, 'Other', 'مثال')
+		new PredefinedSubtitleClip(1000, 2000, 'Other', 'مثال'),
+		new PredefinedSubtitleClip(2000, 3000, 'Other', 'نص')
 	];
 	const tunnel = new Style({ id: 'animation-13', value: '{"variant":1}', valueType: 'animation' });
 	videoStyle.styles.push(
@@ -629,6 +630,14 @@ test('only isolates 3D captions at export boundaries while the Export tab is act
 	editor.currentTab = ProjectEditorTabs.Export;
 	await expect.poll(captions).toContain('camera-no-prev');
 	expect(captions()).toContain('camera-no-next');
+	editor.export.videoStartTime = 0;
+	editor.export.videoEndTime = 3000;
+	editor.export.skipRanges = [
+		{ startTime: 1000, endTime: 1750 },
+		{ startTime: 1500, endTime: 2000 }
+	];
+	await expect.poll(() => captions().match(/camera-no-next/g)?.length).toBe(2);
+	expect(captions().match(/camera-no-prev/g)).toHaveLength(2);
 	editor.currentTab = ProjectEditorTabs.VideoEditor;
 	await expect.poll(captions).not.toContain('camera-no-');
 });

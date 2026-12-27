@@ -12,6 +12,7 @@
 	import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { presetHoverTime } from '$lib/services/styles/presetScene';
+	import { retainedRanges } from '$lib/services/export/exportRanges';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
@@ -210,22 +211,29 @@
 		const rows = project && nativePilot(project, effectPreview.value);
 		return rows ? { rows, id: ++nextRevision } : undefined;
 	});
+	// Le montage garde les deux voisins 3D, quelle que soit la dernière sélection d’export.
+	const exportBounds = $derived.by(() => {
+		if (!exportPreview) return;
+		const selection = globalState.getExportState;
+		const startTime = selection.videoStartTime;
+		const endTime = selection.videoEndTime;
+		return {
+			startTime,
+			endTime,
+			cameraRanges: retainedRanges(globalState.currentProject!, startTime, endTime || Infinity),
+			skipRanges: selection.exportRangeMode === 'time' ? selection.skipRanges : undefined
+		};
+	});
 	const captionScene = $derived.by(() => {
 		if (page === undefined) return;
 		void globalState.getTimelineState.previewRefreshToken;
-		// Le montage garde les deux voisins 3D, quelle que soit la dernière sélection d’export.
-		const selection = exportPreview ? globalState.getExportState : undefined;
 		const start = editingAt === undefined ? page - 3000 : editingAt - 500;
 		const end = editingAt === undefined ? page + PAGE_MS + 3000 : editingAt + 500;
 		const captions = nativeCaptions(
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
-			[start, end],
-			selection && {
-				startTime: selection.videoStartTime,
-				endTime: selection.videoEndTime,
-				skipRanges: selection.exportRangeMode === 'time' ? selection.skipRanges : undefined
-			},
+			[start, end, 'neighbors'],
+			exportBounds,
 			effectPreview.value,
 			wordEditor(globalState.currentProject!).active,
 			(ios ? pilot?.rows : pilot?.id) ?? []

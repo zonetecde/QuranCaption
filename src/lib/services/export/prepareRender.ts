@@ -141,6 +141,7 @@ export async function prepareRender(
 	const captions = nativeCaptions(project, fps, undefined, {
 		startTime: exportStart,
 		endTime: imageJob ? timelineSecondsToMs(media.duration) : exportEnd,
+		cameraRanges: imageJob ? undefined : exportRanges,
 		skipRanges: !imageJob && state.exportRangeMode === 'time' ? state.skipRanges : undefined
 	});
 	await resolveWordGuides(captions);

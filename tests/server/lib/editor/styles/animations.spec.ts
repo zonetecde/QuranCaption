@@ -1676,6 +1676,105 @@ it('only cuts 3D continuity on the captions containing the export limits', () =>
 	}
 });
 
+it('matches fractional subtitle boundaries to the microsecond clock of the export', () => {
+	const scope = target();
+	const track = scope.project.content.timeline.getRecitationTrack();
+	const cuts = [0, 1000.0004, 1999.9996, 3000];
+	track.clips = [1, 2, 3].map(
+		(v, i) => new SubtitleClip(cuts[i], cuts[i + 1], 1, v, 0, 0, 'نص', [], false, false)
+	);
+	applyAnimation(scope, 13, { variant: 1 });
+	for (const offset of [0, 0.0004]) {
+		const frames = nativeCaptions(scope.project, 30, undefined, {
+			startTime: 1000 + offset,
+			endTime: 2000 - offset
+		});
+		const rows = frames.flatMap((f) => f.rows.filter((r) => r.id === 'arabic'));
+		expect(rows.filter((r) => r.styles['camera-no-prev']).map((r) => r.sequence)).toEqual([1]);
+		expect(rows.filter((r) => r.styles['camera-no-next']).map((r) => r.sequence)).toEqual([1]);
+	}
+});
+
+it('keeps excluded captions out of 3D transitions without breaking a cut inside one caption', () => {
+	const scope = target();
+	const track = scope.project.content.timeline.getRecitationTrack();
+	track.clips = [1, 2, 3, 4, 5].map(
+		(v, i) => new SubtitleClip(i * 1000, i * 1000 + 1000, 1, v, 0, 0, 'نص', [], false, false)
+	);
+	applyAnimation(scope, 13, { variant: 1 });
+	for (const offset of [0, 125.5]) {
+		const frames = nativeCaptions(scope.project, 30, undefined, {
+			startTime: 0,
+			endTime: 5000,
+			cameraRanges: [
+				{ start: 0, end: 2000 - offset },
+				{ start: 3000 + offset, end: 3500 },
+				{ start: 3750, end: 5000 }
+			]
+		});
+		for (const clip of track.clips) {
+			const rows = frames.find((frame) => frame.start === clip.startTime)!.rows;
+			const { styles } = rows.find((row) => row.id === 'arabic')!;
+			expect(!!styles['camera-no-prev']).toBe([0, 3000].includes(clip.startTime));
+			expect(!!styles['camera-no-next']).toBe([2000, 5000].includes(clip.endTime));
+		}
+	}
+});
+
+it('isolates export edges inside a millisecond gap bridged by the 3D camera', () => {
+	const scope = target();
+	const track = scope.project.content.timeline.getRecitationTrack();
+	track.clips = [1, 2, 3].map(
+		(v, i) => new SubtitleClip(i * 1000, i * 1000 + 999, 1, v, 0, 0, 'نص', [], false, false)
+	);
+	applyAnimation(scope, 13, { variant: 1 });
+	for (const offset of [0, 0.5, 1]) {
+		const frames = nativeCaptions(scope.project, 30, undefined, {
+			startTime: 999 + offset,
+			endTime: 1999 + offset
+		});
+		const row = frames.find((f) => f.start === 1000)!.rows.find((r) => r.id === 'arabic')!;
+		expect(row.styles).toMatchObject({ 'camera-no-prev': true, 'camera-no-next': true });
+	}
+});
+
+it('keeps the first 3D sequence of a visual merge when seeking into its middle', () => {
+	const scope = target();
+	const track = scope.project.content.timeline.getRecitationTrack();
+	const clips = [0, 1, 2, 3].map(
+		(i) => new SubtitleClip(i * 1000, i * 1000 + 1000, 1, 1, i, i, 'نص', [], false, false)
+	);
+	track.clips = clips;
+	expect(track.applyVisualMerge(clips.slice(1, 3), 'arabic')).toBe(true);
+	applyAnimation(scope, 13, { variant: 1 });
+	for (const start of [2100, 1100, 2100]) {
+		const [frame] = nativeCaptions(scope.project, 30, [start, start + 10]);
+		expect(frame.rows.find((row) => row.id === 'arabic')).toMatchObject({
+			ranges: [[1000, 3000]],
+			sequence: 1
+		});
+	}
+});
+
+it('preserves both neighbors for long relative 3D motions on a narrow editing page', () => {
+	const scope = target();
+	const track = scope.project.content.timeline.getRecitationTrack();
+	track.clips = [1, 2, 3].map(
+		(v, i) => new SubtitleClip(i * 10000, i * 10000 + 10000, 1, v, 0, 0, 'نص', [], false, false)
+	);
+	expect(nativeCaptions(scope.project, 30, [10500, 11500, 'neighbors'])).toEqual(
+		nativeCaptions(scope.project, 30, [10500, 11500])
+	);
+	applyAnimation(scope, 13, { variant: 1, camera: { relative: 1, ratio: 50 } });
+	for (const t of [19000, 11000]) {
+		const page = nativeCaptions(scope.project, 30, [t - 500, t + 500, 'neighbors']);
+		for (const edge of [9998.99, 20001.01]) {
+			const frame = page.find((f) => f.start <= edge && edge < f.end);
+			expect(frame?.rows.some((row) => row.id === 'arabic')).toBe(true);
+		}
+	}
+});
+
 it('keeps pilot groups across pages and serializes ambient settings for the native renderer', () => {
 	const scope = target();
 	applyAnimation(scope, 13, { variant: 10 });

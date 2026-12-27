@@ -291,6 +291,19 @@
 		dirty = true;
 	}
 
+	/** @returns {() => void} Restaure le brouillon tel qu'il était avant le déplacement d'une borne. */
+	function snapshotDraft(): () => void {
+		const snapshot = { times: $state.snapshot(times), firstStart, selected, dirty, waitingForLast };
+		/** Rétablit les bornes, la sélection et l'état de modification. @returns {void} */
+		return () => {
+			times = snapshot.times;
+			firstStart = snapshot.firstStart;
+			selected = snapshot.selected;
+			dirty = snapshot.dirty;
+			waitingForLast = snapshot.waitingForLast;
+		};
+	}
+
 	/** Réinitialise la sélection normale sur la plage du sous-titre. @returns {void} */
 	function leave(): void {
 		if (clip instanceof SubtitleClip) {
@@ -712,6 +725,7 @@
 			{reference}
 			{seek}
 			{adjust}
+			{snapshotDraft}
 			select={(i) => choose(i, false)}
 			{undo}
 		/>

@@ -5,6 +5,7 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { writable } from 'svelte/store';
 import { handleWordTimingHistory } from '../segmentation/auto-realign.svelte';
+import { syncManualWordByWordDraftTimings } from '../translations/WbwHelper';
 
 export const projectHistoryAvailability = writable({ canUndo: false, canRedo: false });
 
@@ -96,6 +97,7 @@ export class ProjectHistoryManager {
 	/** Ferme les menus liés aux clips et resynchronise la prévisualisation. @returns {boolean} Succès. */
 	private static refresh(): boolean {
 		globalState.closeAllMenus();
+		syncManualWordByWordDraftTimings();
 		globalState.getTimelineState.movePreviewTo = globalState.getTimelineState.cursorPosition;
 		return true;
 	}

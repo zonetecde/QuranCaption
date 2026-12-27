@@ -12,7 +12,7 @@
 	import { createTimelineDrag } from '../timelineDrag';
 	const drag = createTimelineDrag();
 
-	let { clip, track }: { clip: TimedSubtitle; track: Track } = $props();
+	let { clip }: { clip: TimedSubtitle; track: Track } = $props();
 
 	let clipElement: HTMLDivElement | null = $state(null);
 	let activeDragBoundaryIndex: number | null = $state(null);
@@ -23,7 +23,6 @@
 	let clipDurationS = $derived(() => Math.max(0.001, getSubtitleClipDurationSeconds(clip)));
 
 	type DisplayWord = {
-		location: string;
 		word: string;
 		start: number;
 		end: number;
@@ -47,7 +46,6 @@
 			const widthPercent = Math.max(1, ((Math.max(start, end) - start) / clipDurationS()) * 100);
 
 			return {
-				location: word.location,
 				// Retire le petit zéro rond « lettre muette » à l'affichage uniquement.
 				word: stripWbwDisplayMarkers(word.word),
 				start,
@@ -69,13 +67,30 @@
 		event.preventDefault();
 		event.stopPropagation();
 
+		const wbwEdit = globalState.shared.wbwEdit;
+		let original: typeof wbwEdit.draftWords | undefined;
 		drag(event, {
+			label: 'edit wbw timestamps',
 			start: () => {
+				original = wbwEdit.draftWords;
 				activeDragBoundaryIndex = boundaryIndex;
-				globalState.shared.wbwEdit.dragBoundaryIndex = boundaryIndex;
+				wbwEdit.dragBoundaryIndex = boundaryIndex;
 			},
 			move: handleBoundaryDragging,
-			end: stopBoundaryDragging
+			end: stopBoundaryDragging,
+			/** @returns {void} Restaure le brouillon de l'édition courante. */
+			cancel: () => {
+				stopBoundaryDragging();
+				if (
+					original &&
+					wbwEdit === globalState.shared.wbwEdit &&
+					wbwEdit.active &&
+					wbwEdit.clipId === clip.id
+				) {
+					wbwEdit.draftWords = original;
+					globalState.updateVideoPreviewUI();
+				}
+			}
 		});
 	}
 
@@ -112,7 +127,7 @@
 	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
 >
 	<div class="absolute inset-0 flex items-stretch">
-		{#each displayWords() as word, index (word.location)}
+		{#each displayWords() as word, index (index)}
 			<button
 				class="absolute top-0 bottom-0 wbw-edit-word cursor-pointer"
 				class:wbw-edit-word-active={index === globalState.shared.wbwEdit.currentWordIndex}
@@ -127,7 +142,7 @@
 		{/each}
 	</div>
 
-	{#each displayWords().slice(0, -1) as word, index (word.location)}
+	{#each displayWords().slice(0, -1) as word, index (index)}
 		<button
 			class="absolute top-0 bottom-0 z-30 w-2 -ml-1 cursor-col-resize touch-none wbw-edit-boundary max-lg:w-5 max-lg:-ml-2.5"
 			style={`left: ${((word.end / clipDurationS()) * 100).toFixed(4)}%;`}

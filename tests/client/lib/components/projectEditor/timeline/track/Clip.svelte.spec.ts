@@ -27,6 +27,7 @@ import {
 	SubtitleClip,
 	markClipAsVerified
 } from '$lib/classes/timeline/clips/Clip.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { Duration } from '$lib/classes/timeline/Duration';
 import { Project } from '$lib/classes/project/Project';
@@ -38,13 +39,16 @@ import { PredefinedSubtitleTranslation } from '$lib/classes/translations/Transla
 import { Edition } from '$lib/classes/translations/Edition';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import ClipInspector from '$lib/components/projectEditor/tabs/videoEditor/ClipInspector.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import TimelineClip from '$lib/components/projectEditor/timeline/track/Clip.svelte';
+import WbwSubtitleClipEditor from '$lib/components/projectEditor/timeline/track/WbwSubtitleClipEditor.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+import { enterManualWordByWordEdit } from '$lib/services/translations/WbwHelper';
 
 vi.mock('@tauri-apps/api/webview', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/webview')>()),
@@ -901,6 +905,92 @@ it('groups touch movement into one undo and ignores unrelated pointers and taps'
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(clip.startTime).toBe(1000);
 });
+
+it.each([
+	{ release: 'pointerup', aligned: true },
+	{ release: 'pointercancel', aligned: true },
+	{ release: 'pointerup', aligned: false }
+])(
+	'finishes a word timing drag on $release (existing alignment: $aligned)',
+	async ({ release, aligned }) => {
+		const clip = new SpeechClip(
+			0,
+			2000,
+			aligned ? 'one two three' : 'one one',
+			{},
+			false,
+			null,
+			aligned
+				? {
+						source: 'manual',
+						timeFrom: 0,
+						timeTo: 2,
+						words: [
+							{ location: 'one', word: 'one', start: 0, end: 1 },
+							{ location: 'two', word: 'two', start: 1, end: 1.75 },
+							{ location: 'three', word: 'three', start: 1.75, end: 2 }
+						]
+					}
+				: null
+		);
+		const track = new SpeechTrack();
+		track.clips = [clip];
+		const project = new Project(
+			new ProjectDetail('Word timings', '', undefined, undefined, null, null, 'speech'),
+			new ProjectContent(new Timeline([track, new AssetTrack(TrackType.Audio)]))
+		);
+		globalState.currentProject = project;
+		const { history } = getProjectSession(project);
+		const initial = clip.alignmentMetadata;
+		expect(await enterManualWordByWordEdit(clip)).toBe(true);
+		const draft = globalState.shared.wbwEdit.draftWords;
+		const { container } = render(WbwSubtitleClipEditor, { clip, track });
+		expect(container.querySelectorAll('.wbw-edit-word')).toHaveLength(aligned ? 3 : 2);
+		const bounds = container.querySelector('.wbw-edit-clip')!.getBoundingClientRect();
+		const touch = { pointerType: 'touch', pointerId: 6, isPrimary: true, bubbles: true };
+		/** @param {number} index Position de la borne. @param {number[]} positions Déplacements relatifs.
+		 * @param {string} finish Événement de fin. @returns {number | undefined} Position avant la fin du geste. */
+		function dragBoundary(index: number, positions: number[], finish: string): number | undefined {
+			const handle = container.querySelectorAll<HTMLButtonElement>('.wbw-edit-boundary')[index];
+			handle.dispatchEvent(
+				new PointerEvent('pointerdown', {
+					...touch,
+					clientX: bounds.left + (bounds.width * parseFloat(handle.style.left)) / 100
+				})
+			);
+			for (const position of positions) {
+				document.dispatchEvent(
+					new PointerEvent('pointermove', {
+						...touch,
+						clientX: bounds.left + bounds.width * position
+					})
+				);
+			}
+			const time = clip.alignmentMetadata?.words[index].end;
+			document.dispatchEvent(new PointerEvent(finish, touch));
+			return time;
+		}
+		expect(dragBoundary(0, [0.6, 0.75], release)).toBeCloseTo(1.5);
+		if (release === 'pointercancel') {
+			expect(clip.alignmentMetadata).toEqual(initial);
+			expect(globalState.shared.wbwEdit.draftWords).toEqual(draft);
+		} else {
+			expect(clip.alignmentMetadata?.words[0].end).toBeCloseTo(1.5);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(clip.alignmentMetadata).toEqual(initial);
+		}
+		expect(history.undo()).toBe(false);
+		if (release === 'pointerup' && aligned) {
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(globalState.shared.wbwEdit.draftWords[0].end).toBeCloseTo(1.5);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			await tick();
+			dragBoundary(1, [0.95], 'pointerup');
+			expect(clip.alignmentMetadata?.words[0].end).toBe(1);
+			expect(clip.alignmentMetadata?.words[1].end).toBeCloseTo(1.9);
+		} else expect(globalState.shared.wbwEdit.draftWords).toEqual(draft);
+	}
+);
 
 it('previews the next subtitle start without creating an explicit marker', async () => {
 	globalState.settings = new Settings();

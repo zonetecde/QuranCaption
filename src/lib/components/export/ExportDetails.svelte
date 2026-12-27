@@ -11,7 +11,7 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ExportService from '$lib/services/export/ExportService';
 	import { openProject } from '$lib/editor/session/openProject';
-	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
+	import { saveForLeave } from '$lib/editor/session/saveBeforeLeave';
 	import { getFfmpegUpdateCommands } from '$lib/services/media/FfmpegUpdateHelp';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { stat } from '@tauri-apps/plugin-fs';
@@ -101,7 +101,7 @@
 		const current = globalState.currentProject;
 		if (id == null || !source) return;
 		if (current?.detail.id !== id) {
-			if (current && !(await saveBeforeLeave(current))) return;
+			if (current && !(await saveForLeave(current))?.()) return;
 			if (!(await openProject(id))) return;
 		}
 		globalState.uiState.showExportMonitor = false;

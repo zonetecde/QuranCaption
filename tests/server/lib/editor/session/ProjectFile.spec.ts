@@ -26,6 +26,7 @@ import ModalManager from '$lib/components/modals/ModalManager';
 import {
 	prepareWindowClose,
 	saveBeforeLeave,
+	saveForLeave,
 	startAutosave
 } from '$lib/editor/session/saveBeforeLeave';
 import toast from 'svelte-5-french-toast';
@@ -816,7 +817,7 @@ it('reports an autosave failure once and retries the latest revision', async () 
 	}
 });
 
-it.each(['decline', 'draft', 'disk', 'new export', 'late export', 'close'])(
+it.each(['decline', 'draft', 'disk', 'new export', 'late export', 'publishing', 'close'])(
 	'protects running exports on window close: %s',
 	async (mode) => {
 		globalState.currentProject = decodeProject(tutorial);
@@ -829,7 +830,9 @@ it.each(['decline', 'draft', 'disk', 'new export', 'late export', 'close'])(
 				.mockReturnValueOnce([])
 				.mockReturnValueOnce([]);
 		vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(mode !== 'decline');
-		const cancel = vi.spyOn(ExportQueue, 'cancel').mockResolvedValue(undefined);
+		const cancel = vi.spyOn(ExportQueue, 'cancel').mockImplementation(async () => {
+			if (mode === 'close') vi.mocked(ExportService.currentlyExportingProjects).mockReturnValue([]);
+		});
 		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
 		vi.spyOn(ExportService, 'flushExportLogs').mockResolvedValue(undefined);
 		const save = vi.spyOn(ProjectService, 'saveAndIndex');
@@ -837,7 +840,8 @@ it.each(['decline', 'draft', 'disk', 'new export', 'late export', 'close'])(
 		if (mode === 'draft') globalState.shared.wbwEdit.requestClose = async () => false;
 		try {
 			expect(await prepareWindowClose()).toBe(mode === 'close');
-			if (mode === 'close') {
+			if (mode === 'close' || mode === 'publishing') {
+				expect(ExportService.saveExports).toHaveBeenCalledOnce();
 				expect(cancel).toHaveBeenCalledWith(running[0], 'app_close');
 				expect(save.mock.invocationCallOrder[0]).toBeLessThan(cancel.mock.invocationCallOrder[0]);
 			} else expect(cancel).not.toHaveBeenCalled();
@@ -859,6 +863,26 @@ it('keeps unsaved changes in the editor when an edit overlaps navigation', async
 	expect(await saveBeforeLeave(project)).toBe(true);
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Edited later');
 });
+
+it.each(['edit', 'reopen'])(
+	'invalidates a successful save before leaving after a late %s',
+	async (action) => {
+		const project = decodeProject(tutorial);
+		globalState.currentProject = project;
+		const stillSaved = await saveForLeave(project);
+		expect(stillSaved?.()).toBe(true);
+
+		if (action === 'edit')
+			getProjectSession(project).history.track(
+				'edit',
+				() => (project.detail.name = 'Edited later')
+			);
+		else globalState.currentProject = await ProjectService.load(project.detail.id);
+
+		expect(stillSaved?.()).toBe(false);
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe(tutorial.detail.name);
+	}
+);
 
 it('does not close the active word edit when asked to save a past project', async () => {
 	const past = decodeProject(tutorial);

@@ -127,7 +127,7 @@ export function startAutosave(project: Project) {
  * @param {Project} project Projet affiché lors de la demande de sortie.
  * @returns {Promise<(() => boolean) | undefined>} Garde de la révision écrite si la sauvegarde réussit.
  */
-async function saveForLeave(project: Project): Promise<(() => boolean) | undefined> {
+export async function saveForLeave(project: Project): Promise<(() => boolean) | undefined> {
 	if (globalState.currentProject !== project) return;
 	if (globalState.shared.wbwEdit.requestClose && !(await globalState.shared.wbwEdit.requestClose()))
 		return;
@@ -170,16 +170,18 @@ export async function prepareWindowClose(): Promise<boolean> {
 	// Un nouvel export démarré pendant le dialogue n’a pas été confirmé.
 	if (ExportService.currentlyExportingProjects().some((item) => !exports.includes(item)))
 		return false;
-	if (exports.length) {
+	if (exports.length)
 		await Promise.all(exports.map((item) => ExportQueue.cancel(item, 'app_close')));
-		await ExportService.saveExports();
-	}
 	await ExportService.flushExportLogs().catch((error) =>
 		console.error('Unable to write export logs:', error)
 	);
+	// Attendre aussi l’écriture d’un résultat arrivé juste avant la fermeture.
+	const publishing = ExportService.currentlyExportingProjects().length;
+	await ExportService.saveExports();
 	return (
+		!publishing &&
 		project === globalState.currentProject &&
 		(!stillSaved || stillSaved()) &&
-		!ExportService.currentlyExportingProjects().some((item) => !exports.includes(item))
+		!ExportService.currentlyExportingProjects().length
 	);
 }

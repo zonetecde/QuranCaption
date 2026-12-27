@@ -227,9 +227,7 @@ pub(super) fn images(
         job.done
             .store(((n + 1) * 990 / times.len()) as u32, Ordering::Release);
     }
-    if job.cancel.load(Ordering::Acquire) {
-        return Err("EXPORT_CANCELLED".into());
-    }
+    job.begin_publication()?;
     if base.exists() {
         return Err(format!("EEXIST {path}"));
     }

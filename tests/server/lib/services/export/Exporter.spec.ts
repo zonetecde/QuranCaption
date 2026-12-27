@@ -24,6 +24,7 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import ExportQueue, { mediaPaths } from '$lib/services/export/ExportQueue';
+import * as capabilities from '$lib/platform/capabilities';
 import * as core from '@tauri-apps/api/core';
 import * as fs from '@tauri-apps/plugin-fs';
 import * as path from '@tauri-apps/api/path';
@@ -327,6 +328,65 @@ describe('Native project rendering', () => {
 		}
 	});
 
+	it('keeps the iOS media reservation until the cancelled recorder exits', async () => {
+		const prior = globalState.exportations;
+		const job = new Exportation(
+			64,
+			'a.mp4',
+			'a.mp4',
+			{ width: 10, height: 10 },
+			0,
+			10,
+			'',
+			ExportState.WaitingForRecord,
+			30
+		);
+		try {
+			globalState.exportations = [job];
+			vi.spyOn(capabilities, 'isIOS', 'get').mockReturnValue(true);
+			vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([job]);
+			vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+			vi.spyOn(job, 'trackAnalyticsTerminal').mockReturnValue(true);
+			const cleanup = vi.spyOn(ExportService, 'cleanup').mockResolvedValue();
+			const loading = Promise.withResolvers<Project>();
+			const load = vi.spyOn(ExportService, 'loadProject').mockReturnValue(loading.promise);
+			const processing = ExportQueue.processExportQueue();
+			try {
+				await vi.waitFor(() => expect(load).toHaveBeenCalledWith(64));
+				await ExportQueue.cancel(job);
+				expect(job.currentState).toBe(ExportState.Canceled);
+				expect(cleanup).not.toHaveBeenCalled();
+			} finally {
+				loading.reject(new Error('EXPORT_CANCELLED'));
+				await processing;
+			}
+			expect(cleanup).toHaveBeenCalledExactlyOnceWith(64);
+		} finally {
+			globalState.exportations = prior;
+		}
+	});
+
+	it('keeps the iOS recorder in charge while its final rename is pending', async () => {
+		const job = new Exportation(
+			65,
+			'a.mp4',
+			'a.mp4',
+			{ width: 10, height: 10 },
+			0,
+			10,
+			'',
+			ExportState.CreatingVideo,
+			30
+		);
+		vi.spyOn(capabilities, 'isIOS', 'get').mockReturnValue(true);
+		const cleanup = vi.spyOn(ExportService, 'cleanup').mockResolvedValue();
+		job.publishing = true;
+		await ExportQueue.cancel(job);
+		expect(job.currentState).toBe(ExportState.CreatingVideo);
+		expect(cleanup).not.toHaveBeenCalled();
+		expect(job.toJSON()).not.toHaveProperty('publishing');
+	});
+
 	it('reserves only visible composition sources, once per file', () => {
 		const track = new AssetTrack(TrackType.Video);
 		track.clips = [new AssetClip(0, 100, 1), new AssetClip(101, 200, 1)];
@@ -341,6 +401,63 @@ describe('Native project rendering', () => {
 		expect(mediaPaths(project)).toEqual(['input.mp4']);
 		track.hidden = true;
 		expect(mediaPaths(project)).toEqual([]);
+	});
+
+	it('reserves the banner only when it can be displayed, including keyframes', () => {
+		const decorations = new CustomTextTrack();
+		const project = new Project(
+			new ProjectDetail('Banner', ''),
+			new ProjectContent(new Timeline([decorations]))
+		);
+		const show = new Style({ id: 'show-ayah-container', value: false });
+		const always = new Style({ id: 'always-show', value: true });
+		const ranges = new Style({ id: 'ayah-container-time-ranges', value: [] });
+		const image = new Style({ id: 'ayah-container-image', value: 'banner.png' });
+		image.keyframes = [{ time: 100, value: 'second.png' }];
+		project.content.videoStyle.styles.push(
+			new StylesData('global', [
+				new Category({ id: 'video', styles: [show, image, always, ranges] })
+			])
+		);
+		expect(mediaPaths(project)).toEqual([]);
+		show.keyframes = [{ time: 100, value: true }];
+		expect(mediaPaths(project)).toEqual(['banner.png', 'second.png']);
+		always.value = false;
+		expect(mediaPaths(project)).toEqual([]);
+		ranges.value = [{ startTime: 50, endTime: 150 }];
+		expect(mediaPaths(project)).toEqual(['banner.png', 'second.png']);
+		decorations.hidden = true;
+		expect(mediaPaths(project)).toEqual([]);
+		always.keyframes = [{ time: 150, value: true }];
+		expect(mediaPaths(project)).toEqual(['banner.png', 'second.png']);
+		project.content.layerFlags['ayah-container'] = { hidden: true, locked: false };
+		expect(mediaPaths(project)).toEqual([]);
+	});
+
+	it('keeps foreground and audio reservations when exporting with transparency', () => {
+		const background = new AssetTrack(TrackType.Video);
+		background.clips = [new AssetClip(0, 1000, 1)];
+		const foreground = new AssetTrack(TrackType.Video);
+		foreground.clips = [new AssetClip(0, 1000, 2)];
+		const audio = new AssetTrack(TrackType.Audio);
+		audio.clips = [new AssetClip(0, 1000, 3)];
+		const project = new Project(
+			new ProjectDetail('Sources', ''),
+			new ProjectContent(new Timeline([background, foreground, audio]))
+		);
+		project.content.assets = [
+			{ id: 1, filePath: 'background.mp4', type: AssetType.Video },
+			{ id: 2, filePath: 'foreground.mp4', type: AssetType.Video },
+			{ id: 3, filePath: 'audio.mp3', type: AssetType.Audio }
+		] as typeof project.content.assets;
+		project.content.overlayLayerOrder = [
+			'track:' + background.id,
+			'overlay',
+			'track:' + foreground.id
+		];
+		expect(mediaPaths(project)).toEqual(['background.mp4', 'foreground.mp4', 'audio.mp3']);
+		project.projectEditorState.export.exportWithoutBackground = true;
+		expect(mediaPaths(project)).toEqual(['foreground.mp4', 'audio.mp3']);
 	});
 
 	it('composes visible video tracks from the background up', () => {

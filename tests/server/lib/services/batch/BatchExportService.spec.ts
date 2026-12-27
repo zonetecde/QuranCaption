@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import * as fs from '@tauri-apps/plugin-fs';
 
 vi.mock('@tauri-apps/api/path', () => ({
 	join: vi.fn(async (...parts: string[]) => parts.join('/'))
 }));
+vi.mock('@tauri-apps/plugin-fs', { spy: true });
 
 import {
 	Batch,
@@ -13,8 +15,9 @@ import {
 } from '$lib/classes/project/Batch';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { SubtitleClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { TrackType } from '$lib/classes/enums';
-import { type Project } from '$lib/classes/project/Project';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import {
 	BatchExportService,
 	inspectBatchExportEligibility,
@@ -101,6 +104,50 @@ function createProject(item: BatchProjectItem): Project {
 }
 
 describe('BatchExportService', () => {
+	it('checks missing assets only on tracks included in the exported video', async () => {
+		const previous = globalState.settings;
+		const item = createItem(1, 'Transparent export');
+		const background = new AssetTrack(TrackType.Video);
+		background.clips = [new AssetClip(0, 1000, 1)];
+		const audio = new AssetTrack(TrackType.Audio);
+		audio.clips = [new AssetClip(0, 1000, 2)];
+		const subtitles = new SubtitleTrack();
+		subtitles.clips = [new SubtitleClip(0, 1000, 1, 1, 0, 0, 'verse', [], true, true)];
+		const project = new Project(
+			new ProjectDetail(item.projectName, item.reciter),
+			new ProjectContent(new Timeline([background, audio, subtitles]))
+		);
+		project.content.assets = [
+			{ id: 1, filePath: '/video/missing.mp4', type: AssetType.Video },
+			{ id: 2, filePath: '/audio/available.mp3', type: AssetType.Audio }
+		] as typeof project.content.assets;
+		const load = vi.spyOn(ProjectService, 'load').mockResolvedValue(project);
+		const exists = vi
+			.spyOn(fs, 'exists')
+			.mockImplementation(async (path) => path === '/audio/available.mp3');
+		try {
+			expect((await inspectBatchExportEligibility([item]))[0].reason).toBe('ASSET_MISSING');
+			project.projectEditorState.export.exportWithoutBackground = true;
+			expect((await inspectBatchExportEligibility([item]))[0].reason).toBeNull();
+			project.projectEditorState.export.exportWithoutBackground = false;
+			globalState.settings = new Settings();
+			project.projectEditorState.export.addRandomBackground = true;
+			globalState.settings.exportSettings.randomBackgroundFolder = ' ';
+			expect((await inspectBatchExportEligibility([item]))[0].reason).toBe('ASSET_MISSING');
+			globalState.settings.exportSettings.randomBackgroundFolder = '/pool';
+			expect((await inspectBatchExportEligibility([item]))[0].reason).toBeNull();
+			project.projectEditorState.export.addRandomBackground = false;
+			background.hidden = true;
+			expect((await inspectBatchExportEligibility([item]))[0].reason).toBeNull();
+			exists.mockResolvedValue(false);
+			expect((await inspectBatchExportEligibility([item]))[0].reason).toBe('ASSET_MISSING');
+		} finally {
+			globalState.settings = previous;
+			load.mockRestore();
+			exists.mockRestore();
+		}
+	});
+
 	it('uses the full audio duration when the saved export range is uninitialized', async () => {
 		const item = createItem(1, 'Uninitialized range');
 		const first = new AssetTrack(TrackType.Audio);

@@ -2,7 +2,7 @@
 	import FeatureSearch from './search/FeatureSearch.svelte';
 	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
+	import { saveForLeave } from '$lib/editor/session/saveBeforeLeave';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -89,7 +89,7 @@
 		const project = globalState.currentProject;
 		const batchId = project?.detail.batchId ?? null;
 		if (project) {
-			if (!(await saveBeforeLeave(project))) return;
+			if (!(await saveForLeave(project))?.()) return;
 			globalState.currentProject = null;
 		}
 		globalState.currentBatchId = batchId;

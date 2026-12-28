@@ -29,7 +29,9 @@ export const catalogue = {
 	app_update_detected: update,
 	app_update_started: update,
 	app_update_failed: update,
-	resources_finished: result + ' failure_stage reason',
+	resources_finished:
+		result +
+		' failure_stage reason resource_pack resource_step diagnostic_code http_status os_code',
 	media_tools_install_started: mediaTools,
 	media_tools_installed: mediaTools + ' duration_ms',
 	media_tools_install_failed:
@@ -74,7 +76,7 @@ export const catalogue = {
 		project +
 		' ' +
 		result +
-		' operation diagnostic_step diagnostic_code http_status os_code mode provider attempt source_module source_line source_column timeline_ms gpu_backend gpu_vendor gpu_device array_length array_index'
+		' operation resource_pack resource_step diagnostic_step diagnostic_code http_status os_code mode provider attempt source_module source_line source_column timeline_ms gpu_backend gpu_vendor gpu_device array_length array_index'
 } as const;
 export type EventName = keyof typeof catalogue;
 const choices: Record<string, string> = {
@@ -88,6 +90,8 @@ const choices: Record<string, string> = {
 	source_module:
 		'mod.rs player.rs gpu.rs gpu/screen.rs export.rs export/audio.rs export/offscreen.rs media.rs media/video.rs fonts.rs motion.rs platform.rs time.rs macos.rs linux.rs android.rs encoding/codec.rs encoding/ffmpeg_utils.rs encoding/mod.rs encoding/types.rs encoding/constants.rs text.rs text/camera.rs text/design.rs text/geometry.rs text/glyphs.rs text/layout.rs text/motion.rs text/paint.rs text/timing.rs command.rs device.rs queue.rs buffer.rs texture.rs surface.rs render.rs pipeline.rs',
 	provider: 'groq elevenlabs',
+	resource_pack: 'qpc1 qpc2 qpc4 wbw riwayat calligraphy translation',
+	resource_step: 'catalog download archive cdn backup calligraphy write read install',
 	setup_surface: 'startup settings',
 	archive: '7z zip bundled',
 	install_phase: 'downloading verifying extracting testing',
@@ -137,7 +141,7 @@ export function allowed(event: EventName, input: UnknownRecord): UnknownRecord {
 	for (const k of catalogue[event].split(' ')) {
 		const v = input[k];
 		if (!k || v == null) continue;
-		if (event === 'error_diagnostic' && typeof v === 'number') {
+		if ((event === 'error_diagnostic' || event === 'resources_finished') && typeof v === 'number') {
 			if (!Number.isInteger(v)) continue;
 			if (k === 'http_status' && (v < 400 || v > 599)) continue;
 			if (k === 'attempt' && (v < 1 || v > 100)) continue;

@@ -1,3 +1,4 @@
+import { classifyFailure } from '$lib/services/app/analyticsDiagnostics';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { exists, readDir, readTextFile, mkdir } from '@tauri-apps/plugin-fs';
 import { atomicWrite } from '$lib/platform/atomicWrite';
@@ -58,6 +59,7 @@ let loading: Promise<void> | undefined;
 let syncing: Promise<void> | undefined;
 let packCatalog: Promise<void> | undefined;
 let checkedCatalog = false;
+let packCatalogError: unknown;
 
 export const library = $state({
 	catalogs: {} as Partial<Record<Provider, Catalog>>,
@@ -167,9 +169,14 @@ async function catalog(provider: Provider, refresh: boolean, force = false): Pro
 			refresh,
 			force
 		});
+		if (provider === 'packs') packCatalogError = undefined;
 		delete library.failures[provider];
 		rebuild();
 	} catch (error) {
+		if (provider === 'packs') {
+			packCatalogError = error;
+			packCatalog = undefined;
+		}
 		library.failures[provider] = true;
 		console.warn(provider, error);
 	}
@@ -236,10 +243,14 @@ export function installResource(id: string, force = false): Promise<void> {
 	if (!force && checked.has(id)) return Promise.resolve();
 	const started = Date.now();
 	let stage = 'catalog';
+	const pack = /^(qpc[124]|riwayat|wbw|calligraphy)$/.test(id) ? id : 'translation';
 	const exists = !force && !!library.installed[id]?.item;
 	const task = (async () => {
 		await localLibrary();
-		if (!resourceInfo(id) && !library.installed[id]?.item) await packCatalog;
+		if (!resourceInfo(id) && !library.installed[id]?.item && pack !== 'translation') {
+			await (packCatalog ??= catalog('packs', true));
+			if (!resourceInfo(id) && packCatalogError) throw packCatalogError;
+		}
 		if (id === 'calligraphy') {
 			// La version 3 ajoute les variantes de noms et les cinq séries de fins de verset.
 			const installed = library.installed[id]?.item;
@@ -257,12 +268,15 @@ export function installResource(id: string, force = false): Promise<void> {
 		stage = 'install';
 		const progress = new Channel<number>();
 		progress.onmessage = (bytes) => {
-			library.progress[id] = Math.min(99, Math.floor((bytes * 100) / (item.size + item.fonts)));
+			library.progress[id] = Math.max(
+				library.progress[id] ?? 0,
+				Math.min(99, Math.floor((bytes * 100) / (item.size + item.fonts)))
+			);
 		};
 		try {
 			await invoke('resource_install', { id, force, progress });
 		} catch (error) {
-			if (!id.startsWith('qpc') || String(error) !== 'cdn') throw error;
+			if (!id.startsWith('qpc') || !/^cdn(?:$|:)/.test(String(error))) throw error;
 			if (resourceInfo(id)?.sha256 === item.sha256) await (packCatalog = catalog('packs', true));
 			const updated = resourceInfo(id);
 			if (!updated || updated.sha256 === item.sha256) throw error;
@@ -282,29 +296,61 @@ export function installResource(id: string, force = false): Promise<void> {
 			AnalyticsService.track('resources_finished', {
 				duration_ms: Date.now() - started,
 				outcome: exists ? 'available' : 'completed',
+				resource_pack: pack,
 				failure_stage: stage
 			})
 		)
 		.catch((error) => {
-			const reason = /abort|cancel/i.test(String(error))
-				? 'canceled'
-				: /integrity|size/.test(String(error))
-					? 'integrity'
-					: /network|cdn|fetch/.test(String(error))
-						? 'network'
-						: 'unknown';
+			const message = error instanceof Error ? error.message : String(error);
+			const step =
+				/^(write|cdn|download|archive|backup|calligraphy|catalog):/.exec(message)?.[1] ?? stage;
+			const code = /\b(?:integrity|size)\b/.test(message)
+				? 'integrity'
+				: message === 'cdn'
+					? 'network'
+					: /\bos error 161\b/.test(message)
+						? 'invalid_input'
+						: step === 'archive'
+							? 'decode'
+							: undefined;
+			const fields = classifyFailure(error, { code });
+			const reason =
+				!fields || /abort|cancel/i.test(message)
+					? 'canceled'
+					: fields.diagnostic_code === 'integrity'
+						? 'integrity'
+						: ['network', 'http', 'timeout', 'forbidden', 'unauthorized', 'rate_limit'].includes(
+									fields.diagnostic_code
+							  )
+							? 'network'
+							: ['permission', 'storage_full', 'write_failed'].includes(fields.diagnostic_code)
+								? 'storage'
+								: 'unknown';
 			AnalyticsService.track('resources_finished', {
 				duration_ms: Date.now() - started,
 				outcome: reason === 'canceled' ? 'canceled' : 'failed',
 				failure_stage: stage,
-				reason
+				reason,
+				resource_pack: pack,
+				resource_step: step,
+				diagnostic_code: fields?.diagnostic_code,
+				http_status: fields?.http_status,
+				os_code: fields?.os_code
 			});
 			if (reason !== 'canceled')
 				AnalyticsService.diagnose(
 					id.startsWith('qpc') || id === 'calligraphy' ? 'font' : 'resource',
-					stage === 'catalog' ? 'refresh' : 'install',
+					stage === 'catalog'
+						? 'refresh'
+						: step === 'write'
+							? 'write'
+							: step === 'archive'
+								? 'decode'
+								: step === 'install'
+									? 'install'
+									: 'download',
 					error,
-					{ startedAt: started, code: reason === 'unknown' ? undefined : reason }
+					{ startedAt: started, code, resourcePack: pack, resourceStep: step }
 				);
 			library.failures[id] = true;
 			throw error;

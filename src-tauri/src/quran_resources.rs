@@ -1,5 +1,5 @@
 //! Stockage commun aux deux éditeurs et au moteur natif. Aucun chemin ou URL fourni par le projet.
-use crate::utils::temp_file::atomic_write as save;
+use crate::utils::temp_file::atomic_write;
 use futures_util::{stream, StreamExt, TryStreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -48,12 +48,26 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+/// En cas de chemin Windows refusé, réessaie dans le même dossier avec le chemin absolu natif.
+fn save(path: &Path, bytes: &[u8]) -> Result<()> {
+    let result = atomic_write(path, bytes);
+    #[cfg(windows)]
+    if result.as_ref().is_err_and(|e| e.contains("(os error 161)")) {
+        if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+            if let Ok(dir) = parent.canonicalize() {
+                return atomic_write(&dir.join(name), bytes).map_err(|e| format!("write: {e}"));
+            }
+        }
+    }
+    result.map_err(|e| format!("write: {e}"))
+}
+
 /// Répertoire privé et persistant du profil Tauri.
 fn root(app: &tauri::AppHandle) -> Result<PathBuf> {
     let dir = crate::storage::v4_dir(app)
         .map_err(err)?
         .join("quran-resources");
-    fs::create_dir_all(&dir).map_err(err)?;
+    fs::create_dir_all(&dir).map_err(|e| format!("write: {e}"))?;
     Ok(dir)
 }
 
@@ -82,6 +96,7 @@ fn http() -> &'static reqwest::Client {
     HTTP.get_or_init(|| {
         reqwest::Client::builder()
             .https_only(true)
+            .user_agent(concat!("QuranCaption/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(90))
             .connect_timeout(Duration::from_secs(12))
             .build()
@@ -89,16 +104,67 @@ fn http() -> &'static reqwest::Client {
     })
 }
 
+/// Conserve un motif stable sans transmettre les URL ou les détails réseau.
+fn network_error(error: reqwest::Error) -> String {
+    if let Some(status) = error.status() {
+        format!("HTTP {}", status.as_u16())
+    } else if error.is_timeout() {
+        "timeout".into()
+    } else {
+        "network".into()
+    }
+}
+
+/// Réessaie uniquement les pannes temporaires. Une plage doit correspondre exactement au ZIP épinglé.
+async fn fetch(
+    url: &str,
+    max: usize,
+    range: Option<(usize, usize)>,
+    progress: impl Fn(usize),
+) -> Result<Vec<u8>> {
+    for attempt in 0..=2 {
+        let result = async {
+            let mut request = http().get(url);
+            if let Some((start, _)) = range {
+                request = request.header("Range", format!("bytes={start}-{}", start + max - 1));
+            }
+            let response = request
+                .send()
+                .await
+                .and_then(reqwest::Response::error_for_status)
+                .map_err(network_error)?;
+            if let Some((start, total)) = range {
+                let expected = format!("bytes {start}-{}/{total}", start + max - 1);
+                if response.status() != reqwest::StatusCode::PARTIAL_CONTENT
+                    || response
+                        .headers()
+                        .get("content-range")
+                        .and_then(|h| h.to_str().ok())
+                        != Some(expected.as_str())
+                {
+                    return Err("range".to_string());
+                }
+            }
+            let bytes = read_response(response, max, &progress).await?;
+            if range.is_some() && bytes.len() != max {
+                return Err("network".into());
+            }
+            Ok(bytes)
+        }
+        .await;
+        if attempt == 2
+            || !matches!(&result,Err(e) if matches!(e.as_str(),"network"|"timeout"|"HTTP 408"|"HTTP 429") || e.starts_with("HTTP 5"))
+        {
+            return result;
+        }
+        tokio::time::sleep(Duration::from_millis(400 << attempt)).await;
+    }
+    unreachable!()
+}
+
 /// Télécharge en HTTPS avec une limite stricte même sans longueur HTTP.
 async fn get(url: &str, max: usize, progress: impl Fn(usize)) -> Result<Vec<u8>> {
-    let response = http()
-        .get(url)
-        .send()
-        .await
-        .map_err(err)?
-        .error_for_status()
-        .map_err(err)?;
-    read_response(response, max, progress).await
+    fetch(url, max, None, progress).await
 }
 
 /// Borne également les réponses sans en-tête Content-Length.
@@ -108,7 +174,7 @@ async fn read_response(
     progress: impl Fn(usize),
 ) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(err)? {
+    while let Some(chunk) = response.chunk().await.map_err(network_error)? {
         if bytes.len() + chunk.len() > max {
             return Err("size".into());
         }
@@ -122,7 +188,7 @@ async fn read_response(
 struct Fallback {
     size: usize,
     sha256: String,
-    // Deux pages de la distribution d'origine diffèrent de la version actuelle du CDN.
+    // Versions historiques approuvées qui diffèrent des pages du CDN.
     alternatives: HashMap<String, String>,
 }
 
@@ -802,6 +868,11 @@ pub fn page(app: &tauri::AppHandle, id: &str, n: u16) -> Result<Vec<u8>> {
     let bytes = fs::read(dir.join(n.to_string())).map_err(err)?;
     #[cfg(feature = "native-preview")]
     if id == "qpc4" {
+        let bytes = if bytes.starts_with(b"wOF2") {
+            woff2_patched::convert_woff2_to_ttf(&mut &bytes[..]).map_err(err)?
+        } else {
+            bytes
+        };
         return tajweed_page(bytes);
     }
     Ok(bytes)
@@ -884,6 +955,20 @@ struct CalligraphyFile {
     sha256: String,
 }
 
+/// Aucune police distante ne peut remplacer la version approuvée sans contrôle de son contenu.
+async fn font_download(
+    url: &str,
+    size: usize,
+    digest: &str,
+    progress: impl Fn(usize),
+) -> Result<Vec<u8>> {
+    let bytes = get(url, size, progress).await?;
+    if bytes.len() != size || hash(&bytes) != digest {
+        return Err("integrity".into());
+    }
+    Ok(bytes)
+}
+
 /// Conserve les fontes de titres à leur source, avec une empreinte par fichier.
 async fn calligraphy_fonts(
     dir: &Path,
@@ -892,7 +977,8 @@ async fn calligraphy_fonts(
     progress: &Channel<usize>,
 ) -> Result<()> {
     let files: HashMap<String, CalligraphyFile> =
-        serde_json::from_slice(&entry(dir, "fonts.json")?).map_err(err)?;
+        serde_json::from_slice(&entry(dir, "fonts.json").map_err(|e| format!("archive: {e}"))?)
+            .map_err(|e| format!("archive: {e}"))?;
     if files.len() != CALLIGRAPHY_FONTS.len() {
         return Err("calligraphy".into());
     }
@@ -923,13 +1009,11 @@ async fn calligraphy_fonts(
                 "https://quranfonts.com/fonts/"
             };
             let url = format!("{base}{}", file.path);
-            let bytes = get(&url, file.size, |n| {
+            let bytes = font_download(&url, file.size, &file.sha256, |n| {
                 let _ = progress.send(total + n);
             })
-            .await?;
-            if bytes.len() != file.size || hash(&bytes) != file.sha256 {
-                return Err("integrity".into());
-            }
+            .await
+            .map_err(|e| format!("calligraphy: {e}"))?;
             save(&path, &bytes)?;
         }
         total += file.size;
@@ -1049,12 +1133,11 @@ async fn backup_pages(
         .timeout(Duration::from_secs(900))
         .send()
         .await
-        .map_err(err)?
-        .error_for_status()
-        .map_err(err)?;
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(network_error)?;
     let mut received = 0;
     let mut digest = Sha256::new();
-    while let Some(chunk) = response.chunk().await.map_err(err)? {
+    while let Some(chunk) = response.chunk().await.map_err(network_error)? {
         received += chunk.len();
         if received > backup.size {
             return Err("size".into());
@@ -1137,6 +1220,76 @@ fn reuse_page(
     Ok(false)
 }
 
+/// Groupe les pages contiguës du ZIP non compressé, sans redemander les pages déjà validées.
+async fn archive_pages(
+    dir: &Path,
+    item: &Item,
+    list: &[(usize, String)],
+    missing: &[usize],
+    progress: &Channel<usize>,
+    mut done: usize,
+) -> Result<()> {
+    let backup = item.fallback.as_ref().ok_or("fallback")?;
+    let ranges: Vec<(usize, usize)> =
+        serde_json::from_slice(&entry(dir, "ranges.json")?).map_err(err)?;
+    if ranges.len() != 604
+        || backup.size > 128 * 1024 * 1024
+        || ranges.iter().any(|&(start, len)| {
+            len == 0
+                || len > 2 * 1024 * 1024
+                || start > backup.size.saturating_sub(len)
+                || len > backup.size
+        })
+        || ranges.windows(2).any(|w| w[0].0 + w[0].1 > w[1].0)
+    {
+        return Err("range".into());
+    }
+    let mut pending = missing;
+    while let Some(&first) = pending.first() {
+        let start = ranges[first - 1].0;
+        let mut count = 1;
+        while let Some(&next) = pending.get(count) {
+            let (offset, len) = ranges[next - 1];
+            if next != first + count || offset + len - start > 4 * 1024 * 1024 {
+                break;
+            }
+            count += 1;
+        }
+        let (last, len) = ranges[first + count - 2];
+        let size = last + len - start;
+        let batch = &pending[..count];
+        let ranges_ref = &ranges;
+        let bytes = with_mirror(|base| async move {
+            let url = format!("{base}/qpc2-fonts-{}.zip", item.version);
+            let bytes = fetch(&url, size, Some((start, backup.size)), |_| {}).await?;
+            for &n in batch {
+                let (offset, len) = ranges_ref[n - 1];
+                if !valid_page(
+                    &bytes[offset - start..offset - start + len],
+                    &list[n - 1].1,
+                    n,
+                    item,
+                ) {
+                    return Err("integrity".into());
+                }
+            }
+            Ok(bytes)
+        })
+        .await?;
+        for &n in batch {
+            let (offset, len) = ranges[n - 1];
+            save(
+                &dir.join(n.to_string()),
+                &bytes[offset - start..offset - start + len],
+            )?;
+            done += list[n - 1].0;
+        }
+        let _ = progress.send(done);
+        pending = &pending[count..];
+    }
+    Ok(())
+}
+
 /// Vérifie les pages déjà reçues et reprend uniquement les fichiers manquants ou altérés.
 async fn pages(
     dir: &Path,
@@ -1145,19 +1298,65 @@ async fn pages(
     progress: &Channel<usize>,
 ) -> Result<()> {
     let list: Vec<(usize, String)> =
-        serde_json::from_slice(&entry(dir, "pages.json")?).map_err(err)?;
+        serde_json::from_slice(&entry(dir, "pages.json").map_err(|e| format!("archive: {e}"))?)
+            .map_err(|e| format!("archive: {e}"))?;
     if list.len() != 604
-        || list.iter().any(|(size, _)| *size > 2 * 1024 * 1024)
+        || list
+            .iter()
+            .any(|(size, _)| *size == 0 || *size > 2 * 1024 * 1024)
         || list.iter().map(|p| p.0).sum::<usize>() != item.fonts
     {
         return Err("pages".into());
     }
+    let alternate: Vec<(usize, String)> = if matches!(item.id.as_str(), "qpc1" | "qpc4")
+        && item.version.parse::<u64>().unwrap_or_default() >= 3
+    {
+        serde_json::from_slice(&entry(dir, "alternate.json")?).map_err(err)?
+    } else {
+        Vec::new()
+    };
+    if !alternate.is_empty()
+        && (alternate.len() != 604
+            || alternate
+                .iter()
+                .any(|(size, _)| *size == 0 || *size > 2 * 1024 * 1024))
+    {
+        return Err("pages".into());
+    }
+    let mut missing = Vec::new();
     let mut done = item.size;
-    let pending = stream::iter(list.iter().cloned().enumerate())
-        .map(|(index, (size, sha))| async move {
-            let n = index + 1;
-            if reuse_page(dir, previous, item, n, &sha)? {
-                return Ok((size, false));
+    for (index, (size, sha)) in list.iter().enumerate() {
+        let n = index + 1;
+        let reused = reuse_page(dir, previous, item, n, sha)?;
+        let alternate_ready = if let Some((_, digest)) = alternate.get(index).filter(|_| !reused) {
+            reuse_page(dir, previous, item, n, digest)?
+        } else {
+            false
+        };
+        if reused || alternate_ready {
+            done += size;
+        } else {
+            missing.push(n);
+        }
+    }
+    let _ = progress.send(done);
+    if missing.is_empty() {
+        return Ok(());
+    }
+    if item.id == "qpc2" && item.fallback.is_some() && item.version != "1" {
+        match archive_pages(dir, item, &list, &missing, progress, done).await {
+            Ok(()) => return Ok(()),
+            Err(error) if error.starts_with("write:") => return Err(error),
+            // Certaines passerelles ignorent Range. Les blocs déjà reçus restent sur disque.
+            Err(_) => {}
+        }
+    }
+    let load = |n: usize| {
+        let (size, sha) = &list[n - 1];
+        let other = alternate.get(n - 1);
+        async move {
+            if item.id == "qpc2" && reuse_page(dir, None, item, n, sha)? {
+                return Ok(*size);
             }
             let relative = if item.id == "qpc4" {
                 format!("v4/colrv1/ttf/p{n}.ttf")
@@ -1165,38 +1364,44 @@ async fn pages(
                 format!("v{}/woff2/p{n}.woff2", &item.id[3..])
             };
             let url = format!("https://verses.quran.foundation/fonts/quran/hafs/{relative}");
-            let mut bytes = get(&url, size, |_| {}).await;
-            if bytes.is_err() && item.fallback.is_none() {
-                tokio::time::sleep(Duration::from_secs(1)).await;
-                bytes = get(&url, size, |_| {}).await;
-            }
-            let Ok(bytes) = bytes else {
-                return Err("cdn".into());
+            let bytes = match font_download(&url, *size, sha, |_| {}).await {
+                Ok(bytes) => bytes,
+                Err(_) if item.id == "qpc2" && item.fallback.is_some() => return Err("cdn".into()),
+                Err(e) => {
+                    let Some((length, digest)) = other else {
+                        return Err(format!("cdn: {e}"));
+                    };
+                    let backup = if item.id == "qpc4" {
+                        url.replace("/ttf/", "/woff2/").replace(".ttf", ".woff2")
+                    } else {
+                        url.replace("/woff2/", "/ttf/").replace(".woff2", ".ttf")
+                    };
+                    font_download(&backup, *length, digest, |_| {})
+                        .await
+                        .map_err(|e| format!("cdn: {e}"))?
+                }
             };
-            if bytes.len() != size || hash(&bytes) != sha {
-                return Err("cdn".into());
-            }
             save(&dir.join(n.to_string()), &bytes)?;
-            Ok::<_, String>((size, true))
-        })
-        .buffer_unordered(5);
-    let mut pending = Box::pin(pending);
+            Ok::<_, String>(*size)
+        }
+    };
+    let mut pending = Box::pin(stream::iter(missing).map(load).buffer_unordered(5));
     loop {
-        let (size, downloaded) = match pending.try_next().await {
-            Ok(Some(size)) => size,
-            Ok(None) => break,
-            Err(error) if error == "cdn" && item.id == "qpc2" && item.fallback.is_some() => {
+        match pending.try_next().await {
+            Ok(Some(size)) => {
+                done += size;
+                let _ = progress.send(done);
+            }
+            Ok(None) => return Ok(()),
+            Err(error) if error == "cdn" => {
                 drop(pending);
-                return with_mirror(|base| backup_pages(base, dir, item, &list, progress)).await;
+                return with_mirror(|base| backup_pages(base, dir, item, &list, progress))
+                    .await
+                    .map_err(|e| format!("backup: {e}"));
             }
             Err(error) => return Err(error),
-        };
-        done += size;
-        if downloaded {
-            let _ = progress.send(done);
         }
     }
-    Ok(())
 }
 
 /// Retrouve uniquement une ressource du catalogue validé sur disque.
@@ -1289,7 +1494,7 @@ pub async fn resource_install(
     } else {
         "qc"
     };
-    let mut item = catalog_item(&base, provider, &id)?;
+    let mut item = catalog_item(&base, provider, &id).map_err(|e| format!("catalog: {e}"))?;
     let previous = active(&base, &id).ok();
     // Une mise à jour inachevée ne doit pas rendre le dernier pack valide inutilisable hors ligne.
     if pack && !force {
@@ -1337,7 +1542,9 @@ pub async fn resource_install(
     if !cached {
         let download = |url: String| checked_download(&item, url, Some(&progress));
         let (bytes, sha) = if pack {
-            with_mirror(|base| download(format!("{base}/{file}"))).await?
+            with_mirror(|base| download(format!("{base}/{file}")))
+                .await
+                .map_err(|e| format!("download: {e}"))?
         } else {
             download(file).await?
         };
@@ -1346,7 +1553,7 @@ pub async fn resource_install(
         }
         item.sha256 = sha;
         let dir = folder.join(&item.sha256);
-        fs::create_dir_all(&dir).map_err(err)?;
+        fs::create_dir_all(&dir).map_err(|e| format!("write: {e}"))?;
         save(&dir.join("data"), &bytes)?;
     }
     let dir = folder.join(&item.sha256);
@@ -1390,6 +1597,98 @@ pub async fn resource_install(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Rejoue l'installation isolée d'un instantané publié, y compris une reprise après interruption.
+    #[tokio::test]
+    #[ignore = "QC_PACK_FIXTURE pointe vers un catalogue et ses ZIP de test"]
+    async fn published_font_packs() {
+        let fixtures = PathBuf::from(std::env::var_os("QC_PACK_FIXTURE").unwrap());
+        let catalog = packs(
+            serde_json::from_slice(&fs::read(fixtures.join("catalog.json")).unwrap()).unwrap(),
+        )
+        .unwrap();
+        for item in catalog.iter().filter(|p| p.id.starts_with("qpc")) {
+            let temp = tempfile::tempdir().unwrap();
+            let dir = temp.path();
+            let data =
+                fs::read(fixtures.join(format!("{}-{}.zip", item.id, item.version))).unwrap();
+            assert_eq!(hash(&data), item.sha256);
+            fs::write(dir.join("data"), data).unwrap();
+            let channel = Channel::new(|_| Ok(()));
+            if item.id == "qpc2" {
+                pages(dir, None, item, &channel).await.unwrap();
+                let first = fs::metadata(dir.join("1")).unwrap().modified().unwrap();
+                fs::remove_file(dir.join("5")).unwrap();
+                fs::write(dir.join("604"), b"corrupt").unwrap();
+                let list: Vec<(usize, String)> =
+                    serde_json::from_slice(&entry(dir, "pages.json").unwrap()).unwrap();
+                archive_pages(dir, item, &list, &[5, 604], &channel, 0)
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    fs::metadata(dir.join("1")).unwrap().modified().unwrap(),
+                    first
+                );
+                for (i, (_, sha)) in list.iter().enumerate() {
+                    let bytes = fs::read(dir.join((i + 1).to_string())).unwrap();
+                    assert!(valid_page(&bytes, sha, i + 1, item));
+                }
+            } else {
+                let list: Vec<(usize, String)> =
+                    serde_json::from_slice(&entry(dir, "alternate.json").unwrap()).unwrap();
+                assert_eq!(list.len(), 604);
+                for n in [1, 155, 254, 565, 595, 604] {
+                    let rel = if item.id == "qpc4" {
+                        format!("v4/colrv1/woff2/p{n}.woff2")
+                    } else {
+                        format!("v1/ttf/p{n}.ttf")
+                    };
+                    let (len, digest) = &list[n - 1];
+                    let bytes = font_download(
+                        &format!("https://verses.quran.foundation/fonts/quran/hafs/{rel}"),
+                        *len,
+                        digest,
+                        |_| {},
+                    )
+                    .await
+                    .unwrap();
+                    #[cfg(feature = "native-preview")]
+                    if item.id == "qpc4" {
+                        tajweed_page(woff2_patched::convert_woff2_to_ttf(&mut &bytes[..]).unwrap())
+                            .unwrap();
+                    } else {
+                        rustybuzz::Face::from_slice(&bytes, 0).unwrap();
+                    }
+                }
+            }
+            eprintln!("{} verified", item.id);
+        }
+        let item = catalog.iter().find(|p| p.id == "calligraphy").unwrap();
+        let data = checked_download(
+            item,
+            format!("{RELEASE}/calligraphy-{}.zip", item.version),
+            None,
+        )
+        .await
+        .unwrap()
+        .0;
+        let temp = tempfile::tempdir().unwrap();
+        save(&temp.path().join("data"), &data).unwrap();
+        calligraphy_fonts(temp.path(), None, item, &Channel::new(|_| Ok(())))
+            .await
+            .unwrap();
+    }
+
+    /// Une empreinte alternative ne valide ni une autre page ni des données altérées.
+    #[test]
+    fn fallback_only_for_approved_page() {
+        let item:Item=serde_json::from_value(json!({"id":"qpc2","version":"2","size":1,"fallback":{"size":9,"sha256":"a".repeat(64),"alternatives":{"5":hash(b"original")}}})).unwrap();
+        let digest = hash(b"current");
+        assert!(valid_page(b"original", &digest, 5, &item));
+        assert!(valid_page(b"current", &digest, 5, &item));
+        assert!(!valid_page(b"original", &digest, 6, &item));
+        assert!(!valid_page(b"changed", &digest, 5, &item));
+    }
+
     /// Vérifie les deux listes embarquées sans catalogue local ni connexion.
     #[test]
     fn pinned_translation_catalog() {

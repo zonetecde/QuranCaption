@@ -85,7 +85,12 @@ export class QPCFontProvider {
 				corpusRevision.update((value) => value + 1);
 			})
 			.catch((error) => {
-				AnalyticsService.diagnose('font', 'read', error);
+				// Une installation refusée est déjà signalée avant toute lecture des tables.
+				if (!library.failures[id])
+					AnalyticsService.diagnose('font', 'read', error, {
+						resourcePack: id,
+						resourceStep: 'read'
+					});
 				this.layouts.delete(version);
 				throw error;
 			});

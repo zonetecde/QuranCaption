@@ -48,6 +48,22 @@ with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bun
         bundle.writestr(path.relative_to(source).as_posix(), path.read_bytes())
     if pages:
         bundle.writestr("pages.json", json.dumps(pages))
+        if key == "qpc2":
+            # ZIP_STORED, sans champ supplémentaire. Les positions sont couvertes par le SHA du pack.
+            ranges = []
+            offset = 0
+            for n in range(1, 605):
+                length = (Path(sys.argv[4]) / f"QPC2_p{n:03}.woff2").stat().st_size
+                offset += 30 + len(str(n))
+                ranges.append([offset, length])
+                offset += length
+            bundle.writestr("ranges.json", json.dumps(ranges))
+        else:
+            # Seulement les empreintes des variantes contrôlées avant publication.
+            alternate = json.loads((output / f"{key}-alternate.json").read_bytes())
+            if len(alternate) != 604:
+                raise ValueError(key)
+            bundle.writestr("alternate.json", json.dumps(alternate))
 raw = archive.read_bytes()
 catalog[key] = dict(version=version, sha256=hashlib.sha256(raw).hexdigest(), size=len(raw),
                     fonts=sum(row[0] for row in pages))
@@ -68,6 +84,8 @@ if key == "qpc2":
             if digest != sha:
                 alternatives[str(n)] = digest
             bundle.writestr(str(n), page)
+            if bundle.fp.tell() != sum(ranges[n - 1]):
+                raise ValueError(f"Position ZIP inattendue pour la page {n}")
     with fallback.open("rb") as stream:
         digest = hashlib.sha256()
         while chunk := stream.read(1024 * 1024):

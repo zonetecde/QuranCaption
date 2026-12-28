@@ -80,6 +80,8 @@ export function recordRenderFailure(details: UnknownRecord): void {
 
 /** Bounded technical fields. Never include a request payload or a user-supplied identifier. */
 export type DiagnosticContext = {
+	resourcePack?: string;
+	resourceStep?: string;
 	mode?: string;
 	provider?: string;
 	httpStatus?: number;

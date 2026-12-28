@@ -1145,6 +1145,8 @@ export class AnalyticsService {
 				fields.diagnostic_code,
 				fields.http_status,
 				fields.os_code,
+				context.resourcePack,
+				context.resourceStep,
 				context.mode,
 				context.provider,
 				context.attempt,
@@ -1170,6 +1172,8 @@ export class AnalyticsService {
 			if (render) recordRenderFailure({ ...details, model, build });
 			this.track('error_diagnostic', {
 				...details,
+				resource_pack: context.resourcePack,
+				resource_step: context.resourceStep,
 				mode: context.mode,
 				provider: context.provider,
 				workflow_id: context.workflowId,

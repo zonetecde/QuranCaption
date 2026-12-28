@@ -27,6 +27,12 @@ Le fichier d’inventaire réel est livré séparément, sans identifiant indivi
 garantit ni son exécution ni sa réception. Avant diffusion, aucune volumétrie V4 schéma 4 n’est
 extrapolée à partir des schémas antérieurs.
 
+Pour `resources_finished` et les diagnostics associés, `resource_pack` distingue les trois packs
+QPC, la calligraphie, les riwayat, le mot à mot et la catégorie générique `translation`.
+`resource_step` précise l’opération, `diagnostic_code`, `http_status` et `os_code` sa cause. Aucune
+URL, aucun chemin, texte ni identifiant d’édition ne sont transmis. Le bilan `startup` résume le
+démarrage et ne représente pas une tentative supplémentaire de téléchargement.
+
 ## Diagnostics d’erreur
 
 Pour regrouper les erreurs dans un tableau de bord PostHog, appliquer le filtre de propriété

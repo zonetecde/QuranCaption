@@ -160,15 +160,21 @@ gh release upload quran-resources "$stage/catalog.json" --clobber
 
 Pour QPC, le script remplit un cache de préparation de 604 pages depuis le CDN de Quran Foundation.
 Reprendre le même dossier en cas d’interruption. Le ZIP contient les empreintes des pages et, pour
-V1/V2, les tables de glyphes. Les pages elles-mêmes sont téléchargées directement auprès du
-fournisseur. Pour QPC V2, si une page échoue ou diffère de son empreinte, le client utilise
-l’archive de secours GitHub (`qpc2-fonts-1.zip`, 97 797 834 octets pour la première version). Ce
-transfert peut s’ajouter aux pages déjà reçues. Le client vérifie le SHA-256 de l’archive puis de
-chaque page. Contrôler les différences de la section `fallback.alternatives` avant publication. Le
-manifeste et les tables restent nécessaires sur GitHub pour une nouvelle installation.
+V1/V2, les tables de glyphes. Pour V1 et V4, fournir dans le dossier de préparation
+`qpc1-alternate.json` ou `qpc4-alternate.json`, un tableau de 604 paires `[taille, sha256]` de la
+seconde variante validée. Les deux variantes restent hébergées par Quran Foundation. Le client
+essaie WOFF2 puis TTF pour V1, TTF puis WOFF2 pour V4.
 
-Si le CDN modifie une page, renouveler les empreintes du pack avant de valider la nouvelle version.
-Maintenir un compte développeur actif et le crédit dans l’application conformément aux
+Pour QPC V2, `qpc2-2.zip` contient aussi les positions des pages dans l’archive historique
+`qpc2-fonts-2.zip`. Le client demande uniquement les pages manquantes par plages HTTP sur GitHub
+puis sur le miroir. Il vérifie chaque page avant de la conserver. En cas d’échec, il essaie les
+pages du CDN puis l’archive complète vérifiée. Les anciens clients conservent leur parcours CDN puis
+archive complète. Conserver les anciennes archives pour les catalogues en cache.
+
+Le contrôle hebdomadaire ou manuel `scripts/quran/check-fonts.py` signale les différences sans rien
+publier. Vérifier les glyphes, les tables et `fallback.alternatives` avant d’approuver une
+modification du CDN et de publier une nouvelle version du pack. Maintenir un compte développeur
+actif et le crédit dans l’application conformément aux
 [conditions de Quran Foundation](https://api-docs.quran.com/docs/tutorials/fonts/font-rendering/#font-caching-and-app-bundling).
 
 ## Démarrage et publication

@@ -1,6 +1,9 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+import { allowed } from '$lib/services/app/analyticsCatalogue';
 import { it, expect, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import {
+	type Resource,
 	localLibrary,
 	translationCatalog,
 	library,
@@ -196,4 +199,66 @@ it('checks the QC catalog once at launch and on demand without replacing install
 	expect(refreshes).toBe(beforePages + 1);
 	expect(library.installed.qpc1.item?.sha256).toBe('current');
 	clock.mockRestore();
+});
+
+it('reports a blocked font transfer once with bounded details and lets the user retry', async () => {
+	const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => {});
+	const diagnose = vi.spyOn(AnalyticsService, 'diagnose').mockImplementation(() => {});
+	const qpc = { id: 'qpc4', size: 10, fonts: 5, version: '3', sha256: 'trusted' };
+	library.catalogs.packs = { synced: Date.now(), items: [qpc as Resource] };
+	let failed = true;
+	vi.mocked(invoke).mockImplementation(async (command) => {
+		if (command === 'resource_list') return {};
+		if (command === 'resource_catalog') return { synced: Date.now(), items: [qpc] };
+		if (command === 'resource_read') return [65];
+		if (command === 'resource_install' && failed) throw 'cdn: HTTP 403';
+	});
+	try {
+		await expect(packBytes('qpc4', '1')).rejects.toBe('cdn: HTTP 403');
+		expect(diagnose).toHaveBeenCalledTimes(1);
+		expect(track).toHaveBeenCalledWith(
+			'resources_finished',
+			expect.objectContaining({
+				resource_pack: 'qpc4',
+				resource_step: 'cdn',
+				diagnostic_code: 'forbidden',
+				http_status: 403
+			})
+		);
+		expect(
+			allowed('resources_finished', {
+				resource_pack: 'private name',
+				resource_step: 'https://test',
+				http_status: 800
+			})
+		).toEqual({});
+		failed = false;
+		expect(new Uint8Array(await packBytes('qpc4', '1'))).toEqual(new Uint8Array([65]));
+		expect(library.failures.qpc4).toBeUndefined();
+	} finally {
+		track.mockRestore();
+		diagnose.mockRestore();
+	}
+});
+
+it('retries the pack catalog after the network comes back', async () => {
+	const pack = { id: 'riwayat', size: 10, fonts: 0, version: '1', sha256: 'trusted' };
+	let requests = 0;
+	vi.mocked(invoke).mockImplementation(async (command, args) => {
+		if (command === 'resource_list') return {};
+		if (command === 'resource_catalog') {
+			const { provider, refresh } = args as { provider: string; refresh: boolean };
+			if (provider === 'packs' && refresh) {
+				if (++requests === 1) throw Error('offline');
+				return { synced: Date.now(), items: [pack] };
+			}
+			return { synced: 0, items: [] };
+		}
+		if (command === 'resource_read') return [65];
+	});
+	library.catalogs.packs = { synced: 0, items: [] };
+	await syncLibrary(true);
+	expect(library.failures.packs).toBe(true);
+	expect(new Uint8Array(await packBytes('riwayat', '1'))).toEqual(new Uint8Array([65]));
+	expect(requests).toBe(2);
 });

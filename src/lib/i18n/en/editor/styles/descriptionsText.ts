@@ -8,7 +8,7 @@ export default {
 			'Match the verse number to the Quran text color. Turn off to choose a separate color.',
 		'verse-number-new-line': 'Always place the verse number on a new line',
 		'verse-number-keep-with-word':
-			'Keep the verse number next to the last Arabic word, even if it exceeds the subtitle width.',
+			'Keep the number beside the last Arabic word. Fit text to box shrinks the text to keep both inside. Otherwise, the number wraps if it would leave the video.',
 		'text-direction': 'Set the text direction to Right-to-Left',
 		'show-decorative-brackets': 'Wrap Arabic subtitle text with decorative brackets',
 		'decorative-brackets-font-family':

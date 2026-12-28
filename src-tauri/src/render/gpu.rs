@@ -1300,12 +1300,20 @@ fn preview_geometry_matches_export() {
         );
     }
 
-    // Le numéro peut déborder sans réduire le texte. Le saut de ligne explicite reste prioritaire.
-    for (keep, suffix, lines) in [(true, " ١", 1.), (false, " ١", 2.), (true, "\n١", 2.)] {
+    // Le numéro peut dépasser la boîte sans ajustement, mais jamais le bord de la vidéo.
+    for (keep, fit, offset, suffix, lines, shrink) in [
+        (true, false, 0, " ١", 1., false),
+        (true, false, -277, " ١", 2., false),
+        (true, false, 277, " ١", 2., false),
+        (true, true, 0, " ١", 1., true),
+        (false, true, 0, " ١", 2., false),
+        (true, true, 0, "\n١", 2., false),
+    ] {
         let scene = json!({
             "start":0,"end":300,"size":[608,1080],"output":[1080,1920],
             "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,300]],
-                "styles":{"font-size":60,"line-height":1.2,"width":9,"fit-text-to-box":true,
+                "styles":{"font-size":60,"line-height":1.2,"width":9,"fit-text-to-box":fit,
+                          "horizontal-position":offset,
                           "verse-number-keep-with-word":keep,"text-color":"#ffffff"},
                 "runs":[{"font":"Hafs","text":"ا"},{"font":"Hafs","text":suffix,"verse":true}]}]
         });
@@ -1320,8 +1328,9 @@ fn preview_geometry_matches_export() {
             export.frame(&atlas, 10., 0., None, upload()).unwrap()
         );
         let layer = &serde_json::to_value(&geometry).unwrap()["layers"][0];
-        assert_eq!(layer["fittedFontSize"], 60.);
-        assert_eq!(layer["frame"][3], 72. * lines);
+        let size = layer["fittedFontSize"].as_f64().unwrap();
+        assert_eq!(size < 60., shrink);
+        assert!((layer["frame"][3].as_f64().unwrap() - size * 1.2 * lines).abs() < 0.01);
     }
 
     // Une transformation autour du coin supérieur gauche conserve la césure et déplace la collision.

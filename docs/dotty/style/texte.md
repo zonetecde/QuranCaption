@@ -71,7 +71,10 @@ opening panel. The border and container shadow follow this timing.
 
 Under **Quran**, check Riwayah and Mushaf, then decide whether to show decorative brackets or a
 verse number. Set the numeral system, format, and position. Use a separate color if the number
-should recede. Check the last word when the number shares its animation.
+should recede. With **Keep Verse Number with Last Word** and **Fit text to box** enabled, the text
+shrinks to fit the number on the same line. Without fitting, the number can extend past the subtitle
+box and wraps if it would cross the video edge. Check the last word when the number shares its
+animation.
 
 Add a predefined Basmala or Istiadha in **Subtitles** to reveal its style controls. Set its
 calligraphy independently of the caption font. For a Hafs learning video, enable **Phonetics** or

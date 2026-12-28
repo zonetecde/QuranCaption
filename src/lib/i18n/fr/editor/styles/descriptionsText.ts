@@ -8,7 +8,7 @@ export default {
 			'Le numéro de verset reprend la couleur du texte coranique. Désactivez cette option pour choisir une autre couleur.',
 		'verse-number-new-line': 'Toujours placer le numéro de verset sur une nouvelle ligne',
 		'verse-number-keep-with-word':
-			'Garder le numéro de verset à côté du dernier mot arabe, même si la ligne dépasse la largeur du sous-titre.',
+			'Garder le numéro à côté du dernier mot arabe. L’ajustement à la boîte réduit le texte pour les garder ensemble. Sinon, le numéro passe à la ligne s’il dépasse le cadre vidéo.',
 		'text-direction': 'Définir la direction du texte de droite à gauche',
 		'show-decorative-brackets':
 			'Encadrer le texte arabe des sous-titres avec des parenthèses décoratives',

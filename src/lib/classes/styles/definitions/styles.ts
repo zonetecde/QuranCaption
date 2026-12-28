@@ -110,7 +110,7 @@ export default [
 				id: 'verse-number-keep-with-word',
 				name: 'Keep Verse Number with Last Word',
 				description:
-					'Keep the verse number next to the last Arabic word, even if it exceeds the subtitle width.',
+					'Keep the number beside the last Arabic word. Fit text to box shrinks the text to keep both inside. Otherwise, the number wraps if it would leave the video.',
 				value: true,
 				valueType: 'boolean',
 				icon: 'link'

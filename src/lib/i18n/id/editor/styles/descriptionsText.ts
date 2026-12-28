@@ -8,7 +8,7 @@ export default {
 			'Nomor ayat mengikuti warna teks Al-Qur’an. Nonaktifkan untuk memilih warna lain.',
 		'verse-number-new-line': 'Selalu tempatkan nomor ayat di baris baru',
 		'verse-number-keep-with-word':
-			'Pertahankan nomor ayat di samping kata Arab terakhir meskipun baris melebihi lebar takarir.',
+			'Pertahankan nomor ayat di samping kata Arab terakhir. Jika penyesuaian teks ke kotak aktif, teks diperkecil agar keduanya muat. Jika tidak, nomor pindah ke baris berikutnya bila melewati batas video.',
 		'text-direction': 'Atur arah teks dari kanan ke kiri',
 		'show-decorative-brackets': 'Apit teks takarir Arab dengan tanda kurung dekoratif',
 		'decorative-brackets-font-family':

@@ -336,7 +336,24 @@ impl Cache {
             1.
         };
         let speech = s.on("speech");
-        let keep_number = s.r.id == "arabic" && !speech && s.on("verse-number-keep-with-word");
+        let w = width * s.num("width", 100.) / 100.;
+        let keep_number = s.r.id == "arabic"
+            && !speech
+            && s.on("verse-number-keep-with-word")
+            && s.r.runs.iter().any(|run| run.verse);
+        // Distances aux bords de la composition dans le repère du texte, avant les animations.
+        let edges = if keep_number {
+            let scale = s.scale();
+            let pivot = w * (s.num("anchor-x", 50.) / 100. - 0.5);
+            let offset = s.num("horizontal-position", 0.) + (1. - scale) * pivot;
+            let scale = scale.abs().max(0.001);
+            [
+                (width * 0.5 + offset) / scale,
+                (width * 0.5 - offset) / scale,
+            ]
+        } else {
+            [0.; 2]
+        };
         let id = key((
             s.r.geometry,
             s.r.animated_layout
@@ -347,7 +364,7 @@ impl Cache {
             reveal,
             only,
             link_number,
-            keep_number,
+            (keep_number, edges.map(f32::to_bits)),
             if varying { s.active + 1 } else { 0 },
             s.r.id == "arabic",
         ));
@@ -568,7 +585,6 @@ impl Cache {
                 })
                 .fold(0., f32::max)
         };
-        let w = width * s.num("width", 100.) / 100.;
         // La boîte de fond est indépendante du paragraphe. Seul le padding du CSS
         // explicite réduit la largeur du texte dans le paragraphe de prévisualisation.
         let pad = if s.on("background-enable")
@@ -600,6 +616,13 @@ impl Cache {
             (w - 2. * pad).max(1.)
         } else {
             max_width
+        };
+        let number_limit = match s.string("horizontal-text-alignment") {
+            "left" => edges[1] + max_width * 0.5,
+            "right" => edges[0] + max_width * 0.5,
+            "justify" if rtl => edges[0] + max_width * 0.5,
+            "justify" => edges[1] + max_width * 0.5,
+            _ => 2. * edges[0].min(edges[1]),
         };
         let wrap = |size: f32, limit: f32| {
             let mut lines = vec![Line::default()];
@@ -656,16 +679,17 @@ impl Cache {
                 } else {
                     0.
                 };
-                if !line.words.is_empty()
-                    && (*nl
-                        || (*sp || *soft)
-                            && !(keep_number && s.r.runs[parts[index].0].verse)
-                            && line.width + gap + needed > limit + 0.01)
-                {
+                let attached = keep_number && s.r.runs[parts[index].0].verse;
+                let overflow = if attached {
+                    !fit && line.width + gap + needed > number_limit + 0.01
+                } else {
+                    (*sp || *soft) && line.width + gap + needed > limit + 0.01
+                };
+                if !line.words.is_empty() && (*nl || overflow) {
                     let mut next = Line::default();
                     // Déplacer le groupe entier avant la projection, sans annuler les sauts
                     // explicites ni empêcher une césure si le groupe dépasse à lui seul la largeur.
-                    if let Some(cam) = camera.filter(|_| !*nl) {
+                    if let Some(cam) = camera.filter(|_| !*nl && !attached) {
                         let group = cam.group(parts[index].0);
                         let first = line
                             .words
@@ -686,7 +710,12 @@ impl Cache {
                         }
                     }
                     // Garder le mot et le numéro ensemble si la paire tient sur la ligne suivante.
-                    if next.words.is_empty() && link_number && !*nl && line.words.len() > 1 {
+                    if next.words.is_empty()
+                        && link_number
+                        && !*nl
+                        && !attached
+                        && line.words.len() > 1
+                    {
                         let last = line.words.last().unwrap();
                         let run = &s.r.runs[parts[index].0];
                         if last.width + gap + needed <= limit
@@ -726,18 +755,20 @@ impl Cache {
             if max_lines > 0 && count > max_lines {
                 return Some(FontSizeLimit::Lines(max_lines));
             }
-            // Seul le numéro accolé peut déborder sans réduire la taille du texte.
+            // L’ajustement mesure la ligne complète, numéro compris.
             if fit
                 && lines.iter().any(|line| {
-                    let width = match line.words.as_slice() {
-                        [.., word, number]
-                            if keep_number && s.r.runs[parts[number.index].0].verse =>
-                        {
-                            word.x + word.width
-                        }
-                        _ => line.width,
+                    let attached = keep_number
+                        && line
+                            .words
+                            .last()
+                            .is_some_and(|word| s.r.runs[parts[word.index].0].verse);
+                    let width = if attached {
+                        max_width.min(number_limit)
+                    } else {
+                        measure_width
                     };
-                    width > measure_width + 0.01
+                    line.width > width + 0.01
                 })
             {
                 return Some(FontSizeLimit::Box);

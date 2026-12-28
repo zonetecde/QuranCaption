@@ -12,6 +12,9 @@ Use **All projects**, **Recitations** or **Speech** to narrow the grid. Search b
 surah. Select a name under **Reciters** or **Speakers** to see that person’s work. A project without
 a person’s name appears under **Unassigned**.
 
+On mobile, tap the magnifying glass on the home screen to search your library. The field opens below
+the title bar. Tap **×** in the title bar to clear the filter and close the field.
+
 Star frequently used projects. Switch between grid and list views to compare durations and status.
 Use **Sort by** for edit date, creation date or duration, and **Filter by Status** to find work in
 progress. Caption coverage measures how much of the content is timed. It cannot confirm that a verse
@@ -55,7 +58,7 @@ layout.
 - [Export subtitles, data, images, thumbnails, or projects](../sortie/formats.md)
 - [Create, review, and export a batch of projects](../sortie/lots.md)
 
-**V4 reference** —
+**V4 reference** — [TitleBar.svelte](../../../src/lib/components/shell/TitleBar.svelte),
 [ProjectExplorerSidebar.svelte](../../../src/lib/components/home/ProjectExplorerSidebar.svelte),
 [ProjectDetailCard.svelte](../../../src/lib/components/home/ProjectDetailCard.svelte).
 

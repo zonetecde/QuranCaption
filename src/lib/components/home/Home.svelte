@@ -410,7 +410,7 @@
 
 	$effect(() => {
 		// Toute modification de recherche ou de mode d'affichage repart de la première page.
-		void query;
+		if (query && compact) content?.scrollTo(0, 0);
 		void filterKind;
 		void statuses.length;
 		void currentSortProperty;
@@ -684,7 +684,9 @@
 				</div>
 			</div>
 			{#if compact}{@render sidebar()}{/if}
-			{#if !batchView}<HomePrompts />{/if}
+			{#if !batchView}
+				<div class={compact && query ? 'hidden' : 'contents'}><HomePrompts /></div>
+			{/if}
 			{#if featured && currentPage === 1}
 				<ProjectDetailCard
 					projectDetail={featured}
@@ -767,7 +769,7 @@
 					{/each}
 				</div>
 			</div>
-			{#if query || filtered}
+			{#if (!compact && query) || filtered}
 				<button
 					class="mb-3 text-accent-primary gap-2 max-w-full"
 					onclick={() => {

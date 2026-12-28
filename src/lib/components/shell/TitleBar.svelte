@@ -10,6 +10,7 @@
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import Navigator from '../projectEditor/Navigator.svelte';
 	import Icon from '../shared/Icon.svelte';
+	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 
@@ -18,7 +19,7 @@
 	import UserSettings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import { macShortcuts } from '$lib/services/shortcuts/shortcutKeys';
 
-	import { onMount } from 'svelte';
+	import { flushSync, onMount } from 'svelte';
 	import { ExportState } from '$lib/classes/export/Exportation.svelte';
 	import { percent } from '../export/monitor';
 	import { plannedCount } from '$lib/services/export/batchRuns';
@@ -55,12 +56,28 @@
 			menu = true;
 	});
 	let search = $state<HTMLInputElement>();
-	let searching = $state(false);
 	const showSearch = $derived(
 		!globalState.currentProject &&
 			globalState.currentPage === 'home' &&
 			!!(globalState.userProjectsDetails.length || globalState.userBatchDetails.length)
 	);
+	let searching = $state(false);
+	const expanded = $derived(
+		display.compact && showSearch && (searching || !!globalState.uiState.searchQuery)
+	);
+
+	/** Ouvre le champ pendant le geste tactile pour afficher le clavier. @returns {void} */
+	function focusSearch(): void {
+		if (display.compact) flushSync(() => (searching = true));
+		search?.focus();
+	}
+
+	/** Ferme la recherche mobile et rétablit la liste des projets. @returns {void} */
+	function closeSearch(): void {
+		searching = false;
+		globalState.uiState.searchQuery = '';
+	}
+
 	let maximized = $state(false);
 	let trigger = $state<HTMLButtonElement>();
 	let popup = $state<HTMLDivElement>();
@@ -197,8 +214,8 @@
 	onkeydown={(event) => {
 		if (event.key === 'Escape') {
 			menu = false;
-			searching = false;
-			search?.blur();
+			if (expanded && event.target === search) closeSearch();
+			else search?.blur();
 		}
 		if (
 			!globalState.uiState.isSettingsOpen &&
@@ -207,8 +224,7 @@
 			event.key.toLowerCase() === 'k'
 		) {
 			event.preventDefault();
-			searching = true;
-			requestAnimationFrame(() => search?.focus());
+			focusSearch();
 		}
 	}}
 />
@@ -276,6 +292,19 @@
 				aria-hidden="true"
 			></span>{/if}
 	</button>
+{/snippet}
+{#snippet librarySearch()}
+	<label class="home-search" class:compact={display.compact}>
+		<Icon name="Search" size={16} />
+		<input
+			type="search"
+			bind:this={search}
+			bind:value={globalState.uiState.searchQuery}
+			aria-label={$LL.home.searchProjects()}
+			placeholder={$LL.home.searchProjects()}
+		/>
+		{#if !display.compact}<kbd>{macShortcuts ? '⌘' : 'Ctrl'} K</kbd>{/if}
+	</label>
 {/snippet}
 <header
 	data-tauri-drag-region
@@ -378,32 +407,25 @@
 			{#key project}<Navigator />{/key}
 		{/if}
 	{/if}
-	{#if showSearch}
-		{#if display.compact && !searching}
-			<button
-				class="icon-button ms-auto"
-				aria-label={$LL.home.searchProjects()}
-				onclick={() => {
-					searching = true;
-					requestAnimationFrame(() => search?.focus());
-				}}><Icon name="Search" /></button
-			>
-		{:else}
-			<label class="home-search"
-				><Icon name="Search" size={16} /><input
-					type="search"
-					bind:this={search}
-					bind:value={globalState.uiState.searchQuery}
-					placeholder={$LL.home.searchProjects()}
-					onblur={() => (searching = false)}
-				/>{#if !display.compact}<kbd>{macShortcuts ? '⌘' : 'Ctrl'} K</kbd>{/if}</label
-			>
-		{/if}
-	{/if}
-	{#if !project && (!showSearch || !display.compact)}
+	{#if showSearch && !display.compact}{@render librarySearch()}{/if}
+	{#if !project}
 		<div class="grow h-full" data-tauri-drag-region></div>
 	{/if}
-	<FeatureSearch />
+	{#if display.compact && !project && globalState.currentPage === 'home'}
+		{#if showSearch}
+			<button
+				class="icon-button utility"
+				id="library-search-toggle"
+				aria-label={expanded ? $LL.common.close() : $LL.home.searchProjects()}
+				aria-expanded={expanded}
+				onclick={expanded ? closeSearch : focusSearch}
+			>
+				<Icon name={expanded ? 'X' : 'Search'} size={20} />
+			</button>
+		{/if}
+	{:else}
+		<FeatureSearch />
+	{/if}
 	<button
 		class="icon-button utility relative"
 		id="qc-assistant"
@@ -510,6 +532,9 @@
 		</div>
 	{/if}
 </header>
+{#if expanded}
+	<div use:androidBackButton={closeSearch} class="shrink-0">{@render librarySearch()}</div>
+{/if}
 {#if project && isBatchReviewActive()}<BatchReviewNavigation />{/if}
 
 {#if globalState.uiState.isSettingsOpen}
@@ -566,9 +591,24 @@
 		border-radius: 4px;
 		padding: 2px 5px;
 	}
-	@media (max-width: 1023px) {
-		.home-search {
-			width: 93%;
+	.home-search.compact {
+		position: static;
+		transform: none;
+		width: auto;
+		margin: 12px 15px 0;
+		background: var(--bg-secondary);
+	}
+	.home-search.compact:focus-within {
+		border-color: var(--accent-primary);
+		color: var(--accent-primary);
+	}
+	.home-search.compact input {
+		height: 40px;
+		font-size: 16px;
+	}
+	@media (max-width: 400px) {
+		.home-search.compact {
+			margin-inline: 12px;
 		}
 	}
 

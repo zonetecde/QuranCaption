@@ -11,6 +11,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { Batch } from '$lib/classes/project/Batch';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
+import TitleBar from '$lib/components/shell/TitleBar.svelte';
 import Home from '$lib/components/home/Home.svelte';
 import ProjectExplorerSidebar from '$lib/components/home/ProjectExplorerSidebar.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -23,9 +24,45 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
+	globalState.uiState.searchQuery = '';
 	globalState.userProjectsDetails = [];
 	globalState.userBatchDetails = [];
 	globalState.settings = undefined;
+});
+
+test('opens mobile project search on tap and clears it on close', async () => {
+	await page.viewport(390, 844);
+	globalState.settings = new Settings();
+	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+	vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+	globalState.userProjectsDetails = [
+		new ProjectDetail('Al-Fatiha', 'Mishary Alafasy'),
+		new ProjectDetail('Maryam', 'Abdul Basit')
+	];
+	const { container } = render(TitleBar);
+	const home = render(Home);
+	const toggle = container.querySelector<HTMLButtonElement>('#library-search-toggle')!;
+	expect(container.querySelector('#qc-find, .home-search')).toBeNull();
+	toggle.click();
+	await tick();
+	const input = container.querySelector<HTMLInputElement>('.home-search input')!;
+	expect(document.activeElement).toBe(input);
+	expect(input.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+		toggle.getBoundingClientRect().bottom
+	);
+	input.value = 'Maryam';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	input.blur();
+	await tick();
+	expect(input.isConnected).toBe(true);
+	expect(home.container.querySelectorAll('[data-project-card]')).toHaveLength(1);
+	expect(home.container.querySelector('[data-project-card]')?.textContent).toContain('Maryam');
+	toggle.click();
+	await tick();
+	expect(container.querySelector('.home-search')).toBeNull();
+	expect(globalState.uiState.searchQuery).toBe('');
+	expect(home.container.querySelectorAll('[data-project-card]')).toHaveLength(2);
 });
 
 test('finds the migration dialog without importing a project', async () => {

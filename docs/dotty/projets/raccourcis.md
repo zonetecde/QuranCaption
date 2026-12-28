@@ -13,7 +13,8 @@ panel and highlights the control. You still choose whether to apply it.
 
 For a missing command, close other dialogs and check the project type, selected clip and active
 layer. To find a setting for a particular animation, select its text layer and applied animation. On
-touch screens use the search button and tap the destination.
+mobile, open a project, tap the magnifying glass in the title bar and choose a destination. On the
+home screen, the same button searches your library.
 
 **V4 references** —
 [FeatureSearch.svelte](../../../src/lib/components/shell/search/FeatureSearch.svelte),

@@ -1441,3 +1441,45 @@ it('limits multilingual preview generation to the page and keeps all cues for th
 	expect(full.fileContent).toContain('id100');
 	expect(track.clips).toHaveLength(101);
 });
+
+it.each(['SRT', 'VTT'] as const)(
+	'keeps every translation inside its %s cue when another one is empty',
+	async (format) => {
+		initializeClassRegistry();
+		const { generateSubtitles } = await import('$lib/services/export/subtitleContent');
+		const track = new SubtitleTrack();
+		const project = new Project(
+			new ProjectDetail('Blank lines', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		const options = new Settings().subtitleExportSettings;
+		options.subtitleFormat = format;
+		options.includedTarget = { fr: true, en: true, id: true };
+		project.content.videoStyle.styles.push(new StylesData('arabic', []));
+		for (const name of Object.keys(options.includedTarget)) {
+			project.content.projectTranslation.addedTranslationEditions.push(
+				new Edition(name, name, '', name, 'ltr', '', '', '', '')
+			);
+			project.content.videoStyle.styles.push(new StylesData(name, []));
+		}
+		const texts = [
+			{ fr: 'fr0', en: '', id: 'id0' },
+			{ fr: 'fr1', en: 'en1\n\nen1 bis', id: 'id1' }
+		];
+		track.clips = texts.map((translations, i) => {
+			const clip = new SubtitleClip(i * 1000, i * 1000 + 1000, 1, 1, 0, 0, 'A', [], true, true);
+			for (const [name, text] of Object.entries(translations))
+				clip.translations[name] = new VerseTranslation(text, text ? 'reviewed' : 'to translate');
+			return clip;
+		});
+
+		const { fileContent } = await generateSubtitles(project, options);
+
+		// Une ligne vide termine un cue : chaque bloc doit donc contenir son propre horodatage.
+		const cues = fileContent.replace(/^WEBVTT\n\n/, '').split('\n\n');
+		expect(cues.map((cue) => cue.slice(cue.indexOf('-->')).split('\n').slice(1))).toEqual([
+			['fr0', 'id0'],
+			['fr1', 'en1', 'en1 bis', 'id1']
+		]);
+	}
+);

@@ -127,7 +127,7 @@
 			}
 		},
 		"android": {
-			"versionCode": 4001000
+			"versionCode": 4001001
 		}
 	},
 	"plugins": {

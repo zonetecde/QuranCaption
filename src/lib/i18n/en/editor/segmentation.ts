@@ -19,11 +19,23 @@ export default {
 	noAudioClip: 'No audio clip',
 	noAudioClipInTimeline: 'No audio clip found in the timeline.',
 	aiSegmentationFailed: 'AI segmentation failed',
-	cloudAlignerUnavailable: 'Cloud aligner unavailable',
+	cloudAlignerUnavailable: 'Cloud segmentation is temporarily unavailable',
 	cloudAlignerUnavailableDetails:
-		'The Hugging Face Space is unreachable. This may be due to a Hugging Face outage or an unexpected error in the Space, independently of Quran Caption.',
+		'The service on Hugging Face could not process your request. Try again in a few minutes.',
 	cloudAlignerUnavailableAdvice:
-		'Wait for the service to recover, then try again. In the meantime, you can use the local aligner, which also provides very accurate results. Thank you for your understanding.',
+		'You can continue on this device without sending your audio to the cloud.',
+	cloudFailure: {
+		network: 'Could not reach the cloud service',
+		networkDetails: 'Check your internet connection and try again.',
+		quota: 'Cloud usage limit reached',
+		quotaDetails: 'Wait for the limit to reset or check your Hugging Face quota.',
+		auth: 'Cloud access denied',
+		authDetails: 'Check your Hugging Face account and token permissions before trying again.',
+		other: 'Cloud segmentation failed',
+		otherDetails: 'Check the technical details and your settings before trying again.',
+		useLocal: 'Use on-device segmentation',
+		technicalDetails: 'Technical details'
+	},
 	cloudAlignerSpaceLink: 'Open the Hugging Face Space',
 	settingsTab: 'Settings',
 	segmentationApplied: 'Applied {count:number} {{count:subtitle|subtitles}}.',

@@ -129,6 +129,77 @@ test('summarizes discarded timings and rejected verses before applying a partial
 	}
 });
 
+test('offers a compatible local setup and keeps cloud retries explicit', async () => {
+	loadLocale('fr');
+	setLocale('fr');
+	setupSubtitlesEditorProjectFixture({ clips: [] });
+	globalState.currentProject!.content.videoStyle = new VideoStyle();
+	globalState.settings!.autoSegmentationSettings.mode = 'api';
+	const requests: string[] = [];
+	mockIPC(
+		(cmd) => {
+			if (cmd === 'segment_quran_audio' || cmd === 'segment_quran_audio_local') {
+				requests.push(cmd);
+				throw 'alignment request (502 Bad Gateway): {"message":"Service unavailable hf_secret"}';
+			}
+			if (cmd === 'recitation_engine_status') return { state: 'ready' };
+			return { configured: false, valid: false };
+		},
+		{ shouldMockEvents: true }
+	);
+	const finish = vi.spyOn(AnalyticsService, 'trackSegmentationUsage').mockImplementation(() => {});
+	try {
+		const view = render(AutoSegmentationModal, { close: vi.fn() });
+		await view.getByRole('button', { name: 'Démarrer la segmentation' }).click();
+		await expect.element(view.getByRole('alert')).toHaveTextContent('temporairement indisponible');
+		const local = view.getByRole('button', { name: /Utiliser la segmentation locale/ });
+		await expect.element(local).toBeVisible();
+		await expect
+			.poll(() => finish.mock.calls[0]?.[2])
+			.toMatchObject({
+				provider: 'hugging_face',
+				diagnostic_code: 'service_unavailable',
+				http_status: 502
+			});
+		await view.getByText('Détails techniques', { exact: false }).click();
+		await expect.element(view.getByText(/Service unavailable \[redacted\]/)).toBeVisible();
+		expect(document.body.textContent).not.toContain('hf_secret');
+		await view.getByRole('button', { name: 'Réessayer' }).click();
+		await local.click();
+		await expect.element(view.getByText('Prêt à l’emploi')).toBeVisible();
+		expect(requests).toEqual(['segment_quran_audio', 'segment_quran_audio']);
+		await expect.element(view.getByRole('alert')).not.toBeInTheDocument();
+	} finally {
+		finish.mockRestore();
+	}
+});
+
+test('keeps the selected reading after a cloud failure and never offers Hafs for Warsh', async () => {
+	loadLocale('en');
+	setLocale('en');
+	setupSubtitlesEditorProjectFixture({ clips: [] });
+	globalState.currentProject!.content.videoStyle = new VideoStyle();
+	globalState.settings!.autoSegmentationSettings.mode = 'api';
+	mockIPC(
+		(cmd) => {
+			if (cmd === 'segment_quran_audio') throw 'alignment request (429 Too Many Requests)';
+			if (cmd === 'recitation_engine_status') return { state: 'ready' };
+			return { configured: false, valid: false };
+		},
+		{ shouldMockEvents: true }
+	);
+	const view = render(AutoSegmentationModal, { close: vi.fn() });
+	const reading = view.getByRole('button', { name: 'Riwayah' });
+	await chooseOption(reading.element(), 'warsh');
+	await view.getByRole('button', { name: 'Start Segmentation' }).click();
+	await expect.element(view.getByRole('alert')).toHaveTextContent('Cloud usage limit reached');
+	await expect
+		.element(view.getByRole('button', { name: /Use on-device segmentation/ }))
+		.not.toBeInTheDocument();
+	await view.getByRole('button', { name: 'Back' }).click();
+	await expect.element(reading).toHaveAttribute('value', 'warsh');
+});
+
 test('defaults to all tracks and keeps account actions optional and cloud-only', async () => {
 	loadLocale('en');
 	setLocale('en');

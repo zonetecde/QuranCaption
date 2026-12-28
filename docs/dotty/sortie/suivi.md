@@ -24,6 +24,10 @@ desktop, change **Export in parallel** in the monitor if you want to render one 
 Android keep Quran Caption open during **Capturing frames**. When the notification says the export
 can run in the background, you can leave the app.
 
+If the Android hardware encoder stops during an H.264 export, Quran Caption may restart the same job
+once with a software encoder. Progress can return to zero and the second attempt can take longer.
+Wait for the job to finish before starting another export.
+
 ### Reflect on an exported passage
 
 If **QuranReflect** appears in the queue during a recitation export, open the invitation. Choose
@@ -64,6 +68,7 @@ fails after rendering succeeded, use **Retry YouTube upload** to send the finish
 
 **V4 references** — [ExportMonitor.svelte](../../../src/lib/components/export/ExportMonitor.svelte),
 [ExportDetails.svelte](../../../src/lib/components/export/ExportDetails.svelte),
-[YouTubeUploadModal.svelte](../../../src/lib/components/export/YouTubeUploadModal.svelte).
+[YouTubeUploadModal.svelte](../../../src/lib/components/export/YouTubeUploadModal.svelte),
+[Android export retry](../../../src-tauri/src/render/export.rs).
 
 [Manual contents](../README.md)

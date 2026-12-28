@@ -19,11 +19,22 @@ export default {
 	noAudioClip: 'لا يوجد مقطع صوتي',
 	noAudioClipInTimeline: 'لم يتم العثور على مقطع صوتي في المخطط الزمني.',
 	aiSegmentationFailed: 'فشل تجزئة الذكاء الاصطناعي',
-	cloudAlignerUnavailable: 'أداة المحاذاة السحابية غير متاحة',
+	cloudAlignerUnavailable: 'التقسيم السحابي غير متاح مؤقتًا',
 	cloudAlignerUnavailableDetails:
-		'مساحة Hugging Face غير متاحة. قد يكون السبب عطلاً في Hugging Face أو خطأً استثنائياً في المساحة، بصورة مستقلة عن Quran Caption.',
-	cloudAlignerUnavailableAdvice:
-		'انتظروا عودة الخدمة ثم حاولوا مجدداً. يمكنكم في هذه الأثناء استخدام أداة المحاذاة المحلية، التي تقدم أيضاً نتائج دقيقة جداً. شكراً لتفهمكم.',
+		'تعذّرت معالجة طلبك على الخدمة المستضافة في Hugging Face. حاول مرة أخرى بعد بضع دقائق.',
+	cloudAlignerUnavailableAdvice: 'يمكنك المتابعة على هذا الجهاز دون إرسال الصوت إلى السحابة.',
+	cloudFailure: {
+		network: 'تعذّر الاتصال بالخدمة السحابية',
+		networkDetails: 'تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.',
+		quota: 'بلغت حد الاستخدام السحابي',
+		quotaDetails: 'انتظر تجديد حصتك أو تحقّق من حدود الاستخدام في Hugging Face.',
+		auth: 'رُفض الوصول إلى الخدمة السحابية',
+		authDetails: 'تحقّق من حسابك على Hugging Face وأذونات رمز الوصول قبل المحاولة مجددًا.',
+		other: 'تعذّر التقسيم السحابي',
+		otherDetails: 'راجع التفاصيل التقنية وتحقّق من الإعدادات قبل المحاولة مجددًا.',
+		useLocal: 'استخدام التقسيم المحلي',
+		technicalDetails: 'التفاصيل التقنية'
+	},
 	cloudAlignerSpaceLink: 'فتح مساحة Hugging Face',
 	settingsTab: 'الإعدادات',
 	segmentationApplied: 'عدد المقاطع النصية المطبّقة: {count}.',

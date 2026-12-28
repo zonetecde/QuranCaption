@@ -38,6 +38,11 @@ Choose **Start Segmentation**. During **Analysis**, the engine finds pauses, ide
 aligns words. A Cloud job can fall back to CPU when the GPU quota is exhausted. Choose **Minimize**
 to return to the editor and select the task pill to reopen it. Keep Quran Caption running.
 
+If Cloud fails, check the message and open **Technical details** for the filtered service response.
+Choose **Retry** to send the same request again or **Back** to change the settings. For a compatible
+Hafs recitation, **Use on-device segmentation** opens local setup. Check the engine status, download
+any missing resources, then choose **Start Segmentation**.
+
 A word outside the detected verse range or with unusable timing can leave a subtitle without word
 timings. **Summary** lists the affected times. The text and the other subtitles are kept. If the
 verse range itself is invalid, the passage is excluded. If no usable passage remains, the existing

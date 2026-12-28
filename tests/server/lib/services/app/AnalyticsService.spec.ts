@@ -461,6 +461,24 @@ describe('PostHog delivery circuit breaker', () => {
 });
 
 describe('structured error diagnostics', () => {
+	it('keeps only bundle coordinates for rejected JavaScript errors', () => {
+		const error = new Error('private');
+		error.stack = 'Error: private\n    at fn (https://tauri.localhost/private.js:12:34)';
+		AnalyticsService.trackError(error, 'rejection');
+		const props = internals.eventQueue[0].properties;
+		expect(props).toMatchObject({ source_line: 12, source_column: 34 });
+		expect(JSON.stringify(props)).not.toContain('private');
+	});
+
+	it('prefers the underlying storage cause when the encoder closes the pipe', () => {
+		AnalyticsService.diagnose(
+			'video_export',
+			'encode',
+			'Broken pipe (os error 32): No space left on device'
+		);
+		expect(internals.eventQueue[0].properties?.diagnostic_code).toBe('storage_full');
+	});
+
 	it.each([
 		['error', { error_count: 7 }, 'summary'],
 		['error_diagnostic', { is_error: false }, 'diagnostic'],
@@ -502,6 +520,9 @@ describe('structured error diagnostics', () => {
 		['batch item request (429) [retry-after: 8]', 'rate_limit', 429],
 		['AI API error: 429', 'rate_limit', 429],
 		['QRTT inference timed out', 'engine_timeout', undefined],
+		['QRTT exit code: 1\nQRTT stderr: out of memory', 'resource_limit', undefined],
+		['Cloud response stream: SENSITIVE', 'network', undefined],
+		['API stream ended without a result event', 'empty_response', undefined],
 		['state_unsafe_mutation', 'unsafe_mutation', undefined],
 		['No space left on device (os error 28)', 'storage_full', undefined],
 		['C:\\Users\\SENSITIVE\\note.txt', 'unknown', undefined]
@@ -520,10 +541,18 @@ describe('structured error diagnostics', () => {
 		expect(JSON.stringify(first)).not.toContain('SENSITIVE');
 	});
 
+	it.each([
+		['video_memory', 'video_memory_limit'],
+		['streams', 'stream_limit']
+	])('identifies the multitrack limit for %s', (suffix, code) => {
+		AnalyticsService.diagnose('video_export', 'render', 'MULTITRACK_RESOURCE_LIMIT:' + suffix);
+		expect(internals.eventQueue[0].properties?.diagnostic_code).toBe(code);
+	});
+
 	it('does not classify Android pipe errors as Windows file locks', () => {
 		AnalyticsService.diagnose('video_export', 'encode', 'Broken pipe (os error 32)');
 		expect(internals.eventQueue[0].properties).toMatchObject({
-			diagnostic_code: 'unknown',
+			diagnostic_code: 'broken_pipe',
 			os_code: 32
 		});
 	});
@@ -585,6 +614,33 @@ describe('structured error diagnostics', () => {
 		now.mockReturnValue(131000);
 		AnalyticsService.diagnose('preview', 'render', 'wgpu panic');
 		expect(internals.eventQueue).toHaveLength(3);
+	});
+
+	it('keeps the cloud cause on each failed attempt without sending the service response', () => {
+		for (let i = 0; i < 2; i++) {
+			const workflow = AnalyticsService.trackSegmentationStarted({ mode: 'cloud' });
+			AnalyticsService.trackSegmentationUsage(workflow, 'failed', {
+				diagnostic_code: 'service_unavailable',
+				diagnostic_step: 'upload',
+				provider: 'hugging_face',
+				http_status: 502,
+				message: 'SENSITIVE',
+				trace: ['SENSITIVE']
+			});
+		}
+		expect(internals.eventQueue).toHaveLength(2);
+		for (const { properties } of internals.eventQueue) {
+			expect(properties).toMatchObject({
+				operation: 'segmentation',
+				mode: 'cloud',
+				outcome: 'failed',
+				diagnostic_code: 'service_unavailable',
+				diagnostic_step: 'upload',
+				provider: 'hugging_face',
+				http_status: 502
+			});
+		}
+		expect(JSON.stringify(internals.eventQueue)).not.toContain('SENSITIVE');
 	});
 
 	it('keeps segmentation and semantic splitting distinct and links the failure to its result', () => {

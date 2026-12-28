@@ -19,11 +19,23 @@ export default {
 	noAudioClip: 'Tidak ada klip audio',
 	noAudioClipInTimeline: 'Tidak ditemukan klip audio di linimasa.',
 	aiSegmentationFailed: 'Segmentasi dengan AI gagal',
-	cloudAlignerUnavailable: 'Penyelaras cloud tidak tersedia',
+	cloudAlignerUnavailable: 'Segmentasi cloud sementara tidak tersedia',
 	cloudAlignerUnavailableDetails:
-		'Space Hugging Face tidak dapat diakses. Penyebabnya mungkin gangguan Hugging Face atau kesalahan tak terduga pada Space, terlepas dari Quran Caption.',
+		'Layanan di Hugging Face tidak dapat memproses permintaan Anda. Coba lagi dalam beberapa menit.',
 	cloudAlignerUnavailableAdvice:
-		'Tunggu hingga layanan pulih lalu coba lagi. Sementara itu, Anda dapat menggunakan penyelaras lokal yang juga memberikan hasil sangat akurat. Terima kasih atas pengertian Anda.',
+		'Anda dapat melanjutkan di perangkat ini tanpa mengirim audio ke cloud.',
+	cloudFailure: {
+		network: 'Tidak dapat terhubung ke layanan cloud',
+		networkDetails: 'Periksa koneksi internet Anda, lalu coba lagi.',
+		quota: 'Batas penggunaan cloud tercapai',
+		quotaDetails: 'Tunggu hingga kuota diperbarui atau periksa batas penggunaan di Hugging Face.',
+		auth: 'Akses cloud ditolak',
+		authDetails: 'Periksa akun Hugging Face dan izin token Anda sebelum mencoba lagi.',
+		other: 'Segmentasi cloud gagal',
+		otherDetails: 'Lihat detail teknis dan periksa pengaturan sebelum mencoba lagi.',
+		useLocal: 'Gunakan segmentasi lokal',
+		technicalDetails: 'Detail teknis'
+	},
 	cloudAlignerSpaceLink: 'Buka Space Hugging Face',
 	settingsTab: 'Pengaturan',
 	segmentationApplied: '{count} takarir diterapkan.',

@@ -61,7 +61,8 @@ export const catalogue = {
 	ai_translation_finished: ai,
 	ai_bold_finished: ai,
 	ai_wbw_translation_finished: ai,
-	ai_segmentation_finished: ai + ' operation',
+	ai_segmentation_finished:
+		ai + ' operation provider diagnostic_step diagnostic_code http_status os_code',
 	batch_created: 'item_count project_type',
 	batch_stage_completed:
 		result + ' stage mode item_count completed_count failed_count skipped_count needs_review_count',
@@ -88,14 +89,14 @@ const choices: Record<string, string> = {
 	diagnostic_step:
 		'exception rejection initialize read write open save index import request wait response validate apply finish prepare download install detect decode render encode publish refresh upload connect disconnect authorization manifest store restart',
 	diagnostic_code:
-		'rust_panic index_out_of_bounds unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http storage_full permission missing busy conflict invalid_input invalid_response empty_response segment_error invalid_segment_timing invalid_segment_reference invalid_word_reference invalid_word_timing no_usable_clips invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit codec decode integrity write_failed window_closed',
+		'rust_panic index_out_of_bounds unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http service_unavailable storage_full permission missing busy conflict invalid_input invalid_response empty_response segment_error invalid_segment_timing invalid_segment_reference invalid_word_reference invalid_word_timing no_usable_clips invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit video_memory_limit stream_limit broken_pipe codec decode integrity write_failed window_closed',
 	gpu_backend: 'Dx12 Vulkan Metal Gl BrowserWebGpu Noop',
 	renderer_mode: 'Auto Gpu Cpu',
 	gpu_type: 'Other IntegratedGpu DiscreteGpu VirtualGpu Cpu',
 	gpu_operation: 'present acquire configure pipeline texture_view submit initialize unknown',
 	gpu_reason:
 		'device_lost out_of_memory not_configured already_acquired texture_destroyed surface validation unknown',
-	provider: 'groq elevenlabs',
+	provider: 'groq elevenlabs hugging_face qrtt',
 	resource_pack: 'qpc1 qpc2 qpc4 wbw riwayat calligraphy translation',
 	resource_step: 'catalog download archive cdn backup calligraphy write read install',
 	setup_surface: 'startup settings',
@@ -114,7 +115,7 @@ const choices: Record<string, string> = {
 	mode: 'local cloud community manual personal imported',
 	failure_stage:
 		'pending recording adding_audio processing_background adding_subtitles exported error canceled creating_video merging_files capturing_frames initializing startup download catalog install prepare render encode publish',
-	cancel_source: 'export_monitor app_close',
+	cancel_source: 'export_monitor app_close interrupted',
 	reason: 'network integrity size storage canceled unknown',
 	error_category: 'authorization manifest download install store restart',
 	stage:
@@ -154,7 +155,10 @@ export function allowed(event: EventName, input: UnknownRecord): UnknownRecord {
 		if (k === 'source_module' && typeof v === 'string' && !ranges.source_module.test(v))
 			v = v.split(/[\\/]/).pop();
 		if (!k || v == null) continue;
-		if ((event === 'error_diagnostic' || event === 'resources_finished') && typeof v === 'number') {
+		if (
+			['error_diagnostic', 'resources_finished', 'ai_segmentation_finished'].includes(event) &&
+			typeof v === 'number'
+		) {
 			if (!Number.isInteger(v)) continue;
 			if (k === 'http_status' && (v < 400 || v > 599)) continue;
 			if (k === 'attempt' && (v < 1 || v > 100)) continue;

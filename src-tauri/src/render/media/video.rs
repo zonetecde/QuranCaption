@@ -112,6 +112,18 @@ impl Source {
         (offset.max(0.), None)
     }
 }
+// Sur mobile, une seule image d'avance limite la mémoire pendant les fondus entre deux vidéos 4K.
+const QUEUE_DEPTH: usize = if cfg!(target_os = "android") { 1 } else { 3 };
+
+/// Compte la file du décodeur, la lecture, le tampon consommé et la texture GPU.
+fn frame_slots(still: bool, depth: usize) -> usize {
+    if still {
+        2
+    } else {
+        depth + 3
+    }
+}
+
 struct Decoder {
     pipe: Option<Pipe>,
     frames: Option<mpsc::Receiver<Vec<u8>>>,
@@ -130,7 +142,7 @@ struct Decoder {
 }
 
 impl Decoder {
-    /// File bornée à trois images. Le recyclage évite de réallouer 8 Mo à chaque trame.
+    /// Le recyclage évite de réallouer 8 Mo à chaque trame HD.
     fn new(
         clip: &Clip,
         source: Source,
@@ -195,7 +207,7 @@ impl Decoder {
             .map(String::from),
         );
         let (pipe, mut input) = Pipe::reader(args)?;
-        let (tx, rx) = mpsc::sync_channel(if clip.image { 1 } else { 3 });
+        let (tx, rx) = mpsc::sync_channel(if clip.image { 1 } else { QUEUE_DEPTH });
 
         let length = decoder.bytes;
 
@@ -342,8 +354,6 @@ impl Layers {
         let active: std::collections::HashSet<_> = choices.clone().map(|(id, _)| id).collect();
         self.current.retain(|id, _| active.contains(id));
 
-        // Chaque décodeur vidéo conserve trois images en file et une image en cours de lecture.
-        // La texture GPU et le tampon consommé s'ajoutent à cette estimation.
         let budget = if cfg!(target_os = "android") {
             384
         } else {
@@ -353,7 +363,7 @@ impl Layers {
         let mut bytes: usize = self
             .current
             .values()
-            .map(|decoder| decoder.bytes * if decoder.still { 2 } else { 6 })
+            .map(|decoder| decoder.bytes * frame_slots(decoder.still, QUEUE_DEPTH))
             .sum();
         for (id, transitioning) in choices.clone() {
             let clip = &media.videos[id];
@@ -367,7 +377,7 @@ impl Layers {
                     || decoder.cycle.is_some()
                         && decoder.cycle != decoder.source.position(clip, time).1
                 {
-                    bytes -= decoder.bytes * 6;
+                    bytes -= decoder.bytes * frame_slots(false, QUEUE_DEPTH);
                     reuse = decoder.texture.take();
                     self.current.remove(&id);
                 }
@@ -375,10 +385,10 @@ impl Layers {
             if let std::collections::hash_map::Entry::Vacant(slot) = self.current.entry(id) {
                 let source = Source::open(clip)?;
                 let [width, height] = source.size;
-                bytes += width as usize * height as usize * 4 * if clip.image { 2 } else { 6 };
+                bytes += width as usize * height as usize * 4 * frame_slots(clip.image, QUEUE_DEPTH);
                 if bytes > budget {
                     log::error!("Video compositor: {bytes} bytes required (limit {budget})");
-                    return Err("MULTITRACK_RESOURCE_LIMIT".into());
+                    return Err("MULTITRACK_RESOURCE_LIMIT:video_memory".into());
                 }
                 let texture = match reuse {
                     Some(view)
@@ -438,6 +448,10 @@ impl Layers {
             }
             if !decoder.still {
                 let _ = decoder.recycle.send(bytes);
+            } else {
+                // Une image fixe reste en texture, elle n'a plus besoin d'une session FFmpegKit.
+                #[cfg(target_os = "android")]
+                drop(decoder.pipe.take());
             }
         }
         if !ready && wrote {
@@ -446,6 +460,16 @@ impl Layers {
         }
         Ok(ready)
     }
+}
+
+/// Deux sources DCI 4K doivent tenir dans le budget Android sans réduire leur résolution.
+#[cfg(test)]
+#[test]
+fn transition_memory() {
+    let both = 2 * 4096 * 2160 * 4;
+    assert!(both * frame_slots(false, 1) <= 384 * 1024 * 1024);
+    assert!(both * frame_slots(false, 3) > 384 * 1024 * 1024);
+    assert_eq!(frame_slots(true, 1), 2);
 }
 
 /// Le plan entrant et le plan sortant conservent leurs cadrages au même instant du fondu.

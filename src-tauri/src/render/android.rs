@@ -136,7 +136,7 @@ pub fn available_formats(
 ) -> Result<Vec<String>, String> {
     let mut formats = Vec::new();
     for kind in ["h264", "h265"] {
-        if encoder(kind, "balanced", width, height, fps, bitrate).is_ok() {
+        if encoder(kind, "balanced", width, height, fps, bitrate, false).is_ok() {
             formats.push(kind.to_string());
         }
     }
@@ -185,6 +185,7 @@ pub fn encoder(
     height: u32,
     fps: FrameRate,
     requested_mbps: f64,
+    software_only: bool,
 ) -> Result<Vec<String>, String> {
     let mut failures = String::new();
     let choices = if kind == "h265" {
@@ -202,6 +203,9 @@ pub fn encoder(
         .to_string()
     };
     for codec in choices {
+        if software_only && codec.ends_with("_mediacodec") {
+            continue;
+        }
         let args = [
             "-v",
             "error",
@@ -258,7 +262,7 @@ impl StreamSlot {
             })
             .map_err(|_| {
                 log::error!("FFmpegKit FIFO: {MAX_STREAMS} simultaneous sessions");
-                "MULTITRACK_RESOURCE_LIMIT".to_owned()
+                "MULTITRACK_RESOURCE_LIMIT:streams".to_owned()
             })?;
         Ok(Self)
     }

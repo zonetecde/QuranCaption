@@ -35,7 +35,7 @@ export type ExportLogEntry = {
 	message: string;
 };
 
-export type ExportCancelSource = 'export_monitor' | 'app_close';
+export type ExportCancelSource = 'export_monitor' | 'app_close' | 'interrupted';
 
 const ANALYTICS_EXPORT_STAGES: Record<ExportState, string> = {
 	[ExportState.WaitingForRecord]: 'pending',

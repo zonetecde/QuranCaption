@@ -4,6 +4,7 @@ import ModalManager from '$lib/components/modals/ModalManager';
 import { loadAllLocales } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportService from '$lib/services/export/ExportService';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
 
 vi.mock('@tauri-apps/api/core', { spy: true });
@@ -17,6 +18,33 @@ loadAllLocales();
 afterEach(() => {
 	globalState.exportations = [];
 	vi.clearAllMocks();
+});
+
+it('identifies an interrupted video at restart without counting a user cancellation', async () => {
+	const track = vi.spyOn(AnalyticsService, 'trackVideoExportCanceled').mockImplementation(() => {});
+	const cleanup = vi.spyOn(ExportService, 'deleteProjectFile').mockResolvedValue();
+	try {
+		const workflowId = 'c0d0bbf9-1a70-4bbe-aee2-6da2b297d921';
+		const job = {
+			exportId: 17,
+			exportKind: ExportKind.Video,
+			currentState: ExportState.CreatingVideo,
+			analyticsWorkflowId: workflowId,
+			analyticsStartedAt: Date.now() - 1000
+		};
+		vi.mocked(invoke)
+			.mockResolvedValueOnce([[job], null])
+			.mockResolvedValueOnce(null);
+		await ExportService.loadExports();
+		expect(track).toHaveBeenCalledWith(
+			expect.objectContaining({ workflowId }),
+			expect.objectContaining({ cancel_source: 'interrupted' })
+		);
+		expect(globalState.exportations[0].currentState).toBe(ExportState.Canceled);
+	} finally {
+		cleanup.mockRestore();
+		track.mockRestore();
+	}
 });
 
 it('preserves the visible history on read failure and never requests an empty merge', async () => {

@@ -81,14 +81,7 @@
 		await quranAuthService.init();
 
 		// Initialiser Discord Rich Presence
-		discordService
-			.init()
-			.then(() => {
-				discordService.setIdleState();
-			})
-			.catch((err) => {
-				console.error('Failed to initialize Discord Rich Presence:', err);
-			});
+		void discordService.setIdleState();
 
 		if (!isMobile)
 			unlistenCloseRequest = await getCurrentWindow().onCloseRequested(handleMainWindowClose);

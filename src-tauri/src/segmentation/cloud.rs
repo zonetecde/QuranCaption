@@ -201,13 +201,14 @@ async fn read_sse(response: Response, app: &tauri::AppHandle) -> Result<serde_js
     }
 }
 
-fn prepared_alignment_part(
+/// Prépare le mix une fois, même si la connexion au service doit être rétablie.
+fn prepared_alignment_audio(
     op: &super::operation::Operation,
     app: &tauri::AppHandle,
     plan: serde_json::Value,
     batch_id: Option<&str>,
     item_id: Option<&str>,
-) -> Result<Part, String> {
+) -> Result<TempFileGuard, String> {
     emit_status_for_item(app, "preparing", None, batch_id, item_id);
     #[cfg(desktop)]
     let space = batch_id
@@ -215,7 +216,7 @@ fn prepared_alignment_part(
         .transpose()?;
     let source = super::audio_merge::recitation_mix(plan, op, None)?;
     let path = unique_temp_path("qurancaption-seg", "ogg")?;
-    let _guard = TempFileGuard(path.clone());
+    let guard = TempFileGuard(path.clone());
     let args = [
         "-y",
         "-hide_banner",
@@ -238,7 +239,19 @@ fn prepared_alignment_part(
     // Le fichier compressé reste seul sur disque pendant l’envoi.
     #[cfg(desktop)]
     drop(space);
-    let file = fs::File::open(path).map_err(|e| e.to_string())?;
+    Ok(guard)
+}
+
+/// Rouvre le fichier compressé au début de chaque tentative.
+fn alignment_part(
+    op: &super::operation::Operation,
+    app: &tauri::AppHandle,
+    guard: std::sync::Arc<TempFileGuard>,
+    batch_id: Option<&str>,
+    item_id: Option<&str>,
+) -> Result<Part, String> {
+    op.check()?;
+    let file = fs::File::open(&guard.0).map_err(|e| e.to_string())?;
     let length = file.metadata().map_err(|e| e.to_string())?.len();
     if length == 0 {
         return Err("Prepared audio is empty".into());
@@ -249,7 +262,7 @@ fn prepared_alignment_part(
     let item_id = item_id.map(str::to_owned);
     let upload = op.clone();
     let body = stream::try_unfold(
-        (tokio::fs::File::from_std(file), _guard, 0u64, 0u64),
+        (tokio::fs::File::from_std(file), guard, 0u64, 0u64),
         move |(mut file, guard, offset, last)| {
             let app = app_for_upload.clone();
             let upload = upload.clone();
@@ -285,6 +298,33 @@ fn prepared_alignment_part(
         .file_name("audio.ogg")
         .mime_str("audio/ogg")
         .map_err(|e| e.to_string())
+}
+
+/// Ne rejoue jamais un POST après envoi possible de l'audio. Seules les lectures peuvent
+/// être répétées après un refus temporaire de la passerelle.
+async fn send_cloud(
+    build: impl Fn() -> Result<reqwest::RequestBuilder, String>,
+) -> Result<Response, String> {
+    let (client, request) = build()?.build_split();
+    let request = request.map_err(|e| e.without_url().to_string())?;
+    let read_only = request.method() == reqwest::Method::GET;
+    let first = client.execute(request).await;
+    let retry = match &first {
+        Err(e) => e.is_connect() || (read_only && e.is_timeout()),
+        Ok(r) => {
+            read_only
+                && matches!(r.status().as_u16(), 502..=504)
+                && !r.headers().contains_key("retry-after")
+        }
+    };
+    let response = if retry {
+        drop(first);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        build()?.send().await
+    } else {
+        first
+    };
+    response.map_err(|e| format!("Cloud request failed: {}", e.without_url()))
 }
 
 /// Ajoute le token du compte Hugging Face configuré sans l'exposer au frontend.
@@ -330,11 +370,8 @@ pub async fn get_segmentation_mfa_timestamps_session(
 /// Liste les récitations Preload disponibles (catalogue + chapitres) côté cloud.
 #[tauri::command]
 pub async fn preload_recitations() -> Result<serde_json::Value, String> {
-    let response = client(Duration::from_secs(60))?
-        .get(url("/recitations"))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let http = client(Duration::from_secs(60))?;
+    let response = send_cloud(|| Ok(http.get(url("/recitations")))).await?;
     json(response, "recitations catalog").await
 }
 /// Récupère les segments pré-alignés (+ timestamps mot à mot) d'une récitation/chapitre Preload.
@@ -346,45 +383,34 @@ pub async fn preload_segments(
     verse_to: i64,
     include_timestamps: Option<bool>,
 ) -> Result<serde_json::Value, String> {
-    let response = client(Duration::from_secs(120))?
-        .get(url(&format!(
-            "/recitations/{}/chapters/{}/segments",
-            recitation, chapter
-        )))
-        .query(&[
+    let http = client(Duration::from_secs(120))?;
+    let path = format!("/recitations/{recitation}/chapters/{chapter}/segments");
+    let response = send_cloud(|| {
+        Ok(http.get(url(&path)).query(&[
             ("verse_from", verse_from.to_string()),
             ("verse_to", verse_to.to_string()),
             (
                 "include_timestamps",
                 include_timestamps.unwrap_or(true).to_string(),
             ),
-        ])
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+        ]))
+    })
+    .await?;
     json(response, "preload segments").await
 }
 /// Liste les récitations audio-only (non publiées, audio seul) côté cloud.
 #[tauri::command]
 pub async fn preload_audio_recitations() -> Result<serde_json::Value, String> {
-    let response = client(Duration::from_secs(60))?
-        .get(url("/audio-recitations"))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let http = client(Duration::from_secs(60))?;
+    let response = send_cloud(|| Ok(http.get(url("/audio-recitations")))).await?;
     json(response, "audio recitations catalog").await
 }
 /// Récupère l'URL audio directe d'un chapitre audio-only (sans segments).
 #[tauri::command]
 pub async fn preload_audio(recitation: String, chapter: i64) -> Result<serde_json::Value, String> {
-    let response = client(Duration::from_secs(60))?
-        .get(url(&format!(
-            "/recitations/{}/chapters/{}/audio",
-            recitation, chapter
-        )))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let http = client(Duration::from_secs(60))?;
+    let path = format!("/recitations/{recitation}/chapters/{chapter}/audio");
+    let response = send_cloud(|| Ok(http.get(url(&path)))).await?;
     json(response, "preload audio").await
 }
 /// Lance une segmentation Quran cloud via l'API Multi-Aligner.
@@ -409,26 +435,26 @@ pub async fn segment_quran_audio(
     let op = super::operation::Operation::get(operation_id)?;
     let worker = op.clone();
     let handle = app_handle.clone();
-    let part = tauri::async_runtime::spawn_blocking(move || {
-        prepared_alignment_part(&worker, &handle, plan, None, None)
+    let audio = tauri::async_runtime::spawn_blocking(move || {
+        prepared_alignment_audio(&worker, &handle, plan, None, None)
     })
     .await
     .map_err(|e| e.to_string())??;
     op.until_cancelled(async {
-    let form = Form::new()
-        .part("audio", part)
-        .text("pad_left_ms", pad_left_ms.to_string())
-        .text("pad_right_ms", pad_right_ms.to_string())
-        .text("model_name", model_name)
-        .text("device", requested_device)
-        .text("riwayah", selected_riwayah);
     let http = client(Duration::from_secs(60 * 60))?;
-    let request = http.post(url("/align/audio/stream")).multipart(form);
-    let response = authenticated(request)
-        .await?
-        .send()
-        .await
-        .map_err(|e| format!("Alignment request failed: {}", e))?;
+    let request = authenticated(http.post(url("/align/audio/stream"))).await?;
+    let audio = std::sync::Arc::new(audio);
+    let response = send_cloud(|| {
+        let form = Form::new()
+            .part("audio", alignment_part(&op, &app_handle, audio.clone(), None, None)?)
+            .text("pad_left_ms", pad_left_ms.to_string())
+            .text("pad_right_ms", pad_right_ms.to_string())
+            .text("model_name", model_name.clone())
+            .text("device", requested_device.clone())
+            .text("riwayah", selected_riwayah.clone());
+        Ok(request.try_clone().ok_or("alignment request")?.multipart(form))
+    }).await?;
+    drop(audio);
     if !response.status().is_success() {
         return Err(error_text(response, "alignment request").await);
     }
@@ -508,8 +534,8 @@ pub async fn segment_quran_audio_batch(
     let batch_id_copy = batch_id.clone();
     let item_id_copy = item_id.clone();
     let handle = app_handle.clone();
-    let part = tauri::async_runtime::spawn_blocking(move || {
-        prepared_alignment_part(
+    let audio = tauri::async_runtime::spawn_blocking(move || {
+        prepared_alignment_audio(
             &worker,
             &handle,
             plan,
@@ -520,19 +546,25 @@ pub async fn segment_quran_audio_batch(
     .await
     .map_err(|e| e.to_string())??;
     op.until_cancelled(async {
-        let form = Form::new().part("audio", part);
         let http = client(Duration::from_secs(60 * 60))?;
-        let request = http
-            .post(url(&format!(
-                "/batches/{}/items/{}/audio/stream",
-                batch_id, item_id
-            )))
-            .multipart(form);
-        let response = authenticated(request)
-            .await?
-            .send()
-            .await
-            .map_err(|e| format!("Batch item request failed: {}", e))?;
+        let path = format!("/batches/{batch_id}/items/{item_id}/audio/stream");
+        let request = authenticated(http.post(url(&path))).await?;
+        let audio = std::sync::Arc::new(audio);
+        let response = send_cloud(|| {
+            let part = alignment_part(
+                &op,
+                &app_handle,
+                audio.clone(),
+                Some(&batch_id),
+                Some(&item_id),
+            )?;
+            Ok(request
+                .try_clone()
+                .ok_or("batch item request")?
+                .multipart(Form::new().part("audio", part)))
+        })
+        .await?;
+        drop(audio);
         if !response.status().is_success() {
             return Err(error_text(response, "batch item request").await);
         }
@@ -544,6 +576,23 @@ pub async fn segment_quran_audio_batch(
 #[cfg(test)]
 mod tests {
     use super::validate_riwayah;
+
+    /// Une erreur de passerelle autorise une deuxième lecture mais pas un deuxième traitement.
+    #[tokio::test]
+    async fn retry_cloud_read_only() {
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        for (method, count) in [(reqwest::Method::GET, 2), (reqwest::Method::POST, 1)] {
+            let responses = vec![("502 Bad Gateway", vec![]), ("200 OK", vec![])];
+            let (url, requests) =
+                crate::segmentation::resources::tests::server(responses[..count].to_vec()).await;
+            let response = super::send_cloud(|| Ok(client.request(method.clone(), &url)))
+                .await
+                .unwrap();
+            assert_eq!(response.status().is_success(), count == 2);
+            assert_eq!(requests.await.unwrap().len(), count);
+        }
+    }
+
     #[test]
     fn validates_riwayat() {
         for value in ["hafs", "warsh", "qalun", "shuba"] {

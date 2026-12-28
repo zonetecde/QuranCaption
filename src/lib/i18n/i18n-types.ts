@@ -3223,17 +3223,59 @@ type RootTranslation = {
 		 */
 		aiSegmentationFailed: string;
 		/**
-		 * C​l​o​u​d​ ​a​l​i​g​n​e​r​ ​u​n​a​v​a​i​l​a​b​l​e
+		 * C​l​o​u​d​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​i​s​ ​t​e​m​p​o​r​a​r​i​l​y​ ​u​n​a​v​a​i​l​a​b​l​e
 		 */
 		cloudAlignerUnavailable: string;
 		/**
-		 * T​h​e​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​S​p​a​c​e​ ​i​s​ ​u​n​r​e​a​c​h​a​b​l​e​.​ ​T​h​i​s​ ​m​a​y​ ​b​e​ ​d​u​e​ ​t​o​ ​a​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​o​u​t​a​g​e​ ​o​r​ ​a​n​ ​u​n​e​x​p​e​c​t​e​d​ ​e​r​r​o​r​ ​i​n​ ​t​h​e​ ​S​p​a​c​e​,​ ​i​n​d​e​p​e​n​d​e​n​t​l​y​ ​o​f​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
+		 * T​h​e​ ​s​e​r​v​i​c​e​ ​o​n​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​c​o​u​l​d​ ​n​o​t​ ​p​r​o​c​e​s​s​ ​y​o​u​r​ ​r​e​q​u​e​s​t​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​f​e​w​ ​m​i​n​u​t​e​s​.
 		 */
 		cloudAlignerUnavailableDetails: string;
 		/**
-		 * W​a​i​t​ ​f​o​r​ ​t​h​e​ ​s​e​r​v​i​c​e​ ​t​o​ ​r​e​c​o​v​e​r​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.​ ​I​n​ ​t​h​e​ ​m​e​a​n​t​i​m​e​,​ ​y​o​u​ ​c​a​n​ ​u​s​e​ ​t​h​e​ ​l​o​c​a​l​ ​a​l​i​g​n​e​r​,​ ​w​h​i​c​h​ ​a​l​s​o​ ​p​r​o​v​i​d​e​s​ ​v​e​r​y​ ​a​c​c​u​r​a​t​e​ ​r​e​s​u​l​t​s​.​ ​T​h​a​n​k​ ​y​o​u​ ​f​o​r​ ​y​o​u​r​ ​u​n​d​e​r​s​t​a​n​d​i​n​g​.
+		 * Y​o​u​ ​c​a​n​ ​c​o​n​t​i​n​u​e​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​ ​w​i​t​h​o​u​t​ ​s​e​n​d​i​n​g​ ​y​o​u​r​ ​a​u​d​i​o​ ​t​o​ ​t​h​e​ ​c​l​o​u​d​.
 		 */
 		cloudAlignerUnavailableAdvice: string;
+		cloudFailure: {
+			/**
+			 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​t​h​e​ ​c​l​o​u​d​ ​s​e​r​v​i​c​e
+			 */
+			network: string;
+			/**
+			 * C​h​e​c​k​ ​y​o​u​r​ ​i​n​t​e​r​n​e​t​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			networkDetails: string;
+			/**
+			 * C​l​o​u​d​ ​u​s​a​g​e​ ​l​i​m​i​t​ ​r​e​a​c​h​e​d
+			 */
+			quota: string;
+			/**
+			 * W​a​i​t​ ​f​o​r​ ​t​h​e​ ​l​i​m​i​t​ ​t​o​ ​r​e​s​e​t​ ​o​r​ ​c​h​e​c​k​ ​y​o​u​r​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​q​u​o​t​a​.
+			 */
+			quotaDetails: string;
+			/**
+			 * C​l​o​u​d​ ​a​c​c​e​s​s​ ​d​e​n​i​e​d
+			 */
+			auth: string;
+			/**
+			 * C​h​e​c​k​ ​y​o​u​r​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​a​c​c​o​u​n​t​ ​a​n​d​ ​t​o​k​e​n​ ​p​e​r​m​i​s​s​i​o​n​s​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​.
+			 */
+			authDetails: string;
+			/**
+			 * C​l​o​u​d​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​f​a​i​l​e​d
+			 */
+			other: string;
+			/**
+			 * C​h​e​c​k​ ​t​h​e​ ​t​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s​ ​a​n​d​ ​y​o​u​r​ ​s​e​t​t​i​n​g​s​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​.
+			 */
+			otherDetails: string;
+			/**
+			 * U​s​e​ ​o​n​-​d​e​v​i​c​e​ ​s​e​g​m​e​n​t​a​t​i​o​n
+			 */
+			useLocal: string;
+			/**
+			 * T​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s
+			 */
+			technicalDetails: string;
+		};
 		/**
 		 * O​p​e​n​ ​t​h​e​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​S​p​a​c​e
 		 */
@@ -24898,17 +24940,59 @@ export type TranslationFunctions = {
 		 */
 		aiSegmentationFailed: () => LocalizedString;
 		/**
-		 * Cloud aligner unavailable
+		 * Cloud segmentation is temporarily unavailable
 		 */
 		cloudAlignerUnavailable: () => LocalizedString;
 		/**
-		 * The Hugging Face Space is unreachable. This may be due to a Hugging Face outage or an unexpected error in the Space, independently of Quran Caption.
+		 * The service on Hugging Face could not process your request. Try again in a few minutes.
 		 */
 		cloudAlignerUnavailableDetails: () => LocalizedString;
 		/**
-		 * Wait for the service to recover, then try again. In the meantime, you can use the local aligner, which also provides very accurate results. Thank you for your understanding.
+		 * You can continue on this device without sending your audio to the cloud.
 		 */
 		cloudAlignerUnavailableAdvice: () => LocalizedString;
+		cloudFailure: {
+			/**
+			 * Could not reach the cloud service
+			 */
+			network: () => LocalizedString;
+			/**
+			 * Check your internet connection and try again.
+			 */
+			networkDetails: () => LocalizedString;
+			/**
+			 * Cloud usage limit reached
+			 */
+			quota: () => LocalizedString;
+			/**
+			 * Wait for the limit to reset or check your Hugging Face quota.
+			 */
+			quotaDetails: () => LocalizedString;
+			/**
+			 * Cloud access denied
+			 */
+			auth: () => LocalizedString;
+			/**
+			 * Check your Hugging Face account and token permissions before trying again.
+			 */
+			authDetails: () => LocalizedString;
+			/**
+			 * Cloud segmentation failed
+			 */
+			other: () => LocalizedString;
+			/**
+			 * Check the technical details and your settings before trying again.
+			 */
+			otherDetails: () => LocalizedString;
+			/**
+			 * Use on-device segmentation
+			 */
+			useLocal: () => LocalizedString;
+			/**
+			 * Technical details
+			 */
+			technicalDetails: () => LocalizedString;
+		};
 		/**
 		 * Open the Hugging Face Space
 		 */

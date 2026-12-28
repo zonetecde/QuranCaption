@@ -3,12 +3,18 @@
 	import { background } from '$lib/components/modals/background.svelte';
 	const task = background();
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { classifyFailure } from '$lib/services/app/analyticsDiagnostics';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { onMount } from 'svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { listen } from '@tauri-apps/api/event';
 	import { getAppVersion, getUpdateTarget, isAndroid } from '$lib/platform/capabilities';
-	import { segmentationDiagnostic } from '$lib/services/segmentation/diagnostics';
+	import { invoke } from '@tauri-apps/api/core';
+	import {
+		cloudSegmentationFailure,
+		segmentationDiagnostic
+	} from '$lib/services/segmentation/diagnostics';
+	import type segmentation from '$lib/i18n/en/editor/segmentation';
 	import { copyExportText } from '$lib/components/export/monitor';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { display } from '$lib/runes/display.svelte';
@@ -28,6 +34,7 @@
 	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import { recitationPlan } from '$lib/services/segmentation/audio';
 	import type {
+		LocalSegmentationStatus,
 		SegmentationDraft,
 		SubtitleApplicationMode
 	} from '$lib/services/segmentation/types';
@@ -75,6 +82,29 @@
 		percent = $state<number>();
 	let elapsed = $state(0);
 	let diagnostic = $state('');
+	let failure = $state<ReturnType<typeof cloudSegmentationFailure>>();
+	const messages = $derived(
+		(
+			$LL.editor as typeof $LL.editor & {
+				cloudFailure: Record<keyof typeof segmentation.cloudFailure, () => string>;
+			}
+		).cloudFailure
+	);
+	const failureTitle = $derived(
+		failure?.reason === 'service'
+			? $LL.editor.cloudAlignerUnavailable()
+			: failure && messages[failure.reason]()
+	);
+
+	/** Revient aux réglages sans lancer une nouvelle analyse ni modifier le projet.
+	 * @param {boolean} local Sélectionne le moteur local si demandé.
+	 * @returns {void}
+	 */
+	function configure(local = false): void {
+		if (local) mode = 'local';
+		failure = undefined;
+		error = warning = '';
+	}
 	let system = import.meta.env.TAURI_ENV_PLATFORM ?? 'unknown';
 	let trace: string[] = [];
 	let started = 0;
@@ -100,7 +130,7 @@
 	let decide: ((apply: boolean) => void) | undefined;
 	let verify = false;
 	let controller: AbortController | undefined;
-	const step = $derived(draft ? 2 : running ? 1 : 0);
+	const step = $derived(draft ? 2 : running || failure ? 1 : 0);
 	/** Signale la vérification des sous-titres après l’analyse. @returns {void} */
 	function onApplying(): void {
 		stage = 'reviewing';
@@ -205,6 +235,7 @@
 			return;
 		globalState.shared.autoSegmentationOpen = false;
 		running = true;
+		failure = undefined;
 		verify = false;
 		error = '';
 		diagnostic = '';
@@ -226,6 +257,7 @@
 		});
 		let outcome: 'completed' | 'canceled' | 'failed' | 'partial' = 'canceled';
 		let diagnostics: string[] = [];
+		let failureFields;
 		const timer = setInterval(() => elapsed++, 1000);
 		try {
 			if (!(await task.nativeSlot())) return;
@@ -307,10 +339,29 @@
 									: importing
 										? 'import'
 										: 'request';
-				for (const code of diagnostics.length ? diagnostics : [undefined]) {
-					AnalyticsService.diagnose('segmentation', phase, error, { ...workflow, outcome, code });
-				}
 				const detail = segmentationDiagnostic(error || $LL.editor.segmentationFailed());
+				if (mode === 'api' && !importing && stage !== 'reviewing')
+					failure = cloudSegmentationFailure(detail);
+				const provider = failure ? 'hugging_face' : workflow.mode === 'local' ? 'qrtt' : undefined;
+				const report = { ...workflow, outcome, provider, httpStatus: failure?.status };
+				const reason =
+					failure?.reason === 'service'
+						? 'service_unavailable'
+						: failure?.reason === 'quota'
+							? 'rate_limit'
+							: undefined;
+				for (const code of diagnostics.length ? diagnostics : [reason]) {
+					AnalyticsService.diagnose('segmentation', phase, detail, { ...report, code });
+				}
+				// Le diagnostic est dédupliqué. Garder la cause sur chaque échec, sans texte libre.
+				const cause = classifyFailure(detail, { ...report, code: diagnostics[0] ?? reason });
+				failureFields = {
+					provider,
+					diagnostic_step: phase,
+					diagnostic_code: cause?.diagnostic_code,
+					http_status: cause?.http_status,
+					os_code: cause?.os_code
+				};
 				diagnostic = [
 					'Quran Caption / ' + system,
 					new Date().toISOString(),
@@ -319,7 +370,8 @@
 					'Failed @ ' + ((performance.now() - started) / 1000).toFixed(1) + 's',
 					detail
 				].join('\n');
-				error = detail.split('\n')[0].slice(0, 240) || $LL.editor.segmentationFailed();
+				error =
+					failureTitle || detail.split('\n')[0].slice(0, 240) || $LL.editor.segmentationFailed();
 			}
 			clearInterval(timer);
 			draft = undefined;
@@ -331,7 +383,8 @@
 			await task.finish(error);
 			AnalyticsService.trackSegmentationUsage(
 				workflow,
-				task.error && outcome !== 'canceled' ? 'failed' : outcome
+				task.error && outcome !== 'canceled' ? 'failed' : outcome,
+				failureFields
 			);
 		}
 	}
@@ -352,6 +405,7 @@
 	use:modalSheet={() => (task.active ? task.hide() : back())}
 	class="modal-surface panel text-primary"
 	class:mobile
+	class:modal-tool={!!failure}
 	aria-label={$LL.editor.aiSegmentationHeading()}
 >
 	<ModalHeader
@@ -446,6 +500,48 @@
 					</time>
 				</div>
 			</div>
+		{:else if failure}
+			<div class="flex items-start gap-3" role="alert">
+				<span class="failure-icon material-icons" aria-hidden="true"
+					>{failure.reason === 'auth'
+						? 'lock'
+						: failure.reason === 'quota'
+							? 'schedule'
+							: 'cloud_off'}</span
+				>
+				<div class="min-w-0">
+					<h3>{failureTitle}</h3>
+					<p class="text-secondary mt-1">
+						{failure.reason === 'service'
+							? $LL.editor.cloudAlignerUnavailableDetails()
+							: messages[`${failure.reason}Details`]()}
+					</p>
+				</div>
+			</div>
+			{#if localSupported && reading === 'hafs'}
+				{#await invoke<LocalSegmentationStatus>('recitation_engine_status').catch(() => null) then status}
+					{#if status && !['platform', 'architecture', 'module', 'invalid'].includes(status.state)}
+						<button
+							class="card local-option flex items-center gap-3"
+							disabled={task.active}
+							onclick={() => configure(true)}
+						>
+							<span class="material-icons text-teal-400" aria-hidden="true">devices</span>
+							<span class="grow">
+								{messages.useLocal()}
+								<small class="text-secondary"
+									>{status.state === 'ready'
+										? $LL.editor.cloudAlignerUnavailableAdvice()
+										: copy[status.state === 'downloading' ? 'prepare' : status.state]()}</small
+								>
+							</span>
+							<span class="material-icons rtl:rotate-180 text-secondary" aria-hidden="true"
+								>chevron_right</span
+							>
+						</button>
+					{/if}
+				{/await}
+			{/if}
 		{:else}
 			<div class="source bg-primary rounded-xl">
 				<span class="material-icons text-teal-400">multitrack_audio</span>
@@ -627,9 +723,13 @@
 		{/if}
 		{#if warning}<p role="status">{warning}</p>{/if}
 		{#if error}
-			<div class="min-w-0 space-y-2">
-				<p role="alert" class="text-red-400 break-words">{error}</p>
-				<div class="flex flex-wrap items-center justify-between gap-2">
+			{#if !failure}<p role="alert" class="text-red-400 break-words">{error}</p>{/if}
+			<details class="min-w-0">
+				<summary class="cursor-pointer text-secondary text-sm">
+					{failure ? messages.technicalDetails() : $LL.common.details()}
+					{#if failure?.status}<span class="code" dir="ltr">HTTP {failure.status}</span>{/if}
+				</summary>
+				<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
 					<span class="text-xs text-secondary"
 						>{phase}{percent == null ? '' : ' ' + Math.floor(percent) + '%'} · {new Duration(
 							elapsed * 1000
@@ -642,19 +742,30 @@
 						<Icon name="Copy" />{$LL.export.copyErrorButton()}
 					</button>
 				</div>
-				<details>
-					<summary class="cursor-pointer text-xs">{$LL.common.details()}</summary>
-					<pre
-						dir="ltr"
-						class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all select-text text-xs">{diagnostic}</pre>
-				</details>
-			</div>
+				<pre
+					dir="ltr"
+					class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all select-text text-xs">{diagnostic}</pre>
+			</details>
 		{/if}
 	</main>
 	<footer class="modal-footer">
-		<button class:me-auto={draft || running || importing} disabled={cancelling} onclick={back}
-			>{cancelling ? copy.cancelling() : draft ? $LL.common.back() : $LL.common.cancel()}</button
-		>
+		{#if failure}
+			<button class="btn me-auto" disabled={task.active} onclick={() => configure()}
+				>{$LL.common.back()}</button
+			>
+			<button
+				class="btn-accent flex items-center justify-center gap-2"
+				disabled={task.active || !mix.length}
+				onclick={analyse}
+			>
+				<span class="material-icons text-[18px]!" aria-hidden="true">refresh</span>
+				{$LL.editor.retrySegmentation()}
+			</button>
+		{:else}
+			<button class:me-auto={draft || running || importing} disabled={cancelling} onclick={back}
+				>{cancelling ? copy.cancelling() : draft ? $LL.common.back() : $LL.common.cancel()}</button
+			>
+		{/if}
 		{#if draft}
 			<button class="btn" onclick={() => decide?.(true)}
 				>{issues.length ? copy.accept() : $LL.common.apply()}</button
@@ -666,7 +777,7 @@
 						decide?.(true);
 					}}>{copy.review()}</button
 				>{/if}
-		{:else if !running}
+		{:else if !running && !failure}
 			{#if !importing && !mobile}{@render advancedToggle()}{/if}
 			<button
 				class="btn-accent start"
@@ -768,6 +879,29 @@
 		font-size: 16px;
 		font-weight: 600;
 		overflow-wrap: anywhere;
+	}
+	.failure-icon {
+		padding: 10px;
+		border-radius: 12px;
+		color: color-mix(in srgb, #f8ad42 80%, var(--text-primary));
+		background: #f8ad421a;
+	}
+	.local-option {
+		background: var(--bg-primary);
+		font-size: 14px;
+	}
+	.local-option small {
+		margin-top: 2px;
+	}
+	.local-option:hover {
+		border-color: var(--accent-primary);
+	}
+	.code {
+		margin-inline-start: 6px;
+		padding: 3px 6px;
+		border-radius: 5px;
+		background: var(--bg-accent);
+		font: 12px monospace;
 	}
 	.card[aria-pressed='true'] {
 		border-color: var(--accent-primary);

@@ -422,7 +422,7 @@ pub async fn prepare_recitation_engine(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Décrit une ressource de test avec le même adressage que les fichiers publiés.
@@ -437,7 +437,7 @@ mod tests {
     }
 
     /// Enregistre chaque requête HTTP et ferme le serveur après les réponses prévues.
-    async fn server(
+    pub(crate) async fn server(
         responses: Vec<(&'static str, Vec<u8>)>,
     ) -> (String, tokio::task::JoinHandle<Vec<String>>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -57,6 +57,12 @@ sur `operation = segmentation` et `mode = cloud`. Le code `rate_limit` avec `htt
 signale une limitation de requêtes. Le code `invalid_response` à l’étape `validate` signale une
 réponse reçue mais inutilisable, même si le serveur a répondu 200.
 
+Lors d'un échec de segmentation automatique depuis l'éditeur, `ai_segmentation_finished` conserve
+aussi l'étape, la cause classifiée, le fournisseur et les codes HTTP ou système disponibles. Une
+erreur 502 du service donne par exemple `hugging_face`, `service_unavailable` et `502`. Compter les
+traitements en échec sur cet événement, même lorsque le diagnostic associé a été dédupliqué. Les
+détails copiables et la trace des étapes restent sur l'appareil.
+
 À l’étape `apply` de la segmentation, `invalid_word_reference` et `invalid_word_timing` signalent
 des repères de mots écartés. `invalid_segment_reference`, `invalid_segment_timing` et
 `segment_error` signalent des passages exclus. Une réponse vide donne `empty_response` et l’absence

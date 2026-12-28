@@ -27,6 +27,7 @@ where
 {
     match load(RELEASE).await {
         Ok(value) => Ok(value),
+        Err(error) if error.starts_with("write:") => Err(error),
         Err(_) => load(MIRROR).await,
     }
 }
@@ -115,6 +116,11 @@ fn network_error(error: reqwest::Error) -> String {
     }
 }
 
+/// Ne répète ni les erreurs locales ni les refus définitifs du serveur.
+fn transient(message: &str) -> bool {
+    matches!(message, "network" | "timeout" | "HTTP 408" | "HTTP 429") || message.starts_with("HTTP 5")
+}
+
 /// Réessaie uniquement les pannes temporaires. Une plage doit correspondre exactement au ZIP épinglé.
 async fn fetch(
     url: &str,
@@ -152,9 +158,7 @@ async fn fetch(
             Ok(bytes)
         }
         .await;
-        if attempt == 2
-            || !matches!(&result,Err(e) if matches!(e.as_str(),"network"|"timeout"|"HTTP 408"|"HTTP 429") || e.starts_with("HTTP 5"))
-        {
+        if attempt == 2 || !matches!(&result, Err(e) if transient(e)) {
             return result;
         }
         tokio::time::sleep(Duration::from_millis(400 << attempt)).await;
@@ -1127,29 +1131,11 @@ async fn backup_pages(
     if item.id != "qpc2" || backup.size == 0 || backup.size > 128 * 1024 * 1024 {
         return Err("size".into());
     }
-    let mut file = NamedTempFile::new_in(dir).map_err(err)?;
-    let mut response = http()
-        .get(format!("{base}/qpc2-fonts-{}.zip", item.version))
-        .timeout(Duration::from_secs(900))
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(network_error)?;
-    let mut received = 0;
-    let mut digest = Sha256::new();
-    while let Some(chunk) = response.chunk().await.map_err(network_error)? {
-        received += chunk.len();
-        if received > backup.size {
-            return Err("size".into());
-        }
-        digest.update(&chunk);
-        file.write_all(&chunk).map_err(err)?;
+    let url = format!("{base}/qpc2-fonts-{}.zip", item.version);
+    let file = stream_archive(http(), &url, dir, backup, |received| {
         let _ = progress
             .send(item.size + (item.fonts as u64 * received as u64 / backup.size as u64) as usize);
-    }
-    if received != backup.size || format!("{:x}", digest.finalize()) != backup.sha256 {
-        return Err("integrity".into());
-    }
+    }).await?;
     let mut zip = zip::ZipArchive::new(file.as_file()).map_err(err)?;
     for (i, (_, sha)) in list.iter().enumerate() {
         let n = i + 1;
@@ -1169,6 +1155,75 @@ async fn backup_pages(
         save(&path, &bytes)?;
     }
     Ok(())
+}
+
+/// Reprend le ZIP de secours interrompu en conservant le préfixe et son empreinte en mémoire constante.
+async fn stream_archive(
+    client: &reqwest::Client,
+    url: &str,
+    dir: &Path,
+    backup: &Fallback,
+    progress: impl Fn(usize),
+) -> Result<NamedTempFile> {
+    use std::io::Seek;
+    let write = |e| format!("write: {e}");
+    let mut file = NamedTempFile::new_in(dir).map_err(write)?;
+    let mut received = 0;
+    let mut digest = Sha256::new();
+    for attempt in 0..=2 {
+        let result: Result<()> = async {
+            let mut request = client.get(url).timeout(Duration::from_secs(900));
+            if received > 0 {
+                request = request.header("Range", format!("bytes={received}-"));
+            }
+            let mut response = request
+                .send()
+                .await
+                .and_then(reqwest::Response::error_for_status)
+                .map_err(network_error)?;
+            if response.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+                let expected = format!("bytes {received}-{}/{}", backup.size - 1, backup.size);
+                if response
+                    .headers()
+                    .get("content-range")
+                    .and_then(|h| h.to_str().ok())
+                    != Some(&expected)
+                {
+                    return Err("range".into());
+                }
+            } else if received > 0 {
+                // Une passerelle sans Range renvoie le fichier entier.
+                file.rewind().map_err(write)?;
+                digest = Sha256::new();
+                received = 0;
+            }
+            while let Some(chunk) = response.chunk().await.map_err(network_error)? {
+                if chunk.len() > backup.size - received {
+                    return Err("size".into());
+                }
+                file.write_all(&chunk).map_err(write)?;
+                digest.update(&chunk);
+                received += chunk.len();
+                progress(received);
+            }
+            if received != backup.size {
+                return Err("network".into());
+            }
+            Ok(())
+        }
+        .await;
+        match result {
+            Err(e) if attempt < 2 && transient(&e) && received < backup.size => {
+                tokio::time::sleep(Duration::from_millis(400 << attempt)).await;
+            }
+            Err(e) => return Err(e),
+            Ok(()) => break,
+        }
+    }
+    if format!("{:x}", digest.finalize()) != backup.sha256 {
+        return Err("integrity".into());
+    }
+    Ok(file)
 }
 
 /// Le reçu est écrit après validation des 604 polices. Une modification déclenche le contrôle complet.
@@ -1397,7 +1452,7 @@ async fn pages(
                 drop(pending);
                 return with_mirror(|base| backup_pages(base, dir, item, &list, progress))
                     .await
-                    .map_err(|e| format!("backup: {e}"));
+                    .map_err(|e| if e.starts_with("write:") { e } else { format!("backup: {e}") });
             }
             Err(error) => return Err(error),
         }
@@ -1486,6 +1541,9 @@ pub async fn resource_install(
     }
     let _guard = lock(&id).await;
     let base = root(&app)?;
+    // Résoudre le chemin avant de créer les sous-dossiers longs (empreinte SHA-256).
+    #[cfg(windows)]
+    let base = base.canonicalize().unwrap_or(base);
     let pack = PACKS.contains(&id.as_str());
     let provider = if pack {
         "packs"
@@ -1747,6 +1805,46 @@ mod tests {
         item.sha256 = "0".repeat(64);
         save(&receipt, &serde_json::to_vec(&item).unwrap()).unwrap();
         assert!(active(root.path(), id).is_err());
+    }
+
+    /// Le serveur peut accepter la reprise, ignorer Range ou renvoyer un contenu altéré.
+    #[tokio::test]
+    async fn backup_resume() {
+        let temp = tempfile::tempdir().unwrap();
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let backup = Fallback {
+            size: 6,
+            sha256: hash(b"abcdef"),
+            alternatives: HashMap::new(),
+        };
+        for (status, body, valid) in [
+            (
+                "206 Partial Content\r\nContent-Range: bytes 3-5/6",
+                "def",
+                true,
+            ),
+            ("200 OK", "abcdef", true),
+            (
+                "206 Partial Content\r\nContent-Range: bytes 2-4/6",
+                "def",
+                false,
+            ),
+            ("200 OK", "abcdeX", false),
+        ] {
+            let (url, requests) = crate::segmentation::resources::tests::server(vec![
+                ("200 OK", b"abc".to_vec()),
+                (status, body.as_bytes().to_vec()),
+            ])
+            .await;
+            let file = stream_archive(&http, &url, temp.path(), &backup, |_| {}).await;
+            assert_eq!(file.is_ok(), valid);
+            if let Ok(file) = file {
+                assert_eq!(fs::read(file.path()).unwrap(), b"abcdef");
+            }
+            assert!(requests.await.unwrap()[1]
+                .to_lowercase()
+                .contains("range: bytes=3-"));
+        }
     }
 
     /// Vérifie que le miroir ne reçoit aucune requête lorsque GitHub répond correctement.

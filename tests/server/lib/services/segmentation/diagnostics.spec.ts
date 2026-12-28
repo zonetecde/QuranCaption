@@ -1,5 +1,26 @@
 import { expect, it } from 'vitest';
-import { segmentationDiagnostic } from '$lib/services/segmentation/diagnostics';
+import {
+	cloudSegmentationFailure,
+	segmentationDiagnostic
+} from '$lib/services/segmentation/diagnostics';
+
+it.each([
+	['alignment request (502 Bad Gateway): <html>', 'service', 502],
+	['alignment request (503 Service Unavailable) [retry-after: 60]', 'service', 503],
+	['Cloud alignment failed: {"status":504,"message":"Timeout"}', 'service', 504],
+	['Cloud response stream: connection reset', 'network', undefined],
+	['Cloud request failed: connection refused', 'network', undefined],
+	['Cloud alignment failed (429): quota', 'quota', 429],
+	['alignment request (401 Unauthorized)', 'auth', 401],
+	['alignment request (403 Forbidden)', 'auth', 403],
+	['alignment request (422 Unprocessable Entity)', 'other', 422]
+])('classifies the filtered cloud response %s', (message, reason, status) => {
+	expect(cloudSegmentationFailure(segmentationDiagnostic(message))).toEqual({ reason, status });
+});
+
+it('does not present a local audio failure as a cloud outage', () => {
+	expect(cloudSegmentationFailure('ffmpeg error: exit code 502')).toBeUndefined();
+});
 
 it('keeps the Windows exit code and engine error without the user folder', () => {
 	const result = segmentationDiagnostic(

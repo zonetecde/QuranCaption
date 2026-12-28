@@ -417,6 +417,8 @@ export default class ExportService {
 		globalState.exportations.forEach((exp) => {
 			if (exp.isOnGoing()) {
 				exp.currentState = ExportState.Canceled;
+				if (exp.exportKind === ExportKind.Video)
+					exp.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: 'interrupted' });
 				interruptedExportIds.push(exp.exportId);
 			}
 		});

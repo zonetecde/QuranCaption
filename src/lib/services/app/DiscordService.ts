@@ -22,20 +22,15 @@ class DiscordService {
 	async init(): Promise<void> {
 		if (!capabilities.discord || this.isInitialized) return;
 
-		invoke('init_discord_rpc', { appId: this.APP_ID }).then(() => {
-			this.isInitialized = true;
-			this.startTimestamp = Math.floor(Date.now() / 1000); // Timestamp en secondes
-			console.log('Discord Rich Presence initialisé');
-		});
+		await invoke('init_discord_rpc', { appId: this.APP_ID });
+		this.isInitialized = true;
+		this.startTimestamp = Math.floor(Date.now() / 1000);
 	}
 
 	async updateActivity(activity: DiscordActivity): Promise<void> {
 		if (!capabilities.discord) return;
-		if (!this.isInitialized) {
-			await this.init();
-		}
-
 		try {
+			await this.init();
 			await invoke('update_discord_activity', { activityData: activity });
 		} catch (error) {
 			console.error("Erreur lors de la mise à jour de l'activité Discord:", error);

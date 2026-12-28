@@ -19,11 +19,25 @@ export default {
 	noAudioClip: 'Aucun clip audio',
 	noAudioClipInTimeline: 'Aucun clip audio trouvé dans la timeline.',
 	aiSegmentationFailed: 'Échec de la segmentation IA',
-	cloudAlignerUnavailable: 'Aligneur cloud indisponible',
+	cloudAlignerUnavailable: 'Segmentation cloud temporairement indisponible',
 	cloudAlignerUnavailableDetails:
-		'Le Space Hugging Face est inaccessible. Cela peut venir d’une panne de Hugging Face ou d’une erreur exceptionnelle du Space, indépendamment de Quran Caption.',
+		'Le service hébergé sur Hugging Face n’a pas pu traiter votre demande. Réessayez dans quelques minutes.',
 	cloudAlignerUnavailableAdvice:
-		'Attendez le rétablissement du service, puis réessayez. En attendant, vous pouvez utiliser l’aligneur local, qui offre lui aussi des résultats très précis. Merci de votre compréhension.',
+		'Vous pouvez continuer sur cet appareil sans envoyer votre audio dans le cloud.',
+	cloudFailure: {
+		network: 'Connexion au service impossible',
+		networkDetails: 'Vérifiez votre connexion Internet, puis réessayez.',
+		quota: 'Limite d’utilisation du cloud atteinte',
+		quotaDetails:
+			'Attendez le renouvellement de votre quota ou vérifiez vos limites sur Hugging Face.',
+		auth: 'Accès au service refusé',
+		authDetails:
+			'Vérifiez votre compte Hugging Face et les permissions de votre jeton avant de réessayer.',
+		other: 'Échec de la segmentation cloud',
+		otherDetails: 'Consultez les détails techniques et vérifiez vos réglages avant de réessayer.',
+		useLocal: 'Utiliser la segmentation locale',
+		technicalDetails: 'Détails techniques'
+	},
 	cloudAlignerSpaceLink: 'Ouvrir le Space Hugging Face',
 	settingsTab: 'Paramètres',
 	segmentationApplied: '{count} {{count:sous-titre appliqué|sous-titres appliqués}}.',

@@ -103,7 +103,8 @@ const windowsCauses: Partial<Record<number, string>> = {
 	3: 'missing',
 	5: 'permission',
 	32: 'busy',
-	33: 'busy'
+	33: 'busy',
+	161: 'invalid_input'
 };
 const reasons: [RegExp, string][] = [
 	[/index out of bounds:/i, 'index_out_of_bounds'],
@@ -114,13 +115,16 @@ const reasons: [RegExp, string][] = [
 	[/invalid (?:timings?|boundaries)|STT_TIMING/i, 'invalid_timing'],
 	[/QRTT inference timed out/i, 'engine_timeout'],
 	[/QRTT launch|engine unavailable/i, 'engine_unavailable'],
-	[/QRTT (?:exit|status)|process exited|ffmpeg error/i, 'process_exit'],
+	[/MULTITRACK_RESOURCE_LIMIT:streams/i, 'stream_limit'],
+	[/MULTITRACK_RESOURCE_LIMIT:video_memory/i, 'video_memory_limit'],
 	[/MULTITRACK_RESOURCE_LIMIT|out of memory/i, 'resource_limit'],
 	[/wgpu|SurfaceError|GPU device/i, 'gpu'],
+	[/ENOSPC|disk full|no space left|not enough space|os error 112\b/i, 'storage_full'],
+	[/QRTT (?:exit|status|worker exited)|process exited|ffmpeg error/i, 'process_exit'],
+	[/broken pipe|\bEPIPE\b/i, 'broken_pipe'],
 	[/encoder|codec|encoding failed/i, 'codec'],
 	[/decod(?:er|ing)|unreadable media/i, 'decode'],
 	[/EXPORT_WINDOW_CLOSED/, 'window_closed'],
-	[/ENOSPC|disk full|no space left|not enough space|os error 112\b/i, 'storage_full'],
 	[/EACCES|EPERM|permission denied|access (?:is )?denied|NotAllowedError/i, 'permission'],
 	[/ENOENT|not found|no such file|missing media/i, 'missing'],
 	[/changed|stale (?:project|translation)/i, 'source_changed'],
@@ -129,8 +133,11 @@ const reasons: [RegExp, string][] = [
 	[/integrity|checksum|hash mismatch/i, 'integrity'],
 	[/timed? ?out|deadline/i, 'timeout'],
 	[/rate.limit|quota/i, 'rate_limit'],
-	[/network|offline|failed to fetch|fetch failed|connection|dns|request failed/i, 'network'],
-	[/empty response|EMPTY_RESPONSE/i, 'empty_response'],
+	[
+		/network|offline|failed to fetch|fetch failed|connection|dns|request failed|Cloud response stream/i,
+		'network'
+	],
+	[/empty response|EMPTY_RESPONSE|API stream ended without a result/i, 'empty_response'],
 	[
 		/invalid (?:update response|response|json)|failed to parse|MANUAL_AI_OUTPUT/i,
 		'invalid_response'
@@ -194,6 +201,11 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 			build: buildPattern.test(build) ? build : undefined
 		};
 	}
+	// Only retain numeric coordinates from the first bundled JS frame, never the stack or URL.
+	const site =
+		error instanceof Error && context.line == null
+			? error.stack?.match(/\.js:(\d{1,9}):(\d{1,9})\)?\s*$/m)
+			: undefined;
 	const status =
 		context.httpStatus ??
 		Number(
@@ -234,8 +246,8 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 		source_module: undefined,
 		model: undefined,
 		build: undefined,
-		source_line: context.line,
-		source_column: context.column,
+		source_line: context.line ?? (site ? Number(site[1]) : undefined),
+		source_column: context.column ?? (site ? Number(site[2]) : undefined),
 		http_status: http,
 		os_code: Number.isInteger(os) ? os : undefined
 	};

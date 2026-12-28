@@ -245,11 +245,34 @@ struct VideoPhase {
     stage: Cell<Option<&'static str>>,
     recovery: Cell<Option<PathBuf>>,
     software: Cell<bool>,
+    #[cfg(target_os = "android")]
+    mediacodec: Cell<bool>,
+    #[cfg(target_os = "android")]
+    retry_encoder: Cell<bool>,
     #[cfg(all(test, windows))]
     lose_gpu: Cell<bool>,
 }
 
-/// Conserve les réservations et le même atlas pour une seule reprise après perte du GPU.
+/// Ne rejoue que les ruptures du flux vidéo susceptibles de disparaître en encodage logiciel.
+#[cfg(any(test, target_os = "android"))]
+fn retry_mediacodec(error: &str) -> bool {
+    let message = error.to_ascii_lowercase();
+    ![
+        "no space left",
+        "enospc",
+        "os error 28",
+        "permission denied",
+        "out of memory",
+        "read-only file system",
+        "file too large",
+        "export_cancelled",
+    ]
+    .iter()
+    .any(|s| message.contains(s))
+        && (message.contains("broken pipe") || message.contains("mediacodec"))
+}
+
+/// Conserve les réservations et le même atlas pour une seule reprise après erreur matérielle.
 fn run(
     media: media::ProjectMedia,
     atlas: Arc<text::Atlas>,
@@ -258,6 +281,18 @@ fn run(
     phase: &VideoPhase,
 ) -> Result<String, String> {
     let result = super::catch_render(|| attempt(&media, atlas.clone(), &out, job, phase));
+    #[cfg(target_os = "android")]
+    if phase.stage.get() == Some("encode")
+        && phase.mediacodec.get()
+        && result.as_ref().is_err_and(|e| retry_mediacodec(e))
+    {
+        job.pause.wait(&job.cancel)?;
+        log::warn!("MediaCodec stopped during export, retrying with a software encoder");
+        job.done.store(0, Ordering::Release);
+        phase.stage.set(None);
+        phase.retry_encoder.set(true);
+        return attempt(&media, atlas, &out, job, phase);
+    }
     if out.renderer != gpu::Renderer::Auto
         || phase.stage.get() != Some("render")
         || phase.software.get()
@@ -510,7 +545,12 @@ fn attempt(
                 hardware,
                 #[cfg(target_os = "android")]
                 out.bitrate.unwrap_or_default(),
+                #[cfg(target_os = "android")]
+                phase.retry_encoder.get(),
             )? };
+            #[cfg(target_os = "android")]
+            // Seul H.264 dispose aussi d'un encodeur logiciel dans le paquet Android.
+            phase.mediacodec.set(encoding.iter().any(|arg| arg == "h264_mediacodec"));
             if let Some(rate) = out.bitrate.filter(|rate| *rate > 0.) {
                 for option in ["-crf", "-b:v", "-maxrate", "-bufsize", "-cq", "-global_quality", "-rc", "-qp"] {
                     if let Some(i) = encoding.iter().position(|v| v == option) {
@@ -566,7 +606,16 @@ fn attempt(
         result?;
         let bytes = buffer.slice(..).get_mapped_range();
         phase.stage.set(Some("encode"));
-        input.write_all(&bytes).map_err(err)?;
+        if let Err(error) = input.write_all(&bytes) {
+            #[cfg(target_os = "android")]
+            if error.kind() == std::io::ErrorKind::BrokenPipe {
+                // Le lecteur du FIFO est déjà fermé. Récupérer la cause avant l'annulation par Drop.
+                if let Err(detail) = encoder.finish() {
+                    return Err(format!("{error}: {detail}"));
+                }
+            }
+            return Err(err(error));
+        }
         phase.stage.set(Some("render"));
         drop(bytes);
         buffer.unmap();
@@ -650,6 +699,18 @@ fn attempt(
     job.begin_publication()?;
     phase.stage.set(Some("publish"));
     publication::publish(temp, out, phase)
+}
+
+/// Une panne du muxage par manque de place peut aussi fermer le FIFO de l'encodeur.
+#[cfg(test)]
+#[test]
+fn android_encoder_retry() {
+    assert!(retry_mediacodec("Broken pipe (os error 32)"));
+    assert!(retry_mediacodec("FFmpegKit h264_mediacodec failure"));
+    assert!(!retry_mediacodec("Broken pipe (os error 32): No space left on device"));
+    assert!(!retry_mediacodec("Broken pipe (os error 32): File too large"));
+    assert!(!retry_mediacodec("mediacodec: out of memory"));
+    assert!(!retry_mediacodec("EXPORT_CANCELLED"));
 }
 
 /// Relit l'export encodé pour contrôler le fondu, le déplacement animé et la balance.

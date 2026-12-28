@@ -37,6 +37,10 @@ and [distribution details](documentations/distribution/windows-distribution.md) 
 packaging. Recitation alignment uses [QUD or QuranReciteToText](documentations/providers.md). Keep
 audio on device for local runs, including edits and word timing corrections.
 
+On Windows x64, run `./scripts/distribution/windows-warp.ps1` once before testing CPU rendering or
+packaging locally. It prepares the same pinned Microsoft WARP runtime as the release workflow.
+Without it, the system driver can fail on complex shaders on older Windows installations.
+
 For Android, configure the SDK, NDK, JDK and Rust target. The `android:dev` and `android:build` npm
 scripts target a Windows host. Preserve the manually maintained Kotlin and Gradle sources under
 `src-tauri/gen/android/`. Test platform aliases in `vite.config.ts` with an Android build.

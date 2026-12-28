@@ -212,6 +212,7 @@ function capturePreferences(): Exportation['preferences'] {
 	return {
 		videoCodec,
 		performanceProfile: 'balanced',
+		renderer: settings.renderer ?? 'auto',
 		includeQuranCaptionPromotion,
 		quranCaptionPromotionPosition
 	};

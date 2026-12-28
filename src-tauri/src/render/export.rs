@@ -60,6 +60,8 @@ impl Range {
 #[serde(rename_all = "camelCase")]
 pub struct Output {
     path: String,
+    #[serde(default)]
+    renderer: gpu::Renderer,
     #[serde(flatten)]
     rate: FrameRate,
     ranges: Vec<Range>,
@@ -242,13 +244,43 @@ pub async fn render_project(
 struct VideoPhase {
     stage: Cell<Option<&'static str>>,
     recovery: Cell<Option<PathBuf>>,
+    software: Cell<bool>,
+    #[cfg(all(test, windows))]
+    lose_gpu: Cell<bool>,
 }
 
-/// Produit les trames vidéo ou les images finales demandées par l'onglet Images.
+/// Conserve les réservations et le même atlas pour une seule reprise après perte du GPU.
 fn run(
     media: media::ProjectMedia,
     atlas: Arc<text::Atlas>,
-    out: Output,
+    mut out: Output,
+    job: &Job,
+    phase: &VideoPhase,
+) -> Result<String, String> {
+    let result = super::catch_render(|| attempt(&media, atlas.clone(), &out, job, phase));
+    if out.renderer != gpu::Renderer::Auto
+        || phase.stage.get() != Some("render")
+        || phase.software.get()
+        || !result.as_ref().is_err_and(|e| gpu::recoverable(e))
+        || job.cancel.load(Ordering::Acquire)
+        || !gpu::cpu_available()
+    {
+        return result;
+    }
+    // FFmpeg ne peut pas reprendre une vidéo partielle. Le premier temporaire est déjà fermé.
+    log::warn!("Retrying export on CPU after graphics failure");
+    job.done.store(0, Ordering::Release);
+    phase.stage.set(None);
+    out.renderer = gpu::Renderer::Cpu;
+    job.pause.wait(&job.cancel)?;
+    attempt(&media, atlas, &out, job, phase)
+}
+
+/// Produit les trames vidéo ou les images finales demandées par l'onglet Images.
+fn attempt(
+    media: &media::ProjectMedia,
+    atlas: Arc<text::Atlas>,
+    out: &Output,
     job: &Job,
     phase: &VideoPhase,
 ) -> Result<String, String> {
@@ -280,7 +312,8 @@ fn run(
         if times.is_empty() {
             return Err("range".into());
         }
-        return offscreen::images(&media, atlas, times, &out.path, job);
+        phase.stage.set(Some("render"));
+        return offscreen::images(media, atlas, times, &out.path, job, out.renderer, phase);
     }
     let total_us = out
         .ranges
@@ -328,7 +361,7 @@ fn run(
     );
     let sound = audio::mix(
         temp.with_extension("f32le"),
-        &media,
+        media,
         &out.ranges,
         total_us,
         job,
@@ -345,7 +378,8 @@ fn run(
         descriptor,
         gpu_yuv,
         yuv_size,
-    } = offscreen::create(atlas, [width, height], out.alpha, true)?;
+    } = offscreen::create_with_renderer(atlas, [width, height], out.alpha, true, out.renderer)?;
+    phase.software.set(gpu.software);
     // Le GPU convertit la trame suivante pendant que FFmpegKit lit la précédente.
     let converter = gpu_yuv.then(|| {
         let device = &gpu.device;
@@ -412,7 +446,7 @@ fn run(
         audio::append_args(
             &mut args,
             sound.as_ref(),
-            &out,
+            out,
             total,
             lead,
             extra,
@@ -520,14 +554,16 @@ fn run(
         platform::Pipe::writer(args)?
     };
     phase.stage.set(Some("render"));
-    let device = gpu.device.clone();
     // L'écriture libère le tampon avant la copie GPU suivante.
-    let mut write_frame = |n: u64,
+    let mut write_frame = |gpu: &gpu::Gpu,
+                           n: u64,
                            buffer: &wgpu::Buffer,
                            submission: wgpu::SubmissionIndex,
                            rx: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>|
      -> Result<(), String> {
-        offscreen::wait(&device, submission, rx)?;
+        let result = offscreen::wait(&gpu.device, submission, rx);
+        gpu.check_device()?;
+        result?;
         let bytes = buffer.slice(..).get_mapped_range();
         phase.stage.set(Some("encode"));
         input.write_all(&bytes).map_err(err)?;
@@ -545,6 +581,10 @@ fn run(
     let mut elapsed = 0_u64;
     for n in 0..count {
         job.pause.wait(&job.cancel)?;
+        #[cfg(all(test, windows))]
+        if n == 3 && !gpu.software && phase.lose_gpu.replace(false) {
+            return Err("GPU_DEVICE_LOST".into());
+        }
         let frame_us = fps.time_us(n);
         let t = time::seconds(frame_us) - lead;
         let card = if extra == 0. {
@@ -570,7 +610,7 @@ fn run(
         };
         super::FRAME_MS.set(Some(time_ms.round() as u64));
         if (!media.videos.is_empty() || !media.screen.is_empty()) && card < 1. {
-            layers.upload(&gpu, &media, time::seconds(time::from_ms(time_ms)), n, fps)?;
+            layers.upload(&gpu, media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }
         let mut commands = gpu.draw(&target, &view, &layers, time_ms, card)?;
         if let Some((_, pipeline, group)) = &converter {
@@ -584,7 +624,7 @@ fn run(
         #[cfg(target_os = "android")]
         if let Some((frame, previous, submission, rx)) = pending.take() {
             gpu.queue.submit([commands.finish()]);
-            write_frame(frame, previous, submission, rx)?;
+            write_frame(&gpu, frame, previous, submission, rx)?;
             commands = gpu.device.create_command_encoder(&Default::default());
         }
         if let Some((pixels, _, _)) = &converter {
@@ -596,10 +636,10 @@ fn run(
         // Sur desktop, la copie peut déjà être en vol dans l'autre tampon.
         #[cfg(desktop)]
         if let Some((frame, previous, submission, rx)) = pending.take() {
-            write_frame(frame, previous, submission, rx)?;
+            write_frame(&gpu, frame, previous, submission, rx)?;
         }
         if n + 1 == count {
-            write_frame(n, buffer, submission, rx)?;
+            write_frame(&gpu, n, buffer, submission, rx)?;
         } else {
             pending = Some((n, buffer, submission, rx));
         }
@@ -609,7 +649,7 @@ fn run(
     encoder.finish()?;
     job.begin_publication()?;
     phase.stage.set(Some("publish"));
-    publication::publish(temp, &out, phase)
+    publication::publish(temp, out, phase)
 }
 
 /// Relit l'export encodé pour contrôler le fondu, le déplacement animé et la balance.
@@ -724,8 +764,12 @@ fn inspector_export() {
         "dimensions":[640,480], "encoder":"software", "preset":"fast",
         "audioKbps":128, "crf":15, "keyframes":1, "promotion":"start"
     })).unwrap();
-    run(media, atlas, out, &Job::default(), &VideoPhase::default())
-        .unwrap();
+    let phase = VideoPhase::default();
+    #[cfg(windows)]
+    phase.lose_gpu.set(gpu::cpu_available());
+    run(media, atlas, out, &Job::default(), &phase).unwrap();
+    #[cfg(windows)]
+    assert_eq!(phase.software.get(), gpu::cpu_available());
     let scaled_rgb = ffmpeg(&[
         "-v", "error", "-i", scaled.to_str().unwrap(), "-map", "0:v",
         "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",

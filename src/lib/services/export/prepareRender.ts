@@ -199,6 +199,7 @@ export async function prepareRender(
 				? preferences.quranCaptionPromotionPosition
 				: null,
 		profile: preferences?.performanceProfile ?? 'balanced',
+		renderer: preferences?.renderer ?? 'auto',
 		codec: state.exportWithoutBackground ? 'h264' : (preferences?.videoCodec ?? 'h264')
 	};
 	if (output.promotion) totalDuration += promotionDuration(totalDuration);

@@ -17,6 +17,12 @@ If timing looks correct but playback stutters, disable timeline thumbnails, redu
 active effects, and try a short export. Check the exported video as well as the preview. A missing
 waveform on a long clip may simply need manual generation.
 
+For graphics failures, search for **Rendering engine** with F1. **Automatic (recommended)** tries
+the GPU first and can retry on the CPU if the graphics device fails. **CPU (compatibility)** uses
+the same effects and can be slower. It requires a compatible software driver and may be unavailable
+on phones. **GPU** forces hardware rendering. This setting affects the preview and newly queued
+exports. It is independent of the video encoder.
+
 ### Missing text or unexpected position
 
 Check the target in Style, **Show Subtitles**, font coverage, and resource downloads. Check local
@@ -59,6 +65,7 @@ result.
 - [Monitor renders, find, and publish the result](../sortie/suivi.md)
 
 **V4 references** — [Feedback.svelte](../../../src/lib/components/settings/Feedback.svelte),
+[DefaultValuesSettings.svelte](../../../src/lib/components/settings/DefaultValuesSettings.svelte),
 [Support.svelte](../../../src/lib/components/settings/Support.svelte).
 
 [Manual contents](../README.md)

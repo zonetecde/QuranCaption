@@ -1,6 +1,6 @@
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
 import type { globalState } from '$lib/runes/globalState.svelte';
-import { isAndroid, isWindows } from '$lib/platform/capabilities';
+import { isAndroid, isIOS, isWindows } from '$lib/platform/capabilities';
 import type preferences from '$lib/i18n/en/settings/preferences';
 
 export type SettingTab = typeof globalState.uiState.settingsTab;
@@ -25,6 +25,7 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 			? [['user-interface', ll.settings.userInterface(), 'density', 'density densité']]
 			: []),
 		['default-values', ll.settings.showTimelineVideoThumbnails(), 'thumbnail', 'timeline'],
+		...(!isIOS ? [['default-values', t.renderer(), 'renderer', 'GPU CPU WARP Vulkan']] : []),
 		['default-values', t.duration(), 'transition', 'transition fade fondu'],
 		['default-values', ll.settings.defaultExportFileName(), 'filename', 'variables'],
 		['default-values', ll.settings.defaultYouTubeMetadata(), 'youtube'],

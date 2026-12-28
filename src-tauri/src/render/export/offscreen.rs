@@ -21,16 +21,27 @@ type Mapped = mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>;
 /// Alloue la même cible hors écran pour les vidéos, les PNG et les vignettes.
 pub(super) fn create(
     atlas: Arc<text::Atlas>,
+    size: [u32; 2],
+    alpha: bool,
+    video: bool,
+) -> Result<Offscreen, String> {
+    create_with_renderer(atlas, size, alpha, video, gpu::Renderer::Auto)
+}
+
+/// Respecte le moteur figé à la mise en file, sans réduire la résolution de sortie.
+pub(super) fn create_with_renderer(
+    atlas: Arc<text::Atlas>,
     [width, height]: [u32; 2],
     alpha: bool,
     video: bool,
+    renderer: gpu::Renderer,
 ) -> Result<Offscreen, String> {
     let view = View {
         size: [width, height],
         rect: [0., 0., width as f32, height as f32],
         clip: [0., 0., width as f32, height as f32],
     };
-    let mut gpu = gpu::Gpu::new(None, &view)?;
+    let mut gpu = gpu::Gpu::with_renderer(None, &view, renderer)?;
     let limit = gpu.device.limits().max_texture_dimension_2d;
     if width == 0 || height == 0 || width > limit || height > limit {
         log::error!("Video compositor: export {width}x{height}, GPU texture limit {limit}");
@@ -173,7 +184,9 @@ impl Offscreen {
         let mut commands = gpu.draw(target, view, &layers, time_ms, 0.)?;
         copy_rgba(&mut commands, image, buffer, stride);
         let (submission, rx) = submit(gpu, commands, buffer);
-        wait(&gpu.device, submission, rx)?;
+        let result = wait(&gpu.device, submission, rx);
+        gpu.check_device()?;
+        result?;
         let bytes = buffer.slice(..).get_mapped_range();
         let mut packed;
         let pixels: &[u8] = if stride == width * 4 {
@@ -201,6 +214,8 @@ pub(super) fn images(
     times: &[f64],
     path: &str,
     job: &Job,
+    renderer: gpu::Renderer,
+    phase: &super::VideoPhase,
 ) -> Result<String, String> {
     let base = PathBuf::from(path);
     if base.exists() {
@@ -213,7 +228,8 @@ pub(super) fn images(
         .tempdir_in(parent)
         .map_err(err)?;
     let size = atlas.output([1920, 1080]);
-    let mut scene = create(atlas, size, false, false)?;
+    let mut scene = create_with_renderer(atlas, size, false, false, renderer)?;
+    phase.software.set(scene.gpu.software);
     let buffer = scene.gpu.device.create_buffer(&scene.descriptor);
     for (n, &time_ms) in times.iter().enumerate() {
         if job.cancel.load(Ordering::Acquire) {
@@ -228,6 +244,7 @@ pub(super) fn images(
         job.done
             .store(((n + 1) * 990 / times.len()) as u32, Ordering::Release);
     }
+    phase.stage.set(Some("publish"));
     job.begin_publication()?;
     if base.exists() {
         return Err(format!("EEXIST {path}"));
@@ -351,6 +368,8 @@ fn preset_matches_png() {
         &[100., 500.],
         folder.to_str().unwrap(),
         &Job::default(),
+        gpu::Renderer::Auto,
+        &super::VideoPhase::default(),
     )
     .unwrap();
     let png = image::open(folder.join("0002_500ms.png"))
@@ -610,6 +629,45 @@ fn composition_keeps_text() {
     }
     assert!((centers[1] - centers[0]).abs() < 2., "{centers:?}");
     assert!((centers[2] - centers[0] - 32.).abs() < 3., "{centers:?}");
+}
+
+/// Compare le texte et le décor de la même scène sur l’adaptateur matériel et WARP.
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "Nécessite WARP et un GPU"]
+fn renderer_cpu_matches_gpu() {
+    use serde_json::{from_value, json};
+    assert!(gpu::cpu_available());
+    let media = from_value(json!({"duration":1,"videos":[],"audios":[]})).unwrap();
+    let scene_input = json!({
+        "start":0,"end":1000,"size":[320,180],"output":[320,180],
+        "rows":[{"id":"global"},{"id":"arabic","z":2,"subtitle":true,"ranges":[[0,1000]],
+            "runs":[{"font":"Hafs","text":"الْحَمْدُ لِلَّهِ"}],
+            "styles":{"font-size":46,"text-color":"#00ff00"}}],
+        "environment":{"kind":2,"pilot":"arabic","mode":0,"blend":0,"opacity":1,"parallax":0,
+            "pan_x":0,"pan_y":0,"zoom":1,"edge":0,"edge_blur":0,"blur":0,"brightness":1,
+            "tint":[1,0.6,0.2],"follow":1,"depth":1,"light":1,"floor":0,"fog":0.4,
+            "dust":0,"reflection":0.5,"seed":123,"start":0,"end":1000}
+    });
+    let caption = from_value(scene_input).unwrap();
+    let atlas = Arc::new(text::Atlas::default().prepare(vec![caption]).unwrap());
+    let render = |renderer| {
+        let mut scene = create_with_renderer(atlas.clone(), [320, 180], false, false, renderer).unwrap();
+        assert_eq!(scene.gpu.software, renderer == gpu::Renderer::Cpu);
+        let buffer = scene.gpu.device.create_buffer(&scene.descriptor);
+        let mut pixels = Vec::new();
+        scene.still(&media, &buffer, 500., |bytes, _, _| {
+            pixels.extend_from_slice(bytes);
+            Ok(())
+        }).unwrap();
+        assert!(pixels.chunks_exact(4).any(|p| p[1] > 180 && p[0] < 80));
+        pixels
+    };
+    let hardware = render(gpu::Renderer::Gpu);
+    let software = render(gpu::Renderer::Cpu);
+    let mae = hardware.iter().zip(&software)
+        .map(|(x, y)| x.abs_diff(*y) as f64).sum::<f64>() / hardware.len() as f64;
+    assert!(mae < 3., "Mean absolute error: {mae}");
 }
 
 /// Vérifie les trois cibles dans Golden Hall, y compris au retour à la première clé.

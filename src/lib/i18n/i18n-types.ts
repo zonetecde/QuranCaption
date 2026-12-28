@@ -7805,6 +7805,26 @@ type RootTranslation = {
 	settings: {
 		preferences: {
 			/**
+			 * R​e​n​d​e​r​i​n​g​ ​e​n​g​i​n​e
+			 */
+			renderer: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​ ​(​r​e​c​o​m​m​e​n​d​e​d​)
+			 */
+			rendererAuto: string;
+			/**
+			 * C​P​U​ ​(​c​o​m​p​a​t​i​b​i​l​i​t​y​)
+			 */
+			rendererCpu: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​ ​c​a​n​ ​s​w​i​t​c​h​ ​t​o​ ​s​o​f​t​w​a​r​e​ ​r​e​n​d​e​r​i​n​g​ ​i​f​ ​t​h​e​ ​G​P​U​ ​f​a​i​l​s​.​ ​C​P​U​ ​r​e​n​d​e​r​i​n​g​ ​c​a​n​ ​b​e​ ​s​l​o​w​e​r​.​ ​T​h​i​s​ ​a​f​f​e​c​t​s​ ​t​h​e​ ​p​r​e​v​i​e​w​ ​a​n​d​ ​n​e​w​ ​e​x​p​o​r​t​s​,​ ​i​n​d​e​p​e​n​d​e​n​t​l​y​ ​o​f​ ​t​h​e​ ​v​i​d​e​o​ ​e​n​c​o​d​e​r​.
+			 */
+			rendererHelp: string;
+			/**
+			 * N​o​ ​c​o​m​p​a​t​i​b​l​e​ ​C​P​U​ ​r​e​n​d​e​r​e​r​ ​w​a​s​ ​d​e​t​e​c​t​e​d​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​a​n​d​ ​n​e​w​ ​e​x​p​o​r​t​s​ ​u​s​e​ ​t​h​e​ ​G​P​U​.
+			 */
+			rendererUnavailable: string;
+			/**
 			 * S​u​p​p​o​r​t​ ​t​h​e​ ​p​r​o​j​e​c​t
 			 */
 			support: string;
@@ -29275,6 +29295,26 @@ export type TranslationFunctions = {
 	};
 	settings: {
 		preferences: {
+			/**
+			 * Rendering engine
+			 */
+			renderer: () => LocalizedString;
+			/**
+			 * Automatic (recommended)
+			 */
+			rendererAuto: () => LocalizedString;
+			/**
+			 * CPU (compatibility)
+			 */
+			rendererCpu: () => LocalizedString;
+			/**
+			 * Automatic can switch to software rendering if the GPU fails. CPU rendering can be slower. This affects the preview and new exports, independently of the video encoder.
+			 */
+			rendererHelp: () => LocalizedString;
+			/**
+			 * No compatible CPU renderer was detected on this device. The preview and new exports use the GPU.
+			 */
+			rendererUnavailable: () => LocalizedString;
 			/**
 			 * Support the project
 			 */

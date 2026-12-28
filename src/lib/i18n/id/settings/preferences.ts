@@ -1,5 +1,12 @@
 export default {
 	preferences: {
+		renderer: 'Mesin render',
+		rendererAuto: 'Otomatis (disarankan)',
+		rendererCpu: 'CPU (kompatibilitas)',
+		rendererHelp:
+			'Mode otomatis dapat beralih ke CPU jika GPU gagal. Render dengan CPU bisa lebih lambat. Pilihan ini berlaku untuk pratinjau dan ekspor baru, terlepas dari enkoder video.',
+		rendererUnavailable:
+			'Perangkat ini tidak memiliki mesin render CPU yang kompatibel. Pratinjau dan ekspor baru menggunakan GPU.',
 		support: 'Dukung proyek',
 		other: 'Cara lain untuk membantu',
 		cryptoShort: 'Kripto',

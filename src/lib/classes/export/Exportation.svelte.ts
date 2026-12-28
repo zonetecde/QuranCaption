@@ -89,6 +89,7 @@ export default class Exportation extends SerializableBase {
 		ExportSettings,
 		| 'videoCodec'
 		| 'performanceProfile'
+		| 'renderer'
 		| 'includeQuranCaptionPromotion'
 		| 'quranCaptionPromotionPosition'
 	>;

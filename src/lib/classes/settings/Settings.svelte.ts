@@ -110,6 +110,7 @@ export type ExportSettings = {
 	parallelCaptureWorkers: number;
 	videoCodec: 'h264' | 'h265';
 	performanceProfile: PerformanceProfile;
+	renderer?: 'auto' | 'gpu' | 'cpu';
 	randomBackgroundFolder: string;
 	includeQuranCaptionPromotion: boolean;
 	quranCaptionPromotionPosition: 'start' | 'end';
@@ -157,6 +158,7 @@ export default class Settings extends SerializableBase {
 		parallelCaptureWorkers: 4,
 		videoCodec: 'h264',
 		performanceProfile: 'balanced',
+		renderer: 'auto',
 		randomBackgroundFolder: '',
 		includeQuranCaptionPromotion: false,
 		quranCaptionPromotionPosition: 'end'
@@ -694,6 +696,9 @@ export default class Settings extends SerializableBase {
 			shouldSave = true;
 		}
 
+		if (!['auto', 'gpu', 'cpu'].includes(settings.exportSettings.renderer ?? '')) {
+			settings.exportSettings.renderer = 'auto';
+		}
 		const performanceProfile = settings.exportSettings.performanceProfile as string;
 		if (performanceProfile === 'fastest') {
 			settings.exportSettings.performanceProfile = 'balanced';

@@ -4,6 +4,78 @@ use std::sync::Arc;
 
 use wgpu::*;
 
+/// Choix du périphérique de composition, indépendant du codec FFmpeg.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Renderer {
+    #[default]
+    Auto,
+    Gpu,
+    Cpu,
+}
+
+/// Ne proposer le mode logiciel que si le système fournit un adaptateur compatible.
+pub(super) fn cpu_available() -> bool {
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AVAILABLE.get_or_init(|| {
+        software_backends().iter().any(|&backends| {
+            instance(backends)
+                .enumerate_adapters(backends)
+                .iter()
+                .any(|a| a.get_info().device_type == DeviceType::Cpu)
+        })
+    })
+}
+
+/// Charge le WARP redistribuable avant Direct3D. Sur les anciens Windows, le pilote
+/// intégré peut perdre le périphérique dès la première passe de texte.
+fn instance(backends: Backends) -> Instance {
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::System::LibraryLoader::{LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
+        static WARP: std::sync::Once = std::sync::Once::new();
+        WARP.call_once(|| {
+            // Tauri réécrit les ressources de target/debug à chaque compilation. Une DLL
+            // chargée y bloquerait les tests parallèles tant que l’éditeur reste ouvert.
+            #[cfg(debug_assertions)]
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+            #[cfg(not(debug_assertions))]
+            let Ok(exe) = std::env::current_exe() else { return };
+            #[cfg(not(debug_assertions))]
+            let Some(root) = exe.parent() else { return };
+            let dll = root.join("resources/warp/d3d10warp.dll");
+            let wide: Vec<_> = dll.as_os_str().encode_wide().chain([0]).collect();
+            // Chemin absolu terminé par zéro. Garder le module chargé tant que wgpu vit.
+            // Si Windows le refuse, Direct3D essaiera son propre pilote.
+            unsafe {
+                LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
+            }
+        });
+    }
+    Instance::new(&InstanceDescriptor {
+        backends,
+        ..Default::default()
+    })
+}
+
+/// WARP sous Windows, ou le pilote Vulkan logiciel installé par le système.
+fn software_backends() -> &'static [Backends] {
+    &[
+        #[cfg(windows)]
+        Backends::DX12,
+        #[cfg(not(target_os = "macos"))]
+        Backends::VULKAN,
+    ]
+}
+
+/// Réserver la seconde tentative aux erreurs du moteur graphique.
+pub(super) fn recoverable(error: &str) -> bool {
+    matches!(error, "GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR")
+        || error.starts_with("Render panic: rust_panic at wgpu/")
+        || error.starts_with("Render panic: rust_panic at gpu")
+}
+
 pub type Target =
     std::sync::Arc<std::sync::Mutex<Option<(Surface<'static>, SurfaceConfiguration)>>>;
 struct Text {
@@ -18,8 +90,8 @@ struct Text {
 pub struct Gpu {
     #[cfg(target_os = "linux")]
     pub frame: Vec<u8>,
-    #[cfg(target_os = "linux")]
     pub software: bool,
+    lost: Arc<std::sync::atomic::AtomicBool>,
     #[cfg(target_os = "linux")]
     pub readback: Option<(Texture, Buffer)>,
     pub device: Device,
@@ -48,24 +120,36 @@ pub struct Gpu {
 }
 
 impl Gpu {
-    /// Choisit un adaptateur capable de présenter sur la vraie surface, ou de rendre hors écran.
+    /// Les tests de composition sans préférence utilisent la sélection automatique.
+    #[cfg(test)]
     pub fn new(window: Option<super::Window>, view: &View) -> Result<Self, String> {
+        Self::with_renderer(window, view, Renderer::Auto)
+    }
+
+    /// Choisit un adaptateur capable de présenter sur la vraie surface, ou de rendre hors écran.
+    pub(super) fn with_renderer(
+        window: Option<super::Window>,
+        view: &View,
+        renderer: Renderer,
+    ) -> Result<Self, String> {
         let mut errors = Vec::new();
-        for (backend, force_fallback_adapter) in [
+        let hardware = [
             #[cfg(windows)]
-            (Backends::DX12, false),
+            Backends::DX12,
             #[cfg(target_os = "macos")]
-            (Backends::METAL, false),
+            Backends::METAL,
             #[cfg(not(target_os = "macos"))]
-            (Backends::VULKAN, false),
-            // Dernier recours si le pilote graphique ne peut pas créer le périphérique.
-            #[cfg(windows)]
-            (Backends::DX12, true),
-        ] {
-            let instance = Instance::new(&InstanceDescriptor {
-                backends: backend,
-                ..Default::default()
-            });
+            Backends::VULKAN,
+        ];
+        let candidates = hardware
+            .into_iter()
+            .map(|b| (b, false))
+            .chain(software_backends().iter().map(|&b| (b, true)));
+        for (backend, force_fallback_adapter) in candidates {
+            if renderer != Renderer::Auto && force_fallback_adapter != (renderer == Renderer::Cpu) {
+                continue;
+            }
+            let instance = instance(backend);
             #[cfg(target_os = "linux")]
             let surface: Option<Surface<'static>> = None;
             #[cfg(not(target_os = "linux"))]
@@ -92,10 +176,21 @@ impl Gpu {
                         continue;
                     }
                 };
+            let info = adapter.get_info();
+            if (info.device_type == DeviceType::Cpu) != force_fallback_adapter {
+                errors.push(format!("Incompatible adapter: {:?}", info.device_type));
+                continue;
+            }
+            let mut required_limits = Limits::downlevel_defaults().using_resolution(adapter.limits());
+            if force_fallback_adapter {
+                // WARP récent annonce un niveau de liaison que wgpu 26 traite comme minimal.
+                // Aucune texture de stockage, un seul tampon pour la conversion YUV.
+                required_limits.max_storage_textures_per_shader_stage = 0;
+                required_limits.max_storage_buffers_per_shader_stage = 1;
+            }
             let (device, queue) =
                 match pollster::block_on(adapter.request_device(&DeviceDescriptor {
-                    required_limits:
-                        Limits::downlevel_defaults().using_resolution(adapter.limits()),
+                    required_limits,
                     ..Default::default()
                 })) {
                     Ok(v) => v,
@@ -104,7 +199,15 @@ impl Gpu {
                         continue;
                     }
                 };
-            let info = adapter.get_info();
+            let lost = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let signal = lost.clone();
+            device.set_device_lost_callback(move |reason, message| {
+                if reason == DeviceLostReason::Destroyed {
+                    return;
+                }
+                log::warn!("Graphics device lost: {message}");
+                signal.store(true, std::sync::atomic::Ordering::Release);
+            });
             super::ADAPTER.set(Some(info.clone()));
             let name = format!("{} · {:?}", info.name, info.backend);
             #[cfg(desktop)]
@@ -197,8 +300,8 @@ impl Gpu {
             return Ok(Self {
                 #[cfg(target_os = "linux")]
                 frame: Vec::new(),
-                #[cfg(target_os = "linux")]
                 software: info.device_type == DeviceType::Cpu,
+                lost,
                 #[cfg(target_os = "linux")]
                 readback: None,
                 atlas,
@@ -226,7 +329,15 @@ impl Gpu {
                 name,
             });
         }
-        Err(errors.join(" / "))
+        Err(format!("Renderer {renderer:?}: {}", errors.join(" / ")))
+    }
+
+    /// Une perte asynchrone peut précéder la présentation ou la lecture d’une trame.
+    pub(super) fn check_device(&self) -> Result<(), String> {
+        if self.lost.load(std::sync::atomic::Ordering::Acquire) {
+            return Err("GPU_DEVICE_LOST".into());
+        }
+        Ok(())
     }
 
     /// Un seul atlas par périphérique et un tampon réutilisé pour tous les rectangles visibles.
@@ -682,6 +793,7 @@ impl Gpu {
         card: f32,
         mut geometry: Option<&mut text::FrameGeometry>,
     ) -> Result<CommandEncoder, String> {
+        self.check_device()?;
         let uniforms = [
             view.rect,
             view.clip,
@@ -968,6 +1080,7 @@ impl Gpu {
         time_ms: f64,
     ) -> Result<Option<text::FrameGeometry>, String> {
         let target = self.target.clone();
+        self.check_device()?;
         let target = target.lock().unwrap();
         let surface = target.as_ref().ok_or("surfaceDestroyed")?;
         let frame = match surface.0.get_current_texture() {
@@ -977,6 +1090,7 @@ impl Gpu {
                 return Ok(None);
             }
             Err(SurfaceError::Timeout) => return Ok(None),
+            Err(SurfaceError::Other) => return Err("GPU_SURFACE_ERROR".into()),
             Err(e) => return Err(e.to_string()),
         };
         let mut geometry = text::FrameGeometry::default();
@@ -992,6 +1106,18 @@ impl Gpu {
         frame.present();
         Ok(Some(geometry))
     }
+}
+
+/// N’engage pas une seconde composition pour une erreur de texte, de fichier ou d’encodage.
+#[cfg(test)]
+#[test]
+fn renderer_retry_scope() {
+    assert!(recoverable("GPU_DEVICE_LOST"));
+    assert!(recoverable("GPU_SURFACE_ERROR"));
+    assert!(recoverable("Render panic: rust_panic at wgpu/device.rs:23:4"));
+    assert!(!recoverable("Render panic: index_out_of_bounds at text/camera.rs:12:3"));
+    assert!(!recoverable("ffmpeg exit 1"));
+    assert!(!recoverable("os error 5"));
 }
 
 #[cfg(test)]

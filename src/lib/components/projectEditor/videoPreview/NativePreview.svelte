@@ -48,7 +48,11 @@
 	let generation = 0;
 	let sentPilot: number | undefined;
 	let retry = $state<() => void>();
+	const renderer = $derived(globalState.settings?.exportSettings?.renderer ?? 'auto');
+	let fallback = false;
 	type PreviewStatus = {
+		retryCpu?: boolean;
+		software?: boolean;
 		error: string;
 		preparing?: [number, 'captions' | 'media' | 'frame'];
 		time: number;
@@ -541,6 +545,12 @@
 						action === 'load' ? 'initialize' : 'render',
 						response.error
 					);
+					// Recréer la surface et recharger la scène au curseur, une seule fois.
+					if (response.retryCpu && renderer === 'auto' && !fallback) {
+						fallback = true;
+						retry?.();
+						return;
+					}
 					error = response.error;
 					sentPilot = undefined;
 					loading = starting = false;
@@ -701,6 +711,7 @@
 		let emptySince: number | undefined;
 		let lastMeasure = -Infinity;
 		let lastQuality = quality;
+		let lastRenderer = renderer;
 		let lastBackdrop = 0,
 			raf = 0,
 			lastPoll = -Infinity,
@@ -816,12 +827,23 @@
 			mounted = true;
 			viewBusy = true;
 			lastQuality = quality;
-			void send('view', { view: viewport, viewRevision, backdrop, quality }).finally(() => {
+			void send('view', {
+				view: viewport,
+				viewRevision,
+				backdrop,
+				quality,
+				renderer: fallback ? 'cpu' : renderer
+			}).finally(() => {
 				viewBusy = false;
 			});
 		}
 		/** Regroupe les mesures par trame et borne les requêtes simultanées. @param {number} now Temps navigateur. @returns {void} */
 		function tick(now: number): void {
+			if (lastRenderer !== renderer) {
+				lastRenderer = renderer;
+				fallback = false;
+				if (mounted) retry?.();
+			}
 			if (restoreViewportAt !== undefined && now >= restoreViewportAt) {
 				restoreViewportAt = Infinity;
 				surfaceChanged();
@@ -885,6 +907,9 @@
 			update();
 		}
 		retry = () => {
+			status = undefined;
+			starting = false;
+			if (globalState.currentProject) globalState.getVideoPreviewState.isPlaying = false;
 			void send('stop');
 			restoreViewportAt = undefined;
 			surfaceChanged();

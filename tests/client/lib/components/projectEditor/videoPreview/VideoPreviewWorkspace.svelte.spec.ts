@@ -181,6 +181,32 @@ test('only shows the notice in Style and disables anti-collision without dismiss
 	expect(container.querySelector('#anti-collision-help')).toBeNull();
 });
 
+test('retries the preview once on CPU at the cursor and honors a later forced GPU choice', async () => {
+	createProject().projectEditorState.timeline.cursorPosition = 1250;
+	vi.mocked(invoke).mockImplementation(async (command, args) => {
+		const request = (args as { request?: { action: string } })?.request;
+		if (command === 'native_preview' && request?.action === 'status')
+			return { error: 'GPU_DEVICE_LOST', retryCpu: true };
+		return { error: '' };
+	});
+	render(VideoPreviewWorkspace, { showControls: false });
+	await expect
+		.poll(() => previewRequests())
+		.toContainEqual(expect.objectContaining({ action: 'view', renderer: 'cpu' }));
+	await expect.poll(() => previewRequests().filter((r) => r.action === 'load')).toHaveLength(2);
+	expect(
+		previewRequests()
+			.filter((r) => r.action === 'load')
+			.at(-1)
+	).toMatchObject({ time: 1.25 });
+	expect(globalState.settings!.exportSettings.renderer).toBe('auto');
+	globalState.settings!.exportSettings.renderer = 'gpu';
+	await expect
+		.poll(() => previewRequests())
+		.toContainEqual(expect.objectContaining({ action: 'view', renderer: 'gpu' }));
+	expect(previewRequests().filter((r) => r.action === 'stop')).toHaveLength(2);
+});
+
 test('opens the actual media in the native renderer and releases it on unmount', async () => {
 	const previews = loadingPreviews.size;
 	createProject();

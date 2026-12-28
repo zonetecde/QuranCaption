@@ -76,6 +76,7 @@ const aliases: Record<string, string> = {
 		'touches clavier keyboard hotkeys raccourcis اختصارات لوحة المفاتيح pintasan',
 	'setting:theme:language':
 		'langue language anglais francais arabic indonesien bahasa ubah اللغة تغيير',
+	'setting:default-values:renderer': 'cpu warp vulkan logiciel compatibility',
 	'setting:theme:themes':
 		'theme sombre clair apparence nuit mode dark light night gelap فاتح داكن مظهر',
 	'setting:ai-key:api-key': 'cle ia chatgpt openai gemini token api مفتاح',

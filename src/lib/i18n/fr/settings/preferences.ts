@@ -1,5 +1,12 @@
 export default {
 	preferences: {
+		renderer: 'Moteur de rendu',
+		rendererAuto: 'Automatique (recommandé)',
+		rendererCpu: 'CPU (compatibilité)',
+		rendererHelp:
+			'En cas de panne du GPU, le mode automatique peut passer au processeur. Le rendu CPU peut être plus lent. Ce choix concerne l’aperçu et les nouveaux exports, indépendamment de l’encodeur vidéo.',
+		rendererUnavailable:
+			'Aucun moteur de rendu CPU compatible n’a été détecté sur cet appareil. L’aperçu et les nouveaux exports utilisent le GPU.',
 		support: 'Soutenir le projet',
 		other: 'Soutenir autrement',
 		cryptoShort: 'Crypto',

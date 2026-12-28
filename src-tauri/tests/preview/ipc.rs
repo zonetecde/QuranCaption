@@ -47,7 +47,7 @@ fn preview_ipc_cost() {
     let app = tauri::Builder::default()
         .manage(passed.clone())
         .any_thread()
-        .invoke_handler(tauri::generate_handler![native_preview, clock_only, report])
+        .invoke_handler(tauri::generate_handler![native_preview, clock_only, report, cpu_renderer_available])
         .setup(move |app| {
             let window =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

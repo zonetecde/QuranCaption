@@ -1,5 +1,12 @@
 export default {
 	preferences: {
+		renderer: 'Rendering engine',
+		rendererAuto: 'Automatic (recommended)',
+		rendererCpu: 'CPU (compatibility)',
+		rendererHelp:
+			'Automatic can switch to software rendering if the GPU fails. CPU rendering can be slower. This affects the preview and new exports, independently of the video encoder.',
+		rendererUnavailable:
+			'No compatible CPU renderer was detected on this device. The preview and new exports use the GPU.',
 		support: 'Support the project',
 		other: 'Other ways to help',
 		cryptoShort: 'Crypto',

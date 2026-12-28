@@ -6,6 +6,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
             any(desktop, target_os = "android")
         ))]
         crate::render::native_preview,
+        #[cfg(all(feature = "native-preview", any(desktop, target_os = "android")))]
+        crate::render::cpu_renderer_available,
         #[cfg(all(feature = "native-preview", target_os = "linux"))]
         crate::render::linux::preview_frame,
         #[cfg(all(

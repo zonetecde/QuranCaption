@@ -172,6 +172,7 @@ describe('Native project rendering', () => {
 		globalState.currentProject = project;
 		globalState.settings = new Settings();
 		globalState.settings.exportSettings.videoCodec = 'h265';
+		globalState.settings.exportSettings.renderer = 'cpu';
 		globalState.exportations = [];
 		const monitor = globalState.uiState.showExportMonitor;
 		const worker = ExportQueue as unknown as {
@@ -199,6 +200,7 @@ describe('Native project rendering', () => {
 			const request = Exporter.exportVideo(globalState.currentProject!);
 			project.detail.name = 'Edited';
 			globalState.settings.exportSettings.videoCodec = 'h264';
+			globalState.settings.exportSettings.renderer = 'gpu';
 			globalState.currentProject = new Project(new ProjectDetail('B', ''));
 			await request;
 			const job = globalState.exportations[0];
@@ -209,6 +211,7 @@ describe('Native project rendering', () => {
 				videoLength: 3_000
 			});
 			expect(job.preferences?.videoCodec).toBe('h265');
+			expect(job.preferences?.renderer).toBe('cpu');
 			expect(job.sourceProjectId).toBe(project.detail.id);
 			expect(open).toHaveBeenCalledExactlyOnceWith(String(job.exportId));
 			const frozen = await ExportService.loadProject(job.exportId);

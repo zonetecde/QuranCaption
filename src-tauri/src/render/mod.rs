@@ -55,7 +55,8 @@ fn catch_render<T>(render: impl FnOnce() -> Result<T, String>) -> Result<T, Stri
                             || path.rsplit('/').next().unwrap_or("unknown"),
                             |(_, file)| file,
                         );
-                        site.set(Some(format!("{file}:{}:{}", at.line(), at.column())));
+                        let prefix = if path.contains("/wgpu-") { "wgpu/" } else { "" };
+                        site.set(Some(format!("{prefix}{file}:{}:{}", at.line(), at.column())));
                     }
                 }
             });
@@ -118,6 +119,8 @@ pub struct View {
 #[derive(Deserialize)]
 pub struct Request {
     action: String,
+    #[serde(default)]
+    renderer: gpu::Renderer,
     revision: Option<u32>,
     #[serde(rename = "viewRevision")]
     view_revision: Option<u32>,
@@ -142,6 +145,8 @@ pub struct Request {
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
+    retry_cpu: bool,
+    software: bool,
     #[cfg(target_os = "linux")]
     #[serde(skip)]
     frame: Vec<u8>,
@@ -183,6 +188,8 @@ impl Status {
     /// Ne copie les calques que pour une lecture explicite d'une géométrie inconnue.
     fn response(&self, poll: bool, known: Option<u64>) -> Self {
         Self {
+            retry_cpu: self.retry_cpu,
+            software: self.software,
             #[cfg(target_os = "linux")]
             frame: Vec::new(),
             error: self.error.clone(),
@@ -250,6 +257,12 @@ pub fn stop(label: &str) {
     }
 }
 
+/// Sonde le pilote logiciel hors du thread d’interface à l’ouverture des réglages.
+#[tauri::command]
+pub async fn cpu_renderer_available() -> bool {
+    tauri::async_runtime::spawn_blocking(gpu::cpu_available).await.unwrap_or(false)
+}
+
 /// Transporte uniquement les commandes, les références et les statistiques.
 #[tauri::command]
 pub async fn native_preview(
@@ -303,15 +316,21 @@ pub async fn native_preview(
         }
         if !slot.contains_key(&label) {
             let view = request.view.ok_or("viewport")?;
+            let renderer = request.renderer;
             let status = Shared::default();
             let data = status.clone();
             let (tx, rx) = mpsc::channel();
             let thread = thread::spawn(move || {
-                if let Err(e) = catch_render(|| player::run(window, view, rx, &data)) {
+                if let Err(e) = catch_render(|| player::run(window, view, renderer, rx, &data)) {
                     #[cfg(windows)]
                     eprintln!("wgpu: {e}");
                     log::error!("preview init: {e}");
-                    data.lock().unwrap().error = e;
+                    let retry = renderer == gpu::Renderer::Auto && gpu::recoverable(&e)
+                        && !data.lock().unwrap().software && gpu::cpu_available();
+                    let mut status = data.lock().unwrap();
+                    status.retry_cpu = retry;
+                    status.playing = false;
+                    status.error = e;
                 }
             });
             slot.insert(label.clone(), Worker { tx, thread, status });

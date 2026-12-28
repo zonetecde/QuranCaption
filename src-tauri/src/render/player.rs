@@ -120,14 +120,16 @@ impl Playback {
 pub fn run(
     window: Window,
     mut view: View,
+    renderer: gpu::Renderer,
     rx: mpsc::Receiver<Request>,
     status: &Shared,
 ) -> Result<(), String> {
     let opened = Instant::now();
     #[cfg(desktop)]
-    let mut gpu = gpu::Gpu::new(Some(window), &view)?;
+    let mut gpu = gpu::Gpu::with_renderer(Some(window), &view, renderer)?;
     #[cfg(target_os = "android")]
-    let mut gpu = platform::display(window, &view)?;
+    let mut gpu = platform::display(window, &view, renderer)?;
+    status.lock().unwrap().software = gpu.software;
     log::info!("preview ready: {} in {:?}", gpu.name, opened.elapsed());
     let mut preparing = None;
     let mut quality = 0;
@@ -342,6 +344,7 @@ pub fn run(
             // La pause peut traverser une borne du décor à l'intérieur d'une même image.
             p.pending_sample = None;
             p.frame = None;
+            dirty |= gpu.software;
             gpu.preview_scale = 1.;
             slow = 0;
         }
@@ -378,6 +381,8 @@ pub fn run(
             if dirty || hovering && !playing {
                 if playing && quality != 0 {
                     gpu.preview_scale = quality.clamp(33, 100) as f32 / 100.;
+                } else if playing && gpu.software && !cfg!(target_os = "linux") {
+                    gpu.preview_scale = 0.5;
                 }
                 let started = Instant::now();
                 #[cfg(target_os = "linux")]
@@ -450,6 +455,9 @@ pub fn run(
             s.publish(revision, view_revision, sample_us, geometry);
         }
         if let Err(e) = result {
+            if gpu::recoverable(&e) {
+                return Err(e);
+            }
             log::error!("playback at {now:.3}s: {e}");
             s.error = e;
             s.preparing = None;

@@ -1,5 +1,9 @@
 <script lang="ts">
 	import Settings from '$lib/classes/settings/Settings.svelte';
+	import Select from '$lib/components/shared/Select.svelte';
+	import { isIOS } from '$lib/platform/capabilities';
+	import { invoke } from '@tauri-apps/api/core';
+	import { onMount } from 'svelte';
 	import {
 		DEFAULT_EXPORT_FILE_NAME_FORMAT,
 		DEFAULT_SPEECH_FILE_NAME_FORMAT,
@@ -32,6 +36,13 @@
 	);
 
 	let selected = $state<'speech' | 'recitation'>();
+	let cpuAvailable = $state<boolean>();
+	onMount(() => {
+		if (!isIOS)
+			void invoke<boolean>('cpu_renderer_available')
+				.then((available) => (cpuAvailable = available))
+				.catch(() => (cpuAvailable = false));
+	});
 	const kind = $derived(selected ?? globalState.currentProject?.kind ?? 'recitation');
 	const speech = $derived(kind === 'speech');
 	const key = $derived(speech ? 'speechFileNameFormat' : 'exportFileNameFormat');
@@ -85,6 +96,30 @@
 		<h3 class="text-lg font-medium text-primary">{copy.defaultValues()}</h3>
 		<p class="text-sm text-thirdly">{copy.defaultValuesDescription()}</p>
 	</div>
+
+	{#if !isIOS}
+		<div data-setting="renderer" class="space-y-2 border-b border-color pb-4">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<span class="text-sm font-medium text-primary">{$preferences.renderer()}</span>
+				<Select
+					label={$preferences.renderer()}
+					value={globalState.settings!.exportSettings.renderer}
+					options={[
+						{ value: 'auto', label: $preferences.rendererAuto() },
+						{ value: 'gpu', label: 'GPU' },
+						{ value: 'cpu', label: $preferences.rendererCpu(), disabled: !cpuAvailable }
+					] as const}
+					onChange={(renderer) => {
+						globalState.settings!.exportSettings.renderer = renderer;
+						void Settings.save();
+					}}
+				/>
+			</div>
+			<p class="text-xs text-thirdly">
+				{cpuAvailable === false ? $preferences.rendererUnavailable() : $preferences.rendererHelp()}
+			</p>
+		</div>
+	{/if}
 
 	<label
 		data-setting="thumbnail"

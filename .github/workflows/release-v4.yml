@@ -120,6 +120,9 @@ jobs:
           workspaces: src-tauri
           cache-bin: false
           key: release-${{ matrix.target }}
+      - name: Prepare Microsoft WARP for CPU rendering
+        if: runner.os == 'Windows'
+        run: ./scripts/distribution/windows-warp.ps1
       - name: Install macOS media tools
         if: runner.os == 'macOS'
         env:

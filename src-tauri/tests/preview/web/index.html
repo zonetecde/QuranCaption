@@ -71,6 +71,31 @@
 					return [a[100], a[189]];
 				})
 			});
+			if (count === 24 && (await invoke('cpu_renderer_available'))) {
+				await preview('stop');
+				await preview('view', {
+					renderer: 'cpu',
+					viewRevision: 2,
+					view: { rect, clip: rect, size: [640, 360] }
+				});
+				await preview('load', {
+					time: 0.5,
+					revision: 1,
+					media: { videos: [], audios: [], duration: 5 },
+					captions
+				});
+				do {
+					current = await preview('status');
+					if (current.error) throw Error(current.error);
+				} while (current.presented !== 1);
+				if (
+					!current.software ||
+					current.geometry.layers.length !== count ||
+					current.sampleUs !== 500000
+				)
+					throw Error('CPU preview');
+				measurements.push({ renderer: 'cpu', count });
+			}
 		}
 		await preview('stop');
 		await invoke('report', { result: JSON.stringify(measurements), success: true });

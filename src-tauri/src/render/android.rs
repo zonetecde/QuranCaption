@@ -43,11 +43,11 @@ pub unsafe extern "system" fn Java_com_qurancaption_androidmedia_AndroidMediaPlu
 }
 
 /// Configure Vulkan sous la protection de la référence du holder.
-pub fn display(_: Window, view: &View) -> Result<gpu::Gpu, String> {
+pub fn display(_: Window, view: &View, renderer: gpu::Renderer) -> Result<gpu::Gpu, String> {
     for _ in 0..150 {
         let mut slot = SURFACE.lock().map_err(err)?;
         if let Some(native) = slot.as_mut() {
-            let gpu = gpu::Gpu::new(Some(native.ptr), view)?;
+            let gpu = gpu::Gpu::with_renderer(Some(native.ptr), view, renderer)?;
             native.target = Some((gpu.target.clone(), gpu.device.clone()));
             RETIRED.store(false, Ordering::Release);
             return Ok(gpu);

@@ -6974,6 +6974,22 @@ it.each([
 				.toBe(true);
 			await ask('recovery file', 'exporterMonitor.history');
 			await userEvent.keyboard('{Escape}');
+			await ask('WARP', 'setting:default-values:renderer');
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() => document.querySelector('[data-setting="renderer"] button'))
+				.toBeTruthy();
+			const renderer = document.querySelector<HTMLButtonElement>(
+				'[data-setting="renderer"] button'
+			)!;
+			for (const mode of ['gpu', 'auto']) {
+				renderer.click();
+				await tick();
+				document.querySelector<HTMLElement>(`[data-value="${mode}"]`)!.click();
+				await expect.poll(() => globalState.settings!.exportSettings.renderer).toBe(mode);
+			}
+			globalState.uiState.isSettingsOpen = false;
+			await tick();
 			await ask('GPU panic', 'setting:bug:render-log');
 			await userEvent.keyboard('{Enter}');
 			await expect

@@ -302,15 +302,13 @@ pub async fn native_preview(
     #[cfg(target_os = "android")]
     if request.view.is_some() {
         platform::position(request.view.as_mut())?;
-        if platform::RETIRED.swap(false, std::sync::atomic::Ordering::AcqRel) {
-            stop(&label);
-        }
     }
     #[cfg(target_os = "android")]
     let window = 0;
     // La WebView attend que le lecteur prenne la scène avant d'en publier une autre.
     let mut received = (request.scrub
-        || matches!(request.action.as_str(), "view" | "load" | "paint"))
+        || request.view.is_some()
+        || matches!(request.action.as_str(), "load" | "paint"))
     .then(|| {
         let (sender, receiver) = tauri::async_runtime::channel(1);
         request.received = Some(sender);
@@ -326,6 +324,9 @@ pub async fn native_preview(
             slot.remove(&label);
         }
         if !slot.contains_key(&label) {
+            if request.action == "rebind" {
+                return Err("viewport".into());
+            }
             let view = request.view.ok_or("viewport")?;
             let renderer = request.renderer;
             let status = Shared::default();

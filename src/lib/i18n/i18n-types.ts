@@ -34,6 +34,10 @@ type RootTranslation = {
 		 */
 		selectRecitation: string;
 		/**
+		 * S​e​l​e​c​t​ ​f​r​o​m​ ​d​e​v​i​c​e
+		 */
+		selectFromDevice: string;
+		/**
 		 * I​m​p​o​r​t​ ​y​o​u​r​ ​r​e​c​i​t​a​t​i​o​n
 		 */
 		importRecitation: string;
@@ -7099,7 +7103,7 @@ type RootTranslation = {
 			 */
 			'verse-number-new-line': string;
 			/**
-			 * K​e​e​p​ ​t​h​e​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​n​e​x​t​ ​t​o​ ​t​h​e​ ​l​a​s​t​ ​A​r​a​b​i​c​ ​w​o​r​d​,​ ​e​v​e​n​ ​i​f​ ​i​t​ ​e​x​c​e​e​d​s​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​w​i​d​t​h​.
+			 * K​e​e​p​ ​t​h​e​ ​n​u​m​b​e​r​ ​b​e​s​i​d​e​ ​t​h​e​ ​l​a​s​t​ ​A​r​a​b​i​c​ ​w​o​r​d​.​ ​F​i​t​ ​t​e​x​t​ ​t​o​ ​b​o​x​ ​s​h​r​i​n​k​s​ ​t​h​e​ ​t​e​x​t​ ​t​o​ ​k​e​e​p​ ​b​o​t​h​ ​i​n​s​i​d​e​.​ ​O​t​h​e​r​w​i​s​e​,​ ​t​h​e​ ​n​u​m​b​e​r​ ​w​r​a​p​s​ ​i​f​ ​i​t​ ​w​o​u​l​d​ ​l​e​a​v​e​ ​t​h​e​ ​v​i​d​e​o​.
 			 */
 			'verse-number-keep-with-word': string;
 			/**
@@ -21808,6 +21812,10 @@ export type TranslationFunctions = {
 		 */
 		selectRecitation: () => LocalizedString;
 		/**
+		 * Select from device
+		 */
+		selectFromDevice: () => LocalizedString;
+		/**
 		 * Import your recitation
 		 */
 		importRecitation: () => LocalizedString;
@@ -28788,7 +28796,7 @@ export type TranslationFunctions = {
 			 */
 			'verse-number-new-line': () => LocalizedString;
 			/**
-			 * Keep the verse number next to the last Arabic word, even if it exceeds the subtitle width.
+			 * Keep the number beside the last Arabic word. Fit text to box shrinks the text to keep both inside. Otherwise, the number wraps if it would leave the video.
 			 */
 			'verse-number-keep-with-word': () => LocalizedString;
 			/**

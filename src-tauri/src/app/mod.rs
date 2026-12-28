@@ -95,7 +95,7 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label().starts_with("main")
             {
                 crate::segmentation::operation::cancel_window(window.label());
-                #[cfg(all(feature = "native-preview", desktop))]
+                #[cfg(all(feature = "native-preview", any(desktop, target_os = "android")))]
                 {
                     let label = window.label().to_owned();
                     std::thread::spawn(move || crate::render::stop(&label));

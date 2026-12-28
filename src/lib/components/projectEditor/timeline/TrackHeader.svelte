@@ -3,7 +3,7 @@
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { placeLayer } from '$lib/services/styles/OverlayLayerService';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
@@ -205,19 +205,40 @@
 	function resize(event: PointerEvent): void {
 		const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-lane]')!;
 		const start = row.offsetHeight;
+		const next = row.nextElementSibling;
+		const emptyVideo =
+			next instanceof HTMLElement && next.classList.contains('emptyVideo') ? next : null;
+		const minimum = isAndroid ? parseFloat(getComputedStyle(row).minHeight) : 32;
+		let maximum = Infinity;
+		if (isAndroid) {
+			// Réserver la hauteur minimale des autres pistes pour éviter un débordement au relâchement.
+			const content = row.parentElement!;
+			maximum = content.clientHeight;
+			for (const sibling of content.querySelectorAll(':scope > [data-lane]')) {
+				if (sibling !== row) maximum -= parseFloat(getComputedStyle(sibling).minHeight);
+			}
+			maximum = Math.max(start, maximum);
+		}
 		let height = start;
 		/** @returns {void} Rétablit la répartition des hauteurs après le geste. */
 		function resetSize(): void {
 			row.style.removeProperty('--sizing');
 			row.style.removeProperty('flex-grow');
+			emptyVideo?.style.removeProperty('flex-grow');
 		}
 		drag(event, {
 			keepCursor: true,
 			vertical: true,
-			start: () => (row.style.flexGrow = '0'),
+			start: () => {
+				row.style.flexGrow = '0';
+				// La vidéo vide doit absorber la place libérée avant l'enregistrement de la hauteur.
+				if (emptyVideo) emptyVideo.style.flexGrow = 'var(--grow)';
+			},
 			cancel: resetSize,
 			move: (point) => {
-				height = Math.round(Math.max(32, start + point.clientY - event.clientY));
+				height = Math.round(
+					Math.max(minimum, Math.min(maximum, start + point.clientY - event.clientY))
+				);
 				row.style.setProperty('--sizing', height + 'px');
 			},
 			end: () => {
@@ -502,6 +523,12 @@
 		height: 7px;
 		width: 100%;
 		cursor: ns-resize !important;
+	}
+	:global(.android) .size {
+		height: min(18px, 35%);
+	}
+	:global(.android) .size:active {
+		box-shadow: inset 0 -3px #58a6ff;
 	}
 	.size:hover,
 	.size:active {

@@ -311,7 +311,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
 
         /** Recalcule la zone visible après rotation ou changement de densité. */
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-            previewWebView?.evaluateJavascript("window.dispatchEvent(new Event('qc-surface'))", null)
+            previewWebView?.evaluateJavascript("window.dispatchEvent(new Event('qc-android-surface'))", null)
         }
 
         /** Attend la libération synchrone de la swapchain avant de rendre la main. */

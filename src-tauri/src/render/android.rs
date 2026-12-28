@@ -11,7 +11,6 @@ struct Native {
     target: Option<(gpu::Target, wgpu::Device)>,
 }
 static SURFACE: Mutex<Option<Native>> = Mutex::new(None);
-pub static RETIRED: AtomicBool = AtomicBool::new(false);
 
 /// Échange la référence uniquement pendant les callbacks SurfaceHolder. Aucun JNIEnv n'est mémorisé.
 #[no_mangle]
@@ -22,7 +21,6 @@ pub unsafe extern "system" fn Java_com_qurancaption_androidmedia_AndroidMediaPlu
 ) {
     let mut slot = SURFACE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(old) = slot.take() {
-        RETIRED.store(true, Ordering::Release);
         if let Some((target, device)) = old.target {
             // Même verrou que present, y compris pendant l'acquisition de l'image.
             let mut guard = target.lock().unwrap_or_else(|e| e.into_inner());
@@ -49,13 +47,22 @@ pub fn display(_: Window, view: &View, renderer: gpu::Renderer) -> Result<gpu::G
         if let Some(native) = slot.as_mut() {
             let gpu = gpu::Gpu::with_renderer(Some(native.ptr), view, renderer)?;
             native.target = Some((gpu.target.clone(), gpu.device.clone()));
-            RETIRED.store(false, Ordering::Release);
             return Ok(gpu);
         }
         drop(slot);
         thread::sleep(Duration::from_millis(20));
     }
     Err("SurfaceView · timeout".into())
+}
+
+/// La surface peut revenir aux mêmes dimensions après une mise en arrière-plan.
+pub fn bind(gpu: &gpu::Gpu, size: [u32; 2]) -> Result<(), String> {
+    let mut slot = SURFACE.lock().map_err(err)?;
+    if let Some(native) = slot.as_mut().filter(|n| n.target.is_none()) {
+        gpu.reattach(native.ptr, size)?;
+        native.target = Some((gpu.target.clone(), gpu.device.clone()));
+    }
+    Ok(())
 }
 
 /// Fournit à wgpu une surface Android dont la durée de vie est bornée par le holder.

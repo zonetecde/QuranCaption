@@ -418,19 +418,19 @@ cibles avant toute extrapolation à un montage vidéo long ou à un téléphone.
 - **Android** — `src-tauri/plugins/android-media/` relie `src/mobile.rs` à
   `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`. Les callbacks
   `SurfaceHolder` transmettent la `SurfaceView` à `render/android.rs` par JNI. `ANativeWindow` porte
-  la surface Vulkan. Attendre la fin du travail GPU avant de relâcher la fenêtre. `RETIRED` et
-  l'événement `qc-surface` gèrent sa recréation. Le rectangle est recalé sur la partie visible.
-  `android/media.rs` pilote une session ExoPlayer par clip audio actif dans
-  `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première source de
-  lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position après
-  leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un exécuteur
-  distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour l'application.
-  Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
+  la surface Vulkan. Attendre la fin du travail GPU avant de relâcher la fenêtre. La disparition du
+  holder suspend la présentation tout en conservant le périphérique et les textures. Le rectangle
+  est recalé sur la partie visible. `android/media.rs` pilote une session ExoPlayer par clip audio
+  actif dans `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première
+  source de lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position
+  après leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un
+  exécuteur distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour
+  l'application. Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
 
 Le lecteur partage la pagination par tranches de 10 s et attend la révision `presented` avant
 d'actualiser le curseur. Le registre conserve une entrée par fenêtre desktop et une seule pour
-`main` sur Android. Après `qc-surface`, la nouvelle surface reçoit la vue, les médias, les
-sous-titres et le curseur courant. Le paysage est autorisé en plein écran pour les projets
+`main` sur Android. Après `qc-android-surface`, la commande `rebind` rattache la surface à la scène
+existante, même à dimensions identiques. Le paysage est autorisé en plein écran pour les projets
 horizontaux, comme dans l'application mobile de référence.
 
 ## Vérifier une même révision sans release

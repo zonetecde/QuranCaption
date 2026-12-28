@@ -1456,7 +1456,8 @@
 										(openMedia || subtitleActions) &&
 										track.type === TrackType.Video &&
 										!track.clips.length &&
-										!lane.flags.height}
+										!lane.flags.height &&
+										!pane.rows[laneIndex - 1]?.flags.height}
 									use:observeLane
 									data-lane={lane.key}
 									data-track-id={track.id}
@@ -2198,6 +2199,9 @@
 		content: '';
 		position: absolute;
 		inset: -4px 0;
+	}
+	.android .divider::before {
+		inset: -9px 0;
 	}
 	.divider:hover,
 	.divider:active {

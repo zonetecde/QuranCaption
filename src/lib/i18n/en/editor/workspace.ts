@@ -4,6 +4,7 @@ export default {
 		'Add the audio that will guide the timing of your video. You can add images and videos afterwards.',
 	addRecitation: 'Add a recitation from a file',
 	selectRecitation: 'Select a recitation',
+	selectFromDevice: 'Select from device',
 	importRecitation: 'Import your recitation',
 	reviewProgress: '{progress}% reviewed',
 	showVideoPreview: 'Show video in preview',

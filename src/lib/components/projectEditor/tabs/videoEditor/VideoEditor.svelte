@@ -11,11 +11,9 @@
 	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
 	import { untrack } from 'svelte';
 	import ProjectAssetSection from './assetsManager/ProjectAssetSection.svelte';
-	import Icon from '$lib/components/shared/Icon.svelte';
+	import MobileSheetHeader from '$lib/components/shared/MobileSheetHeader.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { sheetCloseDistance } from '$lib/components/shared/modalSheet.svelte';
-	import { androidBackButton } from '$lib/platform/android/back';
 	import ClipInspector from './ClipInspector.svelte';
 	import TransitionLibrary from './TransitionLibrary.svelte';
 	import TransitionInspector from './TransitionInspector.svelte';
@@ -150,35 +148,6 @@
 		);
 	}
 
-	/** Étend ou réduit le tiroir selon le geste vertical. @param {PointerEvent} event Début du geste. @returns {void} */
-	function dragSheet(event: PointerEvent): void {
-		if (!event.isPrimary || event.button !== 0) return;
-		if (event.target instanceof Element && event.target.closest('button')) return;
-		const grip = event.currentTarget as HTMLElement;
-		const limit = grip.parentElement!.offsetTop;
-		grip.setPointerCapture(event.pointerId);
-		grip.onpointermove = (move) => {
-			sheetOffset = Math.max(-limit, move.clientY - event.clientY);
-		};
-		const reset = () => {
-			window.removeEventListener('orientationchange', reset);
-			sheetOffset = 0;
-			grip.onpointermove = grip.onpointerup = grip.onlostpointercapture = null;
-		};
-		grip.onlostpointercapture = reset;
-		window.addEventListener('orientationchange', reset, { once: true });
-		grip.onpointerup = (up) => {
-			const dy = up.clientY - event.clientY;
-			sheetOffset = 0;
-			const threshold = sheetCloseDistance(grip.parentElement!);
-			if (dy >= threshold) {
-				if (expanded && dy < Math.max(120, threshold * 1.5)) expanded = false;
-				else drawer();
-			} else if (dy <= -16) expanded = true;
-			else if (Math.abs(dy) < 5 && grip.classList.contains('grip')) expanded = !expanded;
-		};
-	}
-
 	$effect(() => {
 		const panelRequest = globalState.uiState.searchPanel;
 		if (compact && panelRequest === 'stockFilters') drawer('media');
@@ -275,36 +244,18 @@
 				style:width={compact ? undefined : grid.right + 'px'}
 			>
 				{#if compact && sheet}
-					<div
-						class="grip"
-						role="presentation"
-						onpointerdown={dragSheet}
-						use:androidBackButton={() => drawer()}
-					></div>
-					<header
-						class="flex touch-none select-none items-center px-3 pb-1"
-						onpointerdown={dragSheet}
-					>
-						<strong class="grow"
-							>{sheet === 'library'
-								? preferences.showTextLibrary
-									? $touchTimeline.texts()
-									: $transitionLabels.title()
-								: sheet === 'inspect'
-									? $touchTimeline.inspector()
-									: $LL.batch.media()}</strong
-						>
-						<button
-							class="icon-button"
-							aria-label={$workspaceMedia.layout()}
-							aria-expanded={expanded}
-							onclick={() => (expanded = !expanded)}
-							><span class="material-icons-outlined">unfold_more</span></button
-						>
-						<button class="icon-button" aria-label={$LL.common.close()} onclick={() => drawer()}
-							><Icon name="X" /></button
-						>
-					</header>
+					<MobileSheetHeader
+						title={sheet === 'library'
+							? preferences.showTextLibrary
+								? $touchTimeline.texts()
+								: $transitionLabels.title()
+							: sheet === 'inspect'
+								? $touchTimeline.inspector()
+								: $LL.batch.media()}
+						close={() => drawer()}
+						bind:expanded
+						bind:sheetOffset
+					/>
 				{/if}
 				{#if compact && sheet === 'library'}<div class="flex-1 min-h-0">
 						{@render library()}
@@ -449,16 +400,6 @@
 	.video-editor.compact:has(.drawer:not([hidden])) {
 		overflow: visible;
 	}
-	.drawer > header {
-		min-height: 42px;
-		padding-inline: 15px;
-	}
-	.drawer > header button:last-child {
-		width: 34px;
-		height: 34px;
-		border-radius: 50%;
-		background: var(--bg-accent);
-	}
 	.compact .dock {
 		position: absolute;
 		inset: calc(var(--split) - var(--transport-height, 46px)) 0
@@ -470,23 +411,6 @@
 	}
 	.compact .dock.expanded {
 		top: 0;
-	}
-	.grip {
-		height: 32px;
-		margin-bottom: -8px;
-		position: relative;
-		user-select: none;
-		flex-shrink: 0;
-		display: grid;
-		place-items: center;
-		touch-action: none;
-	}
-	.grip:before {
-		content: '';
-		width: 42px;
-		height: 4px;
-		background: #546172;
-		border-radius: 5px;
 	}
 	.landscape .work-area {
 		flex-direction: row;

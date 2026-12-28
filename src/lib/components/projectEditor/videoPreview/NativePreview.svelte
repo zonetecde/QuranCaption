@@ -17,7 +17,7 @@
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
-	import { isIOS } from '$lib/platform/capabilities';
+	import { isAndroid, isIOS } from '$lib/platform/capabilities';
 	import { IOSPlayer } from '$lib/platform/ios/player';
 	import { invoke } from '@tauri-apps/api/core';
 	import { fade } from 'svelte/transition';
@@ -149,6 +149,7 @@
 	}
 	let mounted = false;
 	let previewCovered = $state(false);
+	let androidSurface = isAndroid;
 	let restoreViewportAt: number | undefined;
 	let ready = $state(false);
 	let loading = $state(false);
@@ -726,12 +727,22 @@
 			lastMeasure = performance.now();
 			const d = window.devicePixelRatio;
 			const r = preview.getBoundingClientRect();
-			// La liste des mots et le catalogue des traductions masquent temporairement le lecteur.
+			const c = preview.parentElement!.getBoundingClientRect();
+			const section = globalState.getVideoPreviewState.isFullscreen
+				? c
+				: preview.parentElement!.parentElement!.getBoundingClientRect();
+			const left = Math.round(Math.max(0, c.left, r.left, section.left) * d);
+			const top = Math.round(Math.max(0, c.top, r.top, section.top) * d);
+			const right = Math.round(Math.min(innerWidth, c.right, r.right, section.right) * d);
+			const bottom = Math.round(Math.min(innerHeight, c.bottom, r.bottom, section.bottom) * d);
+			const hidden = document.hidden || right <= left || bottom <= top;
+			// Android peut retirer la surface pendant une activité externe ou un changement de panneau.
 			if (
 				mounted &&
-				!document.hidden &&
-				!r.width &&
-				preview.closest('.preview-area.listing, .translation-desk[inert]')
+				((androidSurface && hidden) ||
+					(!document.hidden &&
+						!r.width &&
+						preview.closest('.preview-area.listing, .translation-desk[inert]')))
 			) {
 				if (previewCovered) return;
 				previewCovered = true;
@@ -747,16 +758,7 @@
 				return;
 			}
 			previewCovered = false;
-			const c = preview.parentElement!.getBoundingClientRect();
-			const section = globalState.getVideoPreviewState.isFullscreen
-				? c
-				: preview.parentElement!.parentElement!.getBoundingClientRect();
-			const left = Math.round(Math.max(0, c.left, r.left, section.left) * d);
-			const top = Math.round(Math.max(0, c.top, r.top, section.top) * d);
-			const right = Math.round(Math.min(innerWidth, c.right, r.right, section.right) * d);
-			const bottom = Math.round(Math.min(innerHeight, c.bottom, r.bottom, section.bottom) * d);
-
-			if (document.hidden || right <= left || bottom <= top) {
+			if (hidden) {
 				viewRevision = 0;
 				// Le changement de disposition peut annuler la largeur avant le prochain ResizeObserver.
 				invalidateGeometry();
@@ -828,10 +830,11 @@
 				loading = true;
 				error = '';
 			}
+			const rebind = androidSurface && mounted;
 			mounted = true;
 			viewBusy = true;
 			lastQuality = quality;
-			void send('view', {
+			void send(rebind ? 'rebind' : 'view', {
 				view: viewport,
 				viewRevision,
 				backdrop,
@@ -891,6 +894,12 @@
 			}
 			raf = requestAnimationFrame(tick);
 		}
+		/** Redessine la scène déjà chargée sur le nouveau SurfaceHolder Android. @returns {void} */
+		function rebindSurface(): void {
+			androidSurface = true;
+			viewRevision = 0;
+			update();
+		}
 		/** Recharge l'aperçu après recréation de la surface ou installation des outils. @returns {void} */
 		function surfaceChanged(): void {
 			if (calligraphy !== 'loading') {
@@ -918,6 +927,7 @@
 			restoreViewportAt = undefined;
 			surfaceChanged();
 		};
+		window.addEventListener('qc-android-surface', rebindSurface);
 		window.addEventListener('qc-surface', surfaceChanged);
 		window.addEventListener('qc-media-tools', surfaceChanged);
 		window.addEventListener('scroll', update, true);
@@ -936,6 +946,7 @@
 			generation++;
 			queuedSeek = undefined;
 			observer.disconnect();
+			window.removeEventListener('qc-android-surface', rebindSurface);
 			window.removeEventListener('qc-surface', surfaceChanged);
 			window.removeEventListener('qc-media-tools', surfaceChanged);
 			window.removeEventListener('scroll', update, true);

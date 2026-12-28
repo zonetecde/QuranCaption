@@ -147,11 +147,9 @@ pub fn run(
     let mut playback_duration = 0.;
     let mut audition_end: Option<f64> = None;
     loop {
-        #[cfg(target_os = "android")]
-        if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
-            return Ok(());
-        }
         let hovering = gpu.atlas.hover.is_some() || p.layers.screen.iter().any(|e| e.preview);
+        #[cfg(target_os = "android")]
+        let hovering = hovering && gpu.target.lock().unwrap().is_some();
         let was_playing = playing;
         let mut restyle = false;
         let mut scrub_done = None;
@@ -188,6 +186,8 @@ pub fn run(
                     if v.size != view.size {
                         gpu.resize(v.size)
                     }
+                    #[cfg(target_os = "android")]
+                    platform::bind(&gpu, v.size)?;
                     gpu.backdrop = r.backdrop;
                     view = v;
                     view_revision = r.view_revision.unwrap_or_default();
@@ -322,6 +322,25 @@ pub fn run(
         };
         let end = audition_end.unwrap_or(playback_duration);
         let now = p.time(media, speed).min(end);
+        #[cfg(target_os = "android")]
+        if gpu.target.lock().unwrap().is_none() {
+            // Le prochain message de géométrie redessinera la scène sans rouvrir les médias.
+            if was_playing || playing {
+                gpu.preview_scale = 1.;
+                slow = 0;
+                p.seek(now);
+                playing = false;
+                audition_end = None;
+                let mut s = status.lock().unwrap();
+                s.playing = false;
+                s.time = now;
+            }
+            dirty = false;
+            if let Some(done) = scrub_done {
+                let _ = done.try_send(());
+            }
+            continue;
+        }
         let sampled = Instant::now();
         if now >= end {
             audition_end = None;

@@ -371,6 +371,15 @@
 								{emptyCopy.addRecitation()}
 							{/if}
 						</button>
+						{#if isMobile && display.compact}
+							<button
+								class="flex min-h-10 items-center gap-1 text-sm font-semibold text-accent"
+								onclick={addAssetButtonClick}
+							>
+								{$LL.editor.selectFromDevice()}
+								<span class="rtl:rotate-180"><Icon name="ChevronRight" size={16} /></span>
+							</button>
+						{/if}
 					{/if}
 				</div>
 			{:else}<EmptySearch

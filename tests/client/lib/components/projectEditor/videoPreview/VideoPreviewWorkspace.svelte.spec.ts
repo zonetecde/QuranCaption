@@ -233,6 +233,8 @@ test('opens the actual media in the native renderer and releases it on unmount',
 });
 
 test.each([
+	{ panel: 'Android tab', playing: false },
+	{ panel: 'Android tab', playing: true },
 	{ panel: 'word list', playing: false },
 	{ panel: 'word list', playing: true },
 	{ panel: 'translation catalog', playing: false },
@@ -243,7 +245,15 @@ test.each([
 		createProject();
 		const { container, unmount } = render(VideoPreviewWorkspace, { showControls: false });
 		await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
-		const view = previewRequests().find((r) => r.action === 'view') as { viewRevision?: number };
+		if (panel === 'Android tab') {
+			window.dispatchEvent(new Event('qc-android-surface'));
+			await expect.poll(() => previewRequests().some((r) => r.action === 'rebind')).toBe(true);
+		}
+		const view = previewRequests().findLast(
+			(r) => r.action === 'view' || r.action === 'rebind'
+		) as {
+			viewRevision?: number;
+		};
 		const load = previewRequests().find((r) => r.action === 'load') as { revision?: number };
 		vi.mocked(invoke).mockResolvedValue({
 			duration: 2,
@@ -265,7 +275,7 @@ test.each([
 			container.inert = true;
 			container.style.display = 'none';
 		} else {
-			container.classList.add('preview-area', 'listing');
+			if (panel === 'word list') container.classList.add('preview-area', 'listing');
 			section.style.display = 'none';
 		}
 		await new Promise((resolve) => setTimeout(resolve, 750));
@@ -961,7 +971,7 @@ test('fits both mobile video toolbars without scrolling and keeps the timeline s
 	}
 });
 
-test('keeps the editor and reloads the cursor and captions when Android replaces its surface', async () => {
+test('keeps Android preview warm through rotation, file pickers and surface replacement', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {
 		await page.viewport(1280, 800);
@@ -1006,15 +1016,35 @@ test('keeps the editor and reloads the cursor and captions when Android replaces
 			{ request: { action: 'stop' } }
 		]);
 
-		window.dispatchEvent(new Event('qc-surface'));
-		await expect
-			.poll(() => vi.mocked(invoke).mock.calls)
-			.toContainEqual([
-				'native_preview',
-				{ request: expect.objectContaining({ action: 'load', time: 1.25, captions: [] }) }
-			]);
+		window.dispatchEvent(new Event('qc-android-surface'));
+		await expect.poll(() => previewRequests().some((r) => r.action === 'rebind')).toBe(true);
+		const hidden = vi.spyOn(document, 'hidden', 'get');
+		for (const replace of [false, true]) {
+			vi.mocked(invoke).mockClear();
+			hidden.mockReturnValue(true);
+			document.dispatchEvent(new Event('visibilitychange'));
+			if (replace) window.dispatchEvent(new Event('qc-android-surface'));
+			hidden.mockReturnValue(false);
+			document.dispatchEvent(new Event('visibilitychange'));
+			await expect
+				.poll(() => vi.mocked(invoke).mock.calls)
+				.toContainEqual([
+					'native_preview',
+					{ request: expect.objectContaining({ action: 'rebind' }) }
+				]);
+			for (const action of ['stop', 'load']) {
+				expect(vi.mocked(invoke).mock.calls).not.toContainEqual([
+					'native_preview',
+					{ request: expect.objectContaining({ action }) }
+				]);
+			}
+		}
 		expect(globalState.currentProject?.projectEditorState).toBe(editor);
 		expect(globalState.getTimelineState.cursorPosition).toBe(1250);
+		cleanup();
+		await expect
+			.poll(() => vi.mocked(invoke).mock.calls)
+			.toContainEqual(['native_preview', { request: { action: 'stop' } }]);
 	} finally {
 		await page.viewport(...initial);
 	}

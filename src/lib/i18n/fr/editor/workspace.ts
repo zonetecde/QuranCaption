@@ -4,6 +4,7 @@ export default {
 		'Ajoutez l’audio qui servira de base au minutage. Vous pourrez ensuite ajouter des images et des vidéos.',
 	addRecitation: 'Ajouter une récitation depuis des fichiers',
 	selectRecitation: 'Choisir une récitation',
+	selectFromDevice: 'Choisir sur l’appareil',
 	importRecitation: 'Importer votre récitation',
 	reviewProgress: '{progress} % révisé',
 	showVideoPreview: 'Afficher la vidéo dans l’aperçu',

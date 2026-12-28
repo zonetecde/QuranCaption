@@ -94,6 +94,10 @@ struct Text {
     cache: std::cell::RefCell<text::Cache>,
 }
 pub struct Gpu {
+    #[cfg(target_os = "android")]
+    instance: Instance,
+    #[cfg(target_os = "android")]
+    adapter: Adapter,
     #[cfg(target_os = "linux")]
     pub frame: Vec<u8>,
     pub software: bool,
@@ -321,6 +325,10 @@ impl Gpu {
                 blur_group,
                 params,
                 picture,
+                #[cfg(target_os = "android")]
+                instance,
+                #[cfg(target_os = "android")]
+                adapter,
                 format,
                 effects: Default::default(),
                 filter,
@@ -769,6 +777,27 @@ impl Gpu {
         Ok((groups, overlays))
     }
 
+    /// Rattache le nouveau holder aux pipelines et textures du lecteur existant.
+    #[cfg(target_os = "android")]
+    pub(super) fn reattach(&self, window: super::Window, [w, h]: [u32; 2]) -> Result<(), String> {
+        self.check_device()?;
+        let surface = super::surface(&self.instance, &window)?;
+        let mut config = surface
+            .get_default_config(&self.adapter, w, h)
+            .ok_or("GPU_SURFACE_ERROR")?;
+        if !surface
+            .get_capabilities(&self.adapter)
+            .formats
+            .contains(&self.format)
+        {
+            return Err("GPU_SURFACE_ERROR".into());
+        }
+        config.format = self.format;
+        surface.configure(&self.device, &config);
+        *self.target.lock().unwrap() = Some((surface, config));
+        Ok(())
+    }
+
     /// Adapte la swapchain sans recréer les textures des vidéos.
     pub fn resize(&mut self, [width, height]: [u32; 2]) {
         if let Some((s, c)) = self.target.lock().unwrap().as_mut() {
@@ -1090,6 +1119,10 @@ impl Gpu {
         let target = self.target.clone();
         self.check_device()?;
         let target = target.lock().unwrap();
+        #[cfg(target_os = "android")]
+        if target.is_none() {
+            return Ok(None);
+        }
         let surface = target.as_ref().ok_or("surfaceDestroyed")?;
         let frame = match surface.0.get_current_texture() {
             Ok(frame) => frame,

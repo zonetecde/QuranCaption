@@ -4,6 +4,8 @@
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { display } from '$lib/runes/display.svelte';
+	import { isMobile } from '$lib/platform/capabilities';
+	import MobileSheetHeader from './MobileSheetHeader.svelte';
 	import { currentMenu } from '$lib/components/shared/contextMenu';
 
 	let {
@@ -13,6 +15,9 @@
 	}: { children: Snippet; matchTriggerWidth?: boolean; typeahead?: boolean } = $props();
 	type Anchor = { trigger: HTMLElement | null; x: number; y: number; keyboard: boolean };
 	let anchor = $state.raw<Anchor | null>(null);
+	const sheet = $derived(isMobile && display.touchControls);
+	let expanded = $state(false);
+	let sheetOffset = $state(0);
 
 	/**
 	 * Bascule le menu au clic sur son bouton ou le place au point du clic droit.
@@ -21,6 +26,8 @@
 	 */
 	export function show(event: MouseEvent): void {
 		event.preventDefault();
+		expanded = false;
+		sheetOffset = 0;
 		const trigger =
 			event.type === 'click' && event.currentTarget instanceof HTMLElement
 				? event.currentTarget
@@ -214,7 +221,23 @@
 			aria-label={$LL.common.actions()}
 			class="context-menu"
 			class:touch={display.touchControls}
+			class:mobile-editor-sheet={sheet}
+			class:expanded={sheet && expanded}
+			class:is-dragging={!!sheetOffset}
+			style:transform={sheetOffset ? 'translateY(' + sheetOffset + 'px)' : undefined}
 		>
+			{#if sheet}
+				<li role="presentation" class="menu-header">
+					<MobileSheetHeader
+						title={anchor.trigger?.getAttribute('aria-label') ||
+							anchor.trigger?.title ||
+							$LL.common.actions()}
+						{close}
+						bind:expanded
+						bind:sheetOffset
+					/>
+				</li>
+			{/if}
 			{@render children()}
 		</ul>
 	{/key}

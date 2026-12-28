@@ -4,6 +4,7 @@ export default {
 		'أضف الصوت الذي سيوجه توقيت الفيديو الخاص بك. ويمكنك إضافة الصور ومقاطع الفيديو بعد ذلك.',
 	addRecitation: 'إضافة تلاوة من ملف',
 	selectRecitation: 'اختر تلاوة',
+	selectFromDevice: 'اختر من الجهاز',
 	importRecitation: 'استيراد تلاوتك',
 	reviewProgress: 'تمت مراجعة {progress}%',
 	showVideoPreview: 'إظهار الفيديو في المعاينة',

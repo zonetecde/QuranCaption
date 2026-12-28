@@ -1001,6 +1001,29 @@ button[aria-busy='true'] {
 	font-size: 0.9375rem;
 }
 
+.context-menu.mobile-editor-sheet {
+	width: 100%;
+	max-height: calc(var(--visible-height, 100dvh) - var(--modal-top));
+	padding-top: 0;
+	border: 0;
+	border-radius: 18px 18px 0 0;
+	background: var(--bg-secondary);
+	box-shadow: 0 -6px 25px #0004;
+}
+
+.context-menu.mobile-editor-sheet.expanded {
+	height: 100%;
+}
+
+.context-menu > .menu-header {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	margin-inline: -6px;
+	background: var(--bg-secondary);
+	font-size: var(--ui-label);
+}
+
 .context-menu.touch .context-menu-item {
 	min-height: 44px;
 }
@@ -1563,14 +1586,14 @@ button.library-choice[aria-pressed='true']:not(.none) {
 }
 @media (any-pointer: coarse) {
 	.panel-tabs > button,
-	.drawer header button[aria-label],
+	:is(.drawer, .menu-header) header button[aria-label],
 	.drawer .close,
 	.library .scope button,
 	.inspector .scope button,
 	.bin nav button {
 		min-height: 44px;
 	}
-	.drawer header button[aria-label],
+	:is(.drawer, .menu-header) header button[aria-label],
 	.drawer .close {
 		min-width: 44px;
 	}

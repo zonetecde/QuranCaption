@@ -44,6 +44,11 @@ after values in the proposal, including JSON details for less common changes. Re
 affects that edition across the project. Apply only after reviewing the target. Use Undo in the
 project to revert the applied edit. A request to explain something needs no edit.
 
+In a speech project, Dotty can propose edits to translated text and citations across multiple
+subtitles. Review the before and after text before applying. Edits clear word links and inline
+formatting on the changed portions only. Quran references and locked tracks stay protected. See
+[how the editor applies a proposal](../../../src/lib/services/ai/documentEdits.ts).
+
 ### Return to a conversation
 
 Use **Expand** for a longer answer and **Restore** to return to the dock. **History** includes

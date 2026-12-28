@@ -307,6 +307,7 @@
 				transitionEdits: true,
 				sceneEdits: true,
 				documentEdits: !!owner,
+				speechTranslationEdits: owner?.kind === 'speech',
 				largeEdits: !!owner,
 				removeEdition: !!resources && members.length <= 1,
 				linkedRegroup: !!owner,

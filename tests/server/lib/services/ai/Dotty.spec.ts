@@ -12,7 +12,7 @@ import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
-import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { Edition } from '$lib/classes/translations/Edition';
 import { encodeProject, decodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -634,6 +634,42 @@ it('rolls back earlier writes if the second mutation fails', async () => {
 	expect(() => plan.apply()).toThrow('interrupted');
 	expect(encodeProject(p)).toEqual(before);
 });
+it('previews speech translation edits by part, respects locks and restores the original with undo', async () => {
+	const p = new Project(
+		new ProjectDetail('Dotty', '', undefined, undefined, null, null, 'speech'),
+		await ProjectContent.getDefaultProjectContent('speech')
+	);
+	const clip = new SpeechClip(0, 2000, 'Original');
+	const edition = new Edition('ur', 'ur', 'Urdu', 'Urdu', 'rtl', '', '', '', '1');
+	p.content.projectTranslation.addedTranslationEditions.push(edition);
+	p.content.videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles(edition.name));
+	const track = p.content.timeline.getSubtitleTrack();
+	track.clips.push(clip);
+	const id = clip.parts[0].id;
+	const translation = new SpeechTranslation(clip.parts);
+	translation.textPart(id).text = '»';
+	clip.translations[edition.name] = translation;
+	const path = '/translations/' + edition.name + '/parts/' + id + '/text';
+	const changes = [
+		{ target: 'clip:' + clip.id, key: 'patch', value: [{ op: 'replace', path, value: '”' }] }
+	];
+	track.locked = true;
+	expect(() => prepareDocument(p, changes)).toThrow();
+	track.locked = false;
+	const before = encodeProject(p);
+	const plan = prepareDocument(p, changes);
+	expect(plan.diffs[0]).toMatchObject({ target: edition.name, before: '»', after: '”' });
+	const scene = plan.previewCopy();
+	const copy = scene.content.timeline.getSubtitleTrack().clips[0] as SpeechClip;
+	expect(copy.translations[edition.name].textPart(id).text).toBe('”');
+	expect(encodeProject(p)).toEqual(before);
+	plan.apply();
+	expect(clip.translations[edition.name].textPart(id).text).toBe('”');
+	expect(clip.text).toBe('Original');
+	expect(getProjectSession(p).history.undo()).toBe(true);
+	expect(encodeProject(p)).toEqual(before);
+});
+
 it('keeps speech identities and uses the native timeline plan', async () => {
 	const p = new Project(
 		new ProjectDetail('Dotty', '', undefined, undefined, null, null, 'speech'),

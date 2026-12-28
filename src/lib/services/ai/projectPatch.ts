@@ -119,17 +119,37 @@ function patchDocument(file: PatchDocument, changes: Change[]): PatchField[] {
 					throw Error('protected track');
 			} else if (first === 'translations') {
 				if (
-					item.row.type !== 'quran-verse' ||
 					!record(root.translations) ||
 					!Object.hasOwn(root.translations, edition) ||
-					!['text', 'startWordIndex', 'endWordIndex', 'inlineStyleRuns', 'wbwRanges'].includes(
-						field
-					) ||
 					timeline.translations?.[edition]?.locked ||
 					layerFlags?.[edition]?.locked
 				)
 					throw Error('translation');
-				length = 3;
+				if (item.row.type === 'speech-segment') {
+					// Seul le texte d’une portion libre existante est éditable, jamais une ancre coranique.
+					const part = parent(root, parts);
+					if (
+						field !== 'parts' ||
+						parts.length !== 5 ||
+						parts[4] !== 'text' ||
+						(part.type !== 'text' && part.type !== 'citation') ||
+						!Array.isArray(root.parts) ||
+						!root.parts.some((p) => p.id === parts[3] && p.type === part.type) ||
+						typeof edit.value !== 'string' ||
+						!edit.value.trim()
+					)
+						throw Error('speech translation');
+					length = 5;
+				} else {
+					if (
+						item.row.type !== 'quran-verse' ||
+						!['text', 'startWordIndex', 'endWordIndex', 'inlineStyleRuns', 'wbwRanges'].includes(
+							field
+						)
+					)
+						throw Error('translation');
+					length = 3;
+				}
 			} else {
 				if (first !== 'wordLinks' && !Object.hasOwn(root, first)) throw Error('missing');
 				if (

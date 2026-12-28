@@ -1,6 +1,6 @@
 import type { Project } from '$lib/classes/project/Project';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { SubtitleContentFactory } from '$lib/classes/timeline/tracks/subtitles/SubtitleContentFactory';
 import {
 	VerseTranslation,
@@ -284,10 +284,32 @@ function bindDocumentEdits(
 			if (track?.type === 'Audio' && !writable(project, undefined, true, true))
 				throw Error('audio');
 			if (key === 'translations') {
+				const item = projectTranslation.addedTranslationEditions.find((e) => e.name === edition);
+				if (!item) throw Error('edition');
+				if (clip instanceof SpeechClip && path[2] === 'parts' && typeof after === 'string') {
+					const translation = clip.translations[edition];
+					const part = translation.textPart(path[3]);
+					diffs.push({ target: edition, key: 'text', before, after, clip: clip.id });
+					edits.push(() => {
+						if (
+							!writable(project, edition, false, true) ||
+							track?.locked ||
+							timeline.translations[edition]?.locked ||
+							project.content.layerFlags[edition]?.locked
+						)
+							throw Error('locked');
+						part.text = after;
+						delete part.inlineStyleRuns;
+						delete part.wbwRanges;
+						translation.manuallyEdited = true;
+						const filled = projectTranslation.hasSpeechTranslation(item, clip, translation);
+						translation.updateStatus(filled ? 'to review' : 'to translate', item, project);
+					});
+					continue;
+				}
 				if (!(clip instanceof SubtitleClip)) throw Error('clip');
 				const old = clip.translations[edition];
-				const item = projectTranslation.addedTranslationEditions.find((e) => e.name === edition);
-				if (!(old instanceof VerseTranslation) || !item) throw Error('edition');
+				if (!(old instanceof VerseTranslation)) throw Error('edition');
 				const replacements = translated.get(edition) ?? new Map<number, SubtitleClip>();
 				translated.set(edition, replacements);
 				if (replacements.has(clip.id)) continue;

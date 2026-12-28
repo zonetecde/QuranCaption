@@ -9,8 +9,6 @@ import RiwayahProvider, {
 import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 import type { SegmentationResponse, SegmentationRiwayah, SegmentationWordTimestamp } from './types';
 import { compareVerseRefs, parseWordLocation } from '$lib/core/quran';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
 
 export const PROJECT_RIWAYAH: Record<SegmentationRiwayah, Riwayah> = {
 	hafs: 'Hafs',
@@ -82,7 +80,8 @@ export async function normalizeRiwayahSegmentationResponse(
 	riwayah?: SegmentationRiwayah | null
 ): Promise<SegmentationResponse> {
 	const reading = riwayah ? PROJECT_RIWAYAH[riwayah] : 'Hafs';
-	if (!isNonHafsRiwayah(reading) || !response.segments?.length) return response;
+	if (!isNonHafsRiwayah(reading) || !Array.isArray(response.segments) || !response.segments.length)
+		return response;
 	await RiwayahProvider.prefetch(reading);
 
 	/**
@@ -92,33 +91,33 @@ export async function normalizeRiwayahSegmentationResponse(
 	 */
 	const resolveWord = (reference?: string): { locations: string[]; text?: string } => {
 		const ref = parseWordLocation(reference);
-		if (!ref) return { locations: reference ? [reference] : [] };
+		if (!ref) return { locations: reference == null ? [] : [reference] };
 		const mapping = RiwayahProvider.getHafsWordMapping(reading, ref.surah, ref.verse, ref.word);
-		if (!mapping)
-			throw new Error(`${get(LL).editor.segmentationFailed()} (${riwayah}: ${reference})`);
-		return mapping;
+		// Never reuse an unmapped native coordinate as Hafs. The shared validator
+		// rejects an empty endpoint or drops just the timings for an empty word reference.
+		return mapping ?? { locations: [''] };
 	};
 
 	return {
 		...response,
 		segments: response.segments.map((segment) => {
-			if (segment.error) return segment;
+			if (!segment || segment.error) return segment;
 			const start = resolveWord(segment.ref_from);
 			const end = resolveWord(segment.ref_to);
 			const words: SegmentationWordTimestamp[] = [];
 			let previousRef: ReturnType<typeof parseWordLocation> = null;
 			let shared = false;
-			for (const word of segment.words ?? []) {
-				const ref = parseWordLocation(word.location);
-				const mapping = resolveWord(word.location);
+			for (const word of Array.isArray(segment.words) ? segment.words : []) {
+				const ref = parseWordLocation(word?.location);
+				const mapping = resolveWord(word?.location ?? '');
 				shared ||= mapping.locations.length > 1;
 				for (const location of mapping.locations) {
 					const previous = words.at(-1);
 					// A split reading word shares one Hafs position; actual repetitions stay separate.
 					if (
 						previous?.location === location &&
-						previous.end <= word.start + 0.001 &&
 						ref &&
+						previous.end <= word.start + 0.001 &&
 						previousRef &&
 						compareVerseRefs(previousRef, ref) < 0
 					) {
@@ -126,7 +125,7 @@ export async function normalizeRiwayahSegmentationResponse(
 						previous.end = Math.max(previous.end, word.end);
 						previous.word = `${previous.word ?? ''} ${mapping.text ?? word.word ?? ''}`.trim();
 					} else {
-						words.push({ ...word, location, word: mapping.text ?? word.word });
+						words.push({ ...word, location, word: mapping.text ?? word?.word });
 					}
 				}
 				previousRef = ref;
@@ -135,7 +134,7 @@ export async function normalizeRiwayahSegmentationResponse(
 				...segment,
 				ref_from: start.locations[0],
 				ref_to: end.locations.at(-1),
-				...(segment.words ? { words } : {}),
+				...(Array.isArray(segment.words) ? { words } : {}),
 				...(shared ? { mappedReading: reading } : {})
 			};
 		})

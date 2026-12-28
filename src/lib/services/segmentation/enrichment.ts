@@ -35,8 +35,8 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 	signal?: AbortSignal
 ): Promise<SegmentationResponse> {
 	const segments = response.segments ?? [];
-	if (!response.audio_id) return response;
-	const missing = segments.filter((s) => !s.error && invalidTimings(s));
+	if (!response.audio_id || !Array.isArray(segments)) return response;
+	const missing = segments.filter((s) => s && !s.error && invalidTimings(s));
 	if (!missing.length) return response;
 	// Les numéros de requête sont uniques, y compris pour les versets répétés.
 	const sent = missing.map((s, i) => ({ ...s, segment: i + 1, words: [] }));

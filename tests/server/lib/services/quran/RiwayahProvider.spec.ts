@@ -233,15 +233,23 @@ describe('RiwayahProvider', () => {
 		expect(result.segments?.[0]).toEqual({ ref_from: hafs, ref_to: hafs });
 	});
 
-	it('rejects unmapped Quran references instead of silently clamping them to another word', async () => {
-		await expect(
-			normalizeRiwayahSegmentationResponse(
-				{
-					segments: [{ ref_from: '55:1:99', ref_to: '55:1:99' }]
-				},
-				'warsh'
-			)
-		).rejects.toThrow('55:1:99');
+	it('isolates unmapped Warsh words and bounds without clamping them or losing other passages', async () => {
+		const valid = { ref_from: '55:1:2', ref_to: '55:1:2' };
+		const result = await normalizeRiwayahSegmentationResponse(
+			{
+				segments: [
+					valid,
+					{ ref_from: '55:1:99', ref_to: '55:1:99' },
+					{ ...valid, words: [{ location: '55:1:99', start: 0, end: 1 }] }
+				]
+			},
+			'warsh'
+		);
+		expect(result.segments).toMatchObject([
+			{ ref_from: '55:2:1', ref_to: '55:2:1' },
+			{ ref_from: '', ref_to: '' },
+			{ ref_from: '55:2:1', ref_to: '55:2:1', words: [{ location: '' }] }
+		]);
 	});
 
 	it('loads a regular one-to-one ayah from the actual Warsh text', () => {

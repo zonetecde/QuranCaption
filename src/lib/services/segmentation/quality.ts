@@ -105,12 +105,13 @@ export function invalidTimings(segment: SegmentationSegment): boolean {
 		if (segment.special_type !== "Isti'adha" && segment.special_type !== 'Basmala') return false;
 		if (words.length !== (segment.special_type === 'Basmala' ? 4 : 5)) return true;
 	}
-	if (!words.length || !Number.isFinite(duration) || duration <= 0) return true;
+	if (!Array.isArray(words) || !words.length || !Number.isFinite(duration) || duration <= 0)
+		return true;
 	let previous: TranscriptWordTiming | undefined;
 	let expected = start;
 	for (const word of words) {
 		if (
-			!Number.isFinite(word.start) ||
+			!Number.isFinite(word?.start) ||
 			!Number.isFinite(word.end) ||
 			word.start < 0 ||
 			(previous &&

@@ -38,6 +38,11 @@ Choose **Start Segmentation**. During **Analysis**, the engine finds pauses, ide
 aligns words. A Cloud job can fall back to CPU when the GPU quota is exhausted. Choose **Minimize**
 to return to the editor and select the task pill to reopen it. Keep Quran Caption running.
 
+A word outside the detected verse range or with unusable timing can leave a subtitle without word
+timings. **Summary** lists the affected times. The text and the other subtitles are kept. If the
+verse range itself is invalid, the passage is excluded. If no usable passage remains, the existing
+subtitles stay in place.
+
 In **Summary**, check **Unmatched audio, excluded from subtitles** and the flagged passages. Choose
 **Apply** when there are no flags, or **Apply and review** to work through flagged passages now. Use
 **Loop passage** to compare the words with the sound, then choose **Confirm and continue**. **Skip**

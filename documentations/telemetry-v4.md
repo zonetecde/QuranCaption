@@ -51,6 +51,13 @@ sur `operation = segmentation` et `mode = cloud`. Le code `rate_limit` avec `htt
 signale une limitation de requêtes. Le code `invalid_response` à l’étape `validate` signale une
 réponse reçue mais inutilisable, même si le serveur a répondu 200.
 
+À l’étape `apply` de la segmentation, `invalid_word_reference` et `invalid_word_timing` signalent
+des repères de mots écartés. `invalid_segment_reference`, `invalid_segment_timing` et
+`segment_error` signalent des passages exclus. Une réponse vide donne `empty_response` et l’absence
+de sous-titres exploitables après préparation donne `no_usable_clips`. Chaque cause est comptée une
+fois par traitement. Une application avec exclusions est classée `partial`, même sans ouvrir la
+vérification.
+
 Un diagnostic décrit un incident qui peut être suivi d’une reprise. Quand `workflow_id` est présent,
 le rapprocher du résultat final du même traitement. Les installations FFmpeg gardent leurs
 événements `media_tools_detection_failed` et `media_tools_install_failed`. Le bilan `error` compte

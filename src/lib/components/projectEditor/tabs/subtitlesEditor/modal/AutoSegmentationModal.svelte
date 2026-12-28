@@ -92,6 +92,11 @@
 	}
 	let draft = $state.raw<SegmentationDraft>();
 	const issues = $derived(draft?.clips.filter(isClipPendingVerification) ?? []);
+	const missingTimings = $derived(
+		draft?.clips.filter(
+			(clip) => clip.needsWbwTimestampReview && !clip.alignmentMetadata?.words.length
+		) ?? []
+	);
 	let decide: ((apply: boolean) => void) | undefined;
 	let verify = false;
 	let controller: AbortController | undefined;
@@ -220,6 +225,7 @@
 			mode: importing ? 'imported' : mode === 'api' ? 'cloud' : 'local'
 		});
 		let outcome: 'completed' | 'canceled' | 'failed' | 'partial' = 'canceled';
+		let diagnostics: string[] = [];
 		const timer = setInterval(() => elapsed++, 1000);
 		try {
 			if (!(await task.nativeSlot())) return;
@@ -268,9 +274,17 @@
 						onApplying
 					);
 			if (signal.aborted) return;
+			if (result && result.status !== 'cancelled') diagnostics = result.diagnostics ?? [];
 			if (result?.status === 'failed') outcome = 'failed';
 			if (result?.status === 'completed') {
-				outcome = verify ? 'partial' : 'completed';
+				outcome = verify || diagnostics.length ? 'partial' : 'completed';
+				for (const code of diagnostics) {
+					AnalyticsService.diagnose('segmentation', 'apply', undefined, {
+						...workflow,
+						outcome,
+						code
+					});
+				}
 				if (verify && !task.minimized && globalState.currentProject === project) startReview();
 				close();
 			} else if (result?.status === 'failed') error = result.message;
@@ -293,7 +307,9 @@
 									: importing
 										? 'import'
 										: 'request';
-				AnalyticsService.diagnose('segmentation', phase, error, { ...workflow, outcome: 'failed' });
+				for (const code of diagnostics.length ? diagnostics : [undefined]) {
+					AnalyticsService.diagnose('segmentation', phase, error, { ...workflow, outcome, code });
+				}
 				const detail = segmentationDiagnostic(error || $LL.editor.segmentationFailed());
 				diagnostic = [
 					'Quran Caption / ' + system,
@@ -383,6 +399,14 @@
 					<time>{new Duration(clip.startTime).getFormattedTime(false)}</time>
 				</div>
 			{/each}
+			{#if missingTimings.length}
+				<p role="status" class="text-yellow-400">
+					{$LL.editor.wbwTimestampsMissing({ count: missingTimings.length })}
+					{missingTimings
+						.map((clip) => new Duration(clip.startTime).getFormattedTime(false))
+						.join(', ')}
+				</p>
+			{/if}
 			{#each draft.rejected as rejected, i (i)}<p class="text-yellow-400">
 					{copy.rejected()}
 					{new Duration((rejected.time_from ?? 0) * 1000).getFormattedTime(false)}

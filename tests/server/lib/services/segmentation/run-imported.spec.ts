@@ -118,6 +118,150 @@ describe('importing consecutive aligner JSON files', () => {
 		vi.restoreAllMocks();
 	});
 
+	it.each(['api', 'local'] as const)(
+		'keeps 100 subtitles when one %s word falls outside its segment',
+		async (mode) => {
+			const segments = Array.from({ length: 100 }, (_, i) => ({
+				...structuredClone(payload.segments[0]),
+				segment: i,
+				time_from: i * 2,
+				time_to: i * 2 + 2
+			}));
+			segments[49].words[1].location = '1:2:3';
+			const confirmDraft = vi.fn(async () => true);
+			const project = globalState.currentProject!;
+			const result = await runAutoSegmentationForProject(project, { confirmDraft }, mode, {
+				providers: { [mode]: async () => ({ segments }) }
+			});
+
+			expect(result).toMatchObject({
+				status: 'completed',
+				diagnostics: ['invalid_word_reference']
+			});
+			expect(confirmDraft).toHaveBeenCalledWith(expect.objectContaining({ rejected: [] }));
+			const clips = globalState.getSubtitleTrack.clips;
+			expect(clips).toHaveLength(100);
+			expect(clips[49]).toMatchObject({
+				verse: 2,
+				needsWbwTimestampReview: true,
+				alignmentMetadata: { words: [] }
+			});
+			expect(
+				clips.filter((clip) => clip instanceof SubtitleClip && clip.needsWbwTimestampReview)
+			).toHaveLength(1);
+			expect(project.content.segmentationContext.alignedSegments[49].words).toEqual([]);
+			expect(segments[49].words[1].location).toBe('1:2:3');
+		}
+	);
+
+	it('keeps in-range omissions and repetitions for review without inventing words', async () => {
+		const segment = payload.segments[0];
+		const [first, second] = segment.words;
+		const segments = [
+			{ ...segment, has_missing_words: true, words: [first] },
+			{
+				...segment,
+				segment: 1,
+				time_from: 4,
+				time_to: 7,
+				has_repeated_words: true,
+				words: [
+					first,
+					{ ...first, start: 1, end: 2, is_repetition: true },
+					{ ...second, start: 2, end: 3 }
+				]
+			}
+		];
+		const result = await runAutoSegmentationForProject(globalState.currentProject!, {}, 'api', {
+			providers: { api: async () => ({ segments }) }
+		});
+		expect(result?.status).toBe('completed');
+		expect(globalState.getSubtitleTrack.clips).toMatchObject([
+			{ needsCoverageReview: true, needsWbwTimestampReview: true },
+			{ needsReview: true, needsWbwTimestampReview: true, startTime: 4000, endTime: 5000 },
+			{ needsReview: true, needsWbwTimestampReview: true, startTime: 5000, endTime: 7000 }
+		]);
+		const stored = globalState.currentProject!.content.segmentationContext.alignedSegments;
+		expect(stored.map((s) => s.words.map((word) => word.location))).toEqual([
+			['1:2:1'],
+			['1:2:1'],
+			['1:2:1', '1:2:2']
+		]);
+	});
+
+	it('shows rejected ranges and keeps the original track until the draft is accepted', async () => {
+		const original = globalState.getSubtitleTrack.clips[0];
+		const segment = payload.segments[0];
+		const segments = [segment, { ...segment, time_from: 4, time_to: 6, ref_to: '1:200:1' }];
+		const confirmDraft = vi.fn(async () => false);
+		const result = await runAutoSegmentationForProject(
+			globalState.currentProject!,
+			{ confirmDraft },
+			'api',
+			{
+				providers: { api: async () => ({ segments }) }
+			}
+		);
+		expect(confirmDraft).toHaveBeenCalledWith(
+			expect.objectContaining({
+				clips: [expect.objectContaining({ verse: 2 })],
+				rejected: [expect.objectContaining({ time_from: 4, ref_to: '1:200:1' })]
+			})
+		);
+		expect(result?.status).toBe('cancelled');
+		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+	});
+
+	it('isolates bad ranges from bad word times and reports each cause once', async () => {
+		const segment = payload.segments[0];
+		const invalid = { ...segment, ref_to: '1:1:1' };
+		const segments = [invalid, invalid, { ...segment, words: [{ ...segment.words[0], end: 3 }] }];
+		const result = await runAutoSegmentationForProject(globalState.currentProject!, {}, 'local', {
+			providers: { local: async () => ({ segments }) }
+		});
+		expect(result).toMatchObject({
+			status: 'completed',
+			diagnostics: ['invalid_segment_reference', 'invalid_word_timing']
+		});
+		expect(globalState.getSubtitleTrack.clips).toMatchObject([
+			{ needsWbwTimestampReview: true, alignmentMetadata: { words: [] } }
+		]);
+	});
+
+	it('leaves existing timings intact when no usable word remains for retiming', async () => {
+		const original = globalState.getSubtitleTrack.clips[0];
+		const segment = {
+			...payload.segments[0],
+			ref_from: '1:1:1',
+			ref_to: '1:1:2'
+		};
+		const result = await runAutoSegmentationForProject(
+			globalState.currentProject!,
+			{ subtitleApplicationMode: 'align' },
+			'api',
+			{ providers: { api: async () => ({ segments: [segment] }) } }
+		);
+		expect(result).toMatchObject({ status: 'failed', diagnostics: ['invalid_word_reference'] });
+		expect(globalState.getSubtitleTrack.clips[0]).toBe(original);
+		expect(original).toMatchObject({
+			alignmentMetadata: { words: [expect.anything(), expect.anything()] }
+		});
+	});
+
+	it('distinguishes an empty response from an invalid time range without replacing subtitles', async () => {
+		const original = globalState.getSubtitleTrack.clips[0];
+		for (const segments of [[], [{ ...payload.segments[0], time_to: 1 }]]) {
+			const result = await runAutoSegmentationForProject(globalState.currentProject!, {}, 'api', {
+				providers: { api: async () => ({ segments }) }
+			});
+			expect(result).toMatchObject({
+				status: 'failed',
+				diagnostics: [segments.length ? 'invalid_segment_timing' : 'empty_response']
+			});
+			expect(globalState.getSubtitleTrack.clips[0]).toBe(original);
+		}
+	});
+
 	it.each(['1:200:1', '114:286:1', '1:2:5', '1:1:1'])(
 		'rejects invalid segment end %s without replacing existing subtitles',
 		async (ref_to) => {

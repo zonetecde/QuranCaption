@@ -151,9 +151,21 @@ export type AutoSegmentationOptions = {
 	onRunConfirmed?: (() => void | Promise<void>) | null;
 };
 
+export type SegmentationDiagnosticCode =
+	| 'invalid_response'
+	| 'conflict'
+	| 'empty_response'
+	| 'segment_error'
+	| 'invalid_segment_timing'
+	| 'invalid_segment_reference'
+	| 'invalid_word_reference'
+	| 'invalid_word_timing'
+	| 'no_usable_clips';
+
 export type AutoSegmentationResult =
 	| {
 			status: 'completed';
+			diagnostics?: SegmentationDiagnosticCode[];
 			segmentsApplied: number;
 			lowConfidenceSegments: number;
 			coverageGapSegments: number;
@@ -168,6 +180,7 @@ export type AutoSegmentationResult =
 	  }
 	| {
 			status: 'failed';
+			diagnostics?: SegmentationDiagnosticCode[];
 			message: string;
 	  };
 

@@ -31,6 +31,7 @@ import type {
 	AutoSegmentationResult,
 	PredefinedType,
 	SegmentationClipTemplate,
+	SegmentationDiagnosticCode,
 	SegmentationSegment,
 	SegmentationWordTimestamp,
 	StoredAlignedSegment,
@@ -519,52 +520,71 @@ export async function applySegmentationResponseToProject(
 		warningOverride
 	} = params;
 
-	if (response.error) {
-		return { status: 'failed', message: response.error };
+	if (response.error || (response.segments != null && !Array.isArray(response.segments))) {
+		return {
+			status: 'failed',
+			message: response.error || get(LL).editor.segmentationFailed(),
+			diagnostics: ['invalid_response']
+		};
 	}
 
 	const rejected: SegmentationSegment[] = [];
-	const segments = (response.segments ?? [])
-		.map((segment) => ({ ...segment }))
-		.filter((s) => {
-			if (
-				s.error ||
-				!Number.isFinite(s.time_from) ||
-				!Number.isFinite(s.time_to) ||
-				s.time_to! <= s.time_from! ||
-				s.time_from! < 0 ||
-				Math.round(s.time_to! * 1000) <= Math.round(s.time_from! * 1000)
-			) {
-				rejected.push(s);
-				return false;
-			}
-			return true;
-		})
-		.sort((a, b) => a.time_from! - b.time_from!);
-	if (segments.length === 0) {
-		const message = response.error || 'No segments returned from the segmentation service.';
-		return { status: 'failed', message };
-	}
-
-	// Les coordonnées des autres lectures ont déjà été converties vers Hafs.
-	for (const segment of segments) {
-		// Ne pas propager de bornes corrompues dans les calculs des coupes.
+	const diagnostics = new Set<SegmentationDiagnosticCode>();
+	const segments: SegmentationSegment[] = [];
+	for (const source of response.segments ?? []) {
+		const segment = { ...source };
+		if (typeof segment.ref_from !== 'string') segment.ref_from = undefined;
+		if (typeof segment.ref_to !== 'string') segment.ref_to = undefined;
+		const { time_from: start, time_to: end, ref_from: from, ref_to: to } = segment;
 		if (
-			segment.words?.some(
+			segment.error ||
+			!Number.isFinite(start) ||
+			!Number.isFinite(end) ||
+			start! < 0 ||
+			Math.round(end! * 1000) <= Math.round(start! * 1000)
+		) {
+			diagnostics.add(segment.error ? 'segment_error' : 'invalid_segment_timing');
+			rejected.push(segment);
+			continue;
+		}
+
+		// Les phrases prédéfinies n'ont pas nécessairement de références coraniques.
+		const predefined = getPredefinedType(from, segment.special_type);
+		const words = segment.words ?? [];
+		if (!predefined && !validQuranAlignment(from, to, words)) {
+			// Seules des bornes invalides empêchent de retrouver le texte du passage.
+			if (!validQuranAlignment(from, to, [])) {
+				diagnostics.add('invalid_segment_reference');
+				segment.error = get(LL).editor.quranReferenceInvalid({ reference: [from, to].join(' – ') });
+				rejected.push(segment);
+				continue;
+			}
+			diagnostics.add('invalid_word_reference');
+			segment.words = [];
+		} else if (
+			!Array.isArray(words) ||
+			words.some(
 				(w) =>
-					!Number.isFinite(w.start) ||
+					!Number.isFinite(w?.start) ||
 					!Number.isFinite(w.end) ||
 					w.start < 0 ||
 					w.end <= w.start ||
-					w.end > segment.time_to! - segment.time_from! + 0.001
+					w.end > end! - start! + 0.001
 			)
 		) {
+			diagnostics.add('invalid_word_timing');
 			segment.words = [];
 		}
-		if (getPredefinedType(segment.ref_from, segment.special_type)) continue;
-		if (!validQuranAlignment(segment.ref_from, segment.ref_to, segment.words ?? []))
-			return { status: 'failed', message: get(LL).editor.segmentationFailed() };
+		segments.push(segment);
 	}
+	if (!segments.length) {
+		return {
+			status: 'failed',
+			message: rejected[0]?.error || get(LL).editor.segmentationFailed(),
+			diagnostics: diagnostics.size ? [...diagnostics] : ['empty_response']
+		};
+	}
+	segments.sort((a, b) => a.time_from! - b.time_from!);
 
 	// Garde : s'assurer que le re-timing audio (lancé en parallèle) est terminé
 	// avant de matérialiser les clips, pour que les timestamps coïncident avec
@@ -575,7 +595,7 @@ export async function applySegmentationResponseToProject(
 	const { history } = getProjectSession(project);
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	const lock = translationLock(project);
-	if (lock) return { status: 'failed', message: lock };
+	if (lock) return { status: 'failed', message: lock, diagnostics: ['conflict'] };
 	const audio = project.content.timeline.getMediaTrack(TrackType.Audio, params.audioTrackId);
 	const sourceIds = new Set(params.audioClipIds);
 	const sources = sourceIds.size
@@ -604,6 +624,14 @@ export async function applySegmentationResponseToProject(
 			segmentationSource,
 			projectTranslation: project.content.projectTranslation
 		});
+		// Un recalage sans correspondance ne doit pas effacer les anciens repères.
+		if (!alignedResult.segmentsApplied && diagnostics.size) {
+			return {
+				status: 'failed',
+				message: get(LL).editor.segmentationFailed(),
+				diagnostics: [...diagnostics]
+			};
+		}
 		const clips = draft.clips.filter(
 			(c): c is SubtitleClip | PredefinedSubtitleClip =>
 				c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
@@ -652,6 +680,7 @@ export async function applySegmentationResponseToProject(
 
 				return {
 					status: 'completed',
+					diagnostics: [...diagnostics],
 					segmentsApplied: alignedResult.segmentsApplied,
 					lowConfidenceSegments: alignedResult.lowConfidenceSegments,
 					coverageGapSegments: subtitleTrack.clips.filter(
@@ -679,7 +708,6 @@ export async function applySegmentationResponseToProject(
 	let clipTemplates: SegmentationClipTemplate[] = [];
 
 	const orderedSegments = segments;
-	const segmentErrors: string[] = [];
 
 	// Parcours des segments pour construire les templates
 	for (let segmentIndex = 0; segmentIndex < orderedSegments.length; segmentIndex += 1) {
@@ -687,11 +715,6 @@ export async function applySegmentationResponseToProject(
 		if (!isCurrent()) return { status: 'cancelled' };
 		const segment = orderedSegments[segmentIndex];
 		if (params.localOptions) segment.segment ??= segmentIndex;
-		if (segment.error) {
-			console.warn('Segment has error:', segment);
-			segmentErrors.push(segment.error);
-			continue;
-		}
 
 		const startMs: number = Math.max(0, timelineSecondsToMs(segment.time_from ?? 0));
 		const endMs: number = Math.max(startMs, timelineSecondsToMs(segment.time_to ?? 0));
@@ -778,15 +801,6 @@ export async function applySegmentationResponseToProject(
 		);
 	}
 
-	// Si aucun template, erreur
-	if (clipTemplates.length === 0 && segmentErrors.length > 0) {
-		const uniqueErrors = [...new Set(segmentErrors)];
-		return {
-			status: 'failed',
-			message: `All segments failed to process: ${uniqueErrors.join(', ')}`
-		};
-	}
-
 	const { maxWords, requireStopSign } = params.localOptions ?? {};
 	if (maxWords) {
 		clipTemplates = clipTemplates.flatMap((template) =>
@@ -848,7 +862,12 @@ export async function applySegmentationResponseToProject(
 		}
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
-	if (!builtClips.length) return { status: 'failed', message: get(LL).editor.segmentationFailed() };
+	if (!builtClips.length)
+		return {
+			status: 'failed',
+			message: get(LL).editor.segmentationFailed(),
+			diagnostics: [...diagnostics, 'no_usable_clips']
+		};
 	if (params.previewClips) {
 		params.previewClips.push(...builtClips);
 		return { status: 'cancelled' };
@@ -931,6 +950,7 @@ export async function applySegmentationResponseToProject(
 
 			return {
 				status: 'completed',
+				diagnostics: [...diagnostics],
 				segmentsApplied: segmentsApplied.value,
 				lowConfidenceSegments: lowConfidenceSegments.value,
 				coverageGapSegments: coverageGapSegmentsResult,

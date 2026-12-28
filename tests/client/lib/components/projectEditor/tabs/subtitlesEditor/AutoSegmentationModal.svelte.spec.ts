@@ -8,13 +8,19 @@ import { mockIPC, clearMocks } from '@tauri-apps/api/mocks';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { VideoStyle } from '$lib/classes/styles';
 import { TrackType } from '$lib/classes/enums';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { ToolTask } from '$lib/components/modals/background.svelte';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import AutoSegmentationModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AutoSegmentationModal.svelte';
 import {
+	seedSubtitlesEditorQuranFixture,
 	setupSubtitlesEditorProjectFixture,
 	resetSubtitlesEditorProjectFixture
 } from '../../../../../fixtures/subtitlesEditor/projectFixture';
@@ -61,6 +67,65 @@ test('cancels a queued segmentation from its dialog before the earlier one finis
 		await expect.poll(() => queued.active).toBe(false);
 		save.mockRestore();
 		target.remove();
+	}
+});
+
+test('summarizes discarded timings and rejected verses before applying a partial result', async () => {
+	loadLocale('en');
+	setLocale('en');
+	setupSubtitlesEditorProjectFixture({ clips: [] });
+	seedSubtitlesEditorQuranFixture();
+	initializeClassRegistry();
+	const timeline = globalState.currentProject!.content.timeline;
+	timeline.tracks.push(new AssetTrack(TrackType.Audio));
+	globalState.currentProject = new Project(
+		new ProjectDetail('Test', ''),
+		new ProjectContent(timeline)
+	);
+	globalState.settings!.autoSegmentationSettings.mode = 'api';
+	const segment = {
+		time_from: 1,
+		time_to: 3,
+		ref_from: '1:2:1',
+		ref_to: '1:2:2',
+		words: [{ location: '1:2:3', start: 0, end: 1 }]
+	};
+	mockIPC(
+		(cmd) => {
+			if (cmd === 'segment_quran_audio')
+				return {
+					segments: [segment, { ...segment, time_from: 4, time_to: 6, ref_to: '1:200:1' }]
+				};
+			return { configured: false, valid: false };
+		},
+		{ shouldMockEvents: true }
+	);
+	const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
+	const diagnose = vi.spyOn(AnalyticsService, 'diagnose').mockImplementation(() => {});
+	const finish = vi.spyOn(AnalyticsService, 'trackSegmentationUsage').mockImplementation(() => {});
+	try {
+		const view = render(AutoSegmentationModal, { close: vi.fn() });
+		await view.getByRole('button', { name: 'Start Segmentation' }).click();
+		await expect
+			.element(view.getByText(/1 subtitle is missing word-by-word timestamps/))
+			.toBeVisible();
+		await expect.element(view.getByText(/Invalid Quran reference.*1:200:1/)).toBeVisible();
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(0);
+		await view.getByRole('button', { name: /^Apply( and close)?$/i }).click();
+		await expect.poll(() => finish.mock.calls[0]?.[1]).toBe('partial');
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
+		for (const code of ['invalid_word_reference', 'invalid_segment_reference']) {
+			expect(diagnose).toHaveBeenCalledWith(
+				'segmentation',
+				'apply',
+				undefined,
+				expect.objectContaining({ code, outcome: 'partial', mode: 'cloud' })
+			);
+		}
+	} finally {
+		diagnose.mockRestore();
+		finish.mockRestore();
+		save.mockRestore();
 	}
 });
 

@@ -6699,6 +6699,82 @@ type RootTranslation = {
 			 */
 			'overlay-blur': string;
 			/**
+			 * A​u​d​i​o​ ​V​i​s​u​a​l​i​z​e​r
+			 */
+			'audio-visualizer-enable': string;
+			/**
+			 * S​t​a​r​t​ ​c​o​l​o​r
+			 */
+			'audio-visualizer-color': string;
+			/**
+			 * E​n​d​ ​c​o​l​o​r
+			 */
+			'audio-visualizer-end-color': string;
+			/**
+			 * O​p​a​c​i​t​y​ ​(​%​)
+			 */
+			'audio-visualizer-opacity': string;
+			/**
+			 * P​o​s​i​t​i​o​n​ ​X​ ​(​%​)
+			 */
+			'audio-visualizer-x': string;
+			/**
+			 * P​o​s​i​t​i​o​n​ ​Y​ ​(​%​)
+			 */
+			'audio-visualizer-y': string;
+			/**
+			 * W​i​d​t​h​ ​(​%​)
+			 */
+			'audio-visualizer-width': string;
+			/**
+			 * H​e​i​g​h​t​ ​(​%​)
+			 */
+			'audio-visualizer-height': string;
+			/**
+			 * R​o​t​a​t​i​o​n​ ​(​°​)
+			 */
+			'audio-visualizer-rotation': string;
+			/**
+			 * C​i​r​c​u​l​a​r
+			 */
+			'audio-visualizer-circle': string;
+			/**
+			 * S​y​m​m​e​t​r​i​c​ ​b​a​r​s
+			 */
+			'audio-visualizer-mirror': string;
+			/**
+			 * B​a​r​s
+			 */
+			'audio-visualizer-count': string;
+			/**
+			 * S​p​a​c​i​n​g​ ​(​%​)
+			 */
+			'audio-visualizer-gap': string;
+			/**
+			 * R​o​u​n​d​n​e​s​s​ ​(​%​)
+			 */
+			'audio-visualizer-roundness': string;
+			/**
+			 * M​i​n​i​m​u​m​ ​h​e​i​g​h​t​ ​(​%​)
+			 */
+			'audio-visualizer-floor': string;
+			/**
+			 * S​e​n​s​i​t​i​v​i​t​y​ ​(​%​)
+			 */
+			'audio-visualizer-gain': string;
+			/**
+			 * S​m​o​o​t​h​i​n​g​ ​(​m​s​)
+			 */
+			'audio-visualizer-smoothing': string;
+			/**
+			 * T​i​m​e​ ​s​p​a​n​ ​(​m​s​)
+			 */
+			'audio-visualizer-window': string;
+			/**
+			 * R​e​v​e​r​s​e​ ​d​i​r​e​c​t​i​o​n
+			 */
+			'audio-visualizer-reverse': string;
+			/**
 			 * V​i​d​e​o​ ​F​r​a​m​e
 			 */
 			'video-frame-enable': string;
@@ -7552,6 +7628,82 @@ type RootTranslation = {
 			 * B​l​u​r​ ​l​e​v​e​l​ ​o​f​ ​t​h​e​ ​o​v​e​r​l​a​y
 			 */
 			'overlay-blur': string;
+			/**
+			 * A​n​i​m​a​t​e​ ​b​a​r​s​ ​w​i​t​h​ ​t​h​e​ ​p​r​o​j​e​c​t​ ​a​u​d​i​o
+			 */
+			'audio-visualizer-enable': string;
+			/**
+			 * C​o​l​o​r​ ​o​f​ ​t​h​e​ ​f​i​r​s​t​ ​b​a​r
+			 */
+			'audio-visualizer-color': string;
+			/**
+			 * U​s​e​ ​t​h​e​ ​s​a​m​e​ ​t​w​o​ ​c​o​l​o​r​s​ ​f​o​r​ ​a​ ​s​o​l​i​d​ ​f​i​l​l
+			 */
+			'audio-visualizer-end-color': string;
+			/**
+			 * A​d​j​u​s​t​ ​t​h​e​ ​v​i​s​i​b​i​l​i​t​y​ ​o​f​ ​t​h​e​ ​b​a​r​s
+			 */
+			'audio-visualizer-opacity': string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​c​e​n​t​e​r​ ​f​r​o​m​ ​t​h​e​ ​l​e​f​t​ ​e​d​g​e
+			 */
+			'audio-visualizer-x': string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​c​e​n​t​e​r​ ​f​r​o​m​ ​t​h​e​ ​t​o​p​ ​e​d​g​e
+			 */
+			'audio-visualizer-y': string;
+			/**
+			 * W​i​d​t​h​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​v​i​d​e​o​,​ ​o​r​ ​r​i​n​g​ ​d​i​a​m​e​t​e​r
+			 */
+			'audio-visualizer-width': string;
+			/**
+			 * M​a​x​i​m​u​m​ ​b​a​r​ ​h​e​i​g​h​t​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​v​i​d​e​o
+			 */
+			'audio-visualizer-height': string;
+			/**
+			 * R​o​t​a​t​e​ ​a​r​o​u​n​d​ ​t​h​e​ ​c​e​n​t​e​r
+			 */
+			'audio-visualizer-rotation': string;
+			/**
+			 * A​r​r​a​n​g​e​ ​b​a​r​s​ ​a​r​o​u​n​d​ ​a​ ​c​i​r​c​l​e
+			 */
+			'audio-visualizer-circle': string;
+			/**
+			 * E​x​t​e​n​d​ ​b​a​r​s​ ​o​n​ ​b​o​t​h​ ​s​i​d​e​s​ ​o​f​ ​t​h​e​ ​a​x​i​s
+			 */
+			'audio-visualizer-mirror': string;
+			/**
+			 * S​e​t​ ​t​h​e​ ​n​u​m​b​e​r​ ​o​f​ ​b​a​r​s
+			 */
+			'audio-visualizer-count': string;
+			/**
+			 * S​p​a​c​e​ ​b​e​t​w​e​e​n​ ​c​o​n​s​e​c​u​t​i​v​e​ ​b​a​r​s
+			 */
+			'audio-visualizer-gap': string;
+			/**
+			 * R​o​u​n​d​ ​t​h​e​ ​e​n​d​s​ ​o​f​ ​e​a​c​h​ ​b​a​r
+			 */
+			'audio-visualizer-roundness': string;
+			/**
+			 * S​e​t​ ​t​o​ ​z​e​r​o​ ​t​o​ ​h​i​d​e​ ​b​a​r​s​ ​d​u​r​i​n​g​ ​s​i​l​e​n​c​e
+			 */
+			'audio-visualizer-floor': string;
+			/**
+			 * A​m​p​l​i​f​y​ ​t​h​e​ ​m​o​t​i​o​n​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​h​e​ ​s​o​u​n​d
+			 */
+			'audio-visualizer-gain': string;
+			/**
+			 * S​m​o​o​t​h​ ​r​a​p​i​d​ ​c​h​a​n​g​e​s​ ​i​n​ ​v​o​l​u​m​e
+			 */
+			'audio-visualizer-smoothing': string;
+			/**
+			 * A​u​d​i​o​ ​d​u​r​a​t​i​o​n​ ​c​e​n​t​e​r​e​d​ ​o​n​ ​t​h​e​ ​p​l​a​y​h​e​a​d
+			 */
+			'audio-visualizer-window': string;
+			/**
+			 * R​e​v​e​r​s​e​ ​t​h​e​ ​s​c​r​o​l​l​i​n​g​ ​d​i​r​e​c​t​i​o​n
+			 */
+			'audio-visualizer-reverse': string;
 			/**
 			 * E​n​a​b​l​e​ ​o​r​ ​d​i​s​a​b​l​e​ ​a​ ​g​l​o​b​a​l​ ​f​r​a​m​e​ ​a​r​o​u​n​d​ ​t​h​e​ ​v​i​d​e​o
 			 */
@@ -28190,6 +28342,82 @@ export type TranslationFunctions = {
 			 */
 			'overlay-blur': () => LocalizedString;
 			/**
+			 * Audio Visualizer
+			 */
+			'audio-visualizer-enable': () => LocalizedString;
+			/**
+			 * Start color
+			 */
+			'audio-visualizer-color': () => LocalizedString;
+			/**
+			 * End color
+			 */
+			'audio-visualizer-end-color': () => LocalizedString;
+			/**
+			 * Opacity (%)
+			 */
+			'audio-visualizer-opacity': () => LocalizedString;
+			/**
+			 * Position X (%)
+			 */
+			'audio-visualizer-x': () => LocalizedString;
+			/**
+			 * Position Y (%)
+			 */
+			'audio-visualizer-y': () => LocalizedString;
+			/**
+			 * Width (%)
+			 */
+			'audio-visualizer-width': () => LocalizedString;
+			/**
+			 * Height (%)
+			 */
+			'audio-visualizer-height': () => LocalizedString;
+			/**
+			 * Rotation (°)
+			 */
+			'audio-visualizer-rotation': () => LocalizedString;
+			/**
+			 * Circular
+			 */
+			'audio-visualizer-circle': () => LocalizedString;
+			/**
+			 * Symmetric bars
+			 */
+			'audio-visualizer-mirror': () => LocalizedString;
+			/**
+			 * Bars
+			 */
+			'audio-visualizer-count': () => LocalizedString;
+			/**
+			 * Spacing (%)
+			 */
+			'audio-visualizer-gap': () => LocalizedString;
+			/**
+			 * Roundness (%)
+			 */
+			'audio-visualizer-roundness': () => LocalizedString;
+			/**
+			 * Minimum height (%)
+			 */
+			'audio-visualizer-floor': () => LocalizedString;
+			/**
+			 * Sensitivity (%)
+			 */
+			'audio-visualizer-gain': () => LocalizedString;
+			/**
+			 * Smoothing (ms)
+			 */
+			'audio-visualizer-smoothing': () => LocalizedString;
+			/**
+			 * Time span (ms)
+			 */
+			'audio-visualizer-window': () => LocalizedString;
+			/**
+			 * Reverse direction
+			 */
+			'audio-visualizer-reverse': () => LocalizedString;
+			/**
 			 * Video Frame
 			 */
 			'video-frame-enable': () => LocalizedString;
@@ -29043,6 +29271,82 @@ export type TranslationFunctions = {
 			 * Blur level of the overlay
 			 */
 			'overlay-blur': () => LocalizedString;
+			/**
+			 * Animate bars with the project audio
+			 */
+			'audio-visualizer-enable': () => LocalizedString;
+			/**
+			 * Color of the first bar
+			 */
+			'audio-visualizer-color': () => LocalizedString;
+			/**
+			 * Use the same two colors for a solid fill
+			 */
+			'audio-visualizer-end-color': () => LocalizedString;
+			/**
+			 * Adjust the visibility of the bars
+			 */
+			'audio-visualizer-opacity': () => LocalizedString;
+			/**
+			 * Horizontal center from the left edge
+			 */
+			'audio-visualizer-x': () => LocalizedString;
+			/**
+			 * Vertical center from the top edge
+			 */
+			'audio-visualizer-y': () => LocalizedString;
+			/**
+			 * Width relative to the video, or ring diameter
+			 */
+			'audio-visualizer-width': () => LocalizedString;
+			/**
+			 * Maximum bar height relative to the video
+			 */
+			'audio-visualizer-height': () => LocalizedString;
+			/**
+			 * Rotate around the center
+			 */
+			'audio-visualizer-rotation': () => LocalizedString;
+			/**
+			 * Arrange bars around a circle
+			 */
+			'audio-visualizer-circle': () => LocalizedString;
+			/**
+			 * Extend bars on both sides of the axis
+			 */
+			'audio-visualizer-mirror': () => LocalizedString;
+			/**
+			 * Set the number of bars
+			 */
+			'audio-visualizer-count': () => LocalizedString;
+			/**
+			 * Space between consecutive bars
+			 */
+			'audio-visualizer-gap': () => LocalizedString;
+			/**
+			 * Round the ends of each bar
+			 */
+			'audio-visualizer-roundness': () => LocalizedString;
+			/**
+			 * Set to zero to hide bars during silence
+			 */
+			'audio-visualizer-floor': () => LocalizedString;
+			/**
+			 * Amplify the motion without changing the sound
+			 */
+			'audio-visualizer-gain': () => LocalizedString;
+			/**
+			 * Smooth rapid changes in volume
+			 */
+			'audio-visualizer-smoothing': () => LocalizedString;
+			/**
+			 * Audio duration centered on the playhead
+			 */
+			'audio-visualizer-window': () => LocalizedString;
+			/**
+			 * Reverse the scrolling direction
+			 */
+			'audio-visualizer-reverse': () => LocalizedString;
 			/**
 			 * Enable or disable a global frame around the video
 			 */

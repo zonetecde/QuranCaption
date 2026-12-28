@@ -69,7 +69,9 @@
 	const selected = $derived(inspectedMedia(true));
 	const selectionState = $derived(project && textSelection(project));
 	const studioLayer = $derived(
-		['ayah-container', 'overlay', 'video-frame'].includes(selectionState?.layer ?? '')
+		['ayah-container', 'overlay', 'video-frame', 'audio-visualizer'].includes(
+			selectionState?.layer ?? ''
+		)
 	);
 	const textLayer = $derived.by(() => {
 		const layer = selectionState?.layer;

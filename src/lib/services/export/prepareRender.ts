@@ -21,7 +21,7 @@ import {
 	validateTranscriptQuranReferences
 } from '$lib/services/speech/TranscriptReferenceService';
 import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
-import { nativeMedia } from '$lib/render/nativeProject';
+import { nativeMedia, resolveVisualizer } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
 import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
@@ -144,7 +144,7 @@ export async function prepareRender(
 		cameraRanges: imageJob ? undefined : exportRanges,
 		skipRanges: !imageJob && state.exportRangeMode === 'time' ? state.skipRanges : undefined
 	});
-	await resolveWordGuides(captions);
+	await Promise.all([resolveWordGuides(captions), resolveVisualizer(media)]);
 	// À la dernière milliseconde, le fondu de sortie masquerait le sous-titre du PNG.
 	if (imageJob) {
 		for (const caption of captions) {

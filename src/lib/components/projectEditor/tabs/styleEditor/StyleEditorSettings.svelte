@@ -86,7 +86,7 @@
 	const canLayout = $derived(
 		(layout || ((navigation || libraryQuery) && !display.compact)) &&
 			layer &&
-			!['global', 'overlay', 'video-frame', 'ayah-container'].includes(layer) &&
+			!['global', 'overlay', 'video-frame', 'audio-visualizer', 'ayah-container'].includes(layer) &&
 			(!isSubtitleLayer(project, layer) ||
 				globalState.getStylesState.getCurrentSelection() === layer)
 	);
@@ -1226,6 +1226,7 @@
 		border-radius: 0;
 	}
 	.studio .style-settings-scroll {
+		scrollbar-gutter: stable;
 		padding: 0;
 		overflow-x: hidden;
 	}

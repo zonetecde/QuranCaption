@@ -44,7 +44,9 @@ import { ProjectService } from '$lib/services/project/ProjectService';
 import ExportFileService from '$lib/services/export/ExportFileService';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
 import { clipValue, setClipValue } from '$lib/core/clipParameters';
-import { nativeMedia } from '$lib/render/nativeProject';
+import { nativeMedia, resolveVisualizer } from '$lib/render/nativeProject';
+import { loadStyleCategoryDefinitions } from '$lib/services/styles/StyleDefinitionCatalog';
+import { WaveformService } from '$lib/services/media/WaveformService.svelte';
 import { Duration } from '$lib/classes/timeline/Duration';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportService, { applyExportProgress } from '$lib/services/export/ExportService';
@@ -534,6 +536,35 @@ describe('Native project rendering', () => {
 		]);
 		music.hidden = true;
 		expect(nativeMedia(project).audios.map((sound) => sound.path)).toEqual(['voice.mp3']);
+	});
+
+	it('loads visualizer peaks once per source and keeps them when preview audio is muted', async () => {
+		const track = new AssetTrack(TrackType.Audio);
+		track.clips = [new AssetClip(0, 1000, 1), new AssetClip(1000, 2000, 1)];
+		const project = new Project(
+			new ProjectDetail('Wave', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		project.content.assets = [
+			{ id: 1, filePath: 'voice.mp3', type: AssetType.Audio }
+		] as typeof project.content.assets;
+		project.content.videoStyle.styles.push(
+			new StylesData('global', loadStyleCategoryDefinitions('global'))
+		);
+		const peaks = vi.spyOn(WaveformService, 'getPeaks').mockResolvedValue([0, 0.5, 1]);
+		await resolveVisualizer(nativeMedia(project));
+		expect(peaks).not.toHaveBeenCalled();
+		project.content.videoStyle
+			.getStylesOfTarget('global')
+			.setStyle('audio-visualizer-enable', true);
+		const media = nativeMedia(project);
+		media.audios = [];
+		await resolveVisualizer(media);
+		expect(peaks).toHaveBeenCalledTimes(1);
+		expect(media.visualizer?.clips).toHaveLength(2);
+		expect(media.visualizer?.peaks['voice.mp3']).toBe('AID/');
+		track.hidden = true;
+		expect(nativeMedia(project).visualizer?.clips).toHaveLength(0);
 	});
 
 	it('keeps animated media framing independent across tracks and a crossfade', () => {

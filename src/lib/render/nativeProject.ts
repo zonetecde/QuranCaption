@@ -6,6 +6,7 @@ import {
 	timelineMsToSeconds,
 	toSeconds
 } from '$lib/core/time';
+import { WaveformService } from '$lib/services/media/WaveformService.svelte';
 import { screenRanges } from '$lib/services/styles/TimedOverlayRanges';
 import {
 	recitationScreenId,
@@ -312,7 +313,13 @@ export function nativeMedia(
 			...audition
 		];
 	} else if (audition && typeof audition !== 'string') stack = [...order, audition];
+	const clips = audios.filter((c) => c.end > c.start).sort((a, b) => a.start - b.start);
+	const wave = content.videoStyle?.getStylesOfTarget('global').findStyle('audio-visualizer-enable');
 	return {
+		visualizer:
+			(wave?.value || wave?.keyframes.length) && !content.layerFlags['audio-visualizer']?.hidden
+				? { clips, peaks: {} as Record<string, string> }
+				: undefined,
 		screen: stack.flatMap((entry) => {
 			const preview = typeof entry !== 'string';
 			const fx = preview ? entry : content.screenEffects[entry];
@@ -357,7 +364,24 @@ export function nativeMedia(
 		duration,
 		playbackDuration: timelineMsToSeconds(content.timeline.getPlaybackDuration().ms),
 		videos: videos.filter((c) => c.end > c.start),
-		audios: audios.filter((c) => c.end > c.start).sort((a, b) => a.start - b.start),
+		audios: clips,
 		transitions
 	};
+}
+
+/** Transmet les pics de la timeline une seule fois par source, uniquement au chargement.
+ * @param {ReturnType<typeof nativeMedia>} media Scène destinée au lecteur ou à l’export.
+ * @returns {Promise<void>} Pics sur un octet à 100 Hz, indépendants du volume du lecteur. */
+export async function resolveVisualizer(media: ReturnType<typeof nativeMedia>): Promise<void> {
+	const wave = media.visualizer;
+	if (!wave) return;
+	for (const { path } of wave.clips) {
+		if (Object.hasOwn(wave.peaks, path)) continue;
+		const peaks = await WaveformService.getPeaks(path).catch(() => []);
+		const levels = Uint8ClampedArray.from(peaks, (value) => value * 255);
+		let bytes = '';
+		for (let i = 0; i < levels.length; i += 8192)
+			bytes += String.fromCharCode(...levels.subarray(i, i + 8192));
+		wave.peaks[path] = btoa(bytes);
+	}
 }

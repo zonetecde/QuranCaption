@@ -371,6 +371,257 @@ export default [
 		]
 	},
 	{
+		id: 'audio-visualizer',
+		name: 'Audio Visualizer',
+		description: 'Animate bars with the project audio',
+		icon: 'graphic_eq',
+		ui: {
+			panel: {
+				id: 'on-screen',
+				icon: 'branding_watermark',
+				label: 'onScreenElements',
+				order: 2,
+				categoryOrder: 4,
+				categoryNavigation: true
+			},
+			headerStyle: 'audio-visualizer-enable',
+			groups: [
+				{
+					id: 'colors',
+					styleIds: [
+						'audio-visualizer-enable',
+						'audio-visualizer-color',
+						'audio-visualizer-end-color',
+						'audio-visualizer-opacity'
+					]
+				},
+				{
+					id: 'layout',
+					styleIds: [
+						'audio-visualizer-x',
+						'audio-visualizer-y',
+						'audio-visualizer-width',
+						'audio-visualizer-height',
+						'audio-visualizer-rotation'
+					]
+				},
+				{
+					id: 'spacing',
+					styleIds: [
+						'audio-visualizer-circle',
+						'audio-visualizer-mirror',
+						'audio-visualizer-count',
+						'audio-visualizer-gap',
+						'audio-visualizer-roundness',
+						'audio-visualizer-floor'
+					]
+				},
+				{
+					id: 'timing',
+					styleIds: [
+						'audio-visualizer-gain',
+						'audio-visualizer-smoothing',
+						'audio-visualizer-window',
+						'audio-visualizer-reverse'
+					]
+				}
+			]
+		},
+		styles: [
+			{
+				id: 'audio-visualizer-enable',
+				name: 'Audio Visualizer',
+				description: 'Animate bars with the project audio',
+				value: false,
+				valueType: 'boolean',
+				icon: 'graphic_eq'
+			},
+			{
+				id: 'audio-visualizer-color',
+				name: 'Start color',
+				description: 'Color of the first bar',
+				value: '#94ccff',
+				valueType: 'color',
+				icon: 'palette'
+			},
+			{
+				id: 'audio-visualizer-end-color',
+				name: 'End color',
+				description: 'Use the same two colors for a solid fill',
+				value: '#e1faff',
+				valueType: 'color',
+				icon: 'palette'
+			},
+			{
+				id: 'audio-visualizer-opacity',
+				name: 'Opacity (%)',
+				description: 'Adjust the visibility of the bars',
+				value: 85,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				step: 1,
+				icon: 'opacity'
+			},
+			{
+				id: 'audio-visualizer-x',
+				name: 'Position X (%)',
+				description: 'Horizontal center from the left edge',
+				value: 50,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				step: 0.1,
+				icon: 'swap_horiz'
+			},
+			{
+				id: 'audio-visualizer-y',
+				name: 'Position Y (%)',
+				description: 'Vertical center from the top edge',
+				value: 78,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				step: 0.1,
+				icon: 'swap_vert'
+			},
+			{
+				id: 'audio-visualizer-width',
+				name: 'Width (%)',
+				description: 'Width relative to the video, or ring diameter',
+				value: 35,
+				valueType: 'number',
+				valueMin: 1,
+				valueMax: 100,
+				step: 0.1,
+				icon: 'width_normal'
+			},
+			{
+				id: 'audio-visualizer-height',
+				name: 'Height (%)',
+				description: 'Maximum bar height relative to the video',
+				value: 9,
+				valueType: 'number',
+				valueMin: 1,
+				valueMax: 100,
+				step: 0.1,
+				icon: 'height'
+			},
+			{
+				id: 'audio-visualizer-rotation',
+				name: 'Rotation (°)',
+				description: 'Rotate around the center',
+				value: 0,
+				valueType: 'number',
+				valueMin: -180,
+				valueMax: 180,
+				step: 1,
+				icon: 'rotate_right'
+			},
+			{
+				id: 'audio-visualizer-circle',
+				name: 'Circular',
+				description: 'Arrange bars around a circle',
+				value: false,
+				valueType: 'boolean',
+				icon: 'radio_button_unchecked'
+			},
+			{
+				id: 'audio-visualizer-mirror',
+				name: 'Symmetric bars',
+				description: 'Extend bars on both sides of the axis',
+				value: true,
+				valueType: 'boolean',
+				icon: 'flip'
+			},
+			{
+				id: 'audio-visualizer-count',
+				name: 'Bars',
+				description: 'Set the number of bars',
+				value: 64,
+				valueType: 'number',
+				valueMin: 8,
+				valueMax: 180,
+				step: 1,
+				icon: 'graphic_eq'
+			},
+			{
+				id: 'audio-visualizer-gap',
+				name: 'Spacing (%)',
+				description: 'Space between consecutive bars',
+				value: 30,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 90,
+				step: 1,
+				icon: 'space_bar'
+			},
+			{
+				id: 'audio-visualizer-roundness',
+				name: 'Roundness (%)',
+				description: 'Round the ends of each bar',
+				value: 100,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				step: 1,
+				icon: 'rounded_corner'
+			},
+			{
+				id: 'audio-visualizer-floor',
+				name: 'Minimum height (%)',
+				description: 'Set to zero to hide bars during silence',
+				value: 5,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				step: 1,
+				icon: 'minimize'
+			},
+			{
+				id: 'audio-visualizer-gain',
+				name: 'Sensitivity (%)',
+				description: 'Amplify the motion without changing the sound',
+				value: 170,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 500,
+				step: 1,
+				icon: 'tune'
+			},
+			{
+				id: 'audio-visualizer-smoothing',
+				name: 'Smoothing (ms)',
+				description: 'Smooth rapid changes in volume',
+				value: 40,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 200,
+				step: 10,
+				icon: 'waves'
+			},
+			{
+				id: 'audio-visualizer-window',
+				name: 'Time span (ms)',
+				description: 'Audio duration centered on the playhead',
+				value: 1600,
+				valueType: 'number',
+				valueMin: 200,
+				valueMax: 4000,
+				step: 10,
+				icon: 'schedule'
+			},
+			{
+				id: 'audio-visualizer-reverse',
+				name: 'Reverse direction',
+				description: 'Reverse the scrolling direction',
+				value: false,
+				valueType: 'boolean',
+				icon: 'swap_horiz'
+			}
+		]
+	},
+	{
 		id: 'surah-name',
 		name: 'Surah Name',
 		description: 'Control display of the Surah name',

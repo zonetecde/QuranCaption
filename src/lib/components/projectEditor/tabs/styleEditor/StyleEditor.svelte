@@ -235,7 +235,7 @@
 			{:else}
 				<ClipInspector studio selected={inspected} />
 			{/if}
-		{:else if animations && (videoMotion || mobile || !['overlay', 'video-frame'].includes(target))}
+		{:else if animations && (videoMotion || mobile || !['overlay', 'video-frame', 'audio-visualizer'].includes(target))}
 			<div class="motion-detail">
 				<AnimationInspector layer={target}>
 					{#snippet children(hasResults, editing, hasChoice, name)}
@@ -789,6 +789,7 @@
 	}
 	.style-tools {
 		grid-area: tools;
+		min-height: 40px;
 		display: flex;
 		align-items: center;
 		gap: 4px;

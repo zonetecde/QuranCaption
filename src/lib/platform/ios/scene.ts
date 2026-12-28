@@ -3,7 +3,9 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import QPC from '$lib/services/styles/FontProvider';
 import { parseAnimation } from '$lib/classes/styles/definitions/animations';
 import type { nativeMedia } from '$lib/render/nativeProject';
-import type { nativeCaptions } from '$lib/render/nativeCaptions';
+import { sampleCurve } from '$lib/core/keyframes';
+import { interpolateKeyframeColor } from '$lib/classes/styles/styleRuntime';
+import type { Layer, nativeCaptions } from '$lib/render/nativeCaptions';
 import type { FrameGeometry } from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
 
 export type Media = ReturnType<typeof nativeMedia>;
@@ -45,8 +47,149 @@ export class IOSScene {
 	readonly canvas = document.createElement('canvas');
 	private readonly ctx = this.canvas.getContext('2d')!;
 	private readonly elements = new Map<string, HTMLVideoElement | HTMLImageElement>();
+	private readonly envelopes = new WeakMap<NonNullable<Media['visualizer']>, Map<string, string>>();
 	media?: Media;
 	captions: Captions = [];
+
+	/** WebKit compose la même onde dans la prévisualisation et la vidéo enregistrée sur iOS.
+	 * @param {NonNullable<Media['visualizer']>} wave Sources sonores et pics à 100 Hz.
+	 * @param {Layer} row Réglages du calque. @param {number} time Temps en secondes.
+	 * @param {number} w Largeur du projet. @param {number} h Hauteur du projet.
+	 * @param {FrameGeometry['layers']} layers Calques sélectionnables.
+	 * @returns {void} */
+	private drawVisualizer(
+		wave: NonNullable<Media['visualizer']>,
+		row: Layer,
+		time: number,
+		w: number,
+		h: number,
+		layers: FrameGeometry['layers']
+	) {
+		const styles = { ...row.styles };
+		for (const [id, curve] of Object.entries(row.curves ?? {}))
+			styles[id] = sampleCurve(
+				curve.map(([time, value, easing]) => ({ time, value, easing })),
+				time * 1000,
+				styles[id],
+				interpolateKeyframeColor
+			);
+		const opacity = Number(styles['audio-visualizer-opacity']) / 100;
+		if (!styles['audio-visualizer-enable'] || opacity <= 0) return;
+		let sources = this.envelopes.get(wave);
+		if (!sources) {
+			sources = new Map(Object.entries(wave.peaks).map(([path, data]) => [path, atob(data)]));
+			this.envelopes.set(wave, sources);
+		}
+		const levels = new Float32Array(421);
+		for (const clip of wave.clips) {
+			if (clip.start > time + 2.1) break;
+			if (clip.end <= time - 2.1) continue;
+			const data = sources.get(clip.path);
+			if (!data) continue;
+			const { volume, fadeIn, fadeOut, fadeInCurve, fadeOutCurve } = clip.appearance;
+			const start = 'editStart' in clip ? clip.editStart : clip.start;
+			const end = 'editEnd' in clip ? clip.editEnd : clip.end;
+			for (let i = 0; i < levels.length; i++) {
+				const t = time + (i - 210) / 100;
+				if (t < clip.start || t >= clip.end) continue;
+				const ms = (t - start) * 1000;
+				const a = fadeIn ? Math.min(1, Math.max(0, ms / fadeIn)) : 1;
+				const b = fadeOut ? Math.min(1, Math.max(0, ((end - t) * 1000) / fadeOut)) : 1;
+				let gain = Math.min(
+					a + (fadeInCurve / 100) * a * (1 - a),
+					b + (fadeOutCurve / 100) * b * (1 - b)
+				);
+				gain *= (typeof volume === 'number' ? volume : sampleCurve(volume, ms, 100)) / 100;
+				if ('audioTransitions' in clip) {
+					for (const { startMs, endMs, curve, incoming, effect } of clip.audioTransitions) {
+						const u = Math.max(0, Math.min(1, (t * 1000 - startMs) / (endMs - startMs)));
+						const v = 1 - u;
+						const f = u * (3 * v * (v * curve[0] + u * curve[1]) + u * u);
+						const level = incoming ? f : 1 - f;
+						gain *=
+							effect === 'cross-fade-plus-3db'
+								? Math.sin((level * Math.PI) / 2)
+								: effect === 'cross-fade-minus-3db'
+									? level ** 1.5
+									: level;
+					}
+				}
+				const pos = (t - clip.start + clip.offset) * 100;
+				const j = Math.floor(pos);
+				const from = data.charCodeAt(clip.repeat ? j % data.length : j) || 0;
+				const to = data.charCodeAt(clip.repeat ? (j + 1) % data.length : j + 1) || 0;
+				levels[i] += ((from + (to - from) * (pos - j)) * gain) / 255;
+			}
+		}
+
+		/** @param {string} key Suffixe du réglage. @returns {number} Valeur animée. */
+		const value = (key: string) => Number(styles['audio-visualizer-' + key]);
+		const ctx = this.ctx;
+		const circle = value('circle');
+		const count = Math.min(180, Math.max(8, Math.round(value('count'))));
+		const width = (w * value('width')) / 100;
+		const step = (width * (circle ? Math.PI : 1)) / count;
+		const bar = step * (1 - value('gap') / 100);
+		const smooth = Math.min(10, Math.max(0, Math.round(value('smoothing') / 20)));
+		const span = Math.min(400, Math.max(20, value('window') / 10)) * (value('reverse') ? -1 : 1);
+		const height = (h * value('height')) / 100;
+		const extent = value('mirror') ? 0.5 : 1;
+		const radius = width / 2 + height * extent;
+		const box: [number, number, number, number] = circle
+			? [-radius, -radius, 2 * radius, 2 * radius]
+			: [-width / 2, -height * extent, width, height];
+		const x = (w * value('x')) / 100;
+		const y = (h * value('y')) / 100;
+		const angle = (value('rotation') * Math.PI) / 180;
+		const a = Math.cos(angle),
+			b = Math.sin(angle);
+		layers.push({
+			id: row.id,
+			frame: box,
+			ink: box,
+			transform: [a, b, -b, a, x, y],
+			opacity,
+			collisionY: 0,
+			background: null
+		});
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.rotate(angle);
+		ctx.globalAlpha = opacity;
+		for (let i = 0; i < count; i++) {
+			const t = i / (count - 1);
+			const pos = 210 + (t - 0.5) * span;
+			let sum = 0;
+			for (let j = -smooth; j <= smooth; j++) {
+				const k = Math.floor(pos + j);
+				sum += levels[k] + (levels[Math.ceil(pos + j)] - levels[k]) * (pos + j - k);
+			}
+			const level = Math.min(
+				100,
+				Math.max(value('floor'), (sum * value('gain')) / (2 * smooth + 1))
+			);
+			const length = (height * level) / 100;
+			if (circle && i) ctx.rotate((2 * Math.PI) / count);
+			if (!length) continue;
+			const x = circle ? 0 : (i + 0.5) * step - width / 2;
+			const y = (circle ? -width / 2 : 0) - length * extent;
+			ctx.fillStyle = interpolateKeyframeColor(
+				String(styles['audio-visualizer-color']),
+				String(styles['audio-visualizer-end-color']),
+				t
+			);
+			ctx.beginPath();
+			ctx.roundRect(
+				x - bar / 2,
+				y,
+				bar,
+				length,
+				(Math.min(bar, length) * value('roundness')) / 200
+			);
+			ctx.fill();
+		}
+		ctx.restore();
+	}
 
 	/** Libère les décodeurs quand un média disparaît ou que la vue se ferme. @returns {void} */
 	dispose() {
@@ -197,6 +340,10 @@ export class IOSScene {
 		ctx.save();
 		ctx.scale(width / w, height / h);
 		for (const row of scene.rows) {
+			if (row.id === 'audio-visualizer' && media?.visualizer) {
+				this.drawVisualizer(media.visualizer, row, time, w, h, layers);
+				continue;
+			}
 			const s = row.styles;
 			const text = row.runs
 				.map((r) => r.text)

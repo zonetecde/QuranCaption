@@ -16,6 +16,7 @@ export type StyleCategoryName =
 	| 'general'
 	| 'overlay'
 	| 'video-frame'
+	| 'audio-visualizer'
 	| 'surah-name'
 	| 'reciter-name'
 	| 'verse-number'

@@ -6,6 +6,7 @@ import type { StyleName } from '$lib/classes/styles';
 import { panelContext } from '$lib/components/projectEditor/panelContext.svelte';
 import { cameraDefaults } from '$lib/core/cameraMotion';
 import { ProjectEditorTabs } from '$lib/classes/enums';
+import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import {
 	textSelection,
@@ -144,6 +145,51 @@ async function setup(id = 'arabic', fit = true) {
 		history: getProjectSession(project).history
 	};
 }
+
+test.each(['mouse', 'touch'])(
+	'moves and resizes the rotated audio visualizer with %s',
+	async (device) => {
+		const { project, root, pointer, history, handle } = await setup('audio-visualizer', false);
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		styles.setStyle('audio-visualizer-enable', true);
+		styles.setStyle('audio-visualizer-rotation', 90);
+		pointer('pointerdown', 0, 0, root, device);
+		pointer('pointermove', 25, 10, root, device);
+		pointer('pointerup', 25, 10, root, device);
+		expect(textSelection(project).layer).toBe('audio-visualizer');
+		expect(styles.getEffectiveValue('audio-visualizer-x')).toBe(60);
+		expect(styles.getEffectiveValue('audio-visualizer-y')).toBe(82);
+		expect(handle).toBeTruthy();
+		pointer('pointerdown', 0, 0, handle, device);
+		pointer('pointermove', -5, 10, root, device);
+		pointer('pointerup', -5, 10, root, device);
+		expect(styles.getEffectiveValue('audio-visualizer-width')).toBe(43);
+		expect(styles.getEffectiveValue('audio-visualizer-height')).toBe(13);
+		expect(history.undo()).toBe(true);
+		expect(styles.getEffectiveValue('audio-visualizer-width')).toBe(35);
+		expect(styles.getEffectiveValue('audio-visualizer-height')).toBe(9);
+	}
+);
+
+test('resizes one-sided bars around their center and keeps the audio visualizer ring proportional', async () => {
+	const { project, pointer, handle } = await setup('audio-visualizer', false);
+	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	styles.setStyle('audio-visualizer-enable', true);
+	styles.setStyle('audio-visualizer-rotation', 90);
+	styles.setStyle('audio-visualizer-mirror', false);
+	pointer('pointerdown', 0, 0, handle);
+	pointer('pointermove', -5, 0);
+	pointer('pointerup');
+	expect(styles.getEffectiveValue('audio-visualizer-height')).toBe(13);
+	expect(styles.getEffectiveValue('audio-visualizer-x')).toBe(48);
+	styles.setStyle('audio-visualizer-circle', true);
+	pointer('pointerdown', 0, 0, handle);
+	pointer('pointermove', -50, 50);
+	pointer('pointerup');
+	expect(styles.getEffectiveValue('audio-visualizer-width')).toBe(52.5);
+	expect(styles.getEffectiveValue('audio-visualizer-height')).toBe(19.5);
+	expect(styles.getEffectiveValue('audio-visualizer-x')).toBe(48);
+});
 
 test.each(['mouse', 'touch'])('moves only the free camera over text with %s', async (device) => {
 	const { project, root, pointer, history, setPreviewDrag } = await setup();
@@ -362,6 +408,49 @@ test.each(['arabic', 'fr.srt'])(
 		expect(history.undo()).toBe(true);
 		expect(styles.getEffectiveValue('fit-text-to-box')).toBe(false);
 		expect(styles.getEffectiveValue('max-height')).toBe(height);
+	}
+);
+
+test.each([
+	['surah-name', 'show-surah-name'],
+	['reciter-name', 'show-reciter-name'],
+	['audio-visualizer', 'audio-visualizer-enable'],
+	['verse-number', 'show-verse-number'],
+	['ayah-container', 'show-ayah-container'],
+	['video-frame', 'video-frame-enable']
+] as const)(
+	'Delete disables %s instead of deleting the subtitle under the playhead',
+	async (id, toggle) => {
+		const { project, root, pointer, history } = await setup(id, false);
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		styles.setStyle(toggle, true);
+		const removeSubtitle = vi.fn();
+		const unregister = ShortcutService.registerShortcut({
+			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR,
+			onKeyDown: removeSubtitle
+		});
+		try {
+			pointer('pointerdown');
+			pointer('pointerup');
+			await tick();
+			expect(textSelection(project).layer).toBe(id);
+			expect(document.activeElement).toBe(root);
+			project.content.layerFlags[id] = { locked: true };
+			root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Delete' }));
+			expect(removeSubtitle).not.toHaveBeenCalled();
+			expect(styles.getEffectiveValue(toggle)).toBe(true);
+			project.content.layerFlags[id].locked = false;
+			root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Delete' }));
+			expect(removeSubtitle).not.toHaveBeenCalled();
+			expect(styles.getEffectiveValue(toggle)).toBe(false);
+			expect(textSelection(project).dismissedLayer).toBe(id);
+			expect(history.undo()).toBe(true);
+			expect(styles.getEffectiveValue(toggle)).toBe(true);
+			root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Delete' }));
+			expect(removeSubtitle).toHaveBeenCalledOnce();
+		} finally {
+			unregister();
+		}
 	}
 );
 

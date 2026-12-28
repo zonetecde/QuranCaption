@@ -473,6 +473,53 @@ fn preset_matches_png() {
     );
 }
 
+/// L’onde doit défiler sans piste vidéo et retrouver les mêmes pixels après une recherche.
+#[cfg(all(test, any(windows, target_os = "android")))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn visualizer_pixels() {
+    use base64::Engine;
+    use serde_json::{from_value, json};
+    let mut peaks = [0u8; 200];
+    peaks[45..55].fill(200);
+    let mut media: media::ProjectMedia = from_value(json!({
+        "duration":2, "videos":[], "audios":[],
+        "visualizer":{"clips":[{"path":"voice","start":0,"end":2,"offset":0,"image":false,
+            "repeat":false,"appearance":{"volume":100,"balance":0}}],
+            "peaks":{"voice":base64::engine::general_purpose::STANDARD.encode(peaks)}}
+    }))
+    .unwrap();
+    media.resolve(false).unwrap();
+    let scene = json!([{
+        "start":0,"end":2000,"size":[640,360],"output":[640,360],
+        "rows":[{"id":"global"},{"id":"audio-visualizer","z":1,"styles":{
+            "audio-visualizer-enable":true,"audio-visualizer-mirror":true,
+            "audio-visualizer-color":"#94ccff","audio-visualizer-end-color":"#e1faff",
+            "audio-visualizer-floor":0}}]
+    }]);
+    let atlas = text::Atlas::default()
+        .prepare(from_value(scene).unwrap())
+        .unwrap();
+    let mut surface = create(Arc::new(atlas), [640, 360], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let mut render = |time, preview| {
+        surface.gpu.preview = preview;
+        let mut bytes = Vec::new();
+        surface
+            .still(&media, &buffer, time, |pixels, _, _| {
+                bytes.extend_from_slice(pixels);
+                Ok(())
+            })
+            .unwrap();
+        bytes
+    };
+    let frame = render(500., true);
+    assert!(frame.chunks_exact(4).filter(|p| p[2] > 64).count() > 100);
+    assert!(frame != render(700., true));
+    assert!(render(1600., true).chunks_exact(4).all(|p| p[2] == 0));
+    assert!(frame == render(500., false));
+}
+
 /// Vérifie les pixels de repli dans une traduction, en aperçu et en sortie hors écran.
 #[cfg(all(test, any(windows, target_os = "android")))]
 #[test]

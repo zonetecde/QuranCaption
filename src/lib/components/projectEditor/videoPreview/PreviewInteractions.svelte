@@ -3,6 +3,7 @@
 	import { wordEditor, wordGesture, wordsLocked } from '$lib/editor/styles/wordStyles.svelte';
 	import { chooseLayer, selectedLayer, runLayerAction } from './layers';
 	import { dismissClipSelection, inspectedMedia } from '../timeline/timelineAssetClipboard.svelte';
+	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { getContext, onDestroy } from 'svelte';
 	import { isStyleWorkspace, ProjectEditorTabs } from '$lib/classes/enums';
@@ -15,7 +16,11 @@
 		textSelection,
 		textStyle
 	} from '$lib/editor/selection/textSelection.svelte';
-	import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
+	import {
+		editorSignal,
+		getProjectSession,
+		projectChanged
+	} from '$lib/editor/session/projectSession';
 	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import SubtitleStyleContextMenu from './SubtitleStyleContextMenu.svelte';
@@ -186,6 +191,38 @@
 		else if (project) dismissClipSelection(project);
 	}
 
+	/** @returns {{ id: string, style: import('$lib/classes/styles').Style } | undefined} Élément actif à l’appui sur Suppr. */
+	function selectedElement() {
+		if (!project) return;
+		// La sélection du projet peut précéder la mise à jour du cadre de l’aperçu.
+		const id = selectedLayer(project);
+		if (!id || id === textSelection(project).dismissedLayer) return;
+		const category = project.content.videoStyle
+			.getStylesOfTarget('global')
+			.categories.find((c) => c.id === (id === 'overlay-svg' ? 'overlay' : id));
+		if (!category?.ui || !['on-screen', 'overlay'].includes(category.ui.panel.id)) return;
+		const style = category.styles.find((s) => s.id === category.ui?.headerStyle);
+		if (style) return { id, style };
+	}
+
+	/** @returns {void} Désactive l’élément sélectionné sans supprimer ses réglages. */
+	function disableElement(): void {
+		const element = selectedElement();
+		if (!project || !element || press || layerFlags(project.content, element.id).locked) return;
+		const { style } = element;
+		applyStyleMutation({
+			videoStyle: project.content.videoStyle,
+			style,
+			target: 'global',
+			clipIds: [],
+			time: project.projectEditorState.timeline.cursorPosition,
+			value: false,
+			applyBaseValue: (value) => (style.value = value)
+		});
+		deselect();
+		projectChanged(project, 'style');
+	}
+
 	$effect(() => {
 		const keys = globalState.settings?.shortcuts.VIDEO_PREVIEW;
 		if (!desktopShortcuts || !keys) return;
@@ -200,6 +237,12 @@
 			[keys.NUDGE_DOWN_10, 0, 10]
 		] as const;
 		return ShortcutService.registerShortcuts([
+			{
+				key: globalState.settings!.shortcuts.MONTAGE.DELETE_SELECTION,
+				priority: 35,
+				enabled: () => !camera && document.activeElement === surface && !!selectedElement(),
+				onKeyDown: disableElement
+			},
 			{
 				key: keys.CLEAR_PREVIEW_SELECTION,
 				priority: 35,
@@ -252,7 +295,7 @@
 			runLayerAction(project, id, 'LAYER_REVEAL');
 			return;
 		}
-		if (['surah-name', 'reciter-name', 'verse-number'].includes(id))
+		if (['surah-name', 'reciter-name', 'verse-number', 'audio-visualizer'].includes(id))
 			highlightCategory(project, 'global', id);
 	}
 	/** @param {MouseEvent} e Clic droit ou appui long. @param {string} id Calque. @returns {void} */
@@ -484,16 +527,17 @@
 		{/each}
 	{:else if !camera && shown && focused}
 		{#each shown.layers as layer (layer.id)}
-			{@const text =
+			{@const resizable =
+				layer.id === 'audio-visualizer' ||
 				subtitles.has(layer.id) ||
 				(project && layer.id.startsWith('custom:') && !!textStyle(project, layer.id, 'text'))}
-			{#if text && (layer.id === focused || collisions.includes(layer.id))}
+			{#if resizable && (layer.id === focused || collisions.includes(layer.id))}
 				<SubtitleResizeHandles
 					layer={layer.native}
 					engaged={active === layer.id || hovered === layer.id}
 					touch={touchLayer === layer.id}
 					subtitle={subtitles.has(layer.id)}
-					vertical={layer.id === focused && fitsHeight()}
+					vertical={layer.id === focused && (layer.id === 'audio-visualizer' || fitsHeight())}
 					collision={collisions.includes(layer.id)}
 					controls={layer.id === focused}
 				/>

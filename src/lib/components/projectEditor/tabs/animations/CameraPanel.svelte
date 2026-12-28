@@ -75,7 +75,7 @@
 	});
 	const blocked = $derived(
 		layerFlags(content, layer).locked ||
-			['global', 'overlay', 'video-frame'].includes(layer) ||
+			['global', 'overlay', 'video-frame', 'audio-visualizer'].includes(layer) ||
 			layer.startsWith('track:')
 	);
 	/** @param {CameraMotion} item Movement in the stack. @returns {boolean} Respect inherited text locks. */

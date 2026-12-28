@@ -3,7 +3,7 @@ import { prepareCalligraphy } from '$lib/render/calligraphy';
 import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { playbackFps } from '$lib/core/time';
-import { nativeMedia } from '$lib/render/nativeProject';
+import { nativeMedia, resolveVisualizer } from '$lib/render/nativeProject';
 import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 import { checkRequest } from '$lib/services/providers/request';
 import { prepareRenderResources } from '$lib/services/export/prepareRender';
@@ -64,6 +64,7 @@ export async function renderPresetPreview(
 	}
 	const media = nativeMedia(project, fps);
 	media.videos = media.videos.filter(({ id, image }) => !image || included.has(id));
+	await resolveVisualizer(media);
 	media.audios = [];
 	const bytes = await invoke<ArrayBuffer>('render_preset_preview', { media, caption, timeMs });
 	checkRequest({ signal });

@@ -216,6 +216,13 @@
 </div>
 
 <style>
+	@media (width >= 64rem) {
+		.targets {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto minmax(40px, auto);
+		}
+	}
 	.switcher {
 		display: grid;
 		grid-template-columns: 1fr 1.45fr 1fr;

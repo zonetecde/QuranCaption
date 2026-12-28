@@ -335,12 +335,14 @@
 					{#each panels.filter((p) => !['essentials', 'layout', 'quran', 'effect', 'merge', 'misc', 'overlay', 'video'].includes(p.id)) as panel (panel.id)}
 						{@render row(panel.id, getPanelLabel!(panel), panel.icon)}
 					{/each}
-					{@render row(
-						'essentials',
-						$copy.fontText(),
-						'text_fields',
-						!video && !panels.some((p) => p.id === 'essentials')
-					)}
+					{#if compact || !panels.some((p) => p.id === 'on-screen')}
+						{@render row(
+							'essentials',
+							$copy.fontText(),
+							'text_fields',
+							!video && !panels.some((p) => p.id === 'essentials')
+						)}
+					{/if}
 					{@render row(
 						'layout',
 						$copy.positionSize(),
@@ -441,6 +443,7 @@
 		overscroll-behavior: contain;
 		padding: 0 var(--pad) 12px;
 		scrollbar-width: thin;
+		scrollbar-gutter: stable;
 	}
 	h3 {
 		margin: clamp(10px, 1.8cqh, 18px) 5px 7px;

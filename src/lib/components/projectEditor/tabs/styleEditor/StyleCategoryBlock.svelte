@@ -73,7 +73,7 @@
 		}
 	});
 	const collapsible = $derived(
-		(!display.compact || category.id === 'video-frame') && !searchActive
+		(!display.compact || ['video-frame', 'audio-visualizer'].includes(category.id)) && !searchActive
 	);
 	const closed = $derived(
 		!split &&

@@ -363,6 +363,7 @@ pub struct ProjectMedia {
     pub rate: FrameRate,
     pub videos: Vec<Clip>,
     pub audios: Vec<Clip>,
+    visualizer: Option<Visualizer>,
     pub duration: f64,
     pub playback_duration: Option<f64>,
     #[serde(default)]
@@ -419,10 +420,80 @@ impl ClipIndex {
             .filter_map(move |i| clips[i].active(t).then_some((i, &clips[i])))
     }
 }
+/// Les clips restent accessibles même si le lecteur est muet ou produit une image fixe.
+#[derive(Deserialize)]
+struct Visualizer {
+    clips: Vec<Clip>,
+    #[serde(deserialize_with = "decode_peaks")]
+    peaks: HashMap<String, Vec<u8>>,
+    #[serde(skip)]
+    index: ClipIndex,
+}
+
+/// Décode une seule enveloppe par fichier à l’ouverture de la scène.
+fn decode_peaks<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<HashMap<String, Vec<u8>>, D::Error> {
+    use base64::Engine;
+    HashMap::<String, String>::deserialize(input)?
+        .into_iter()
+        .map(|(path, data)| {
+            base64::engine::general_purpose::STANDARD
+                .decode(data)
+                .map(|bytes| (path, bytes))
+                .map_err(serde::de::Error::custom)
+        })
+        .collect()
+}
+
+impl Visualizer {
+    /// Échantillonne à 100 Hz autour du temps absolu, avec 100 ms de marge pour le lissage.
+    fn sample(&self, time: f64, levels: &mut Vec<f32>) {
+        levels.resize(421, 0.);
+        levels.fill(0.);
+        let begin = time - 2.1;
+        for track in &self.index.tracks {
+            let first =
+                track.start + self.index.ends[track.clone()].partition_point(|end| *end <= begin);
+            for clip in &self.clips[first..track.end] {
+                if clip.start > time + 2.1 {
+                    break;
+                }
+                let Some(peaks) = self.peaks.get(&clip.path).filter(|p| !p.is_empty()) else {
+                    continue;
+                };
+                for (i, level) in levels.iter_mut().enumerate() {
+                    let t = time + (i as f64 - 210.) / 100.;
+                    if !clip.active(t) {
+                        continue;
+                    }
+                    let local = t - clip.start;
+                    let pos = (local + clip.offset) * 100.;
+                    let at = |i: usize| {
+                        let j = if clip.repeat { i % peaks.len() } else { i };
+                        peaks.get(j).copied().unwrap_or(0) as f32 / 255.
+                    };
+                    let j = pos as usize;
+                    let value = at(j) + (at(j + 1) - at(j)) * pos.fract() as f32;
+                    let [left, right] = clip.gains(local);
+                    *level += value * left.max(right);
+                }
+            }
+        }
+    }
+}
+
 impl ProjectMedia {
     /// Met à jour les réglages des clips sans refaire la résolution des fichiers ou des pistes.
     pub(super) fn set_composition(&mut self, mut composition: Composition) {
         self.screen = composition.screen;
+        if let Some(wave) = &mut self.visualizer {
+            for clip in &mut wave.clips {
+                if let Some(appearance) = composition.clips.get(&clip.id) {
+                    clip.appearance.clone_from(appearance);
+                }
+            }
+        }
         for clip in self.videos.iter_mut().chain(&mut self.audios) {
             if let Some(appearance) = composition.clips.remove(&clip.id) {
                 clip.appearance = appearance;
@@ -434,6 +505,9 @@ impl ProjectMedia {
     pub fn resolve(&mut self, preview: bool) -> Result<(), String> {
         if !self.rate.valid() {
             return Err("fps".into());
+        }
+        if let Some(wave) = &mut self.visualizer {
+            wave.index = ClipIndex::prepare(&mut wave.clips);
         }
         let mut files = std::collections::HashMap::new();
         for clip in self.videos.iter_mut().chain(&mut self.audios) {
@@ -625,6 +699,37 @@ pub(super) struct Layer {
     pub effect: f32,
     pub settings: [f32; 4],
     pub color: [f32; 4],
+}
+
+/// Le décalage source, le volume, les silences et les recherches restent déterministes.
+#[cfg(test)]
+#[test]
+fn visualizer_respects_source_and_mix() {
+    let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
+        "fps":30, "duration":4., "videos":[], "audios":[],
+        "visualizer":{"clips":[{"id":1, "path":"a", "start":2., "end":2.02, "offset":0.01,
+            "image":false, "repeat":false, "appearance":{"volume":50,"balance":0}}],
+            "peaks":{"a":"AP///w=="}}
+    }))
+    .unwrap();
+    media.resolve(true).unwrap();
+    let mut levels = Vec::new();
+    let wave = media.visualizer.as_ref().unwrap();
+    wave.sample(2., &mut levels);
+    assert_eq!(&levels[209..213], &[0., 0.5, 0.5, 0.]);
+    let first = levels.clone();
+    wave.sample(3., &mut levels);
+    assert_eq!(levels[210], 0.);
+    wave.sample(2., &mut levels);
+    assert_eq!(first, levels);
+    media.set_composition(
+        serde_json::from_value(serde_json::json!({
+            "clips":{"1":{"volume":0,"balance":0}}
+        }))
+        .unwrap(),
+    );
+    media.visualizer.unwrap().sample(2., &mut levels);
+    assert!(levels.iter().all(|v| *v == 0.));
 }
 
 /// Vérifie qu'une piste supérieure ne participe jamais au fondu d'une autre piste.

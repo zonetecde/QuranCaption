@@ -715,6 +715,18 @@ function layers(
 		delete styles['overlay-zones'];
 	}
 	rows.push(global);
+	const globals = source.project.content.videoStyle.getStylesOfTarget('global');
+	const wave = globals.findStyle('audio-visualizer-enable');
+	if (wave?.value || wave?.keyframes.length) {
+		const id = 'audio-visualizer';
+		const row: Layer = { id, z: source.z(id), runs: [], styles: {} };
+		for (const item of globals.categories.find((category) => category.id === id)!.styles) {
+			const key = item.id as StyleName;
+			source.curve(row, item, globals.getEffectiveKeyframes(key));
+			row.styles[key] = globals.getEffectiveValue(key, undefined, time);
+		}
+		rows.push(row);
+	}
 	if (
 		styles['video-frame-enable'] ||
 		source.project.content.videoStyle.getStylesOfTarget('global').findStyle('video-frame-enable')

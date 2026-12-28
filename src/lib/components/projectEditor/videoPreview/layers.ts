@@ -179,6 +179,7 @@ export function usedLayers(project: Project): Set<string> {
 				used.add(id);
 		}
 	}
+	if (enabled(global, 'audio-visualizer-enable', 0, end)) used.add('audio-visualizer');
 	const speech = project.kind === 'speech';
 	const verses = subs.filter((c): c is SubtitleClip => c instanceof SubtitleClip && c.surah > 0);
 	if (

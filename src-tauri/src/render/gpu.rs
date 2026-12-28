@@ -818,6 +818,7 @@ impl Gpu {
                 card,
                 geometry.as_deref_mut(),
                 text::Upload {
+                    waveform: &layers.waveform,
                     viewport_width: view.rect[2],
                     queue: &self.queue,
                     texture: &self.text.mask,
@@ -1183,6 +1184,7 @@ fn preview_geometry_matches_export() {
     let mut export = text::Cache::default();
     let mut geometry = text::FrameGeometry::default();
     let upload = || text::Upload {
+        waveform: &[],
         viewport_width: 320.,
         queue: &gpu.queue,
         texture: &gpu.text.mask,
@@ -1958,6 +1960,7 @@ fn animation_projection_cost() {
     )
     .unwrap();
     let upload = || text::Upload {
+        waveform: &[],
         viewport_width: 320.,
         queue: &gpu.queue,
         texture: &gpu.text.mask,

@@ -39,6 +39,25 @@ number to avoid duplication. For a **Video Frame**, adjust horizontal and vertic
 separately, then set **Corner Roundness** and **Edge Softness**. For elements with time ranges,
 disable **Always Show** to restrict an element to an introduction.
 
+On desktop, click an element in the preview and press **Delete** to turn it off. Its settings are
+preserved, and the subtitle under the playhead stays in place. Use **Undo** to restore the element.
+
+### Animate the audio waveform
+
+In **Style → Video → Elements**, enable **Audio Visualizer**. The bars follow audio clips on unmuted
+tracks, including cuts, volume changes and fades. Muting the preview alone keeps the animation
+visible. The middle of the waveform represents the playhead.
+
+Drag the waveform in the preview and resize it with the handles. In **Circular** mode the ring
+scales proportionally. Use **Position X** and **Position Y** for precise placement. Adjust its
+width, height, rotation, bar count, spacing and roundness. Enable **Circular** for a ring or turn
+off **Symmetric bars** to grow in one direction. Choose matching colors for a solid fill or
+different colors for a gradient.
+
+Increase **Sensitivity** for quiet voices, increase **Smoothing** for a gentler response or shorten
+**Time span** to scroll faster. Set **Minimum height** to zero to hide bars in silence. These
+settings leave the exported sound unchanged.
+
 ### Set the stacking order
 
 Open **Layers**, locate the text or overlay, and drag it above or below the other visual items. Lock

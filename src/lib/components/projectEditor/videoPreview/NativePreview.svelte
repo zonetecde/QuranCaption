@@ -34,7 +34,7 @@
 		type PreviewDrag
 	} from './helpers/previewGeometry';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
-	import { nativeMedia } from '$lib/render/nativeProject';
+	import { nativeMedia, resolveVisualizer } from '$lib/render/nativeProject';
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -282,7 +282,8 @@
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
 		// Seule la scène de prévisualisation est muette, les pistes restent intactes à l’export.
 		if (muted) media.audios = [];
-		const { videos, audios, screen, ...sources } = media;
+		const { videos, screen, visualizer, ...sources } = media;
+		const audios = visualizer?.clips ?? media.audios;
 		const clips = Object.fromEntries(
 			[...videos, ...audios].map(({ id, appearance }) => [id, appearance])
 		);
@@ -290,6 +291,7 @@
 			media,
 			sources: JSON.stringify({
 				...sources,
+				visualizer: visualizer && { muted },
 				videos: videos.map(({ appearance: _appearance, ...video }) => video),
 				audios: audios.map(({ appearance: _appearance, ...audio }) => audio)
 			}),
@@ -526,6 +528,8 @@
 			try {
 				if (action !== 'stop' && (!mounted || session !== generation)) return;
 				if (action === 'load' && !ready) phase = 'guides';
+				if (action === 'load' && 'media' in extra)
+					await resolveVisualizer(extra.media as ReturnType<typeof nativeMedia>);
 				const failed = await guides;
 				if (action !== 'stop' && (!mounted || session !== generation)) return;
 				if (failed) throw failed.cause;

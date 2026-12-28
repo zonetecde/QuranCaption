@@ -267,6 +267,7 @@ impl Drop for Decoder {
 /// Ne maintient de décodeurs et textures que pour les clips vidéo actifs.
 #[derive(Default)]
 pub struct Layers {
+    pub(in crate::render) waveform: Vec<f32>,
     pub(in crate::render) screen: Vec<gpu::screen::Effect>,
     pub(in crate::render) seek: bool,
     current: HashMap<usize, Decoder>,
@@ -276,6 +277,11 @@ pub struct Layers {
 impl Layers {
     /// Retire les pistes remplacées avant le décodage et la collecte des cibles de l'éditeur.
     fn restyle(&mut self, media: &ProjectMedia, time: f64, replace: bool) {
+        if let Some(wave) = &media.visualizer {
+            wave.sample(time, &mut self.waveform);
+        } else {
+            self.waveform.clear();
+        }
         self.screen.clone_from(&media.screen);
         self.picture = media.picture(time);
         // Le filtre global reste une teinte même si le décor masque le média sous-jacent.

@@ -12,6 +12,151 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+/// Dessine l’enveloppe temporelle avec les mêmes rectangles arrondis que les fonds de texte.
+fn visualizer(
+    s: &State,
+    [w, h]: Point,
+    levels: &[f32],
+    out: &mut Vec<Instance>,
+    geometry: Option<&mut FrameGeometry>,
+) {
+    if !s.on("audio-visualizer-enable") || levels.is_empty() {
+        return;
+    }
+    let opacity = s.num("audio-visualizer-opacity", 85.) / 100.;
+    if opacity <= 0. {
+        return;
+    }
+    let start = alpha(s.ink("audio-visualizer-color"), opacity);
+    let end = alpha(s.ink("audio-visualizer-end-color"), opacity);
+    let x = w * s.num("audio-visualizer-x", 50.) / 100.;
+    let y = h * s.num("audio-visualizer-y", 78.) / 100.;
+    let width = w * s.num("audio-visualizer-width", 35.) / 100.;
+    let height = h * s.num("audio-visualizer-height", 9.) / 100.;
+    let angle = s.num("audio-visualizer-rotation", 0.).to_radians();
+    let circle = s.on("audio-visualizer-circle");
+    let mirror = s.on("audio-visualizer-mirror");
+    // Le cadre reste stable quand le niveau sonore varie, y compris pendant les silences.
+    if let Some(frame) = geometry {
+        let area = if circle {
+            let r = width * 0.5 + height * if mirror { 0.5 } else { 1. };
+            [-r, -r, 2. * r, 2. * r]
+        } else {
+            [
+                -width * 0.5,
+                -height * if mirror { 0.5 } else { 1. },
+                width,
+                height,
+            ]
+        };
+        let (sin, cos) = angle.sin_cos();
+        frame.push(
+            &s.r.id,
+            [cos, sin, -sin, cos, x, y],
+            area,
+            area,
+            None,
+            0.,
+            None,
+            None,
+            opacity,
+        );
+    }
+    let reverse = s.on("audio-visualizer-reverse");
+    let count = s.num("audio-visualizer-count", 64.).round().clamp(8., 180.) as usize;
+    let step = width * if circle { std::f32::consts::PI } else { 1. } / count as f32;
+    let bar = step * (1. - s.num("audio-visualizer-gap", 30.) / 100.);
+    let radius = s.num("audio-visualizer-roundness", 100.) / 200.;
+    let floor = s.num("audio-visualizer-floor", 5.).clamp(0., 100.) / 100.;
+    let gain = s.num("audio-visualizer-gain", 170.) / 100.;
+    let span = s.num("audio-visualizer-window", 1600.).clamp(200., 4000.) / 10.;
+    let smooth = (s.num("audio-visualizer-smoothing", 40.).clamp(0., 200.) / 20.).round() as usize;
+    let center = (levels.len() / 2) as f32;
+    for i in 0..count {
+        let t = i as f32 / (count - 1) as f32;
+        let pos = center + (if reverse { 0.5 - t } else { t - 0.5 }) * span;
+        // Interpoler entre pics pour conserver un défilement continu, même à faible densité.
+        let mut sum = 0.;
+        for j in 0..=2 * smooth {
+            let at = (pos + j as f32 - smooth as f32).clamp(0., levels.len() as f32 - 1.);
+            let a = levels[at as usize];
+            let b = levels[at.ceil() as usize];
+            sum += a + (b - a) * at.fract();
+        }
+        let length = height * (sum * gain / (2 * smooth + 1) as f32).clamp(floor, 1.);
+        if length <= 0. {
+            continue;
+        }
+        let (dx, dy, rotation) = if circle {
+            (
+                0.,
+                -width * 0.5,
+                angle + std::f32::consts::TAU * i as f32 / count as f32,
+            )
+        } else {
+            ((i as f32 + 0.5) * step - width * 0.5, 0., angle)
+        };
+        let top = dy - if mirror { length * 0.5 } else { length };
+        out.push(super::instance([
+            [dx - bar * 0.5, top, bar, length],
+            [1., 1., 0., 0.],
+            [x, y, rotation.cos(), rotation.sin()],
+            mix(start, end, t),
+            [0., 0., radius * bar.min(length), 0.],
+            [0.; 4],
+            [0.; 4],
+            [0.; 4],
+        ]));
+    }
+}
+
+/// Vérifie le sens de défilement, le centrage, la couleur et le mode circulaire sans GPU.
+#[cfg(test)]
+#[test]
+fn visualizer_bars_follow_peaks() {
+    let mut row: Row = serde_json::from_value(serde_json::json!({"id":"audio-visualizer","styles":{
+        "audio-visualizer-enable":true, "audio-visualizer-count":8, "audio-visualizer-mirror":true,
+        "audio-visualizer-color":"#ff0000", "audio-visualizer-end-color":"#0000ff",
+        "audio-visualizer-floor":0., "audio-visualizer-smoothing":0.
+    }}))
+    .unwrap();
+    let mut peaks = [0.; 421];
+    peaks[130] = 1.;
+    let mut out = Vec::new();
+    let mut frame = FrameGeometry::default();
+    visualizer(
+        &State::new(&row, 0., 0.),
+        [100., 100.],
+        &peaks,
+        &mut out,
+        Some(&mut frame),
+    );
+    let layer = &serde_json::to_value(frame).unwrap()["layers"][0];
+    assert_eq!(layer["id"], "audio-visualizer");
+    assert_eq!(out.len(), 1);
+    assert_eq!(layer["frame"], serde_json::json!([-17.5, -4.5, 35., 9.]));
+    assert_eq!(out[0][0][1], -4.5);
+    assert_eq!(out[0][3], [1., 0., 0., 0.85]);
+    for key in ["audio-visualizer-reverse", "audio-visualizer-circle"] {
+        row.styles.insert(key.into(), Value::Bool(true));
+    }
+    out.clear();
+    let mut frame = FrameGeometry::default();
+    visualizer(
+        &State::new(&row, 0., 0.),
+        [100., 100.],
+        &peaks,
+        &mut out,
+        Some(&mut frame),
+    );
+    let layer = &serde_json::to_value(frame).unwrap()["layers"][0];
+    assert_eq!(layer["id"], "audio-visualizer");
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0][3], [0., 0., 1., 0.85]);
+    assert_eq!(layer["frame"], serde_json::json!([-22., -22., 44., 44.]));
+    assert!(out[0][2][3] < 0.);
+}
+
 /// Primitive instanciée, en coordonnées locales avant rotation du conteneur.
 struct PaintRow<'a, 'b> {
     s: &'a State<'b>,
@@ -1374,7 +1519,7 @@ impl Cache {
             let mut images = HashMap::new();
             let mut items = Vec::new();
             for s in &states {
-                if s.num("show-subtitles", 1.) <= 0. {
+                if s.r.id == "audio-visualizer" || s.num("show-subtitles", 1.) <= 0. {
                     continue;
                 }
                 // Comme CustomTextTrack.getCurrentClips, retirer le clip hors de ses plages
@@ -1584,7 +1729,9 @@ impl Cache {
             let mut pending: Option<(&State, &Camera, std::ops::Range<usize>, Projection)> = None;
             for s in &states {
                 offsets.push((s.r.z, out.len() as u32, s.r.subtitle));
-                if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
+                if s.r.id == "audio-visualizer" {
+                    visualizer(s, c.size, gpu.waveform, &mut out, geometry.as_deref_mut());
+                } else if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
                     if let Some(frame) = geometry.as_deref_mut() {
                         frame.image(&s.r.id, &q, ink);
                     }

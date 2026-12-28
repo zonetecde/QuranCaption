@@ -16,7 +16,12 @@
 	const styles = $derived(project.content.videoStyle.getStylesOfTarget('global'));
 	const elements = $derived(
 		styles.categories
-			.filter((c) => c.ui?.panel.id === 'on-screen' && (!speech || c.id === 'reciter-name'))
+			.filter(
+				(c) =>
+					c.ui?.panel.id === 'on-screen' &&
+					(!speech || ['reciter-name', 'audio-visualizer'].includes(c.id))
+			)
+			.sort((a, b) => (a.ui?.panel.categoryOrder ?? 0) - (b.ui?.panel.categoryOrder ?? 0))
 			.concat(styles.categories.filter((c) => c.ui?.panel.id === 'overlay'))
 	);
 
@@ -56,6 +61,13 @@
 				<span class="sample" aria-hidden="true">
 					{#if item.id === 'overlay'}
 						<span class="material-icons-outlined text-4xl">gradient</span>
+					{:else if item.id === 'audio-visualizer'}
+						<span class="wave">
+							{#each [2, 4, 6, 3, 5, 9, 7, 4, 2, 4, 7, 10, 8, 5, 3, 2, 5, 8, 6, 3, 4, 6, 3, 2] as level, i}
+								<span style:height={level * 10 + '%'} style:animation-delay={i * -0.17 + 's'}
+								></span>
+							{/each}
+						</span>
 					{:else if item.id === 'video-frame'}
 						<span class="material-icons-outlined text-4xl">crop_16_9</span>
 					{:else if item.id === 'ayah-container'}
@@ -146,6 +158,29 @@
 		width: 85%;
 		height: 78%;
 		object-fit: contain;
+	}
+	.wave {
+		display: flex;
+		align-items: center;
+		width: 70%;
+		height: 55%;
+		gap: 1.25%;
+		color: #a7daff;
+	}
+	.wave span {
+		flex: 1;
+		background: currentColor;
+		border-radius: 99px;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.wave span {
+			animation: pulse-wave 0.85s ease-in-out infinite alternate;
+		}
+	}
+	@keyframes pulse-wave {
+		to {
+			transform: scaleY(0.35);
+		}
 	}
 	.lines {
 		width: 54px;

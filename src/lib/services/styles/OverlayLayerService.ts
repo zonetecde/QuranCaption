@@ -31,6 +31,7 @@ export function getOverlayLayerOrder(
 		...videos,
 		'overlay',
 		'overlay-svg',
+		'audio-visualizer',
 		'ayah-container',
 		'surah-name',
 		'arabic',

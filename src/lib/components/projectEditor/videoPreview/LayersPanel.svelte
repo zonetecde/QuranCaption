@@ -41,6 +41,7 @@
 	);
 	const icons: Record<string, string> = {
 		'video-frame': 'crop_free',
+		'audio-visualizer': 'graphic_eq',
 		overlay: 'gradient',
 		'overlay-svg': 'texture',
 		'ayah-container': 'panorama',

@@ -157,6 +157,8 @@ export function isStyleInactive(
 
 	if (category === 'general' && id === 'spacing') return !isFeatureEnabled('anti-collision');
 
+	if (category === 'audio-visualizer')
+		return id !== 'audio-visualizer-enable' && !isFeatureEnabled('audio-visualizer-enable');
 	if (category === 'video-frame')
 		return id !== 'video-frame-enable' && !isFeatureEnabled('video-frame-enable');
 	if (category === 'overlay') {
@@ -293,7 +295,7 @@ export function isStyleInactive(
 export function styleLabelId(id: string, speech: boolean): string {
 	if (id === 'surah-arabic-opacity' || id === 'reciter-arabic-opacity') return 'opacity';
 	if (id === 'surah-arabic-color' || id === 'reciter-arabic-color') return 'text-color';
-	if (id === 'video-frame') return 'video-frame-enable';
+	if (id === 'video-frame' || id === 'audio-visualizer') return id + '-enable';
 	if (!speech) return id;
 	return id === 'reciter-name-time-ranges' ? 'time-ranges' : id.replace('reciter-', 'speaker-');
 }

@@ -79,6 +79,8 @@ import {
 } from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { nativeMedia } from '$lib/render/nativeProject';
+import { IOSScene } from '$lib/platform/ios/scene';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -2428,6 +2430,110 @@ it.each([390, 1440])('edits independent overlay zones at %i px', async (width) =
 	expect(root.querySelectorAll('[data-zone-add]')).toHaveLength(15);
 });
 
+it('draws the audio visualizer in the iOS canvas for a speech project', async () => {
+	await prepareEditor();
+	const project = await ProjectService.createEmptyProject({
+		name: 'Wave',
+		kind: 'speech',
+		videoDimensions: { width: 1080, height: 1920 }
+	});
+	const asset = new Asset();
+	asset.filePath = '/test/audio.mp3';
+	asset.type = AssetType.Audio;
+	asset.id = 7;
+	project.content.assets.push(asset);
+	project.content.timeline.getMediaTrack(TrackType.Audio).clips = [new AssetClip(0, 4000, 7)];
+	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	styles.setStyle('audio-visualizer-enable', true);
+	styles.setStyle('audio-visualizer-floor', 0);
+	const scene = new IOSScene();
+	scene.media = nativeMedia(project);
+	scene.media.visualizer!.peaks[asset.filePath] = btoa(
+		String.fromCharCode(...new Array(100).fill(200))
+	);
+	scene.captions = nativeCaptions(project);
+	for (const caption of scene.captions)
+		caption.rows = caption.rows.filter((row) => row.id === 'audio-visualizer');
+	const geometry = await scene.draw(0.5, true);
+	expect(geometry.layers[0]?.id).toBe('audio-visualizer');
+	const active = scene.canvas.toDataURL();
+	await scene.draw(3, false);
+	expect(scene.canvas.toDataURL()).not.toBe(active);
+	await scene.draw(0.5, false);
+	expect(scene.canvas.toDataURL()).toBe(active);
+	scene.dispose();
+});
+
+it.each([false, true])(
+	'opens the audio visualizer in On-screen elements from the preview and search (speech %s)',
+	async (speech) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Style, speech, 1440);
+		const project = globalState.currentProject!;
+		selectPreviewLayer(project, 'arabic', 1410);
+		await tick();
+		/** @returns {number[]} Desktop navigation, preview and inspector geometry. */
+		const geometry = () => {
+			const position = root.querySelector('[data-studio="layout"]')!.getBoundingClientRect();
+			const preview = root.querySelector('.preview-area')!.getBoundingClientRect();
+			return [
+				position.top,
+				position.width,
+				preview.top,
+				preview.height,
+				root.querySelector('.dock .style-settings-scroll')!.clientWidth
+			];
+		};
+		await new Promise(requestAnimationFrame);
+		await document.fonts.ready;
+		await new Promise(requestAnimationFrame);
+		const before = geometry();
+		await pressPanel(root, '[data-studio="elements"]');
+		expect(root.querySelector('.elements [data-category="audio-visualizer"]')).toBeTruthy();
+		project.content.videoStyle
+			.getStylesOfTarget('global')
+			.setStyle('audio-visualizer-enable', true);
+		selectPreviewLayer(project, 'audio-visualizer', 1410);
+		await tick();
+		expect(root.querySelector('.dock .studio-title strong')?.textContent).toBe(
+			'On-screen elements'
+		);
+		expect(root.querySelector('.dock [data-style="audio-visualizer-color"]')).toBeTruthy();
+		await new Promise(requestAnimationFrame);
+		expect(geometry()).toEqual(before);
+		await page.viewport(390, 844);
+		await tick();
+		const { prepare, reveal } = await import('$lib/components/shell/search/navigate');
+		const hits = prepare('en', true, speech).entries.filter(
+			(d) => d.id === 'style:audio-visualizer-color'
+		);
+		expect(hits).toHaveLength(1);
+		expect(await reveal(hits[0])).toBe(true);
+		expect(project.projectEditorState.stylesEditor.currentPanel).toBe('on-screen');
+	}
+);
+
+it('opens and persists the audio visualizer from Elements independently of the overlay', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	await tick();
+	await pressPanel(container, '[data-studio="elements"]');
+	await pressPanel(container, '.elements [data-category="audio-visualizer"] input');
+	await expect
+		.poll(() => container.querySelector('.dock [data-style="audio-visualizer-color"]'))
+		.toBeTruthy();
+	const saved = decodeProject(encodeProject(project));
+	const rows = nativeCaptions(saved, 30, [1410, 1411])[0].rows;
+	expect(rows.find((r) => r.id === 'audio-visualizer')?.styles).toMatchObject({
+		'audio-visualizer-enable': true,
+		'audio-visualizer-count': 64
+	});
+});
+
 it('lets the video frame run independently of the overlay in Elements', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();
@@ -2441,7 +2547,7 @@ it('lets the video frame run independently of the overlay in Elements', async ()
 	await tick();
 	expect(container.querySelector('.dock .studio-title strong')?.textContent).toBe('Elements');
 	expect(container.querySelector('.dock .studio-title small')?.textContent).toBe('Video');
-	expect(container.querySelectorAll('.elements .pick')).toHaveLength(6);
+	expect(container.querySelectorAll('.elements .pick')).toHaveLength(7);
 	const overlay = container.querySelector<HTMLInputElement>(
 		'.elements [data-category="overlay"] input'
 	)!;
@@ -4340,7 +4446,7 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	await pressPanel(container, '.studio-title .back');
 	await pressPanel(container, '[data-studio="elements"]');
 	await tick();
-	expect(container.querySelectorAll('.elements .pick')).toHaveLength(6);
+	expect(container.querySelectorAll('.elements .pick')).toHaveLength(7);
 	container.querySelector<HTMLButtonElement>('[data-category="reciter-name"] .pick')!.click();
 	await tick();
 	expect(state.stylesEditor.selectedSubtitles).toHaveLength(0);

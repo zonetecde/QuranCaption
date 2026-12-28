@@ -8,7 +8,7 @@ import type { Project } from '$lib/classes/project/Project';
 import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 import { upperBound } from '$lib/core/keyframes';
 import { playbackFps } from '$lib/core/time';
-import { nativeMedia } from '$lib/render/nativeProject';
+import { nativeMedia, resolveVisualizer } from '$lib/render/nativeProject';
 import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 import { globalState } from '$lib/runes/globalState.svelte';
 
@@ -168,6 +168,7 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 	}
 	const scale = Math.min(1, 480 / Math.max(...caption.output));
 	caption.output = caption.output.map((value) => Math.max(1, Math.round(value * scale)));
+	await resolveVisualizer(media);
 	media.audios = [];
 	media.videos = media.videos.filter((v) => v.start * 1000 <= timeMs && v.end * 1000 > timeMs);
 	media.transitions = media.transitions.filter((t) => t.startMs <= timeMs && t.endMs > timeMs);

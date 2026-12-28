@@ -53,7 +53,10 @@ export class IOSPlayer extends IOSScene {
 			this.canvas.height = Math.max(1, data.view.rect[3]);
 		}
 		if (data.composition && this.media) {
-			for (const clip of [...this.media.videos, ...this.media.audios]) {
+			for (const clip of [
+				...this.media.videos,
+				...(this.media.visualizer?.clips ?? this.media.audios)
+			]) {
 				const appearance = data.composition.clips[clip.id];
 				if (appearance) clip.appearance = appearance;
 			}

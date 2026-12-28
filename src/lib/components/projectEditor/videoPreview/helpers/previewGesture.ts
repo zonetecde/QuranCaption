@@ -207,14 +207,19 @@ export function prepareGesture(
 	const custom = id.startsWith('custom:') && !subtitle;
 	const target = custom ? undefined : subtitle ? id : 'global';
 	const styles = target ? videoStyle.getStylesOfTarget(target) : undefined;
-	const clipIds = textClipIds(project, id);
+	const wave = id === 'audio-visualizer';
+	const clipIds = wave ? [] : textClipIds(project, id);
 	const prefix = subtitle || custom ? '' : id + '-';
 	/** @param {StyleName} name Clé de style. @returns {Style|undefined} Propriété éditée. */
 	function style(name: StyleName): Style | undefined {
 		return custom ? textStyle(project, id, name) : styles?.findStyle(name);
 	}
-	const horizontal = style(resize ? 'width' : ((prefix + 'horizontal-position') as StyleName));
-	const vertical = style(resize ? 'max-height' : ((prefix + 'vertical-position') as StyleName));
+	const horizontal = wave
+		? style(resize ? 'audio-visualizer-width' : 'audio-visualizer-x')
+		: style(resize ? 'width' : ((prefix + 'horizontal-position') as StyleName));
+	const vertical = wave
+		? style(resize ? 'audio-visualizer-height' : 'audio-visualizer-y')
+		: style(resize ? 'max-height' : ((prefix + 'vertical-position') as StyleName));
 	if (!horizontal || !vertical) return;
 	/** @param {Style} item Propriété initiale. @param {number} [clipId] Portée locale.
 	 * @returns {number} Valeur animée au temps présenté.
@@ -225,6 +230,16 @@ export function prepareGesture(
 		);
 	}
 	const { history } = getProjectSession(project);
+	const circle = wave && styles?.getEffectiveValue('audio-visualizer-circle', undefined, time);
+	const angle = wave ? (value(style('audio-visualizer-rotation')!) * Math.PI) / 180 : 0;
+	// Les barres non symétriques ont leur point d’ancrage sur le bord inférieur.
+	const baseline =
+		wave &&
+		resize?.y &&
+		!circle &&
+		!styles?.getEffectiveValue('audio-visualizer-mirror', undefined, time)
+			? { x: value(style('audio-visualizer-x')!), y: value(style('audio-visualizer-y')!) }
+			: undefined;
 	const fit = subtitle && resize?.y ? style('fit-text-to-box') : undefined;
 	const origins = (clipIds.length ? clipIds : [undefined]).map((clipId) => {
 		const enableFit = fit && !value(fit, clipId);
@@ -255,14 +270,16 @@ export function prepareGesture(
 	/** Applique le même delta à chaque valeur de départ sans écraser les écarts locaux.
 	 * @param {Style} item Style à modifier.
 	 * @param {number} delta Variation logique.
+	 * @param {number} [anchor] Position initiale de l’ancrage à compenser.
 	 * @returns {void}
 	 */
-	function apply(item: Style, delta: number): void {
+	function apply(item: Style, delta: number, anchor?: number): void {
 		for (const { ids, x, y, enableFit, written } of origins) {
 			const compensate = item === vertical && !resize && !nudge && native.collisionY;
-			const origin = item === horizontal ? x : y + (compensate || 0);
+			const origin = anchor ?? (item === horizontal ? x : y + (compensate || 0));
 			const min = resize && item === vertical ? 1 : (item.valueMin ?? -Infinity);
-			const next = Math.round(Math.min(item.valueMax ?? Infinity, Math.max(min, origin + delta)));
+			const bounded = Math.min(item.valueMax ?? Infinity, Math.max(min, origin + delta));
+			const next = wave ? Math.round(bounded * 10) / 10 : Math.round(bounded);
 			const previous = written.get(item);
 			if (previous === next) continue;
 			if (
@@ -281,7 +298,9 @@ export function prepareGesture(
 	function start(): void {
 		started = true;
 		frame.pauseAt(frame.sampleUs);
-		history.begin(resize ? 'resize subtitle' : 'drag style position');
+		history.begin(
+			resize ? (wave ? 'resize audio visualizer' : 'resize subtitle') : 'drag style position'
+		);
 		if (!resize && !nudge) {
 			project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = true;
 			const offsets: Record<string, number> | undefined = subtitle ? {} : undefined;
@@ -341,8 +360,29 @@ export function prepareGesture(
 		const guides: Guides = {};
 		if (resize) {
 			const [x, y] = localDelta(native, dx / frame.sx, dy / frame.sy);
+			if (circle) {
+				const axes = Math.abs(resize.x) + Math.abs(resize.y);
+				const { x: width, y: height } = origins[0];
+				const delta = (2 * (x * resize.x + y * resize.y)) / (native.frame[2] * axes);
+				const scale = Math.max(
+					1 / Math.min(width, height),
+					Math.min(1 + delta, 100 / Math.max(width, height))
+				);
+				apply(horizontal!, width * (scale - 1));
+				apply(vertical!, height * (scale - 1));
+				return guides;
+			}
 			if (resize.x) apply(horizontal!, (x * 200 * resize.x) / frame.width);
-			if (resize.y) apply(vertical!, 2 * y * resize.y);
+			if (resize.y) apply(vertical!, 2 * y * resize.y * (wave ? 100 / frame.height : 1));
+			if (baseline) {
+				const shift = ((origins[0].written.get(vertical!) ?? origins[0].y) - origins[0].y) / 2;
+				apply(
+					style('audio-visualizer-x')!,
+					(-shift * Math.sin(angle) * frame.height) / frame.width,
+					baseline.x
+				);
+				apply(style('audio-visualizer-y')!, shift * Math.cos(angle), baseline.y);
+			}
 			return guides;
 		}
 		if (Math.abs(dx) < threshold) dx = 0;
@@ -351,8 +391,17 @@ export function prepareGesture(
 			dx = snap('x', dx, guides);
 			dy = snap('y', dy, guides);
 		}
-		apply(horizontal!, nudge ? dx : dx / frame.sx);
-		apply(vertical!, nudge ? dy : dy / frame.sy);
+		const px = nudge ? dx : dx / frame.sx;
+		const py = nudge ? dy : dy / frame.sy;
+		if (wave) {
+			// Inverser le mouvement de caméra, mais conserver les axes du projet pour X et Y.
+			const [x, y] = localDelta(native, px, py);
+			apply(horizontal!, (100 * (x * Math.cos(angle) - y * Math.sin(angle))) / frame.width);
+			apply(vertical!, (100 * (x * Math.sin(angle) + y * Math.cos(angle))) / frame.height);
+		} else {
+			apply(horizontal!, px);
+			apply(vertical!, py);
+		}
 		return guides;
 	}
 	/** @param {boolean} cancel Annuler toute la transaction. @returns {void} */

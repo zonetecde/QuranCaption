@@ -7,6 +7,8 @@ struct Playback {
     layers: Layers,
     audio: Vec<(usize, platform::Audio)>,
     mixer: platform::AudioMixer,
+    #[cfg(desktop)]
+    audio_stalls: u8,
     #[cfg(target_os = "android")]
     last_audio_check: Option<Instant>,
     frame: Option<u64>,
@@ -26,7 +28,9 @@ impl Playback {
             .first()
             .and_then(|(id, sound)| {
                 let clip = &media.audios[*id];
-                if system_time >= clip.end {
+                // Après une veille, le temps système peut avoir dépassé la fin du clip.
+                // Sur ordinateur, le flux PCM est prolongé par apad jusqu'à la coupe.
+                if cfg!(target_os = "android") && system_time >= clip.end {
                     return None;
                 }
                 // Un flux audio écourté ne doit pas interrompre le reste de la timeline.
@@ -38,12 +42,31 @@ impl Playback {
         if time > self.base {
             self.base = time;
             self.started = Some(Instant::now());
+            #[cfg(desktop)]
+            {
+                self.audio_stalls = 0;
+            }
+            return time;
+        }
+        #[cfg(desktop)]
+        if !self.audio.is_empty() && start.elapsed() >= Duration::from_secs(2) {
+            // Une sortie invalidée peut garder une position valide mais figée. Recréer
+            // aussi le mixeur partagé, sans faire avancer la vidéo pendant la reprise.
+            log::warn!("preview audio stalled at {time:.3}s");
+            self.audio.clear();
+            self.mixer = platform::AudioMixer::default();
+            self.started = None;
+            self.audio_stalls += 1;
         }
         time
     }
 
     /// Ne conserve que les pistes audibles à cette position, y compris lors des chevauchements.
     fn sync_audio(&mut self, media: &ProjectMedia, time: f64, speed: f64) -> Result<(), String> {
+        #[cfg(desktop)]
+        if self.audio_stalls > 1 {
+            return Err("audio output: playback stalled after reopening".into());
+        }
         self.audio.retain(|(id, _)| media.audios[*id].active(time));
         let running = self.audio.len();
         for (i, c) in media.active_audio(time) {
@@ -82,6 +105,10 @@ impl Playback {
     /// Garde les textures et laisse chaque décodeur décider si le saut nécessite une réouverture.
     fn seek(&mut self, t: f64) {
         self.audio.clear();
+        #[cfg(desktop)]
+        {
+            self.audio_stalls = 0;
+        }
         self.layers.seek = true;
         self.pending_sample = None;
         self.frame = None;
@@ -308,6 +335,10 @@ pub fn run(
             slow_frames = 0;
         }
         if was_playing && !playing {
+            #[cfg(desktop)]
+            {
+                p.audio_stalls = 0;
+            }
             // La pause peut traverser une borne du décor à l'intérieur d'une même image.
             p.pending_sample = None;
             p.frame = None;
@@ -438,4 +469,88 @@ pub fn run(
             let _ = done.try_send(());
         }
     }
+}
+
+/// La pause et les plages sans audio ne doivent jamais déclencher une réouverture.
+#[cfg(all(test, desktop))]
+#[test]
+fn preview_clock_without_audio() {
+    let media: ProjectMedia = serde_json::from_value(serde_json::json!({
+        "fps":30,"duration":60,"videos":[],"audios":[]
+    }))
+    .unwrap();
+    let mut p = Playback::default();
+    p.seek(3.);
+    assert_eq!(p.time(&media, 1.), 3.);
+    p.started = Some(Instant::now() - Duration::from_secs(3));
+    assert!((9.0..9.5).contains(&p.time(&media, 2.)));
+    assert_eq!(p.audio_stalls, 0);
+    p.seek(5.);
+    assert_eq!(p.time(&media, 1.), 5.);
+}
+
+/// Simule une sortie qui ne consomme plus les échantillons après la veille.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite FFmpeg et une sortie audio"]
+fn stalled_preview_resumes_at_cursor() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("silence.wav");
+    let (mut encoder, _) = platform::Pipe::reader(
+        [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=48000:cl=stereo:d=15",
+            path.to_str().unwrap(),
+        ]
+        .map(String::from)
+        .to_vec(),
+    )
+    .unwrap();
+    encoder.finish().unwrap();
+    let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
+        "fps":30,"duration":12,"videos":[],"audios":[{
+            "id":1,"path":path,"start":1,"end":12,"offset":2,"image":false,"repeat":false,
+            "appearance":{"volume":100,"balance":0,"fadeIn":0,"fadeOut":0}
+        }]
+    }))
+    .unwrap();
+    media.resolve(true).unwrap();
+    let mut p = Playback::default();
+    p.seek(3.);
+    p.sync_audio(&media, 3., 1.).unwrap();
+    p.audio[0].1.play(false).unwrap();
+    thread::sleep(Duration::from_millis(100));
+    let frozen = p.time(&media, 1.);
+    assert_eq!(p.audio_stalls, 0);
+    p.started = Some(Instant::now() - Duration::from_secs(60));
+    let now = p.time(&media, 1.);
+    assert_eq!(now, frozen);
+    assert_eq!(p.audio_stalls, 1);
+    assert!(p.audio.is_empty());
+    p.sync_audio(&media, now, 1.).unwrap();
+    for _ in 0..50 {
+        thread::sleep(Duration::from_millis(40));
+        let resumed = p.time(&media, 1.);
+        if resumed > frozen + 0.05 {
+            assert!(resumed < frozen + 1.);
+            break;
+        }
+    }
+    assert!(p.base > frozen + 0.05, "Horloge audio figée à {frozen}s");
+    assert_eq!(p.audio_stalls, 0);
+
+    // Une deuxième panne sans aucune progression doit rendre la main à l'éditeur.
+    p.audio[0].1.play(false).unwrap();
+    thread::sleep(Duration::from_millis(100));
+    p.time(&media, 1.);
+    p.audio_stalls = 1;
+    p.started = Some(Instant::now() - Duration::from_secs(3));
+    let now = p.time(&media, 1.);
+    assert!(p.sync_audio(&media, now, 1.).is_err());
+    p.seek(now);
+    assert_eq!(p.audio_stalls, 0);
 }

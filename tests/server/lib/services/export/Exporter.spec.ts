@@ -710,6 +710,98 @@ describe('Native project rendering', () => {
 		}
 	});
 
+	it.each([false, true])(
+		'pauses batch renders for individual videos and resumes in order (parallel %s)',
+		async (parallel) => {
+			const previous = globalState.settings;
+			const settings = new Settings();
+			settings.exportSettings.parallelVideoExports = parallel;
+			globalState.settings = settings;
+			const jobs = [5, 4, 3, 2, 1].map(
+				(exportId) =>
+					({
+						exportId,
+						exportKind: ExportKind.Video,
+						batch: exportId <= 3 ? { runId: 'batch' } : undefined,
+						currentState:
+							exportId <= (parallel ? 2 : 1)
+								? ExportState.CreatingVideo
+								: ExportState.WaitingForRecord,
+						percentageProgress: 42,
+						pausedMs: 0
+					}) as Exportation
+			);
+			const [second, first, pending, other, oldest] = jobs;
+			const open = vi
+				.spyOn(
+					ExportQueue as unknown as { openExportWindow: (id: string) => Promise<void> },
+					'openExportWindow'
+				)
+				.mockResolvedValue();
+			const pause = vi.spyOn(core, 'invoke').mockResolvedValue(true);
+			vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+			vi.spyOn(ExportService, 'currentlyExportingProjects').mockImplementation(() =>
+				jobs.filter((job) => ![ExportState.Error, ExportState.Exported].includes(job.currentState))
+			);
+			try {
+				await ExportQueue.processExportQueue();
+				expect(open).toHaveBeenCalledExactlyOnceWith('4');
+				expect(pause).toHaveBeenCalledWith('set_export_paused', { exportId: '1', paused: true });
+				expect(oldest.percentageProgress).toBe(42);
+				if (parallel) expect(other.pausedAt).toBeTypeOf('number');
+				await ExportQueue.processExportQueue();
+				expect(open).toHaveBeenCalledTimes(parallel ? 2 : 1);
+				first.currentState = ExportState.Error;
+				await ExportQueue.processExportQueue();
+				expect(open.mock.calls).toEqual([['4'], ['5']]);
+				expect(oldest.pausedAt).toBeTypeOf('number');
+				expect(pending.currentState).toBe(ExportState.WaitingForRecord);
+				second.currentState = ExportState.Exported;
+				await ExportQueue.processExportQueue();
+				expect(oldest.pausedAt).toBeNull();
+				expect(oldest.percentageProgress).toBe(42);
+				if (parallel) expect(other.pausedAt).toBeNull();
+				expect(open).toHaveBeenCalledTimes(2);
+			} finally {
+				globalState.settings = previous;
+			}
+		}
+	);
+
+	it('waits for batch pause confirmation and keeps manual pauses after cancellation', async () => {
+		const [single, batch, manual] = [3, 2, 1].map(
+			(exportId) =>
+				({
+					exportId,
+					exportKind: ExportKind.Video,
+					currentState: exportId === 3 ? ExportState.WaitingForRecord : ExportState.CreatingVideo,
+					batch: exportId === 3 ? undefined : { runId: 'batch' },
+					manualPause: exportId === 1,
+					pausedAt: exportId === 1 ? Date.now() : null,
+					pausedMs: 0
+				}) as Exportation
+		);
+		const jobs = [single, batch, manual];
+		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue(jobs);
+		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+		const open = vi
+			.spyOn(
+				ExportQueue as unknown as { openExportWindow: (id: string) => Promise<void> },
+				'openExportWindow'
+			)
+			.mockResolvedValue();
+		const pause = vi.spyOn(core, 'invoke').mockResolvedValueOnce(false).mockResolvedValue(true);
+		await ExportQueue.processExportQueue();
+		expect(open).not.toHaveBeenCalled();
+		await ExportQueue.processExportQueue();
+		expect(open).toHaveBeenCalledExactlyOnceWith('3');
+		jobs.shift();
+		await ExportQueue.processExportQueue();
+		expect(pause).toHaveBeenLastCalledWith('set_export_paused', { exportId: '2', paused: false });
+		expect(batch.pausedAt).toBeNull();
+		expect(manual.pausedAt).toBeTypeOf('number');
+	});
+
 	it('advances to the next project without a capture window', async () => {
 		const prior = globalState.exportations;
 		const item = {

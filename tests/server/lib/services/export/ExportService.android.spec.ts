@@ -104,6 +104,30 @@ describe('Android export coordination', () => {
 		}
 	);
 
+	it('finishes the current batch file before starting a single video ahead of the next one', async () => {
+		const [single, next, current] = [3, 2, 1].map(
+			(exportId) =>
+				({
+					exportId,
+					exportKind: ExportKind.Video,
+					currentState: exportId === 1 ? ExportState.CreatingVideo : ExportState.WaitingForRecord,
+					batch: exportId === 3 ? undefined : { runId: 'batch' }
+				}) as Exportation
+		);
+		const jobs = [single, next, current];
+		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue(jobs);
+		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+		globalState.uiState.activeExportId = '1';
+		await ExportQueue.processExportQueue();
+		expect(current.pausedAt).toBeUndefined();
+		expect(single.currentState).toBe(ExportState.WaitingForRecord);
+		jobs.pop();
+		globalState.uiState.activeExportId = null;
+		await ExportQueue.processExportQueue();
+		expect(globalState.uiState.activeExportId).toBe('3');
+		expect(next.currentState).toBe(ExportState.WaitingForRecord);
+	});
+
 	it('queues an image request until the video iframe has finished cleanup', async () => {
 		const item = new Exportation(
 			18,

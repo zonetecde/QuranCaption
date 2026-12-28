@@ -151,6 +151,7 @@ test('shows the encoded recovery file in the failed export details without repla
 	expect(item.finalFilePath).toBe('C:/test/1.mp4');
 	expect(item.currentState).toBe(E.Error);
 	vi.mocked(exists).mockClear();
+	vi.spyOn(ModalManager, 'errorModal').mockResolvedValue(undefined);
 	await openExportedFile(item, 'reveal');
 	expect(exists).toHaveBeenCalledWith(recoveryPath);
 });
@@ -210,6 +211,15 @@ test('distinguishes manual pause, automatic pause and FIFO without reordering jo
 	expect(a.manualPause).toBe(false);
 	expect(g.exportations.map((x) => x.exportId)).toEqual([3, 2, 1]);
 });
+test('shows a paused batch without offering manual resume during a single export', async () => {
+	const batch = job(1, E.CreatingVideo);
+	batch.batch = { runId: 'run', batchId: 5, name: 'Batch', order: 1, total: 3 };
+	batch.pausedAt = Date.now();
+	await open(job(2, E.CreatingVideo), batch);
+	expect(document.querySelector('.hero.paused .progressHead')?.textContent).toContain('Paused');
+	expect(document.querySelectorAll('.hero.paused .tools button')).toHaveLength(1);
+});
+
 test('does not cancel a finished job or accept late progress after cancellation', async () => {
 	const a = job(1, E.Initializing);
 	await open(a);

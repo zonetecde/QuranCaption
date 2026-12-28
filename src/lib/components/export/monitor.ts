@@ -60,7 +60,7 @@ export function elapsed(job: Exportation, now: number) {
 /** @param {Exportation} job Export en cours ou terminé. @returns {string} Étape ou motif de pause. */
 export function status(job: Exportation) {
 	return job.isOnGoing() && job.pausedAt != null
-		? job.manualPause
+		? job.manualPause || job.batch
 			? get(labels).paused()
 			: get(labels).waitingForPrevious()
 		: get(states)[job.currentState];

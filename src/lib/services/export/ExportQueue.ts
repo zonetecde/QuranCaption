@@ -178,17 +178,6 @@ export default class ExportQueue {
 		);
 	}
 
-	/** Les insertions du moniteur sont les plus récentes en premier, même à date égale.
-	 * @returns {Exportation | undefined} Plus ancienne demande locale.
-	 */
-	private static getNextPendingExport(): Exportation | undefined {
-		return ExportService.currentlyExportingProjects().findLast(
-			(exp) =>
-				(isAndroid || exp.exportKind === ExportKind.Video) &&
-				exp.currentState === ExportState.WaitingForRecord
-		);
-	}
-
 	/** @returns {number} Nombre maximal de rendus vidéo simultanés pour cette fenêtre. */
 	static videoConcurrency(): number {
 		if (isIOS) return 1;
@@ -207,23 +196,36 @@ export default class ExportQueue {
 
 		try {
 			const limit = ExportQueue.videoConcurrency();
-			const parallel = limit > 1;
-			const active = ExportService.currentlyExportingProjects()
-				.filter(
-					(item) =>
-						item.exportKind === ExportKind.Video &&
-						item.currentState !== ExportState.WaitingForRecord
-				)
+			// Le moniteur insère en tête. Conserver l'ordre de soumission dans chaque groupe.
+			const jobs = ExportService.currentlyExportingProjects()
+				.filter((job) => isAndroid || job.exportKind === ExportKind.Video)
 				.reverse();
-			// Les pauses manuelles survivent aux changements de priorité de la file.
-			for (const [index, item] of active.entries()) {
-				const paused = !!item.manualPause || (!parallel && index > 0);
+			const singles = jobs.filter(
+				(job) => job.exportKind === ExportKind.Video && !job.batch && !job.fromRanges
+			);
+			const priority = singles.length > 0 && jobs.some((job) => job.batch);
+			// Sur mobile, le coordinateur unique doit finir avant de changer de vidéo.
+			const interrupt = priority && !isAndroid && !isIOS;
+			let occupied = 0;
+			for (const item of jobs) {
+				if (
+					item.exportKind !== ExportKind.Video ||
+					item.currentState === ExportState.WaitingForRecord
+				)
+					continue;
+				const suspended = interrupt && !!item.batch;
+				// Seule la suspension du lot libère un créneau, sans effacer les pauses manuelles.
+				if (!suspended) occupied++;
+				const paused = suspended || !!item.manualPause || occupied > limit;
 				if (paused === (item.pausedAt != null)) continue;
 				const applied = await invoke<boolean>('set_export_paused', {
 					exportId: String(item.exportId),
 					paused
 				});
-				if (!applied) continue;
+				if (!applied) {
+					if (suspended) return;
+					continue;
+				}
 				if (paused) item.pausedAt = Date.now();
 				else {
 					item.pausedMs += Math.max(0, Date.now() - item.pausedAt!);
@@ -231,13 +233,15 @@ export default class ExportQueue {
 				}
 			}
 			if (
-				parallel
-					? active.length + ExportQueue.draining.size >= limit
-					: ExportQueue.hasActiveVideoExport()
+				isAndroid || isIOS
+					? ExportQueue.hasActiveVideoExport()
+					: occupied + ExportQueue.draining.size >= limit
 			)
 				return;
 
-			nextExport = ExportQueue.getNextPendingExport();
+			nextExport = (priority ? singles : jobs).find(
+				(job) => job.currentState === ExportState.WaitingForRecord
+			);
 			if (!nextExport) return;
 
 			nextExport.renderStartedAt = new Date().toISOString();

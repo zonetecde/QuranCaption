@@ -278,6 +278,7 @@ export default class ExportService {
 		exportation.sourceName = project.detail.name;
 		exportation.sourceSpeaker = project.detail.reciter;
 		exportation.batch = options.batch;
+		exportation.fromRanges = options.origin === 'ranges';
 		exportation.sourceKind = project.kind;
 		exportation.outputCodec = !video
 			? 'PNG'

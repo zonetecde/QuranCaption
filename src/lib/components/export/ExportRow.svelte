@@ -7,6 +7,8 @@
 	import ExportControls from './ExportControls.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { promptLabels } from '$lib/i18n/promptLabels';
+	import QuranReflectLogo from '../reflection/QuranReflectLogo.svelte';
 	import Icon from '../shared/Icon.svelte';
 	import Progress from '../shared/Progress.svelte';
 	import ExportThumb from './ExportThumb.svelte';
@@ -25,6 +27,7 @@
 		job,
 		open,
 		select,
+		write,
 		context,
 		cancel
 	}: {
@@ -32,6 +35,7 @@
 		context: (event: MouseEvent, job: Exportation) => void;
 		open: boolean;
 		select: () => void;
+		write?: (job: Exportation) => void;
 		cancel: () => void;
 	} = $props();
 	const pending = $derived(job.currentState === E.WaitingForRecord),
@@ -68,6 +72,8 @@
 			: null
 	);
 	const canOpen = $derived(done && format(job) !== 'QC');
+	let reflectionSpace = $state(0);
+	let reflectionWidth = $state(0);
 </script>
 
 <article
@@ -110,6 +116,18 @@
 						>{/if}
 				{/if}
 			</button>
+			{#if write && done && video && job.reflectionContext}
+				<div class="reflection-slot" bind:clientWidth={reflectionSpace}>
+					<button
+						class="reflection-link"
+						bind:offsetWidth={reflectionWidth}
+						class:invisible={!reflectionWidth || reflectionWidth > reflectionSpace}
+						onclick={() => write?.(job)}
+					>
+						<QuranReflectLogo compact />{$promptLabels.write()}
+					</button>
+				</div>
+			{/if}
 			{#if job.batch?.variant}<div class="truncate text-secondary text-xs" dir="auto">
 					{job.batch.variant}
 				</div>{/if}
@@ -226,6 +244,35 @@
 		color: var(--text-primary);
 	}
 	.name:hover {
+		text-decoration: underline;
+	}
+	.main:has(.reflection-link) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.main:has(.reflection-link) .meta {
+		width: auto;
+		max-width: 100%;
+	}
+	.reflection-slot {
+		flex: 1 0 0;
+		min-width: 0;
+		overflow: clip;
+	}
+	.main .reflection-link {
+		width: max-content;
+		padding-inline-start: 12px;
+		margin-top: 3px;
+		gap: 5px;
+		font-size: 11.5px;
+		color: var(--ok);
+	}
+	.reflection-link :global(svg) {
+		width: 13px;
+		height: 17px;
+	}
+	.reflection-link:hover {
 		text-decoration: underline;
 	}
 	.main .meta {

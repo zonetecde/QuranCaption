@@ -17,6 +17,7 @@
 	import { stat } from '@tauri-apps/plugin-fs';
 	import toast from 'svelte-5-french-toast';
 	import Icon from '../shared/Icon.svelte';
+	import QuranReflectLogo from '../reflection/QuranReflectLogo.svelte';
 	import ExportControls from './ExportControls.svelte';
 	import ExportThumb from './ExportThumb.svelte';
 	import {
@@ -240,7 +241,7 @@
 		{/if}
 	{/if}
 	{#if write && video && job.reflectionContext && (done || active)}<button
-			onclick={() => write?.(job)}><Icon name="BookOpen" />{$promptLabels.write()}</button
+			onclick={() => write?.(job)}><QuranReflectLogo compact />{$promptLabels.write()}</button
 		>{/if}
 	{#if job.sourceProjectId != null}
 		{#if source}<button onclick={openSource}>{$LL.home.openProject()}</button>{:else}<small

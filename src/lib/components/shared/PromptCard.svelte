@@ -11,7 +11,7 @@
 		children
 	}: {
 		label: string;
-		icon: string;
+		icon: string | Snippet;
 		color?: string;
 		close: () => void;
 		seen?: () => void;
@@ -52,7 +52,11 @@
 
 <section bind:this={card} class="prompt text-primary" style:--tint={color} aria-label={label}>
 	<div class="tag">
-		<span class="material-icons-outlined" aria-hidden="true">{icon}</span>{label}
+		{#if typeof icon === 'string'}
+			<span class="material-icons-outlined" aria-hidden="true">{icon}</span>{label}
+		{:else}
+			{@render icon()}
+		{/if}
 	</div>
 	<button class="dismiss" aria-label={$LL.common.close()} onclick={close}><Icon name="X" /></button>
 	{@render children()}

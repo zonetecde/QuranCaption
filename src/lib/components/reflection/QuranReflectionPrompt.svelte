@@ -1,4 +1,5 @@
 <script lang="ts">
+	import 'material-icons/iconfont/material-icons.css';
 	import Select from '$lib/components/shared/Select.svelte';
 	import { onMount } from 'svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -11,6 +12,7 @@
 	import MenuItem from '../shared/MenuItem.svelte';
 	import { labels as monitor } from '../export/monitor';
 	import PromptCard from '../shared/PromptCard.svelte';
+	import QuranReflectLogo from './QuranReflectLogo.svelte';
 	import { promptLabels as t } from '$lib/i18n/promptLabels';
 	import { DAY } from '$lib/services/app/SupportPromptService';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -418,7 +420,6 @@
 {#if context && selectedSurah && selectedSpan}
 	<PromptCard
 		label="QuranReflect"
-		icon="menu_book"
 		color="#69dcb4"
 		close={() => dismissPrompt()}
 		seen={() => {
@@ -427,6 +428,7 @@
 			AnalyticsService.track('reflection_prompt_shown', analyticsProperties());
 		}}
 	>
+		{#snippet icon()}<QuranReflectLogo />{/snippet}
 		{#if !writing}
 			<h3 class="prompt-title">{copy.reflectionComposerLabel()}</h3>
 			<p class="text-secondary">
@@ -493,31 +495,28 @@
 						</div>
 					</div>
 				{:else if stage === 'success'}
-					<div class="rounded-xl px-5 py-6 text-center sm:px-8">
+					<div class="py-4 text-center">
 						<span class="material-icons text-4xl text-green-400">check_circle</span>
 						<p class="mt-3 text-base font-semibold text-primary">
 							{successMode === 'private'
 								? copy.reflectionPrivateSuccess()
 								: copy.reflectionPublicSuccess()}
 						</p>
-						<div class="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+						<div class="prompt-actions reflection-success-actions">
 							{#if successUrl}
-								<button
-									type="button"
-									class="reflection-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold sm:w-auto"
-									onclick={() => void openUrl(successUrl!)}
-								>
+								<button type="button" onclick={() => void openUrl(successUrl!)}>
 									{successMode === 'private'
 										? copy.reflectionViewPrivateNote()
 										: copy.reflectionViewPublicPost()}
-									<span class="material-icons text-base">open_in_new</span>
+									<span class="material-icons-outlined" aria-hidden="true">open_in_new</span>
 								</button>
 							{/if}
 							<button
 								type="button"
-								class="reflection-auth-back min-h-11 w-full rounded-xl px-5 text-sm font-semibold text-secondary sm:w-auto"
+								class="reflection-auth-back text-primary"
 								onclick={startAnotherReflection}
 							>
+								<span class="material-icons-outlined" aria-hidden="true">edit</span>
 								{copy.reflectionWriteAnother()}
 							</button>
 						</div>
@@ -812,6 +811,22 @@
 
 	.reflection-read-more:hover {
 		text-decoration: underline;
+	}
+
+	.reflection-success-actions {
+		max-width: 480px;
+		margin-inline: auto;
+		padding-top: 6px;
+	}
+
+	.reflection-success-actions button {
+		flex: 1 0 max-content;
+		max-width: 100%;
+		min-height: 40px;
+	}
+
+	.reflection-success-actions span {
+		font-size: 16px;
 	}
 
 	.reflection-primary {

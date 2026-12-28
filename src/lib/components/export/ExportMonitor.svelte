@@ -400,6 +400,12 @@
 	<ExportRow
 		{job}
 		{context}
+		write={!writer &&
+		prefs &&
+		!prefs.hideReflectionPromptAfterExport &&
+		Date.now() >= prefs.reflectionUntil
+			? write
+			: undefined}
 		open={selected === job}
 		select={() => select(job)}
 		cancel={() => cancel(job)}

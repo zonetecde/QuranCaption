@@ -190,7 +190,8 @@ export async function generateSubtitles(
 		subtitles.push({
 			startTimeMs: startTime,
 			endTimeMs: endTime,
-			text: text.trim()
+			// Une ligne vide terminerait le cue SRT/VTT et ferait perdre les textes suivants.
+			text: text.trim().replace(/\n\s*\n/g, '\n')
 		});
 	}
 

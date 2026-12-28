@@ -564,6 +564,91 @@ fn salawat_ltr_fallback_pixels() {
     }
 }
 
+/// Le mot voisin garde son cadrage et son décor en devenant le mot courant.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn camera_style_boundary() {
+    use serde_json::{from_value, json};
+    let mut surface = create(Arc::default(), [640, 360], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let media = from_value(json!({"duration":60,"videos":[],"audios":[]})).unwrap();
+    let styles = json!({
+        "font-size":100,"width":95,"line-height":1.6,"vertical-position":-65,
+        "vertical-text-alignment":"bottom","text-color":"#ffffff","text-glow-enable":true,
+        "line-background-enable":true,"line-background-color":"#f5deb3","line-background-position":15,
+        "line-background-height":50,"line-background-padding":25,"line-background-roundness":100,
+        "line-background-3d":"visible-words","wbw-enable":true,
+        "animation-3":r##"{"variant":9,"design":{"color":"#79ebce","opacity":96,"accent":"#f9d48b","weight":13,"offset":86,"reach":16}}"##,
+        "animation-11":r#"{"variant":20,"sync":"word"}"#,
+        "animation-13":r#"{"variant":10,"camera":{}}"#
+    });
+    let row = |sequence: usize, words: &str, edges: &[i32]| {
+        let start = edges[0];
+        let end = edges[edges.len() - 1];
+        let runs = words
+            .split_whitespace()
+            .enumerate()
+            .map(|(i, text)| json!({"font":"Hafs","text":text,"words":[i]}))
+            .collect::<Vec<_>>();
+        json!({"start":start,"end":end,"size":[1280,720],"output":[640,360],
+            "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"sequence":sequence,
+            "ranges":[[start,end]],"styles":styles,"times":edges.windows(2).collect::<Vec<_>>(),
+            "runs":runs}]})
+    };
+    let mut scene = vec![
+        row(0, "ٱهۡدِنَا ٱلصِّرَٰطَ ٱلۡمُسۡتَقِيمَ", &[28255, 29215, 30475, 32285]),
+        row(
+            1,
+            "صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ",
+            &[32285, 33365, 34585, 35855, 38375],
+        ),
+    ];
+    for layered in [false, true] {
+        if layered {
+            // Les contours et les tubes de néon doivent rester stables sous perspective.
+            for caption in &mut scene {
+                let s = &mut caption["rows"][1]["styles"];
+                s["outline-enable"] = json!(true);
+                s["text-outline"] = json!(2);
+                s["text-outline-color"] = json!("#bb7744");
+                s["text-neon-enable"] = json!(true);
+                s["text-neon-color"] = json!("#23ffdd");
+                s["text-intensity"] = json!(6);
+            }
+        }
+        let atlas = text::Atlas::default()
+            .prepare(from_value(json!(scene)).unwrap())
+            .unwrap();
+        surface.gpu.captions(Arc::new(atlas));
+        let mut render = |t, preview| {
+            surface.gpu.preview = preview;
+            let mut bytes = Vec::new();
+            surface
+                .still(&media, &buffer, t, |pixels, _, _| {
+                    bytes.extend_from_slice(pixels);
+                    Ok(())
+                })
+                .unwrap();
+            bytes
+        };
+        let before = render(32284.99, true);
+        let after = render(32285.01, true);
+        assert!(after == render(32285.01, false));
+        assert!(before == render(32284.99, false));
+        let lit = before.chunks_exact(4).filter(|p| p[1] > 15).count();
+        let changed = before
+            .chunks_exact(4)
+            .zip(after.chunks_exact(4))
+            .filter(|(a, b)| a[1].abs_diff(b[1]) > 15)
+            .count();
+        assert!(
+            lit > 100 && changed < lit / 20,
+            "{changed} pixels modifiés pour {lit} éclairés, effets cumulés = {layered}"
+        );
+    }
+}
+
 /// Un groupe de traduction tient sur sa ligne, même en fin de phrase et après une recherche.
 #[cfg(all(test, desktop))]
 #[test]

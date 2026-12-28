@@ -11,19 +11,20 @@ struct Quad {
     @builtin(position) pos: vec4f,
     @location(0) local: vec2f,
     @location(1) @interpolate(flat) area: vec4f,
-    @location(2) ink: vec4f,
-    @location(3) style: vec4f,
+    // Les identifiants de style et d'effet doivent rester exacts sous perspective.
+    @location(2) @interpolate(flat) ink: vec4f,
+    @location(3) @interpolate(flat) style: vec4f,
     // La perspective ne doit pas interpoler le type de fond ni les rayons de la bande.
     @location(4) @interpolate(flat) filter_params: vec4f,
-    @location(5) extent: vec2f,
+    @location(5) @interpolate(flat) extent: vec2f,
     @location(6) reveal: vec4f,
-    @location(7) effect: vec4f,
+    @location(7) @interpolate(flat) effect: vec4f,
     @location(8) axis: f32,
-    @location(9) effect2: vec4f,
-    @location(10) effect3: vec4f,
-    @location(11) effect4: vec4f,
-    @location(12) effect5: vec4f,
-    @location(13) effect6: vec4f,
+    @location(9) @interpolate(flat) effect2: vec4f,
+    @location(10) @interpolate(flat) effect3: vec4f,
+    @location(11) @interpolate(flat) effect4: vec4f,
+    @location(12) @interpolate(flat) effect5: vec4f,
+    @location(13) @interpolate(flat) effect6: vec4f,
 }
 
 /// Le repère du projet reste inchangé pour toutes les tailles de panneau et de sortie.

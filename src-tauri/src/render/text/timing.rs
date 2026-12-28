@@ -573,10 +573,21 @@ impl State<'_> {
 
     /// Calcule la progression locale d’une variante active.
     fn sample(&self, i: usize, anim: &Animation) -> Option<Sample> {
-        let clip = self.r.motion.range(self.r, self.time)?;
+        // La caméra montre le voisin avant ou après sa plage. Garder ses propres
+        // effets sans décaler l'horloge de lecture ni celle de la caméra.
+        let clip = if self.neighbor {
+            *self.r.ranges.first()?
+        } else {
+            self.r.motion.range(self.r, self.time)?
+        };
         let ([a, b], delay, duration, scale) = self.r.motion_interval(i, anim, clip)?;
         let edge = i < 2;
-        let elapsed = if i == 1 { b - self.time } else { self.time - a };
+        let time = if self.neighbor {
+            self.time.clamp(a, b)
+        } else {
+            self.time
+        };
+        let elapsed = if i == 1 { b - time } else { time - a };
         let sweep = matches!(
             (i, anim.variant),
             (2, 10) | (4, 3) | (5, 4 | 5) | (7, 2) | (9, 4 | 6) | (10, 3)
@@ -614,7 +625,9 @@ impl State<'_> {
             } else {
                 raw * repeat as f32
             };
-            raw = if repeat != 0 && raw >= 1. {
+            // Une boucle qui finit pile à la coupe ne doit pas repartir sur le plan sortant.
+            let last_cycle = self.neighbor && time == b && elapsed > delay && cycles == 0.;
+            raw = if (repeat != 0 && raw >= 1.) || (repeat == 0 && last_cycle) {
                 1.
             } else {
                 cycles.fract()
@@ -680,6 +693,32 @@ mod tests {
         let mut row: Row = serde_json::from_value(data).unwrap();
         row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         row
+    }
+
+    /// La caméra garde le décor du clip voisin sans avancer la lecture de ses mots.
+    #[test]
+    fn neighbor_keeps_style_clocks() {
+        let r = row(json!({
+            "subtitle":true,"ranges":[[100,800]],"ayah":[0,1000],"times":[[100,800]],
+            "runs":[{"text":"رب","words":[0]}],
+            "styles":{
+                "animation-3":r#"{"variant":9,"sync":"clip","additional":[{"variant":0,"sync":"ayah"}]}"#,
+                "animation-4":r#"{"variant":0,"repeat":0,"duration":350}"#,
+                "animation-8":r#"{"variant":0,"repeat":0,"duration":400}"#,
+                "animation-11":r#"{"variant":2,"sync":"word"}"#,
+                "animation-13":r#"{"variant":10}"#
+            }
+        }));
+        for (t, clip, ayah, cycle) in [(50., 0., 0.05, 0.), (900., 1., 0.9, 0.75)] {
+            let mut s = State::new(&r, t, 0.);
+            assert!(s.designs(3).next().is_none());
+            s.neighbor = true;
+            assert_eq!(s.designs(3).next().unwrap().a.raw, clip);
+            assert_eq!(s.animation(3).unwrap().raw, ayah);
+            assert_eq!(s.animation(4).unwrap().raw, clip);
+            assert_eq!(s.animation(8).unwrap().raw, cycle);
+            assert_eq!(s.word_level(0, s.animation(11).unwrap()), 0.);
+        }
     }
 
     /// La 3D prime sur le mot isolé sans masquer les autres effets ni modifier leurs réglages.

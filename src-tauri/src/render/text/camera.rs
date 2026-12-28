@@ -1,5 +1,5 @@
 //! Caméra de lecture. Les masques restent dans leur repère typographique.
-use super::{Color, FrameGeometry, Instance, Point, Row, State};
+use super::{Color, FrameGeometry, Instance, Layout, Point, Row, State};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -735,6 +735,7 @@ impl Camera {
     pub(super) fn project(
         &self,
         s: &State,
+        layout: &Layout,
         size: Point,
         band: Point,
         tr: Color,
@@ -766,31 +767,24 @@ impl Camera {
         };
         let mut boxes =
             vec![[f32::MAX, f32::MAX, f32::MIN, f32::MIN]; self.times.len() + self.shared.len()];
-        let pinned = s.madd().is_some_and(|a| a.madd_fixed != Some(false))
-            && s.r.runs.iter().any(|run| !run.madds.is_empty());
-        // Les glyphes sont émis après les fonds. Ne jamais cadrer une barre sans son texte.
-        for q in quads.iter_mut().rev() {
-            let bounds = &mut boxes[q[14][0] as usize];
-            if q[4][0] == 0. && self.by_word() {
-                if q[14][1] == 0. || bounds[0] >= bounds[2] {
-                    continue;
+        // Seuls les glyphes déterminent le pivot et le zoom. Les décors, les halos
+        // et les ombres peuvent changer à chaque image sans déplacer le texte.
+        let pinned = s.madd().is_some_and(|a| a.madd_fixed != Some(false));
+        for line in &layout.lines {
+            for word in &line.words {
+                let bounds = &mut boxes[self.group(word.index)];
+                for tile in &word.tiles {
+                    if tile.width <= 0. {
+                        continue;
+                    }
+                    // En mode fixe, cadrer le mot achevé, même avant sa révélation.
+                    let x = word.x + tile.origin[0] - if pinned { tile.remaining } else { 0. };
+                    let y = line.y + tile.origin[1];
+                    bounds[0] = bounds[0].min(x);
+                    bounds[1] = bounds[1].min(y);
+                    bounds[2] = bounds[2].max(x + tile.width);
+                    bounds[3] = bounds[3].max(y + tile.area[3] / tile.mask_scale);
                 }
-                // Le cadrage reste stable pendant le fondu entre deux groupes, même à rebours.
-                if q[14][2] != 0. {
-                    let t = (1. - self.plane_position(q[14][0] as usize, cursor).1.abs()).max(0.);
-                    q[3][3] *= t * t * (3. - 2. * t);
-                }
-            }
-            // Les décors suivent le tracé visible sans déplacer le cadrage du mot achevé.
-            if pinned && q[4][0] == 0. {
-                continue;
-            }
-            // En mode fixe, cadrer le mot achevé, y compris les lettres encore masquées.
-            let mut rect = q[0];
-            rect[0] -= q[14][3];
-            for k in 0..2 {
-                bounds[k] = bounds[k].min(rect[k]);
-                bounds[k + 2] = bounds[k + 2].max(rect[k] + rect[k + 2]);
             }
         }
         let focal = 0.5 / (get("fov", 64.).to_radians() * 0.5).tan();
@@ -1035,7 +1029,7 @@ impl Camera {
             active,
             tr,
             frame: layout,
-            ..
+            cursor,
         } = projection;
         let [cx, cy, _, _] = tr;
         let blur = self.get("blur", 1.3);
@@ -1047,6 +1041,11 @@ impl Camera {
         for q in quads {
             let index = q[14][0] as usize;
             let edit = q[14][1];
+            if q[14][2] != 0. {
+                // Fond du mot actif, y compris pendant le passage au groupe suivant.
+                let t = (1. - self.plane_position(index, cursor).1.abs()).max(0.);
+                q[3][3] *= t * t * (3. - 2. * t);
+            }
             q[14] = [0.; 4];
             let Some(([px, py], [sx, sy], u, v, alpha, [depth, defocus], _)) = planes[index] else {
                 q[3][3] = 0.;

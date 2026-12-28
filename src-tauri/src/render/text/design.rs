@@ -165,17 +165,23 @@ impl<'a> Effect<'a> {
         match self.id {
             309 => {
                 let p = smooth(t * 2.);
+                // Ne pas empiler toute l'onde sur un seul pixel au début du ruban.
+                let length = w * p;
+                if length <= 0. {
+                    return;
+                }
                 let n = 36;
+                let step = length / n as f32;
+                let amplitude = reach.min(length * 0.25) * (1. - p);
                 for i in 0..n {
                     let q = i as f32 / n as f32;
                     let x = at(q * p);
-                    let wave = (8. * q - TAU * t).sin() * reach * (1. - p);
-                    let step = w * p / n as f32;
+                    let wave = (8. * q - TAU * t).sin() * amplitude;
                     draw(
                         [
                             x - if dir < 0. { step } else { 0. },
                             y + wave - h / 2.,
-                            step + em,
+                            step + em.min(step),
                             h,
                         ],
                         mix(tint, accent, q),

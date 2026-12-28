@@ -517,7 +517,12 @@ impl PaintRow<'_, '_> {
     }
 
     /// Dépose ombre, halos, contour et remplissage sans modifier le masque du mot.
-    fn draw(&self, out: &mut Vec<Instance>, mut frame: Option<&mut FrameGeometry>) {
+    fn draw(
+        &self,
+        stretched: Option<&Layout>,
+        out: &mut Vec<Instance>,
+        mut frame: Option<&mut FrameGeometry>,
+    ) {
         let s = self.s;
         let guide_alpha = ["word-phonetics-opacity", "word-translation-opacity"]
             .map(|key| s.num(key, 100.).clamp(0., 100.) / 100.);
@@ -525,16 +530,13 @@ impl PaintRow<'_, '_> {
         if s.r.runs.is_empty() {
             return;
         }
-        let fixed = s.madd().is_some_and(|a| a.madd_fixed != Some(false));
         let isolated = s.animations(11).find(|a| a.variant == 13);
         let alone = isolated.is_some();
         let current = s.current_word();
         if alone && current.is_none() {
             return;
         }
-        let stretched = self.stretched_layout();
-        let l = stretched.as_ref().unwrap_or(&self.layout);
-        let pin_camera = fixed && stretched.is_some() && s.r.camera.is_some();
+        let l = stretched.unwrap_or(&self.layout);
         if s.r.background.is_none() && !s.r.camera.as_ref().is_some_and(|camera| camera.by_word()) {
             let start = out.len();
             self.box_shadow(
@@ -849,8 +851,7 @@ impl PaintRow<'_, '_> {
                         opacity *= level;
                     }
                 }
-                // La caméra mesure aussi le médaillon avant son apparition.
-                if opacity <= 0. && !(fixed && s.r.camera.is_some() && r.verse_reveal.is_some()) {
+                if opacity <= 0. {
                     continue;
                 }
                 let local = &r.appearance;
@@ -1208,7 +1209,7 @@ impl PaintRow<'_, '_> {
                     if progress == 0. {
                         word_alpha = 0.;
                     }
-                    if width <= 0. || (word_alpha <= 0. && !pin_camera) {
+                    if width <= 0. || word_alpha <= 0. {
                         continue;
                     }
                     let layer_start = glyphs.len();
@@ -1405,20 +1406,13 @@ impl PaintRow<'_, '_> {
                             }
                         }
                     }
-                    let wiping = progress > 0. && progress < 1.;
-                    if pin_camera || wiping {
+                    if progress > 0. && progress < 1. {
                         for q in glyphs[layer_start..]
                             .iter_mut()
                             .chain(&mut foreground[fill_start..])
                         {
-                            if pin_camera {
-                                // Distance restant à parcourir, utilisée uniquement pour le cadrage 3D.
-                                q[14][3] = tile.remaining;
-                            }
-                            if wiping {
-                                // Le tracé, son contour et son halo partagent le même front de lecture.
-                                q[13] = [130., progress, area[0], width];
-                            }
+                            // Le tracé, son contour et son halo partagent le même front de lecture.
+                            q[13] = [130., progress, area[0], width];
                         }
                     }
                 }
@@ -1765,7 +1759,8 @@ impl Cache {
                     }
 
                     let start = out.len();
-                    item.draw(&mut out, geometry.as_deref_mut());
+                    let stretched = item.stretched_layout();
+                    item.draw(stretched.as_ref(), &mut out, geometry.as_deref_mut());
                     // Le style d'un mot peut remplacer son opacité, mais pas le fondu du calque.
                     let opacity = s.text_fade();
                     if opacity < 1. {
@@ -1774,8 +1769,15 @@ impl Cache {
                         }
                     }
                     if let Some(camera) = &s.r.camera {
-                        let mut projection =
-                            camera.project(s, c.size, item.band, item.transform, &mut out, start);
+                        let mut projection = camera.project(
+                            s,
+                            stretched.as_ref().unwrap_or(&item.layout),
+                            c.size,
+                            item.band,
+                            item.transform,
+                            &mut out,
+                            start,
+                        );
                         if s.madd().is_some() {
                             projection.frame = Some([w, h]);
                         }

@@ -183,7 +183,11 @@ fn media_speed_args(
         "-hide_banner",
         "-loglevel",
         "error",
-        "-n",
+        if cfg!(target_os = "android") {
+            "-y"
+        } else {
+            "-n"
+        },
         "-i",
         source_path,
     ]
@@ -198,12 +202,14 @@ fn media_speed_args(
             "0:a:0?".to_string(),
             "-vf".to_string(),
             format!("setpts=(PTS-STARTPTS)/{rate},pad=ceil(iw/2)*2:ceil(ih/2)*2"),
-            "-c:v".to_string(),
-            "libx264".to_string(),
-            "-preset".to_string(),
-            "veryfast".to_string(),
-            "-crf".to_string(),
-            "18".to_string(),
+        ]);
+        // FFmpegKit Full sur Android ne fournit pas libx264 ni ses options privées.
+        if cfg!(target_os = "android") {
+            args.extend(["-c:v", "mpeg4", "-q:v", "2"].map(String::from));
+        } else {
+            args.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"].map(String::from));
+        }
+        args.extend([
             "-pix_fmt".to_string(),
             "yuv420p".to_string(),
             "-movflags".to_string(),
@@ -235,11 +241,18 @@ pub async fn change_media_speed(
         if !Path::new(&source_path).is_file() {
             return Err(format!("Source file not found: {source_path}"));
         }
-        let (success, error) = run_media_ffmpeg(&args)?;
-        if success {
-            Ok(())
-        } else {
-            Err(format!("ffmpeg error: {error}"))
+        // FFmpegKit conserve parfois -n sur un thread réutilisé ensuite avec -y.
+        // Réserver le fichier comme pour l'export Android sans écraser un média existant.
+        #[cfg(target_os = "android")]
+        fs::File::create_new(&output_path).map_err(|error| error.to_string())?;
+        let result = run_media_ffmpeg(&args);
+        #[cfg(target_os = "android")]
+        if !matches!(result, Ok((true, _))) {
+            let _ = fs::remove_file(&output_path);
+        }
+        match result? {
+            (true, _) => Ok(()),
+            (false, error) => Err(format!("ffmpeg error: {error}")),
         }
     })
     .await
@@ -526,7 +539,22 @@ mod media_speed_tests {
                 )));
                 assert_eq!(args.contains(&"-vf".to_string()), is_video);
                 assert!(args.contains(&if is_video { "aac" } else { "pcm_s16le" }.to_string()));
-                assert!(args.contains(&"-n".to_string()));
+                assert_eq!(
+                    args.iter().any(|arg| arg == "-n"),
+                    !cfg!(target_os = "android")
+                );
+                assert_eq!(
+                    args.iter().any(|arg| arg == "-y"),
+                    cfg!(target_os = "android")
+                );
+                let x264 = is_video && !cfg!(target_os = "android");
+                for option in ["libx264", "-preset", "-crf"] {
+                    assert_eq!(args.iter().any(|arg| arg == option), x264);
+                }
+                assert_eq!(
+                    args.iter().any(|arg| arg == "mpeg4"),
+                    is_video && cfg!(target_os = "android")
+                );
             }
         }
     }

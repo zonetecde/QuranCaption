@@ -1091,6 +1091,46 @@ fn preview_geometry_matches_export() {
     assert_eq!(frames[2][3]["transform"][5], 460.);
     assert_eq!(frames[3], json!([]));
 
+    // Focus anticipe un sous-titre de deux mots pendant la lecture du quatrième mot.
+    let captions = [
+        (
+            12,
+            vec![50410., 51950., 53150., 54130., 55764.811],
+            "يَأۡتِيكُم بِلَيۡلٖ تَسۡكُنُونَ فِيهِۚ",
+        ),
+        (13, vec![55765.064, 56570., 57940.], "أَفَلَا تُبۡصِرُونَ"),
+    ]
+    .map(|(sequence, times, words)| {
+        let start = times[0];
+        let end = times.last().unwrap();
+        let runs: Vec<_> = words
+            .split_whitespace()
+            .enumerate()
+            .map(|(i, word)| json!({"font":"Hafs","text":word,"words":[i]}))
+            .collect();
+        serde_json::from_value(json!({
+            "start":start,"end":end,"size":[608,1080],"output":[1080,1920],
+            "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"sequence":sequence,
+                "ranges":[[start,end]],"times":times.windows(2).collect::<Vec<_>>(),"runs":runs,
+                "styles":{"text-color":"#ffffff","animation-13":r#"{"variant":14}"#}}]
+        }))
+        .unwrap()
+    });
+    let transition = text::Atlas::default().prepare(captions.into()).unwrap();
+    for t in [55440., 55448., 55764., 55766., 55900., 55448.] {
+        let frame = preview
+            .frame(&transition, t, 0., Some(&mut geometry), upload())
+            .unwrap();
+        assert_eq!(
+            frame,
+            export.frame(&transition, t, 0., None, upload()).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_value(&geometry).unwrap()["layers"][0]["id"],
+            "arabic"
+        );
+    }
+
     // Le numéro peut déborder sans réduire le texte. Le saut de ligne explicite reste prioritaire.
     for (keep, suffix, lines) in [(true, " ١", 1.), (false, " ١", 2.), (true, "\n١", 2.)] {
         let scene = json!({

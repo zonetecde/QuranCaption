@@ -1093,7 +1093,10 @@ impl Camera {
                 && (layout.is_none() || q[3][3] > 0.)
                 && (index == active
                     || index >= self.times.len()
-                        && self.shared[index - self.times.len()].contains(&active))
+                        && self
+                            .shared
+                            .get(index - self.times.len())
+                            .is_some_and(|links| links.contains(&active)))
             {
                 if frame.is_some() {
                     for x in [q[0][0], q[0][0] + q[0][2]] {

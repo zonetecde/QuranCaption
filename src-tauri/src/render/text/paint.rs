@@ -4,6 +4,7 @@ use super::{
     Row, State, Uniforms, Upload,
 };
 use super::{
+    camera::{Camera, Projection},
     motion::{self, Pose, WordEffects},
     timing::Sample,
 };
@@ -1580,8 +1581,7 @@ impl Cache {
             }
             let mut iter = items.iter_mut().peekable();
             let mut offsets = Vec::new();
-            let mut pending: Option<(&State, std::ops::Range<usize>, super::camera::Projection)> =
-                None;
+            let mut pending: Option<(&State, &Camera, std::ops::Range<usize>, Projection)> = None;
             for s in &states {
                 offsets.push((s.r.z, out.len() as u32, s.r.subtitle));
                 if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
@@ -1632,17 +1632,22 @@ impl Cache {
                         if s.madd().is_some() {
                             projection.frame = Some([w, h]);
                         }
-                        // Les deux lignes contiguës ont des repères locaux distincts, mais partagent le même écran.
-                        if let Some((previous, range, mut left)) = pending.take() {
+                        // Chaque projection conserve les groupes de mots de sa propre caméra.
+                        if let Some((previous, previous_camera, range, mut left)) = pending.take() {
                             left.separate(&mut projection, camera, c.size[0]);
-                            camera.apply(previous, left, &mut out[range], geometry.as_deref_mut());
+                            previous_camera.apply(
+                                previous,
+                                left,
+                                &mut out[range],
+                                geometry.as_deref_mut(),
+                            );
                         }
                         if iter.peek().is_some_and(|next| {
                             next.s.r.id == s.r.id
                                 && next.s.r.camera.is_some()
                                 && next.s.neighbor != s.neighbor
                         }) {
-                            pending = Some((s, start..out.len(), projection));
+                            pending = Some((s, camera, start..out.len(), projection));
                         } else {
                             camera.apply(s, projection, &mut out[start..], geometry.as_deref_mut());
                         }

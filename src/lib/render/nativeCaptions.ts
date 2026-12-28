@@ -216,7 +216,7 @@ function family(clip: Subtitle, row: Layer): string {
  * @returns {void} Segments avec temps absolus en ms.
  */
 function content(
-	sourceRevision: Pick<SceneSource, 'project' | 'subtitles' | 'editWords'>,
+	sourceRevision: Pick<SceneSource, 'project' | 'subtitles' | 'editWords' | 'preview'>,
 	row: Layer,
 	clips: Subtitle[],
 	time: number,
@@ -224,8 +224,20 @@ function content(
 ): void {
 	const { id, styles: s, runs } = row;
 	const { videoStyle } = sourceRevision.project.content;
-	const arabicStyles = videoStyle.getStylesOfTarget('arabic');
+	const styles = videoStyle.getStylesOfTarget('arabic');
 	const arabic = id === 'arabic';
+	// Les glyphes QPC et le texte de la lecture doivent suivre la police temporaire du calque.
+	const preview = sourceRevision.preview;
+	const arabicStyles =
+		arabic && preview
+			? {
+					findStyle: styles.findStyle.bind(styles),
+					getEffectiveValue: (key: StyleName, clip?: number, at?: number) => {
+						const item = styles.findStyle(key);
+						return (item && preview(item, clip)) ?? styles.getEffectiveValue(key, clip, at);
+					}
+				}
+			: styles;
 	const stretch = arabic && activeMadd(s['animation-11']);
 	// Les guides sont indexés sur les mots de Hafs. Conserver les préférences dans le projet.
 	if (arabic && isNonHafsRiwayah(s.riwayah)) {

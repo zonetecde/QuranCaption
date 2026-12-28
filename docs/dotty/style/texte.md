@@ -86,6 +86,9 @@ On the global **Arabic → Quran** target, set **Riwayah** to the reading you he
 colors. If its font download failed, select **Tajweed** again to retry or repair the resource in
 **Settings → Resources**. Return to the same verse to check the colors and glyphs.
 
+In **Font Family**, hover over a font to try it in the video. Arabic fonts may download on first
+use. Move the pointer away to restore the current font, or click to apply your choice.
+
 For a translation, select that language in the Inspector. Open **Font and text → Font Family →
 Import from file**. Choose a TTF, OTF, WOFF, or WOFF2 file. The editor selects the imported font.
 Check a line with accents or joined letters and play through a line break. If characters are

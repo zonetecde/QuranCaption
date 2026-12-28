@@ -38,6 +38,8 @@ import type { ProjectTranslation } from '../../translations/ProjectTranslation.s
 
 type ClipType = 'Silence' | 'Pre-defined Subtitle' | 'Subtitle' | 'Custom Text' | 'Asset';
 
+type ArabicStyles = Pick<StylesData, 'getEffectiveValue' | 'findStyle'>;
+
 type ArabicRenderParts = {
 	text: string;
 	words?: string[];
@@ -552,7 +554,9 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	getArabicRenderParts(
 		mode: 'editor' | 'preview' = 'editor',
 		time?: number,
-		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic')
+		styles: ArabicStyles | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget(
+			'arabic'
+		)
 	): ArabicRenderParts {
 		const verseNumbersEnabled = Boolean(
 			time === undefined
@@ -1058,7 +1062,9 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 	 */
 	override getText(
 		time?: number,
-		styles: StylesData | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic')
+		styles: ArabicStyles | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget(
+			'arabic'
+		)
 	): string {
 		const canonicalType = this.getCanonicalType();
 		const basmalaStyle = String(

@@ -6,12 +6,13 @@
 <script lang="ts">
 	import { customTextClip, resetTextOverride } from '$lib/editor/styles/textTrackStyles';
 	import StyleInfo from './StyleInfo.svelte';
+	import { combinePreviews, effectPreview, previewFontFamily } from './effectPreview.svelte';
 	import { VideoStyle, type Style, type StyleName } from '$lib/classes/styles';
 	import {
 		applySubtitleCreationLayout,
 		VideoStyleFactory
 	} from '$lib/classes/styles/VideoStyleFactory';
-	import { effectGroups } from '$lib/editor/styles/styleEffects';
+	import { effectGroups, stylePeers } from '$lib/editor/styles/styleEffects';
 
 	import {
 		isSubtitleLayer,
@@ -38,7 +39,6 @@
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName, getStyleDescription } from '$lib/i18n/styleMapper';
-	import { stylePeers } from '$lib/editor/styles/styleEffects';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import StyleToggle from './controls/StyleToggle.svelte';
@@ -516,6 +516,42 @@
 	});
 
 	/**
+	 * Charge les mêmes ressources au survol et à la sélection.
+	 * @param {string} value Police, lecture ou mushaf demandé.
+	 * @returns {Promise<void> | undefined} Chargement éventuel des ressources.
+	 */
+	function prepareFont(value: string): Promise<void> | undefined {
+		const reading = style.id === 'riwayah' ? value : getRiwayahForFontFamily(value);
+		if (value === 'Tajweed' && library.failures.qpc4) return installResource('qpc4');
+		if (value === 'Lifta Black') return MinimalQuranProvider.prefetch();
+		if (isNonHafsRiwayah(reading)) return RiwayahProvider.prefetch(reading);
+		if (value === 'QPC1' || value === 'QPC2')
+			return QPCFontProvider.loadLayout(value === 'QPC1' ? '1' : '2');
+	}
+
+	/**
+	 * @param {string} value Police survolée dans le sélecteur.
+	 * @returns {() => void} Retire uniquement cet aperçu, même si le chargement se termine plus tard.
+	 */
+	function previewFont(value: string): () => void {
+		const scopes = [{ style, styles: getManagedStylesData(), clips: selectedClipIds }, ...peers];
+		const preview = combinePreviews(scopes.map((scope) => previewFontFamily(scope, value)));
+		let active = true;
+		const pending = untrack(() => prepareFont(value));
+		if (pending) {
+			pending
+				.then(() => {
+					if (active) effectPreview.value = preview;
+				})
+				.catch((error) => console.warn('Font preview', value, error));
+		} else effectPreview.value = preview;
+		return () => {
+			active = false;
+			if (effectPreview.value === preview) effectPreview.value = undefined;
+		};
+	}
+
+	/**
 	 * Prépare la police avant l’action synchrone dans l’historique de la sélection courante.
 	 * @param {string} value Choix demandé.
 	 * @returns {Promise<void>} Fin du chargement ou abandon d’une sélection remplacée.
@@ -531,13 +567,9 @@
 		const selection = selectedClipIds.join(',');
 		const previous = inputValue;
 		const owner = style;
-		const reading = style.id === 'riwayah' ? value : getRiwayahForFontFamily(value);
 		try {
-			if (value === 'Tajweed' && library.failures.qpc4) await installResource('qpc4');
-			else if (value === 'Lifta Black') await MinimalQuranProvider.prefetch();
-			else if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
-			else if (value === 'QPC1' || value === 'QPC2')
-				await QPCFontProvider.loadLayout(value === 'QPC1' ? '1' : '2');
+			const pending = prepareFont(value);
+			if (pending) await pending;
 		} catch (error) {
 			console.error('Style resource', value, error);
 			if (!disposed && choice === lastFontChoice && isCurrent())
@@ -833,7 +865,12 @@
 				{:else if style.valueType === 'color'}
 					<ColorControl value={inputValue} onChange={applyValue} />
 				{:else if style.id === 'font-family'}
-					<FontFamilyControl value={inputValue} {allowLifta} onChange={applySelectValue} />
+					<FontFamilyControl
+						value={inputValue}
+						{allowLifta}
+						onChange={applySelectValue}
+						onPreview={previewFont}
+					/>
 				{:else if style.id === 'surah-calligraphy-style' || style.id === 'verse-number-style'}
 					<CalligraphyControl
 						surah={style.id === 'surah-calligraphy-style'}

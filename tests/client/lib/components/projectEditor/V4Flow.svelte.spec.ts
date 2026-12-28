@@ -129,7 +129,7 @@ vi.mock('@tauri-apps/api/core', async (load) => ({
 			return new TextEncoder().encode(data.default).buffer;
 		}
 		if (command === 'recitation_engine_status') return { state: 'ready' };
-		if (command === 'get_system_fonts') return ['Lifta Black'];
+		if (command === 'get_system_fonts') return ['Lifta Black', 'Arial'];
 		if (command === 'get_audio_waveform') return [0, 0.5, 0];
 		if (command === 'render_preset_preview') return new ArrayBuffer(0);
 	}),
@@ -1968,6 +1968,80 @@ it('inserts Quran tags at the selected custom text and filters format shortcuts'
 	dialog.querySelector<HTMLButtonElement>('.btn-accent')!.click();
 	expect(await result).toBe('Surah <surah> Verse <verse>');
 });
+it.each(['arabic', 'translation'])(
+	'previews %s fonts without committing or reviving stale downloads',
+	async (layer) => {
+		await page.viewport(1240, 800);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		vi.spyOn(QPCFontProvider, 'loadImportedFonts').mockResolvedValue([]);
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+		const target =
+			layer === 'arabic'
+				? layer
+				: project.content.projectTranslation.addedTranslationEditions[0].name;
+		selectPreviewLayer(project, target, 1410);
+		const style = project.content.videoStyle.getStylesOfTarget(target).findStyle('font-family')!;
+		const initial = style.value;
+		const { container } = render(ProjectEditor);
+		container.style.height = '100dvh';
+		await tick();
+		const field = container.querySelector<HTMLElement>('.dock [data-style="font-family"]')!;
+		field.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')!.click();
+		await expect.poll(() => field.querySelector('[role="option"]')).toBeTruthy();
+		const options = Array.from(field.querySelectorAll<HTMLElement>('[role="option"]'));
+		const family = layer === 'arabic' ? 'Scheherazade New' : 'Arial';
+		const sample = options.find((option) =>
+			option.textContent?.includes(layer === 'arabic' ? 'Scheherazade' : family)
+		)!;
+		const history = getProjectSession(project).history;
+		await userEvent.hover(sample);
+		await expect.poll(() => effectPreview.value?.(style)).toBe(family);
+		const row = nativeCaptions(
+			project,
+			30,
+			[1410, 1411],
+			undefined,
+			effectPreview.value
+		)[0].rows.find((r) => r.id === target)!;
+		expect(row.styles['font-family']).toBe(family);
+		if (layer === 'arabic') {
+			expect(row.runs[0].font).toBe('Scheherazade New');
+			expect(row.runs[0].text).toMatch(/[\u0600-\u06ff]/);
+		}
+		expect(style.value).toBe(initial);
+		await userEvent.hover(field.querySelector<HTMLElement>('[role="searchbox"]')!);
+		await expect.poll(() => effectPreview.value).toBeUndefined();
+		expect(history.canUndo).toBe(false);
+		if (layer === 'translation') {
+			await userEvent.click(sample);
+			expect(style.value).toBe(family);
+			expect(effectPreview.value).toBeUndefined();
+			expect(history.undo()).toBe(true);
+			expect(style.value).toBe(initial);
+			return;
+		}
+		const [, madina, oldMadina] = options;
+		const pending = Promise.withResolvers<void>();
+		const load = vi.spyOn(QPCFontProvider, 'loadLayout').mockReturnValueOnce(pending.promise);
+		oldMadina.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+		await tick();
+		expect(load).not.toHaveBeenCalled();
+		await userEvent.hover(oldMadina);
+		expect(load).toHaveBeenCalledWith('1');
+		await userEvent.hover(madina);
+		await expect.poll(() => effectPreview.value?.(style)).toBe('QPC2');
+		pending.resolve();
+		await tick();
+		expect(effectPreview.value?.(style)).toBe('QPC2');
+		await userEvent.keyboard('{Escape}');
+		expect(effectPreview.value).toBeUndefined();
+		expect(history.canUndo).toBe(false);
+	}
+);
+
 it('locks Minimal Quran only while Lifta Black is selected for Hafs', async () => {
 	await page.viewport(1240, 800);
 	await prepareEditor();

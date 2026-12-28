@@ -51,14 +51,22 @@
 	let {
 		value,
 		onChange,
+		onPreview,
 		allowLifta = false
 	}: {
 		value: StyleControlValue;
 		onChange: (value: string) => void;
+		onPreview: (value: string) => () => void;
 		allowLifta?: boolean;
 	} = $props();
 
 	let isOpen = $state(false);
+	let hoveredFont = $state<string>();
+
+	$effect(() => {
+		if (isOpen && hoveredFont) return onPreview(hoveredFont);
+	});
+
 	let isImporting = $state(false);
 	let searchQuery = $state('');
 	let importedFonts: ImportedFont[] = $state([]);
@@ -129,9 +137,8 @@
 	 * @returns {Promise<void>} Promesse résolue après la mise à jour du DOM.
 	 */
 	async function togglePanel(): Promise<void> {
-		isOpen = !isOpen;
-		searchQuery = '';
-		if (!isOpen) return;
+		if (isOpen) return closePanel();
+		isOpen = true;
 		await tick();
 		if (!display.touchControls) searchInput?.focus();
 	}
@@ -141,6 +148,7 @@
 	 * @returns {void}
 	 */
 	function closePanel(): void {
+		hoveredFont = undefined;
 		isOpen = false;
 		searchQuery = '';
 	}
@@ -201,7 +209,11 @@
 	}
 </script>
 
-<svelte:window onclick={closePanel} onkeydown={handleWindowKeydown} />
+<svelte:window
+	onclick={closePanel}
+	onkeydown={handleWindowKeydown}
+	onblur={() => (hoveredFont = undefined)}
+/>
 
 <div class="relative" onclick={(event) => event.stopPropagation()}>
 	<button
@@ -233,6 +245,7 @@
 					<input
 						bind:this={searchInput}
 						bind:value={searchQuery}
+						oninput={() => (hoveredFont = undefined)}
 						type="text"
 						role="searchbox"
 						class="w-full rounded-lg border border-color bg-[var(--bg-secondary)] py-2 pe-3 ps-9! text-sm text-primary placeholder:text-secondary"
@@ -271,6 +284,11 @@
 									role="option"
 									aria-selected={font.value === String(value)}
 									class="group flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-start transition-colors hover:bg-[var(--bg-accent)] aria-selected:bg-[color-mix(in_srgb,var(--accent-primary)_18%,var(--bg-secondary))]"
+									onpointerenter={(event) => {
+										if (event.pointerType !== 'touch') hoveredFont = font.value;
+									}}
+									onpointerleave={() => (hoveredFont = undefined)}
+									onpointercancel={() => (hoveredFont = undefined)}
 									onclick={() => selectFont(font.value)}
 								>
 									<span

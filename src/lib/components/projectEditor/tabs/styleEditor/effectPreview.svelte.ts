@@ -1,3 +1,4 @@
+import { arabicFontSettings } from '$lib/services/styles/StyleMutationService';
 import { cameraConflicts, cameraPatch } from '$lib/services/styles/OverlayLayerService';
 import { animationKeys, type Animation } from '$lib/classes/styles/definitions/animations';
 import {
@@ -166,10 +167,33 @@ function previewMotion(
 	return preview;
 }
 
-/** @param {EffectScope} scope Target. @param {Map<Style,string|number|boolean>} patch Temporary settings.
+type PreviewScope = Pick<EffectScope, 'styles' | 'clips'>;
+
+/** @param {PreviewScope & {style: Style}} scope Font control and affected clips.
+ * @param {string} font Hovered family.
+ * @returns {NonNullable<typeof effectPreview.value>} Font and matching script for the same clips. */
+export function previewFontFamily(scope: PreviewScope & { style: Style }, font: string) {
+	const { style, styles, clips } = scope;
+	const patch = new Map([[style, font]]);
+	if (styles?.target === 'arabic' || styles?.target === 'arabic-quran') {
+		const { mushaf, riwayah } = arabicFontSettings(styles, font);
+		const script = styles.findStyle('mushaf-style');
+		const reading = styles.findStyle('riwayah');
+		// Local font choices only switch scripts between Lifta and QPC.
+		if (script && mushaf && (!clips.length || ['Lifta Black', 'QPC1', 'QPC2'].includes(font)))
+			patch.set(script, mushaf);
+		if (reading && riwayah && !clips.length) patch.set(reading, riwayah);
+	}
+	const preview = previewPatch(scope, patch);
+	if (patch.size === 1) return preview;
+	return (item: Style, clip?: number) =>
+		patch.has(item) && preview(style, clip) !== undefined ? preview(item, clip) : undefined;
+}
+
+/** @param {PreviewScope} scope Target. @param {Map<Style,string|number|boolean>} patch Temporary settings.
  * @returns {NonNullable<typeof effectPreview.value>} Respect local overrides and selected clips. */
 function previewPatch(
-	scope: EffectScope,
+	scope: PreviewScope,
 	patch: Map<Style, string | number | boolean>
 ): NonNullable<typeof effectPreview.value> {
 	const { clips, styles } = scope;

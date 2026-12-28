@@ -1,7 +1,13 @@
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { adaptSharedTimings } from '../segmentation/quality';
 import { editDocument, projectOf } from '$lib/editor/session/projectSession';
-import type { Style, StyleName, StyleOverrideValue, VideoStyle } from '$lib/classes/styles';
+import type {
+	Style,
+	StyleName,
+	StyleOverrideValue,
+	StylesData,
+	VideoStyle
+} from '$lib/classes/styles';
 import type { DimensionValue } from '$lib/classes/styles/types';
 import {
 	getRiwayahFontFamily,
@@ -135,6 +141,22 @@ function applyScopedValue(options: StyleMutationOptions, value: Style['value']):
 }
 
 /**
+ * @param {StylesData} styles Styles arabes du calque.
+ * @param {string} font Police proposée.
+ * @returns {{mushaf: string | undefined, riwayah: string | null}} Changements associés au choix global de police.
+ */
+export function arabicFontSettings(styles: StylesData, font: string) {
+	const riwayah = getRiwayahForFontFamily(font);
+	const lifta = styles.findStyle('font-family')?.value === 'Lifta Black';
+	const tajweed = styles.findStyle('mushaf-style')?.value === 'Tajweed';
+	let mushaf: string | undefined;
+	if (font === 'Lifta Black') mushaf = 'Minimal Quran';
+	else if (font === 'IndoPak') mushaf = 'Indopak';
+	else if (lifta || (!riwayah && tajweed && font !== 'QPC2')) mushaf = 'Uthmani';
+	return { mushaf, riwayah };
+}
+
+/**
  * Maintient la cohérence entre le mushaf et la police arabe.
  * @param {StyleMutationOptions} options Contexte de mutation.
  * @param {Style['value']} value Valeur normalisée.
@@ -211,17 +233,16 @@ function applyArabicStyleInvariants(
 		return { handled: true, refreshPreview: true };
 	}
 
-	if (options.style.id === 'font-family' && value === 'Lifta Black') {
-		if (arabicStyles.getEffectiveValue('riwayah', options.clipIds[0]) !== 'Hafs')
+	if (options.style.id === 'font-family') {
+		if (
+			value === 'Lifta Black' &&
+			arabicStyles.getEffectiveValue('riwayah', options.clipIds[0]) !== 'Hafs'
+		)
 			return { handled: true, refreshPreview: false };
-		if (!options.clipIds.length) arabicStyles.setStyle('mushaf-style', 'Minimal Quran');
-	} else if (options.style.id === 'font-family' && options.clipIds.length === 0) {
-		if (lifta) arabicStyles.setStyle('mushaf-style', 'Uthmani');
-		const fontRiwayah = getRiwayahForFontFamily(value);
-		if (fontRiwayah) arabicStyles.setStyle('riwayah', fontRiwayah);
-		else if (value === 'IndoPak') arabicStyles.setStyle('mushaf-style', 'Indopak');
-		else if (arabicStyles.findStyle('mushaf-style')?.value === 'Tajweed' && value !== 'QPC2') {
-			arabicStyles.setStyle('mushaf-style', 'Uthmani');
+		if (!options.clipIds.length) {
+			const { mushaf, riwayah } = arabicFontSettings(arabicStyles, value);
+			if (mushaf) arabicStyles.setStyle('mushaf-style', mushaf);
+			if (riwayah) arabicStyles.setStyle('riwayah', riwayah);
 		}
 	}
 

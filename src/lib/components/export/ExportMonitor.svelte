@@ -983,28 +983,32 @@
 	}
 	.invite :global(.prompt) {
 		display: grid;
-		grid-template-columns: 1fr auto;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		column-gap: 12px;
 		align-items: center;
-		padding: 11px 12px;
-		background: color-mix(in srgb, #18b493 10%, var(--bg-secondary));
+		padding: 13px 10px 13px 16px;
 		margin: 0;
-		border-radius: 8px;
+		border-radius: 12px;
 	}
 	.invite :global(.tag) {
-		font-size: 13px;
-		text-transform: none;
-		letter-spacing: 0;
+		grid-row: 1 / 3;
+		padding: 0;
 		margin: 0;
 	}
+	.invite :global(.tag svg) {
+		width: 27px;
+		height: 36px;
+	}
 	.invite :global(.prompt-title) {
-		display: none;
+		font-size: 14px;
+		padding: 0;
+		margin: 0 0 2px;
 	}
 	.invite :global(p) {
-		padding-inline-start: 25px;
-		font-size: 11.5px;
+		font-size: 12px;
 	}
 	.invite :global(.prompt-actions) {
-		grid-column: 2;
+		grid-column: 3;
 		grid-row: 1/3;
 		margin: 0;
 		display: flex;
@@ -1012,23 +1016,23 @@
 		align-items: center;
 		flex-wrap: nowrap;
 		justify-content: end;
-		gap: 3px;
+		gap: 6px;
 	}
 	.invite :global(.prompt-actions button) {
-		min-height: 30px;
+		min-height: 34px;
 		font-size: 12px;
-		padding: 4px 8px;
+		padding: 5px 12px;
 	}
-	.invite :global(.prompt-actions button:first-child) {
-		background: color-mix(in srgb, #21bb94 23%, var(--bg-secondary));
-		color: color-mix(in srgb, var(--ok) 60%, var(--text-primary));
+	.invite :global(.prompt-actions button:first-child .material-icons-outlined) {
+		font-size: 15px;
 	}
 	.invite :global(.dismiss) {
 		display: none;
 	}
 	.invite :global(.prompt-actions button + button) {
 		padding: 3px;
-		min-width: 28px;
+		min-width: 32px;
+		color: var(--text-secondary);
 	}
 	.invite :global(.material-icons-outlined) {
 		font-size: 18px;
@@ -1126,11 +1130,11 @@
 			padding: 12px 12px 0;
 		}
 		.invite :global(.prompt) {
-			padding: 9px 8px;
-			grid-template-columns: 1fr minmax(0, 50%);
+			padding: 10px 6px 10px 12px;
+			column-gap: 8px;
 		}
-		.invite :global(.tag) {
-			font-size: 12px;
+		.invite :global(.prompt-title) {
+			font-size: 13px;
 		}
 		.invite :global(p) {
 			font-size: 11px;

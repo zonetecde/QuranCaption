@@ -428,9 +428,9 @@
 			AnalyticsService.track('reflection_prompt_shown', analyticsProperties());
 		}}
 	>
-		{#snippet icon()}<QuranReflectLogo />{/snippet}
+		{#snippet icon()}<QuranReflectLogo compact={!writing} />{/snippet}
 		{#if !writing}
-			<h3 class="prompt-title">{copy.reflectionComposerLabel()}</h3>
+			<h3 class="prompt-title">QuranReflect</h3>
 			<p class="text-secondary">
 				{selectedSurahName}
 				<bdi dir="ltr"
@@ -441,9 +441,9 @@
 			</p>
 			<div class="prompt-actions">
 				<button onclick={write} aria-label={$t.write()}
-					><span class="hidden sm:inline">{$t.write()}</span><span class="sm:hidden"
-						>{$monitor.writeShort()}</span
-					></button
+					><span class="material-icons-outlined" aria-hidden="true">edit</span><span
+						class="hidden sm:inline">{$t.write()}</span
+					><span class="sm:hidden">{$monitor.writeShort()}</span></button
 				>
 				<button aria-label={$LL.common.actions()} aria-haspopup="menu" onclick={(e) => menu.show(e)}
 					><span class="material-icons-outlined" aria-hidden="true">more_horiz</span></button

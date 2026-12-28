@@ -44,13 +44,12 @@ pub async fn play_update_code() -> Result<Option<i64>, String> {
 /// @returns Code de version ou erreur JNI.
 #[cfg(target_os = "android")]
 fn android_version_code(method: &str) -> Result<i64, String> {
-    use jni::{objects::JObject, JavaVM};
+    use jni::JavaVM;
     let context = ndk_context::android_context();
     let vm = unsafe { JavaVM::from_raw(context.vm().cast()) }.map_err(|e| e.to_string())?;
     let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
-    let activity = unsafe { JObject::from_raw(context.context().cast()) };
-    env.call_method(&activity, method, "()J", &[])
-        .and_then(|result| result.j())
+    crate::android::media::call_activity(&mut env, method, "()J", &[])?
+        .j()
         .map_err(|e| e.to_string())
 }
 

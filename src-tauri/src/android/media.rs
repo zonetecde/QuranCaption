@@ -28,6 +28,36 @@ pub fn initialize_ffmpeg(app_handle: tauri::AppHandle) -> Result<(), String> {
         .map_err(|_| "Android FFmpeg handle is already initialized".to_string())
 }
 
+/// Appelle une méthode de MainActivity sur le thread JNI courant.
+///
+/// @param env Environnement JNI du thread appelant.
+/// @param method Nom de la méthode Kotlin.
+/// @param signature Signature JNI de la méthode.
+/// @param args Arguments transmis à l'activité.
+/// @returns Résultat Kotlin ou erreur sans exception Java en attente.
+pub(crate) fn call_activity<'local>(
+    env: &mut jni::JNIEnv<'local>,
+    method: &str,
+    signature: &str,
+    args: &[JValue<'_, '_>],
+) -> Result<jni::objects::JValueOwned<'local>, String> {
+    // ndk-context contient l'Application. Tao suit l'activité même après une rotation.
+    let context = tauri::tao::platform::android::prelude::main_android_context()
+        .filter(|ctx| !ctx.context_jobject.is_null())
+        .ok_or_else(|| "Android activity unavailable".to_string())?;
+    // JObject est transparent. Emprunter la référence globale de Tao sans en prendre possession.
+    let activity = unsafe { &*std::ptr::from_ref(&context.context_jobject).cast::<JObject>() };
+    env.new_local_ref(activity)
+        .and_then(|local| {
+            let local = env.auto_local(local);
+            env.call_method(&local, method, signature, args)
+        })
+        .map_err(|error| {
+            clear_pending_exception(env);
+            format!("Android {method}: {error}")
+        })
+}
+
 /// Force le paysage Android ou restaure le verrouillage en portrait.
 ///
 /// @param allowed `true` pour forcer le paysage, `false` pour forcer le portrait.
@@ -39,9 +69,8 @@ pub fn set_landscape_allowed(allowed: bool) -> Result<(), String> {
     let mut env = vm
         .attach_current_thread()
         .map_err(|e| format!("Unable to attach Android orientation thread: {}", e))?;
-    let activity = unsafe { JObject::from_raw(context.context().cast()) };
-    env.call_method(
-        &activity,
+    call_activity(
+        &mut env,
         "nativeSetLandscapeAllowed",
         "(Z)V",
         &[JValue::Bool(if allowed { 1 } else { 0 })],
@@ -174,9 +203,8 @@ impl AndroidAudioPlayer {
             .new_string(path)
             .map_err(|e| format!("Unable to build Android audio path: {}", e))?;
         let path = JObject::from(path);
-        let activity = Self::activity();
-        env.call_method(
-            &activity,
+        call_activity(
+            &mut env,
             "nativeAudioLoad",
             "(JLjava/lang/String;JFF)V",
             &[
@@ -216,8 +244,8 @@ impl AndroidAudioPlayer {
     /// Règle les deux canaux du clip dans le processeur PCM Media3.
     pub fn set_gains(&self, gains: [f32; 2]) -> Result<(), String> {
         let mut env = self.env()?;
-        env.call_method(
-            &Self::activity(),
+        call_activity(
+            &mut env,
             "nativeAudioSetGains",
             "(JFF)V",
             &[
@@ -235,17 +263,15 @@ impl AndroidAudioPlayer {
     /// @returns Tableau d'état du lecteur.
     pub fn state(&self) -> Result<[i64; 3], String> {
         let mut env = self.env()?;
-        let activity = Self::activity();
-        let array = env
-            .call_method(
-                &activity,
-                "nativeAudioGetState",
-                "(J)[J",
-                &[JValue::Long(self.id)],
-            )
-            .and_then(|value| value.l())
-            .map(JLongArray::from)
-            .map_err(|e| format!("Unable to read Android audio state: {}", e))?;
+        let array = call_activity(
+            &mut env,
+            "nativeAudioGetState",
+            "(J)[J",
+            &[JValue::Long(self.id)],
+        )?
+        .l()
+        .map(JLongArray::from)
+        .map_err(|e| format!("Unable to read Android audio state: {}", e))?;
         let mut state = [0_i64; 3];
         env.get_long_array_region(&array, 0, &mut state)
             .map_err(|e| format!("Unable to decode Android audio state: {}", e))?;
@@ -268,23 +294,13 @@ impl AndroidAudioPlayer {
             .map_err(|e| format!("Unable to attach Android JVM thread: {}", e))
     }
 
-    /// Retourne l'activité Tauri conservée par le contexte Android.
-    ///
-    /// @returns Référence JNI vers MainActivity.
-    fn activity<'a>() -> JObject<'a> {
-        let context = ndk_context::android_context();
-        unsafe { JObject::from_raw(context.context().cast()) }
-    }
-
     /// Appelle une méthode Media3 sans argument.
     ///
     /// @param method Nom de la méthode Kotlin.
     /// @returns Erreur JNI éventuelle.
     fn call_void(&self, method: &str) -> Result<(), String> {
         let mut env = self.env()?;
-        let activity = Self::activity();
-        env.call_method(&activity, method, "(J)V", &[JValue::Long(self.id)])
-            .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
+        call_activity(&mut env, method, "(J)V", &[JValue::Long(self.id)])?;
         Ok(())
     }
 
@@ -295,14 +311,12 @@ impl AndroidAudioPlayer {
     /// @returns Erreur JNI éventuelle.
     fn call_long(&self, method: &str, value: i64) -> Result<(), String> {
         let mut env = self.env()?;
-        let activity = Self::activity();
-        env.call_method(
-            &activity,
+        call_activity(
+            &mut env,
             method,
             "(JJ)V",
             &[JValue::Long(self.id), JValue::Long(value)],
-        )
-        .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
+        )?;
         Ok(())
     }
 }
@@ -435,18 +449,15 @@ pub fn load_thumbnail_templates(script: &str) -> Result<String, String> {
     let mut env = vm
         .attach_current_thread()
         .map_err(|error| error.to_string())?;
-    let activity = unsafe { JObject::from_raw(context.context().cast()) };
     let script = env.new_string(script).map_err(|error| error.to_string())?;
-    let result = env
-        .call_method(
-            &activity,
-            "nativeLoadThumbnailTemplates",
-            "(Ljava/lang/String;)Ljava/lang/String;",
-            &[JValue::Object(&script)],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+    let result = call_activity(
+        &mut env,
+        "nativeLoadThumbnailTemplates",
+        "(Ljava/lang/String;)Ljava/lang/String;",
+        &[JValue::Object(&script)],
+    )?
+    .l()
+    .map_err(|error| error.to_string())?;
     let result = JString::from(result);
     let data = env.get_string(&result).map_err(|error| error.to_string())?;
     Ok(data.into())

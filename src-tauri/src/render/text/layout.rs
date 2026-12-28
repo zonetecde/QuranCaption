@@ -1,5 +1,9 @@
 //! Ordre bidirectionnel, césure et mise en page des mots dans le repère du projet.
 use super::{key, Cache, FontSizeLimit, Layout, Line, Run, Shaped, State, Upload, Word};
+use icu_properties::{
+    props::{LineBreak as LB, Script},
+    CodePointMapData,
+};
 use std::sync::Arc;
 use unicode_bidi::{bidi_class, BidiClass, BidiInfo, Level};
 
@@ -26,6 +30,65 @@ fn letter_spacing(text: &str, font: &str, requested: f32) -> f32 {
     } else {
         requested
     }
+}
+
+/// Repère les écritures chinoises et japonaises, même si les styles séparent les caractères.
+fn is_cjk(c: char) -> bool {
+    c >= '\u{2e80}'
+        && matches!(
+            CodePointMapData::<Script>::new().get(c),
+            Script::Han | Script::Hiragana | Script::Katakana
+        )
+}
+
+/// Autorise les coupures chinoises et japonaises sans isoler la ponctuation ni les petits kana.
+fn cjk_break(left: char, right: char) -> bool {
+    if left < '\u{2e80}' && right < '\u{2e80}' {
+        return false;
+    }
+    let classes = CodePointMapData::<LB>::new();
+    let a = classes.get(left);
+    let b = classes.get(right);
+    let ends = matches!(
+        a,
+        LB::Ideographic
+            | LB::ConditionalJapaneseStarter
+            | LB::Nonstarter
+            | LB::ClosePunctuation
+            | LB::CloseParenthesis
+            | LB::Exclamation
+            | LB::CombiningMark
+    ) || matches!(left, '”' | '’');
+    let starts = matches!(b, LB::Ideographic | LB::OpenPunctuation) || matches!(right, '“' | '‘');
+    (ends && starts)
+        || (ends && matches!(b, LB::Alphabetic | LB::Numeric))
+        || (starts && matches!(a, LB::Alphabetic | LB::Numeric))
+}
+
+/// Conserve les coupures sans espace même lorsque deux caractères ont des styles distincts.
+fn text_parts<'a>(
+    mut text: &'a str,
+    rtl: bool,
+    cjk: bool,
+    previous: &'a mut char,
+) -> impl Iterator<Item = (&'a str, bool)> {
+    std::iter::from_fn(move || {
+        let first = text.chars().next()?;
+        let soft = *previous == '-' || (cjk && cjk_break(*previous, first));
+        for (i, c) in text.char_indices() {
+            if i > 0
+                && (matches!(*previous, ' ' | '\n' | '\t')
+                    || (!rtl && *previous == '-')
+                    || (cjk && cjk_break(*previous, c)))
+            {
+                let (part, rest) = text.split_at(i);
+                text = rest;
+                return Some((part, soft));
+            }
+            *previous = c;
+        }
+        Some((std::mem::take(&mut text), soft))
+    })
 }
 
 impl Line {
@@ -302,7 +365,8 @@ impl Cache {
         let mut parts = Vec::new();
         let mut space = false;
         let mut trailing = None;
-        let mut hyphen = false;
+        let mut previous = ' ';
+        let cjk = s.r.runs.iter().any(|r| r.text.chars().any(is_cjk));
         let mut newline = false;
         let mut has_break = false;
         for (i, r) in s.r.runs.iter().enumerate() {
@@ -374,9 +438,7 @@ impl Cache {
                         .collect(),
                     _ => slice.to_owned(),
                 };
-                for part in text.split_inclusive(|c| {
-                    matches!(c, ' ' | '\n' | '\t') || (!level.is_rtl() && c == '-')
-                }) {
+                for (part, soft) in text_parts(&text, level.is_rtl(), cjk, &mut previous) {
                     let t = part.trim_end_matches([' ', '\n', '\t', '\r']);
                     if !t.is_empty() {
                         let name = if number {
@@ -431,13 +493,12 @@ impl Cache {
                             space || bracket,
                             newline,
                             trailing.take(),
-                            hyphen,
+                            soft,
                             ratio,
                             gap + extra,
                             level,
                             if space { gap_level } else { level },
                         ));
-                        hyphen = t.ends_with('-');
                         space = false;
                         newline = false;
                     }
@@ -542,14 +603,22 @@ impl Cache {
         };
         let wrap = |size: f32, limit: f32| {
             let mut lines = vec![Line::default()];
-            for (
-                index,
-                (_, _, v, sp, nl, trailing, after_hyphen, ratio, spacing, level, gap_level),
-            ) in parts.iter().enumerate()
+            for (index, (_, _, v, sp, nl, trailing, soft, ratio, spacing, level, gap_level)) in
+                parts.iter().enumerate()
             {
                 let mut line = lines.last_mut().unwrap();
+                let width = v.advance * (size * ratio);
+                // Réserver aussi les signes attachés au caractère, même dans un autre run.
+                let mut needed = width;
+                if cjk && (*soft || *sp) {
+                    for part in &parts[index + 1..] {
+                        if part.3 || part.4 || part.6 {
+                            break;
+                        }
+                        needed += part.2.advance * (size * part.7);
+                    }
+                }
                 let size = size * ratio;
-                let width = v.advance * size;
                 let gap = if *sp {
                     {
                         let r = &s.r.runs[parts[index].0];
@@ -589,9 +658,9 @@ impl Cache {
                 };
                 if !line.words.is_empty()
                     && (*nl
-                        || (*sp || *after_hyphen)
+                        || (*sp || *soft)
                             && !(keep_number && s.r.runs[parts[index].0].verse)
-                            && line.width + gap + width > limit + 0.01)
+                            && line.width + gap + needed > limit + 0.01)
                 {
                     let mut next = Line::default();
                     // Déplacer le groupe entier avant la projection, sans annuler les sauts
@@ -605,7 +674,7 @@ impl Cache {
                             .map_or(0, |i| i + 1);
                         if first > 0 && first < line.words.len() {
                             let x = line.words[first].x;
-                            if line.width - x + gap + width <= limit + 0.01 {
+                            if line.width - x + gap + needed <= limit + 0.01 {
                                 next.words = line.words.split_off(first);
                                 for word in &mut next.words {
                                     word.x -= x;
@@ -620,7 +689,7 @@ impl Cache {
                     if next.words.is_empty() && link_number && !*nl && line.words.len() > 1 {
                         let last = line.words.last().unwrap();
                         let run = &s.r.runs[parts[index].0];
-                        if last.width + gap + width <= limit
+                        if last.width + gap + needed <= limit
                             && run.joins_number(&s.r.runs[parts[last.index].0])
                         {
                             let mut moved = line.words.pop().unwrap();
@@ -874,6 +943,50 @@ impl Cache {
         self.layouts.insert(id, result.clone());
         Ok(result)
     }
+}
+
+/// Les mêmes coupures s'appliquent aux phrases entières et aux traductions synchronisées.
+#[test]
+fn cjk_line_breaks() {
+    for (text, expected) in [
+        (
+            "海中桅帆高舉，狀如山巒。",
+            "海|中|桅|帆|高|舉，|狀|如|山|巒。",
+        ),
+        ("海「きょう、船です。」", "海|「きょ|う、|船|で|す。」"),
+        ("コーヒーとABC123杯", "コー|ヒー|と|ABC123|杯"),
+        ("漢か\u{3099}字", "漢|か\u{3099}|字"),
+        ("海（山）水", "海|（山）|水"),
+        ("繁體中文与简体中文", "繁|體|中|文|与|简|体|中|文"),
+        ("これはit’sです", "こ|れ|は|it’s|で|す"),
+    ] {
+        let cjk = text.chars().any(is_cjk);
+        let parts = text_parts(text, false, cjk, &mut ' ')
+            .map(|(part, _)| part)
+            .collect::<Vec<_>>()
+            .join("|");
+        assert_eq!(parts, expected);
+        let mut previous = ' ';
+        let mut split = String::new();
+        for c in text.chars() {
+            for (part, soft) in text_parts(&c.to_string(), false, cjk, &mut previous) {
+                if soft {
+                    split.push('|');
+                }
+                split.push_str(part);
+            }
+        }
+        assert_eq!(split, expected);
+    }
+    assert_eq!(
+        text_parts("one two-three\nfour", false, false, &mut ' ').collect::<Vec<_>>(),
+        [
+            ("one ", false),
+            ("two-", false),
+            ("three\n", true),
+            ("four", false)
+        ]
+    );
 }
 
 /// Évite que ٢٤ soit dessiné ٤٢ sans cadre par une police à chiffres séparés.

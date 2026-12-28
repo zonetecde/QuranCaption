@@ -4181,6 +4181,7 @@ dependencies = [
  "font-kit",
  "futures-util",
  "icu_normalizer",
+ "icu_properties",
  "image",
  "jni",
  "keyring",

@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 import { isWindows } from '$lib/platform/capabilities';
-import { allowed } from './analyticsCatalogue';
+import { allowed, graphicsFields } from './analyticsCatalogue';
 import type { UnknownRecord } from '$lib/types/common';
 
 const historyKey = 'qc.render.diagnostics';
@@ -38,6 +38,10 @@ function renderLine(entry: UnknownRecord): string {
 		safe.timeline_ms !== undefined && 't=' + safe.timeline_ms + 'ms',
 		safe.gpu_backend,
 		model,
+		...graphicsFields
+			.split(' ')
+			.filter((key) => safe[key] !== undefined)
+			.map((key) => key + '=' + safe[key]),
 		build
 	]
 		.filter(Boolean)
@@ -153,19 +157,32 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 		return;
 
 	const panic =
-		/^(?:Error: )?Render panic: (index_out_of_bounds|rust_panic) at ([a-z0-9_/-]+\.rs|unknown):(\d{1,9}):(\d{1,9})(?:\n|$)/.exec(
+		/^(?:Error: )?Render panic: (index_out_of_bounds|rust_panic) at ([^\r\n]{1,512}\.rs|unknown):(\d{1,9}):(\d{1,9})(?:\n|$)/.exec(
 			text
 		);
-	if (panic) {
+	const graphics = /^Graphics (\{.*\})$/m.exec(text);
+	const gpuFailure =
+		/^(?:Error: )?(GPU_DEVICE_LOST|GPU_SURFACE_ERROR|Renderer (?:Auto|Gpu|Cpu):)/.exec(text);
+	if (panic || gpuFailure) {
+		let details: UnknownRecord = {};
+		if (graphics) {
+			try {
+				const parsed = JSON.parse(graphics[1]);
+				details = Object.fromEntries(graphicsFields.split(' ').map((k) => [k, parsed[k]]));
+			} catch {
+				// Keep the original diagnostic even if the native payload was truncated.
+			}
+		}
 		const build = text.split('\n')[1] ?? '';
 		const bounds = /^Length (\d{1,10}) index (\d{1,10})$/m.exec(text);
 		const frame = /^Time (\d{1,10}) ms$/m.exec(text);
 		const gpu = /^GPU (\w+) (\d{1,10}):(\d{1,10}) (.*)$/m.exec(text);
 		return {
-			diagnostic_code: panic[1],
-			source_module: panic[2],
-			source_line: Number(panic[3]),
-			source_column: Number(panic[4]),
+			...details,
+			diagnostic_code: panic?.[1] ?? 'gpu',
+			source_module: panic?.[2],
+			source_line: panic && Number(panic[3]),
+			source_column: panic && Number(panic[4]),
 			array_length: bounds && Number(bounds[1]),
 			array_index: bounds && Number(bounds[2]),
 			timeline_ms: frame && Number(frame[1]),
@@ -214,6 +231,9 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 						: 'unknown');
 	return {
 		diagnostic_code: code,
+		source_module: undefined,
+		model: undefined,
+		build: undefined,
 		source_line: context.line,
 		source_column: context.column,
 		http_status: http,

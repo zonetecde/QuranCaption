@@ -3,6 +3,8 @@ import type { UnknownRecord } from '$lib/types/common';
 export const schema = 4;
 const project = 'project_type is_batch_project';
 const result = 'workflow_id duration_ms outcome';
+export const graphicsFields =
+	'renderer_mode gpu_type gpu_operation gpu_reason dxgi_removed_reason windows_build display_vendor display_device display_driver remote_session warp_loaded';
 const ai =
 	project + ' ' + result + ' mode item_count completed_count failed_count needs_review_count';
 const update = 'method target_version error_category';
@@ -76,7 +78,8 @@ export const catalogue = {
 		project +
 		' ' +
 		result +
-		' operation resource_pack resource_step diagnostic_step diagnostic_code http_status os_code mode provider attempt source_module source_line source_column timeline_ms gpu_backend gpu_vendor gpu_device array_length array_index'
+		' operation resource_pack resource_step diagnostic_step diagnostic_code http_status os_code mode provider attempt source_module source_line source_column timeline_ms gpu_backend gpu_vendor gpu_device array_length array_index ' +
+		graphicsFields
 } as const;
 export type EventName = keyof typeof catalogue;
 const choices: Record<string, string> = {
@@ -87,8 +90,11 @@ const choices: Record<string, string> = {
 	diagnostic_code:
 		'rust_panic index_out_of_bounds unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http storage_full permission missing busy conflict invalid_input invalid_response empty_response segment_error invalid_segment_timing invalid_segment_reference invalid_word_reference invalid_word_timing no_usable_clips invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit codec decode integrity write_failed window_closed',
 	gpu_backend: 'Dx12 Vulkan Metal Gl BrowserWebGpu Noop',
-	source_module:
-		'mod.rs player.rs gpu.rs gpu/screen.rs export.rs export/audio.rs export/offscreen.rs media.rs media/video.rs fonts.rs motion.rs platform.rs time.rs macos.rs linux.rs android.rs encoding/codec.rs encoding/ffmpeg_utils.rs encoding/mod.rs encoding/types.rs encoding/constants.rs text.rs text/camera.rs text/design.rs text/geometry.rs text/glyphs.rs text/layout.rs text/motion.rs text/paint.rs text/timing.rs command.rs device.rs queue.rs buffer.rs texture.rs surface.rs render.rs pipeline.rs',
+	renderer_mode: 'Auto Gpu Cpu',
+	gpu_type: 'Other IntegratedGpu DiscreteGpu VirtualGpu Cpu',
+	gpu_operation: 'present acquire configure pipeline texture_view submit initialize unknown',
+	gpu_reason:
+		'device_lost out_of_memory not_configured already_acquired texture_destroyed surface validation unknown',
 	provider: 'groq elevenlabs',
 	resource_pack: 'qpc1 qpc2 qpc4 wbw riwayat calligraphy translation',
 	resource_step: 'catalog download archive cdn backup calligraphy write read install',
@@ -120,10 +126,14 @@ const choices: Record<string, string> = {
 	format: 'srt vtt txt json ass'
 };
 const flags =
-	'is_batch_export is_batch_project queued translated preset animated effects green transparent promotion export_only_recitation skipped_ranges'.split(
+	'is_batch_export is_batch_project queued translated preset animated effects green transparent promotion export_only_recitation skipped_ranges remote_session warp_loaded'.split(
 		' '
 	);
 const ranges: Record<string, RegExp> = {
+	source_module:
+		/^(?:(?:text|gpu|media|encoding|export|wgpu)\/)?[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,95}\.rs$/,
+	display_driver: /^\d{1,6}(?:\.\d{1,6}){1,3}$/,
+	dxgi_removed_reason: /^0x[0-9A-F]{8}$/,
 	tool_release: /^\d{1,6}\.\d{1,6}(?:\.\d{1,6})?$/,
 	workflow_id: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
 	resolution: /^\d{1,5}x\d{1,5}$/,
@@ -139,7 +149,10 @@ export const versionPattern = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 export function allowed(event: EventName, input: UnknownRecord): UnknownRecord {
 	const out: UnknownRecord = {};
 	for (const k of catalogue[event].split(' ')) {
-		const v = input[k];
+		let v = input[k];
+		// Preserve new Rust filenames on replay, without their filesystem paths.
+		if (k === 'source_module' && typeof v === 'string' && !ranges.source_module.test(v))
+			v = v.split(/[\\/]/).pop();
 		if (!k || v == null) continue;
 		if ((event === 'error_diagnostic' || event === 'resources_finished') && typeof v === 'number') {
 			if (!Number.isInteger(v)) continue;

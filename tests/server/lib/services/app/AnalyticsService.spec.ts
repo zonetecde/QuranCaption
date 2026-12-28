@@ -270,9 +270,67 @@ describe('PostHog delivery circuit breaker', () => {
 			'render',
 			'Render panic: rust_panic at private/name.rs:9:1'
 		);
-		expect(internals.eventQueue[2].properties).not.toHaveProperty('source_module');
+		expect(internals.eventQueue[2].properties?.source_module).toBe('name.rs');
 		expect(get(renderDiagnostics)).not.toContain('private');
 		expect(JSON.stringify(internals.eventQueue)).not.toContain('private');
+	});
+
+	it('keeps graphics evidence in one diagnostic without exposing paths, labels or arbitrary fields', async () => {
+		const details = {
+			renderer_mode: 'Auto',
+			gpu_type: 'Cpu',
+			gpu_operation: 'present',
+			gpu_reason: 'device_lost',
+			dxgi_removed_reason: '0x887A0006',
+			windows_build: 22631,
+			display_vendor: 32902,
+			display_device: 358,
+			display_driver: '10.18.10.4252',
+			remote_session: false,
+			warp_loaded: true
+		};
+		const message =
+			'Render panic: rust_panic at wgpu/wgpu_core.rs:3591:38\nQC 4.1.2 windows x86_64\nTime 6655 ms\nGPU Dx12 5140:140 Microsoft Basic Render Driver\nGraphics ' +
+			JSON.stringify({ ...details, path: 'private', operation: 'javascript' });
+		for (let i = 0; i < 100; i++) AnalyticsService.diagnose('preview', 'render', message);
+		expect(internals.eventQueue).toHaveLength(1);
+		const push = outbox('public', 'https://example.test', { platform: 'windows' });
+		push('error_diagnostic', internals.eventQueue[0].properties!);
+		await vi.advanceTimersByTimeAsync(500);
+		const body = send.mock.calls[0][1].body;
+		expect(body).not.toMatch(/private|Microsoft Basic Render Driver/);
+		expect(JSON.parse(body).batch[0].properties).toMatchObject({
+			...details,
+			operation: 'preview',
+			source_module: 'wgpu/wgpu_core.rs',
+			source_line: 3591,
+			source_column: 38,
+			timeline_ms: 6655,
+			gpu_backend: 'Dx12',
+			gpu_device: 140
+		});
+		expect(get(renderDiagnostics)).toContain('wgpu/wgpu_core.rs:3591:38');
+		expect(get(renderDiagnostics)).toContain('0x887A0006');
+	});
+
+	it('keeps new Rust basenames and GPU loss codes when optional details are invalid', () => {
+		AnalyticsService.diagnose(
+			'preview',
+			'render',
+			'Render panic: rust_panic at C:\\Users\\private\\New.Driver-v2.rs:12:34\nGraphics {invalid}'
+		);
+		AnalyticsService.diagnose(
+			'video_export',
+			'render',
+			'GPU_DEVICE_LOST\nTime 40 ms\nGraphics {"gpu_reason":"device_lost","display_driver":"private","dxgi_removed_reason":"unknown"}'
+		);
+		expect(internals.eventQueue[0].properties?.source_module).toBe('New.Driver-v2.rs');
+		expect(internals.eventQueue[1].properties).toMatchObject({
+			diagnostic_code: 'gpu',
+			gpu_reason: 'device_lost',
+			timeline_ms: 40
+		});
+		expect(JSON.stringify(internals.eventQueue)).not.toMatch(/private|dxgi_removed_reason/);
 	});
 
 	it('resumes after a burst without losing pending events or changing consent', async () => {

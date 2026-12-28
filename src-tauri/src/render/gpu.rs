@@ -1,3 +1,4 @@
+pub(super) mod diagnostics;
 pub(super) mod screen;
 use super::{media, motion, text, View};
 use std::sync::Arc;
@@ -49,7 +50,12 @@ fn instance(backends: Backends) -> Instance {
             // Chemin absolu terminé par zéro. Garder le module chargé tant que wgpu vit.
             // Si Windows le refuse, Direct3D essaiera son propre pilote.
             unsafe {
-                LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
+                let module = LoadLibraryExW(
+                    wide.as_ptr(),
+                    std::ptr::null_mut(),
+                    LOAD_LIBRARY_SEARCH_SYSTEM32,
+                );
+                diagnostics::WARP_LOADED.store(!module.is_null(), std::sync::atomic::Ordering::Release);
             }
         });
     }
@@ -71,7 +77,7 @@ fn software_backends() -> &'static [Backends] {
 
 /// Réserver la seconde tentative aux erreurs du moteur graphique.
 pub(super) fn recoverable(error: &str) -> bool {
-    matches!(error, "GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR")
+    matches!(error.lines().next(), Some("GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR"))
         || error.starts_with("Render panic: rust_panic at wgpu/")
         || error.starts_with("Render panic: rust_panic at gpu")
 }
@@ -132,6 +138,7 @@ impl Gpu {
         view: &View,
         renderer: Renderer,
     ) -> Result<Self, String> {
+        diagnostics::begin(renderer);
         let mut errors = Vec::new();
         let hardware = [
             #[cfg(windows)]
@@ -208,7 +215,7 @@ impl Gpu {
                 log::warn!("Graphics device lost: {message}");
                 signal.store(true, std::sync::atomic::Ordering::Release);
             });
-            super::ADAPTER.set(Some(info.clone()));
+            diagnostics::selected(&device, &info);
             let name = format!("{} · {:?}", info.name, info.backend);
             #[cfg(desktop)]
             eprintln!("wgpu: {name}, type={:?}", info.device_type);

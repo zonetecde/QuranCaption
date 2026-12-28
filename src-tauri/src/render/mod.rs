@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 // Le lecteur et chaque export ont leur propre thread de rendu, y compris en parallèle.
 thread_local! {
     static FRAME_MS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
-    static ADAPTER: std::cell::Cell<Option<wgpu::AdapterInfo>> = const { std::cell::Cell::new(None) };
+    static ADAPTER: std::cell::Cell<Option<gpu::diagnostics::Context>> = const { std::cell::Cell::new(None) };
 }
 
 /// Récupère la position avant le dépilage, sans exposer le message ni les chemins de compilation.
@@ -64,12 +64,26 @@ fn catch_render<T>(render: impl FnOnce() -> Result<T, String>) -> Result<T, Stri
         }));
     });
     let previous_frame = FRAME_MS.take();
-    let previous_adapter = ADAPTER.take();
+    let previous_adapter = ADAPTER.replace(Some(Default::default()));
     let outer = SITE.replace(Some(String::new()));
     let result = panic::catch_unwind(panic::AssertUnwindSafe(render));
     let frame = FRAME_MS.replace(previous_frame);
     let adapter = ADAPTER.replace(previous_adapter);
     let site = SITE.replace(outer).filter(|s| !s.is_empty());
+    if let Ok(Err(mut error)) = result {
+        if matches!(error.as_str(), "GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR")
+            || (error.starts_with("Renderer ") && !error.contains("\nGraphics "))
+        {
+            let message = error.clone();
+            if let Some(ms) = frame {
+                error.push_str(&format!("\nTime {ms} ms"));
+            }
+            if let Some(context) = adapter {
+                context.append(&mut error, &message);
+            }
+        }
+        return Err(error);
+    }
     result.unwrap_or_else(|payload| {
         let message = payload
             .downcast_ref::<String>()
@@ -99,11 +113,8 @@ fn catch_render<T>(render: impl FnOnce() -> Result<T, String>) -> Result<T, Stri
         if let Some(ms) = frame {
             error.push_str(&format!("\nTime {ms} ms"));
         }
-        if let Some(info) = adapter {
-            error.push_str(&format!(
-                "\nGPU {:?} {}:{} {}",
-                info.backend, info.vendor, info.device, info.name
-            ));
+        if let Some(context) = adapter {
+            context.append(&mut error, message);
         }
         log::error!(target: "native_preview", "{error}");
         Err(error)

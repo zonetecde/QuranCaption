@@ -85,9 +85,20 @@ Pour les paniques Rust interceptées, regrouper par `diagnostic_code` (`rust_pan
 `index_out_of_bounds`), `source_module`, `source_line` et `source_column`. Selon les informations
 disponibles, `timeline_ms` situe la trame dans le projet, `array_length` et `array_index` précisent
 le dépassement. `gpu_backend`, `gpu_vendor` et `gpu_device` identifient le moteur graphique et les
-codes matériels. Le nom de la carte reste dans le résumé local. Les dix derniers diagnostics de
-rendu restent consultables dans **Paramètres → Signaler un bug**, même lorsque la télémétrie est
-désactivée. Ils sont inclus dans `qc-settings.json` lors de l’envoi volontaire d’un signalement.
+codes matériels. Les nouveaux fichiers Rust conservent leur nom sans chemin personnel. Les préfixes
+de modules connus, dont `wgpu/`, restent disponibles.
+
+`renderer_mode` indique le mode demandé pour la tentative et `gpu_type` le type réellement utilisé.
+`gpu_operation` et `gpu_reason` classent l’échec sans transmettre le message brut. Sous Windows,
+`dxgi_removed_reason` contient le HRESULT hexadécimal si DirectX signale une perte du périphérique.
+`warp_loaded` indique si le chargement explicite de WARP a réussi en rendu logiciel DirectX x64.
+`display_vendor`, `display_device` et `display_driver` décrivent la carte de l’écran principal et la
+version du pilote lorsqu’elles sont disponibles. Cette carte peut différer du périphérique de rendu.
+`windows_build` et `remote_session` précisent le contexte Windows.
+
+Le nom de la carte reste dans le résumé local. Les dix derniers diagnostics de rendu restent
+consultables dans **Paramètres → Signaler un bug**, même lorsque la télémétrie est désactivée. Ils
+sont inclus dans `qc-settings.json` lors de l’envoi volontaire d’un signalement.
 
 ## Transport
 

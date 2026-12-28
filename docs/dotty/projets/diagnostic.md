@@ -23,6 +23,10 @@ the same effects and can be slower. It requires a compatible software driver and
 on phones. **GPU** forces hardware rendering. This setting affects the preview and newly queued
 exports. It is independent of the video encoder.
 
+In **Settings → Report a bug → Recent preview and export errors**, check the rendering device,
+operation and cause. On Windows, the main display adapter can differ from the rendering device. The
+report may include a DirectX device removal code when the driver provides one.
+
 ### Missing text or unexpected position
 
 Check the target in Style, **Show Subtitles**, font coverage, and resource downloads. Check local

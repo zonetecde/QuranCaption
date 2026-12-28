@@ -1129,6 +1129,56 @@ test('queues administrator notices and AI limits until explicitly acknowledged',
 	}
 });
 
+test.each(['reply', 'cancel', 'error'])(
+	'keeps the next Dotty draft without sending it on %s',
+	async (outcome) => {
+		globalState.currentProject = null;
+		localStorage.setItem(consentKey, '1');
+		const pending = Promise.withResolvers<void>();
+		const post = vi.fn(async (body: string) => {
+			const { id, thread, revision } = JSON.parse(body);
+			await pending.promise;
+			if (outcome === 'error') return Response.json({}, { status: 400 });
+			return Response.json({
+				version: 1,
+				id,
+				thread,
+				revision,
+				projectId: null,
+				result: { message: 'First reply', links: [] }
+			});
+		});
+		vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) =>
+			init?.method === 'POST' ? post(String(init.body)) : Response.json([])
+		);
+		try {
+			const { container } = render(Assistant, { open: true });
+			const input = container.querySelector('textarea')!;
+			input.value = 'First question';
+			input.dispatchEvent(new Event('input'));
+			input.form!.requestSubmit();
+			await expect.poll(() => post.mock.calls.length).toBe(1);
+			expect(input.readOnly || input.disabled).toBe(false);
+			expect(input.form!.querySelector('[type="submit"]')).toBeNull();
+			input.value = 'Next question';
+			input.dispatchEvent(new Event('input'));
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			input.form!.requestSubmit();
+			if (outcome === 'cancel')
+				input.form!.querySelector<HTMLButtonElement>('.compose button:last-child')!.click();
+			pending.resolve();
+			await expect.poll(() => input.form!.querySelector('[type="submit"]:enabled')).toBeTruthy();
+			if (outcome === 'reply') expect(container.textContent).toContain('First reply');
+			expect(input.value).toBe('Next question');
+			expect(post).toHaveBeenCalledTimes(1);
+		} finally {
+			pending.resolve();
+			localStorage.removeItem(consentKey);
+			localStorage.removeItem('qc.community.chats.1');
+		}
+	}
+);
+
 test('opens Dotty beside the inspector and only minimizes on resize release', async () => {
 	const shell = document.createElement('div');
 	shell.dataset.display = 'expanded';

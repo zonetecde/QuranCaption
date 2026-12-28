@@ -425,7 +425,7 @@
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
 		} catch (error) {
 			receipt.finish?.(false);
-			t.draft = draft;
+			t.draft ||= draft;
 			if (controller.signal.aborted) return;
 			if (error instanceof CommunityDenied) t.denial = error;
 			else
@@ -1102,7 +1102,6 @@
 							rows="1"
 							bind:this={field}
 							bind:value={current.draft}
-							readonly={!!current.busy}
 							placeholder={copy.promptHint()}
 							aria-label={copy.promptHint()}
 							onpaste={(e) => {

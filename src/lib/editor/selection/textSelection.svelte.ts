@@ -39,13 +39,13 @@ export const transitionSelection = $state<{ current?: TransitionSelection }>({})
 
 /** @returns {void} Affiche la rubrique demandée sans perdre les clips ciblés par les styles. */
 export function showStudioPanel(): void {
-	if (display.compact) return;
-	transitionSelection.current = undefined;
+	if (!display.compact) transitionSelection.current = undefined;
 	const selected = timelineAssetSelection.current;
+	if (!selected || selected.studioPanel) return;
 	if (
-		selected &&
-		!selected.studioPanel &&
-		(selected.trackType === TrackType.Video || selected.trackType === TrackType.Audio)
+		selected.project.projectEditorState.currentTab === ProjectEditorTabs.Animations ||
+		(!display.compact &&
+			(selected.trackType === TrackType.Video || selected.trackType === TrackType.Audio))
 	)
 		timelineAssetSelection.current = { ...selected, studioPanel: true };
 }

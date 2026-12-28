@@ -152,6 +152,7 @@ if (import.meta.hot) {
 export function focusLibraryItem(project: Project): void {
 	const state = project.projectEditorState;
 	const style = state.currentTab === ProjectEditorTabs.Style;
+	if (state.currentTab === ProjectEditorTabs.Animations) showStudioPanel();
 	const context = style ? panelContext(project, 'style-effects') : animationFilters(project);
 	context.gallery = false;
 	context.query = '';

@@ -4,6 +4,8 @@
 	import { tick } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { TrackType } from '$lib/classes/enums';
+	import { timelineAssetSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { animationScope, updateAnimation } from '$lib/editor/styles/animations';
 	import { deselectScreen } from '$lib/editor/styles/screenEffects';
 	import { editDocument } from '$lib/editor/session/projectSession';
@@ -26,11 +28,22 @@
 	const editor = $derived(project.projectEditorState.stylesEditor);
 	const content = $derived(project.content);
 	const current = $derived(studioFamily(project));
-	const stack = $derived(content.cameraMotion);
+	const video = $derived.by(() => {
+		const clip = timelineAssetSelection.current;
+		if (clip?.project === project && !clip.studioPanel && clip.ids?.length !== 0) {
+			if (clip.trackType === TrackType.Subtitle || clip.trackType === TrackType.CustomClip)
+				return false;
+			if (clip.trackType === TrackType.Video || clip.animation) return true;
+		}
+		return current < -1;
+	});
+	const stack = $derived(video ? content.cameraMotion : []);
 	let expanded = $state(false);
-	const slots = $derived(studioSlots(scope, $LL));
+	const slots = $derived(video ? [] : studioSlots(scope, $LL));
 	const selected = $derived(preferredAnimation(slots.filter((s) => s.family === current)));
-	const screens = $derived(globalState.overlayOrder.filter((id) => content.screenEffects[id]));
+	const screens = $derived(
+		video ? globalState.overlayOrder.filter((id) => content.screenEffects[id]) : []
+	);
 	let strip = $state<HTMLElement>();
 	$effect(() => {
 		void current;

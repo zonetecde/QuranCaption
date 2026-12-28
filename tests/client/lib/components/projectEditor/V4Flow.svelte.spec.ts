@@ -1203,17 +1203,60 @@ it.each([390, 1440])('keeps camera and word animations independent at %i px', as
 	expect(grid.querySelector('.none')).toBeNull();
 	expect(container.querySelector('.library .limit')).toBeNull();
 	await pressPanel(container, '.library [data-animation="11-14"]');
+	const chips = '.style-editor .stack .chip';
+	expect(container.querySelector('.stack .duration:first-child')).toBeTruthy();
+	await pressPanel(container, '.stack .duration');
 	if (width === 390) await pressPanel(container, '.studio-title .back');
+	await pressPanel(container, '[data-target="translation"]');
+	expect(container.querySelector('.applied')).toBeNull();
+	const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+	applyAnimation(animationScope(project, edition), 11, { variant: 3 });
+	await tick();
+	expect(container.querySelectorAll(chips)).toHaveLength(1);
+	expect(container.querySelector(chips)?.textContent).toContain('Moving Capsule');
 	await pressPanel(container, '[data-target="global"]');
+	expect(container.querySelector('.applied')).toBeNull();
 	expect(container.querySelectorAll('.catalogue [data-family]:disabled')).toHaveLength(0);
 	await pressPanel(container, '[data-studio="-2"]');
 	await pressPanel(container, '.camera [title="Impact"]');
-	const chips = '.style-editor .stack .chip';
+	expect(container.querySelectorAll(chips)).toHaveLength(1);
+	expect(container.querySelector(chips)?.textContent).toContain('Impact');
+	expect(container.querySelector('.stack .duration, .applied .seek')).toBeNull();
+	await pressPanel(container, chips + ' button:last-child');
+	expect(project.content.cameraMotion).toHaveLength(0);
+	project.content.screenEffects['screen:rays'] = screenDefaults('rays');
+	project.content.screenEffects['screen:leak'] = screenDefaults('leak');
+	await tick();
 	expect(container.querySelectorAll(chips)).toHaveLength(2);
+	expect(container.querySelector(chips)?.textContent).toContain('Light Rays');
+	expect(container.querySelector('.stack .chip:last-child')?.textContent).toContain('Light Leaks');
+	await pressPanel(container, chips + ' button:first-child');
+	expect(container.querySelector('.stack .chip:first-child button')?.ariaPressed).toBe('true');
+	if (width === 390) await pressPanel(container, '.studio-title .back');
+	const track = globalState.getSubtitleTrack;
+	const id = track.clips[0].id;
+	if (width === 390) selectTimelineClip(track, id, false, false, edition);
+	else
+		await userEvent.click(
+			container.querySelector<HTMLElement>(
+				'[data-edition="' + edition + '"][data-edit-clip="' + id + '"]'
+			)!
+		);
+	await tick();
+	expect(container.querySelectorAll(chips)).toHaveLength(1);
+	expect(container.querySelector(chips)?.textContent).toContain('Moving Capsule');
+	expect(container.querySelector('[data-target="global"]')?.ariaPressed).toBe('true');
+	await pressPanel(container, '[data-target="global"]');
+	expect(container.querySelectorAll(chips)).toHaveLength(2);
+	if (width === 390) selectTimelineClip(track, id);
+	else
+		await userEvent.click(container.querySelector<HTMLElement>('[data-subtitle-id="' + id + '"]')!);
+	await tick();
+	expect(container.querySelector(chips)?.textContent).not.toContain('Moving Capsule');
+	expect(container.querySelectorAll(chips)).toHaveLength(1);
+	expect(container.querySelector('.stack .duration:first-child')?.ariaExpanded).toBe('true');
 	await pressPanel(container, chips + ' button:first-child');
 	expect(container.querySelector('[data-slot="11"]')).toBeTruthy();
-	await pressPanel(container, chips + ' button:last-child', 1);
-	expect(project.content.cameraMotion).toHaveLength(0);
 	expect(getAnimation(animationScope(project, 'arabic'), 11)?.variant).toBe(14);
 	await pressPanel(container, chips + ' button:last-child');
 	expect(container.querySelector(chips)).toBeNull();

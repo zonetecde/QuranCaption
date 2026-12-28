@@ -103,7 +103,7 @@ const choices: Record<string, string> = {
 	method: 'play desktop',
 	mode: 'local cloud community manual personal imported',
 	failure_stage:
-		'pending recording adding_audio processing_background adding_subtitles exported error canceled creating_video merging_files capturing_frames initializing startup download catalog install',
+		'pending recording adding_audio processing_background adding_subtitles exported error canceled creating_video merging_files capturing_frames initializing startup download catalog install prepare render encode publish',
 	cancel_source: 'export_monitor app_close',
 	reason: 'network integrity size storage canceled unknown',
 	error_category: 'authorization manifest download install store restart',

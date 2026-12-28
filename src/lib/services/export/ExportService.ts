@@ -631,7 +631,9 @@ export function applyExportProgress(data: ExportProgress): void {
 		if (data.currentState === ExportState.Canceled)
 			exportation.trackAnalyticsTerminal(ExportState.Canceled);
 		if (data.errorLog) {
-			exportation.errorLog = data.errorLog;
+			if (data.currentState === ExportState.Error && exportation.exportKind === ExportKind.Video)
+				exportation.setVideoFailure(data.errorLog);
+			else exportation.errorLog = data.errorLog;
 		}
 
 		if (data.currentState === ExportState.Error && exportation.exportKind === ExportKind.Image)

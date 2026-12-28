@@ -20968,6 +20968,10 @@ type RootTranslation = {
 		 */
 		denied: string;
 		/**
+		 * E​n​c​o​d​i​n​g​ ​f​i​n​i​s​h​e​d​,​ ​b​u​t​ ​t​h​e​ ​v​i​d​e​o​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​s​a​v​e​d​ ​t​o​ ​t​h​e​ ​c​h​o​s​e​n​ ​d​e​s​t​i​n​a​t​i​o​n​.​ ​K​e​e​p​ ​t​h​i​s​ ​r​e​c​o​v​e​r​y​ ​f​i​l​e​.
+		 */
+		recovered: string;
+		/**
 		 * G​r​a​p​h​i​c​s​ ​d​e​v​i​c​e​ ​l​o​s​t​.​ ​C​h​e​c​k​ ​t​h​e​ ​g​r​a​p​h​i​c​s​ ​d​r​i​v​e​r​.
 		 */
 		gpu: string;
@@ -42235,6 +42239,10 @@ export type TranslationFunctions = {
 		 * Access denied. Check file permissions.
 		 */
 		denied: () => LocalizedString;
+		/**
+		 * Encoding finished, but the video could not be saved to the chosen destination. Keep this recovery file.
+		 */
+		recovered: () => LocalizedString;
 		/**
 		 * Graphics device lost. Check the graphics driver.
 		 */

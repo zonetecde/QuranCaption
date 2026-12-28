@@ -147,6 +147,18 @@ impl<R: Runtime> AndroidMedia<R> {
             .map_err(Into::into)
     }
 
+    /// Vérifie l’accès à la destination publique avant de démarrer l’encodeur.
+    pub fn check_export_destination(&self, folder: Option<String>) -> Result<()> {
+        #[derive(serde::Serialize)]
+        struct Destination {
+            folder: Option<String>,
+        }
+        self.0
+            .run_mobile_plugin::<serde::de::IgnoredAny>("checkExportDestination", Destination { folder })
+            .map(|_| ())
+            .map_err(Into::into)
+    }
+
     /// Publie un fichier local dans Download sous le nom de destination proposé.
     pub fn publish_file(&self, source_path: String, destination_uri: String,folder:Option<String>) -> Result<String> {
         self.0

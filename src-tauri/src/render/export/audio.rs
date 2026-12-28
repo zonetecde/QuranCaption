@@ -110,6 +110,8 @@ pub(super) fn mix(
     if spans.is_empty() {
         return Ok(None);
     }
+    // Le PCM stéréo occupe exactement huit octets par trame, silences compris.
+    super::publication::check_space(&path, audio_sample(total_us) * CHANNELS as u64 * 4)?;
     let file = std::fs::File::create_new(&path).map_err(err)?;
     let temp = Temp(path);
     write_mix(file, spans, total_us, job)?;

@@ -201,12 +201,6 @@ pub fn encoder(
     Ok(args)
 }
 
-/// Publie sans écraser un autre export apparu pendant la composition.
-pub fn publish(path: &std::path::Path, out: &str) -> Result<String, String> {
-    std::fs::hard_link(path, out).map_err(err)?;
-    Ok(out.to_owned())
-}
-
 use std::sync::atomic::{AtomicU32, Ordering};
 
 struct Pcm {

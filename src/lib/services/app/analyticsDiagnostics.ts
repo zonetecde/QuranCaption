@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { isWindows } from '$lib/platform/capabilities';
 import { allowed } from './analyticsCatalogue';
 import type { UnknownRecord } from '$lib/types/common';
 
@@ -91,6 +92,13 @@ export type DiagnosticContext = {
 	outcome?: 'failed' | 'partial' | 'completed';
 };
 
+// Windows localizes the message. The same numbers mean different errors on Android.
+const windowsCauses: Partial<Record<number, string>> = {
+	3: 'missing',
+	5: 'permission',
+	32: 'busy',
+	33: 'busy'
+};
 const reasons: [RegExp, string][] = [
 	[/index out of bounds:/i, 'index_out_of_bounds'],
 	[/state_unsafe_mutation/, 'unsafe_mutation'],
@@ -191,6 +199,7 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 	const code =
 		context.code ??
 		httpCode ??
+		(isWindows ? windowsCauses[os] : undefined) ??
 		reasons.find(([pattern]) => pattern.test(text))?.[1] ??
 		(error instanceof TypeError
 			? 'type_error'

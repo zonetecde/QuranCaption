@@ -233,6 +233,11 @@ pub fn encoder(
     Err(failures)
 }
 
+/// Contrôle les droits du dossier public avant d’encoder dans le stockage privé.
+pub fn check_destination(folder: Option<String>) -> Result<(), String> {
+    plugin().check_export_destination(folder).map_err(err)
+}
+
 /// Le plugin publie avec un nom disponible dans les téléchargements.
 pub fn publish(path: &std::path::Path, out: &str, folder: Option<String>) -> Result<String, String> {
     plugin()

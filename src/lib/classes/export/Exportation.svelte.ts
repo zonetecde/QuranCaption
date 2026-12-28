@@ -71,6 +71,8 @@ export default class Exportation extends SerializableBase {
 	youtubePassages?: string[];
 	batch?: BatchOutput;
 	failureStage?: ExportState;
+	videoStage?: 'prepare' | 'render' | 'encode' | 'publish';
+	recoveryPath = '';
 	sourceKind = '';
 	fileBytes: number | null = null;
 	outputCodec = '';
@@ -204,6 +206,31 @@ export default class Exportation extends SerializableBase {
 		this.analyticsStartedAt = workflow.startedAt;
 	}
 
+	/** Sépare le diagnostic natif du chemin de secours réservé au moniteur local.
+	 * @param {string} message Erreur de la commande de rendu, éventuellement encapsulée par Android.
+	 * @returns {void} Met à jour l’entrée avant son enregistrement et sa mesure.
+	 */
+	setVideoFailure(message: string): void {
+		this.errorLog = message;
+		const payload = /^(?:Error: )?QC_EXPORT:([\s\S]+)$/.exec(message)?.[1];
+		if (!payload) return;
+		try {
+			const { stage, error, recoveryPath } = JSON.parse(payload);
+			if (typeof error !== 'string' || !['prepare', 'render', 'encode', 'publish'].includes(stage))
+				return;
+			this.videoStage = stage;
+			this.errorLog = error;
+			if (
+				stage === 'publish' &&
+				typeof recoveryPath === 'string' &&
+				/(?:^|[\\/])(?:QC-Recovery-|\.qc-)[a-f0-9]{16}\.(?:mp4|mov|webm)$/i.test(recoveryPath)
+			)
+				this.recoveryPath = recoveryPath;
+		} catch {
+			// Conserver le message original si le pont natif ne fournit pas de JSON complet.
+		}
+	}
+
 	/**
 	 * Emet au plus une transition terminale pour le workflow video.
 	 * @param {ExportState} state Etat terminal atteint.
@@ -214,6 +241,12 @@ export default class Exportation extends SerializableBase {
 		state: ExportState,
 		details: { failureStage?: ExportState; cancelSource?: ExportCancelSource } = {}
 	): boolean {
+		const step =
+			this.videoStage ??
+			(details.failureStage === ExportState.Initializing ||
+			details.failureStage === ExportState.WaitingForRecord
+				? 'prepare'
+				: 'render');
 		if (
 			this.exportKind === ExportKind.Image &&
 			!this.analyticsTerminalTracked &&
@@ -247,7 +280,7 @@ export default class Exportation extends SerializableBase {
 				state === ExportState.Error
 			) {
 				this.analyticsTerminalTracked = true;
-				AnalyticsService.diagnose('video_export', 'render', this.errorLog);
+				AnalyticsService.diagnose('video_export', step, this.errorLog);
 			}
 			return false;
 		}
@@ -286,7 +319,7 @@ export default class Exportation extends SerializableBase {
 		if (state === ExportState.Exported) {
 			AnalyticsService.trackVideoExported(workflow, properties);
 		} else if (state === ExportState.Error) {
-			AnalyticsService.diagnose('video_export', 'render', this.errorLog, {
+			AnalyticsService.diagnose('video_export', step, this.errorLog, {
 				...workflow,
 				outcome: 'failed'
 			});
@@ -294,6 +327,7 @@ export default class Exportation extends SerializableBase {
 			const cause = classifyFailure(this.errorLog, {});
 			AnalyticsService.trackVideoExportFailed(workflow, {
 				...properties,
+				failure_stage: this.videoStage ?? (step === 'prepare' ? step : properties.failure_stage),
 				diagnostic_code: cause?.diagnostic_code,
 				os_code: cause?.os_code
 			});

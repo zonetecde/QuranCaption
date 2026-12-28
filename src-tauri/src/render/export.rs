@@ -1,6 +1,8 @@
 mod audio;
 pub mod offscreen;
+mod publication;
 use offscreen::Offscreen;
+use std::cell::Cell;
 
 use super::*;
 use crate::exports::reservations;
@@ -199,6 +201,8 @@ pub async fn render_project(
         captions.len()
     );
     let result = tauri::async_runtime::spawn_blocking(move || {
+        let video = output.images.is_none();
+        let phase = VideoPhase::default();
         super::catch_render(|| {
             if output.alpha {
                 media.videos.retain(|clip| clip.foreground());
@@ -206,7 +210,17 @@ pub async fn render_project(
             job.pause.wait(&job.cancel)?;
             media.resolve(false)?;
             let atlas = text::Atlas::default().prepare(captions)?;
-            run(media, Arc::new(atlas), output, &job)
+            run(media, Arc::new(atlas), output, &job, &phase)
+        })
+        .map_err(|error| {
+            if !video || error == "EXPORT_CANCELLED" {
+                return error;
+            }
+            let stage = phase.stage.get().unwrap_or("prepare");
+            let details = serde_json::json!({
+                "stage": stage, "error": error, "recoveryPath": phase.recovery.take()
+            });
+            format!("QC_EXPORT:{details}")
         })
     })
     .await;
@@ -223,12 +237,20 @@ pub async fn render_project(
     result
 }
 
+/// Contexte du thread d’export, conservé même si une trame déclenche une panique.
+#[derive(Default)]
+struct VideoPhase {
+    stage: Cell<Option<&'static str>>,
+    recovery: Cell<Option<PathBuf>>,
+}
+
 /// Produit les trames vidéo ou les images finales demandées par l'onglet Images.
 fn run(
     media: media::ProjectMedia,
     atlas: Arc<text::Atlas>,
     out: Output,
     job: &Job,
+    phase: &VideoPhase,
 ) -> Result<String, String> {
     let fps = out.rate;
     let software = out.encoder.as_deref() == Some("software");
@@ -297,19 +319,22 @@ fn run(
     } else {
         "export.mp4"
     });
-    if base.exists() && !out.overwrite {
-        return Err(format!("EEXIST {}", out.path));
-    }
+    #[cfg(target_os = "android")]
+    platform::check_destination(out.folder.clone())?;
+    publication::check_destination(&base, out.overwrite)?;
     let ext = base.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
-    let temp = Temp(base.with_file_name(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
+    let temp = tempfile::TempPath::from_path(
+        base.with_file_name(format!(".qc-{:016x}.{ext}", rand::random::<u64>())),
+    );
     let sound = audio::mix(
-        temp.0.with_extension("f32le"),
+        temp.with_extension("f32le"),
         &media,
         &out.ranges,
         total_us,
         job,
     )?;
     let audio_progress = if sound.is_some() { 50 } else { 0 };
+    phase.stage.set(Some("render"));
     let [width, height] = out.dimensions.unwrap_or_else(|| atlas.output([1920, 1080]));
     let Offscreen {
         mut gpu,
@@ -364,6 +389,7 @@ fn run(
         .collect();
     let input_width = if gpu_yuv { width } else { stride / 4 };
     let mut pending = None;
+    phase.stage.set(Some("encode"));
     let (mut encoder, mut input) = {
         let mut args = [
             "-v",
@@ -490,9 +516,10 @@ fn run(
         }
         // Le flux brut contient déjà exactement les images de la plage et atrim borne le son.
         // Un second -t arrondirait à l'image la plus proche et pourrait supprimer la dernière.
-        args.push(temp.0.to_str().ok_or("UTF-8")?.into());
+        args.push(temp.to_str().ok_or("UTF-8")?.into());
         platform::Pipe::writer(args)?
     };
+    phase.stage.set(Some("render"));
     let device = gpu.device.clone();
     // L'écriture libère le tampon avant la copie GPU suivante.
     let mut write_frame = |n: u64,
@@ -502,7 +529,9 @@ fn run(
      -> Result<(), String> {
         offscreen::wait(&device, submission, rx)?;
         let bytes = buffer.slice(..).get_mapped_range();
+        phase.stage.set(Some("encode"));
         input.write_all(&bytes).map_err(err)?;
+        phase.stage.set(Some("render"));
         drop(bytes);
         buffer.unmap();
         job.done.store(
@@ -575,18 +604,12 @@ fn run(
             pending = Some((n, buffer, submission, rx));
         }
     }
+    phase.stage.set(Some("encode"));
     drop(input);
     encoder.finish()?;
     job.begin_publication()?;
-    #[cfg(desktop)]
-    if out.overwrite {
-        std::fs::rename(&temp.0, &base).map_err(err)?;
-        return Ok(out.path);
-    }
-    #[cfg(target_os = "android")]
-    return platform::publish(&temp.0, &out.path, out.folder);
-    #[cfg(not(target_os = "android"))]
-    platform::publish(&temp.0, &out.path)
+    phase.stage.set(Some("publish"));
+    publication::publish(temp, &out, phase)
 }
 
 /// Relit l'export encodé pour contrôler le fondu, le déplacement animé et la balance.
@@ -659,7 +682,14 @@ fn inspector_export() {
     )
     .unwrap();
     let atlas = Arc::new(atlas);
-    run(media, atlas.clone(), out, &Job::default()).unwrap();
+    run(
+        media,
+        atlas.clone(),
+        out,
+        &Job::default(),
+        &VideoPhase::default(),
+    )
+    .unwrap();
 
     let file = path.to_str().unwrap();
     let rgb = ffmpeg(&[
@@ -694,7 +724,8 @@ fn inspector_export() {
         "dimensions":[640,480], "encoder":"software", "preset":"fast",
         "audioKbps":128, "crf":15, "keyframes":1, "promotion":"start"
     })).unwrap();
-    run(media, atlas, out, &Job::default()).unwrap();
+    run(media, atlas, out, &Job::default(), &VideoPhase::default())
+        .unwrap();
     let scaled_rgb = ffmpeg(&[
         "-v", "error", "-i", scaled.to_str().unwrap(), "-map", "0:v",
         "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",

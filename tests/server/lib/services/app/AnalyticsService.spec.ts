@@ -17,6 +17,7 @@ vi.mock('$app/env/public', () => ({
 	PUBLIC_ANALYTICS_SECONDARY: undefined
 }));
 vi.mock('$lib/platform/capabilities', () => ({
+	isWindows: false,
 	getAppVersion: async () => '4.0.5',
 	getUpdateTarget: async () => ({
 		platform: 'android',
@@ -459,6 +460,14 @@ describe('structured error diagnostics', () => {
 		expect(first.properties?.http_status).toBe(http);
 		if (message.includes('os error')) expect(first.properties?.os_code).toBe(28);
 		expect(JSON.stringify(first)).not.toContain('SENSITIVE');
+	});
+
+	it('does not classify Android pipe errors as Windows file locks', () => {
+		AnalyticsService.diagnose('video_export', 'encode', 'Broken pipe (os error 32)');
+		expect(internals.eventQueue[0].properties).toMatchObject({
+			diagnostic_code: 'unknown',
+			os_code: 32
+		});
 	});
 
 	it('keeps ten local diagnostics when analytics is off, without queuing a report', () => {

@@ -61,6 +61,8 @@ export default {
 	busy: 'Tujuan sedang digunakan. Tutup berkas atau pilih nama lain.',
 	disk: 'Ruang tidak cukup. Kosongkan ruang penyimpanan.',
 	denied: 'Akses ditolak. Periksa izin berkas.',
+	recovered:
+		'Video selesai dienkode, tetapi gagal disimpan di lokasi yang dipilih. Simpan berkas pemulihan ini.',
 	gpu: 'Koneksi GPU terputus. Periksa driver grafis.',
 	encoding: 'Kesalahan enkode. Periksa pengaturan kodek.',
 	unknown: 'Ekspor gagal. Periksa log teknis untuk detailnya.',

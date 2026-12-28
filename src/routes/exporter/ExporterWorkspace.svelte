@@ -151,7 +151,7 @@
 			await report({
 				exportId: id,
 				currentState:
-					notifications.cancellationRequested || String(e).includes('EXPORT_CANCELLED')
+					notifications.cancellationRequested || /^(?:Error: )?EXPORT_CANCELLED$/.test(String(e))
 						? ExportState.Canceled
 						: ExportState.Error,
 				progress: 100,

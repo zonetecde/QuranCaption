@@ -133,6 +133,15 @@
 				: $t[reason(log)]()}</strong
 		>
 		{#if help}<pre>{help}</pre>{/if}
+		{#if job.recoveryPath}
+			<p>{$t.recovered()}</p>
+			<pre dir="ltr">{job.recoveryPath}</pre>
+			<button onclick={() => openExportedFile(job, isAndroid ? 'share' : 'reveal')}
+				><Icon name={isAndroid ? 'Upload' : 'FolderOpen'} />{isAndroid
+					? $t.shareFile()
+					: $t.reveal()}</button
+			>
+		{/if}
 		{#if log}<details>
 				<summary>{$t.log()}</summary>
 				<pre dir="ltr">{log}</pre>

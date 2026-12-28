@@ -73,6 +73,8 @@ jni = "0.21"
 ndk-context = "0.1"
 ndk-sys = { version = "0.6", optional = true }
 raw-window-handle = { version = "0.6", optional = true }
+
+[target.'cfg(unix)'.dependencies]
 libc = { version = "0.2", optional = true }
 
 [features]
@@ -131,7 +133,7 @@ naga = { version = "26", features = ["wgsl-in", "msl-out"] }
 [target.'cfg(windows)'.dependencies]
 minisign-verify = "0.2.5"
 sevenz-rust2 = { version = "0.21.1", default-features = false }
-windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
+windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem"] }
 
 # Décodage de l'atlas végétal et préparation des shaders dans le lecteur de développement.
 [profile.dev.package.image]

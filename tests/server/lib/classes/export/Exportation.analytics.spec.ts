@@ -1,10 +1,68 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
 import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/app/AnalyticsService';
+import { allowed } from '$lib/services/app/analyticsCatalogue';
+import { classifyFailure } from '$lib/services/app/analyticsDiagnostics';
+
+vi.mock('$lib/platform/capabilities', async (original) => ({
+	...(await original<typeof import('$lib/platform/capabilities')>()),
+	isWindows: true
+}));
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('video export analytics terminal guard', () => {
+	it('recognizes localized Windows errors by their system code', () => {
+		expect(classifyFailure('Accès refusé. (os error 5)', {})?.diagnostic_code).toBe('permission');
+		expect(classifyFailure('Fichier utilisé. (os error 32)', {})?.diagnostic_code).toBe('busy');
+		expect(classifyFailure('Chemin introuvable. (os error 3)', {})?.diagnostic_code).toBe(
+			'missing'
+		);
+	});
+
+	it.each(['prepare', 'render', 'encode', 'publish'])(
+		'reports %s failures without exposing a recovery path',
+		(stage) => {
+			const item = new Exportation(
+				1,
+				'video.mp4',
+				'C:/private/video.mp4',
+				{ width: 1280, height: 720 },
+				0,
+				2000,
+				'',
+				ExportState.CreatingVideo,
+				30
+			);
+			const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
+			item.startAnalytics({});
+			const path = 'C:/private/QC-Recovery-1234567890abcdef.mp4';
+			item.setVideoFailure(
+				'Error: QC_EXPORT:' +
+					JSON.stringify({
+						stage,
+						error: 'Access is denied (os error 5)',
+						recoveryPath: path
+					})
+			);
+			item.trackAnalyticsTerminal(ExportState.Error, { failureStage: ExportState.CreatingVideo });
+			expect(item.recoveryPath).toBe(stage === 'publish' ? path : '');
+			expect(item.toJSON().recoveryPath).toBe(item.recoveryPath);
+			expect(item.errorLog).toBe('Access is denied (os error 5)');
+			expect(JSON.stringify(track.mock.calls)).not.toContain('private');
+			const events = Object.fromEntries(track.mock.calls.map(([name, p]) => [name, p]));
+			expect(allowed('video_export_failed', events.video_export_failed!)).toMatchObject({
+				failure_stage: stage,
+				diagnostic_code: 'permission',
+				os_code: 5
+			});
+			expect(allowed('error_diagnostic', events.error_diagnostic!)).toMatchObject({
+				diagnostic_step: stage,
+				operation: 'video_export'
+			});
+		}
+	);
+
 	it('keeps parallel attempts separate and excludes waiting and pauses from render time', () => {
 		const now = vi.spyOn(Date, 'now').mockReturnValue(10000);
 		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);

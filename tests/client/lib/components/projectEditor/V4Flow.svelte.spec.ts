@@ -6867,6 +6867,8 @@ it.each([
 					)
 				)
 				.toBe(true);
+			await ask('recovery file', 'exporterMonitor.history');
+			await userEvent.keyboard('{Escape}');
 			await ask('GPU panic', 'setting:bug:render-log');
 			await userEvent.keyboard('{Enter}');
 			await expect

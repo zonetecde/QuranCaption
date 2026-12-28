@@ -101,6 +101,33 @@ test('opens an empty history, closes with Escape and reopens the queue', async (
 	await click('.monitor header button:last-child');
 	expect(g.uiState.showExportMonitor).toBe(false);
 });
+test('shows the encoded recovery file in the failed export details without replacing the requested path', async () => {
+	await page.viewport(1440, 900);
+	const item = job(1, E.CreatingVideo);
+	await open(item);
+	const recoveryPath = 'C:/test/QC-Recovery-1234567890abcdef.mp4';
+	applyExportProgress({
+		exportId: 1,
+		currentState: E.Error,
+		progress: 100,
+		currentTime: 0,
+		errorLog:
+			'QC_EXPORT:' +
+			JSON.stringify({ stage: 'publish', error: 'Access is denied (os error 5)', recoveryPath })
+	});
+	await tick();
+	await click('.job .meta');
+	const card = document.querySelector('.errorCard')!;
+	expect(card.textContent).toContain('Encoding finished');
+	expect(card.textContent).toContain(recoveryPath);
+	expect(card.textContent).toContain('Show in folder');
+	expect(item.finalFilePath).toBe('C:/test/1.mp4');
+	expect(item.currentState).toBe(E.Error);
+	vi.mocked(exists).mockClear();
+	await openExportedFile(item, 'reveal');
+	expect(exists).toHaveBeenCalledWith(recoveryPath);
+});
+
 test('aligns mixed-direction filenames with the export metadata', async () => {
 	await page.viewport(1440, 900);
 	const item = job(1);

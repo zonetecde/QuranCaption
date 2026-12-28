@@ -3,7 +3,7 @@ import LL from '$lib/i18n/i18n-svelte';
 import type messages from '$lib/i18n/en/exporterMonitor';
 import { ExportKind, type default as Exportation } from '$lib/classes/export/Exportation.svelte';
 import { Duration } from '$lib/classes/timeline/Duration';
-import { isAndroid } from '$lib/platform/capabilities';
+import { isAndroid, isWindows } from '$lib/platform/capabilities';
 import { exists, readDir, stat } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
@@ -69,9 +69,17 @@ export function status(job: Exportation) {
 /** @param {string} error Diagnostic natif. @returns {keyof typeof messages} Aide associée à un signal explicite. */
 export function reason(error: string): keyof typeof messages {
 	if (/MEDIA_NOT_FOUND|ASSET_MISSING|source (?:file )?not found/i.test(error)) return 'missing';
-	if (/EXPORT_FILE_EXISTS|sharing violation|os error 32\b/i.test(error)) return 'busy';
+	if (
+		/EXPORT_FILE_EXISTS|sharing violation|EBUSY/i.test(error) ||
+		(isWindows && /os error (32|33)\b/i.test(error))
+	)
+		return 'busy';
 	if (/ENOSPC|no space left|disk full|os error 112\b/i.test(error)) return 'disk';
-	if (/permission denied|access is denied|EACCES/i.test(error)) return 'denied';
+	if (
+		/permission denied|access (?:is )?denied|EACCES|EPERM/i.test(error) ||
+		(isWindows && /os error 5\b/i.test(error))
+	)
+		return 'denied';
 	if (/out of memory|allocation failed|cannot allocate memory/i.test(error)) return 'memoryHelp';
 	if (/device lost|GPU_DEVICE_LOST/i.test(error)) return 'gpu';
 	if (/encoder (?:failed|error|not found)|encoding failed/i.test(error)) return 'encoding';
@@ -119,7 +127,7 @@ export async function openExportedFile(
 	item: Exportation,
 	action: 'open' | 'share' | 'reveal' = 'open'
 ): Promise<void> {
-	const filePath = item.finalFilePath;
+	const filePath = item.recoveryPath || item.finalFilePath;
 	try {
 		if (isAndroid) {
 			if (

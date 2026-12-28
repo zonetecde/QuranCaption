@@ -61,6 +61,8 @@ export default {
 	busy: 'Destination in use. Close the file or choose another name.',
 	disk: 'Not enough space. Free some disk space.',
 	denied: 'Access denied. Check file permissions.',
+	recovered:
+		'Encoding finished, but the video could not be saved to the chosen destination. Keep this recovery file.',
 	gpu: 'Graphics device lost. Check the graphics driver.',
 	encoding: 'Encoder error. Check the codec settings.',
 	unknown: 'Export failed. See the technical log for details.',

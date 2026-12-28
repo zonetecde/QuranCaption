@@ -108,6 +108,11 @@ class ExecuteFfprobeArgs {
 }
 
 @InvokeArg
+class ExportDestinationArgs {
+    var folder: String? = null
+}
+
+@InvokeArg
 class PublishFileArgs {
     var folder: String? = null
     lateinit var sourcePath: String
@@ -565,6 +570,34 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
                     else "${session.output.orEmpty()}\n$failure"
                 )
             }
+        }
+    }
+
+    /** Vérifie le droit d’écriture persisté sans créer de document public.
+     * @param invoke Dossier choisi pour la vidéo, ou téléchargements par défaut.
+     */
+    @Command
+    fun checkExportDestination(invoke: Invoke) {
+        if (!ensureDownloadsPermission(invoke)) return
+        runInBackground(invoke, "Failed to check export folder") {
+            val folder = invoke.parseArgs(ExportDestinationArgs::class.java).folder
+            if (folder?.startsWith("content://") == true) {
+                val tree = Uri.parse(folder)
+                val resolver = hostActivity.contentResolver
+                val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+                val flags = DocumentsContract.Document.COLUMN_FLAGS
+                val allowed = resolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
+                check(allowed) { "Folder access denied" }
+                resolver.query(parent, arrayOf(flags), null, null, null)?.use { cursor ->
+                    check(cursor.moveToFirst()) { "Export folder not found" }
+                    if (!cursor.isNull(0)) {
+                        check((cursor.getInt(0) and DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE) != 0) {
+                            "Folder access denied"
+                        }
+                    }
+                }
+            }
+            JSObject()
         }
     }
 
@@ -1238,6 +1271,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             return
         }
         when (invoke.command) {
+            "checkExportDestination" -> checkExportDestination(invoke)
             "publishFile" -> publishFile(invoke)
             "saveTextFileToDownloads" -> saveTextFileToDownloads(invoke)
         }

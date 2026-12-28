@@ -61,6 +61,8 @@ export default {
 	busy: 'Destination déjà utilisée. Fermez le fichier ou choisissez un autre nom.',
 	disk: 'Espace insuffisant. Libérez de la place sur le disque.',
 	denied: 'Accès refusé. Vérifiez les autorisations des fichiers.',
+	recovered:
+		'La vidéo a été encodée, mais son enregistrement à la destination choisie a échoué. Conservez ce fichier de secours.',
 	gpu: 'Connexion au GPU perdue. Vérifiez le pilote graphique.',
 	encoding: 'Erreur d’encodage. Vérifiez les paramètres du codec.',
 	unknown: 'L’export a échoué. Consultez le journal technique.',

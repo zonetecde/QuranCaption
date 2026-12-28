@@ -23,8 +23,8 @@ export default {
 		huggingFaceHelp:
 			'Segmentation des récitations avec QUD Cloud. La connexion est facultative et permet d’utiliser votre quota GPU.',
 		signIn: 'Se connecter',
-		reflect: 'Proposer une réflexion après l’export',
-		reflectHelp: 'Après un export vidéo réussi.',
+		reflect: 'Afficher QuranReflect pendant l’export',
+		reflectHelp: 'Lisez et écrivez des réflexions sur les versets en cours d’export.',
 		data: 'Sauvegardes',
 		bug: 'Signaler un bug',
 		idea: 'Proposer une idée',

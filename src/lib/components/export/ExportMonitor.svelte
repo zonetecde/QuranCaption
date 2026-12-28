@@ -132,14 +132,13 @@
 	);
 	let testimony = $state(false);
 	let writer = $state<Exportation | null>(null);
-	let invited = $state<Exportation | null>(null);
 	const prefs = $derived(globalState.settings?.persistentUiState);
 	const candidate = $derived(running.find((job) => job.reflectionContext));
 	const prompt = $derived(
 		prefs && shown && !writer
 			? choosePrompt(prefs, {
 					blocked: promptSession.failed || globalState.uiState.isSettingsOpen,
-					reflection: !!candidate && !promptSession.reflectionSeen,
+					reflection: !!candidate,
 					success:
 						!active.length &&
 						!promptSession.groups &&
@@ -152,16 +151,15 @@
 				})
 			: null
 	);
-	const reflection = $derived(
-		writer ?? (invited?.isOnGoing() ? invited : prompt === 'reflection' ? candidate : null)
-	);
+	const reflection = $derived(writer ?? (prompt === 'reflection' ? candidate : null));
+	// Garder le formulaire monté même si son export se termine pendant la rédaction.
+	const split = $derived((reflection && running.indexOf(reflection) + 1) || running.length);
 	$effect(() => {
 		if (!shown) {
 			savedScroll = 0;
 			menuJob = null;
 			big = false;
 			picked = null;
-			invited = null;
 			testimony = false;
 			clean = null;
 			query = '';
@@ -558,7 +556,7 @@
 				{/if}
 				<div class="feedList" bind:this={feed}>
 					{#if !history}
-						{#each running as job (job.exportId)}{@render row(job)}{/each}
+						{#each running.slice(0, split) as job (job.exportId)}{@render row(job)}{/each}
 					{/if}
 					{#if reflection?.reflectionContext && (writer || !history)}
 						{#key reflection.exportId}
@@ -566,17 +564,10 @@
 								<QuranReflectionPrompt
 									job={reflection}
 									writing={!!writer}
-									seen={() => {
-										if (!writer) {
-											invited = reflection ?? null;
-											promptSession.reflectionSeen = true;
-										}
-										promptSession.queueReflected = true;
-									}}
+									seen={() => (promptSession.queueReflected = true)}
 									write={() => write(reflection!)}
 									close={() => {
 										writer = null;
-										invited = null;
 										if (!count) history = true;
 									}}
 								/>
@@ -612,6 +603,7 @@
 								>{/if}
 						{/each}
 					{:else}
+						{#each running.slice(split) as job (job.exportId)}{@render row(job)}{/each}
 						{#each runs as run (run.id)}
 							<ExportBatchGroup {run} {jobs} {select} {context} />
 							{#if !big && selected?.batch?.runId === run.id && !selected.isOnGoing()}<div
@@ -978,69 +970,48 @@
 	.center {
 		margin: 0 auto 15px;
 	}
-	.reflection {
+	.reflection:not(.invite) {
 		padding: 13px 16px 3px;
 	}
+	.feedList :global(.hero):has(+ .invite) {
+		border-bottom: 0;
+	}
+	.feedList :global(.hero):has(+ .invite),
+	.invite {
+		background: linear-gradient(90deg, var(--soft), transparent);
+	}
+	.invite:not(:last-child),
+	.big .invite {
+		border-bottom: 1px solid var(--border-color);
+	}
+	.feedList :global(.hero.chosen + .invite) {
+		box-shadow: inset 3px 0 var(--accent-primary);
+	}
+	.feedList:dir(rtl) :global(.hero.chosen + .invite) {
+		box-shadow: inset -3px 0 var(--accent-primary);
+	}
+	@media (min-width: 711px) {
+		.monitor:not(.big):has(.invite) {
+			max-height: min(640px, calc(100dvh - var(--titlebar-height, 56px) - 19px));
+		}
+	}
 	.invite :global(.prompt) {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		column-gap: 12px;
-		align-items: center;
-		padding: 13px 10px 13px 16px;
+		padding: 0 17px 16px;
 		margin: 0;
-		border-radius: 12px;
+		background: transparent;
+		border: 0;
+		border-radius: 0;
 	}
 	.invite :global(.tag) {
-		grid-row: 1 / 3;
-		padding: 0;
-		margin: 0;
-	}
-	.invite :global(.tag svg) {
-		width: 27px;
-		height: 36px;
-	}
-	.invite :global(.prompt-title) {
-		font-size: 14px;
-		padding: 0;
-		margin: 0 0 2px;
-	}
-	.invite :global(p) {
-		font-size: 12px;
-	}
-	.invite :global(.prompt-actions) {
-		grid-column: 3;
-		grid-row: 1/3;
-		margin: 0;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		flex-wrap: nowrap;
-		justify-content: end;
-		gap: 6px;
-	}
-	.invite :global(.prompt-actions button) {
-		min-height: 34px;
-		font-size: 12px;
-		padding: 5px 12px;
-	}
-	.invite :global(.prompt-actions button:first-child .material-icons-outlined) {
-		font-size: 15px;
+		border-top: 1px solid var(--border-color);
+		padding: 13px 0 0;
+		margin: 0 0 12px;
+		text-transform: none;
+		letter-spacing: 0;
+		gap: 9px;
 	}
 	.invite :global(.dismiss) {
 		display: none;
-	}
-	.invite :global(.prompt-actions button + button) {
-		padding: 3px;
-		min-width: 32px;
-		color: var(--text-secondary);
-	}
-	.invite :global(.material-icons-outlined) {
-		font-size: 18px;
-	}
-	@media (max-width: 710px) {
-		.invite :global(.prompt-actions button) {
-			min-height: 38px;
-		}
 	}
 	@media (max-width: 710px) {
 		.scrim {
@@ -1126,18 +1097,11 @@
 		footer small {
 			font-size: 11px;
 		}
-		.reflection {
+		.reflection:not(.invite) {
 			padding: 12px 12px 0;
 		}
 		.invite :global(.prompt) {
-			padding: 10px 6px 10px 12px;
-			column-gap: 8px;
-		}
-		.invite :global(.prompt-title) {
-			font-size: 13px;
-		}
-		.invite :global(p) {
-			font-size: 11px;
+			padding: 0 13px 13px;
 		}
 	}
 	@media (max-width: 365px) {

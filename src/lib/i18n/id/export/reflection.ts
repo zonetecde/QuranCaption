@@ -12,6 +12,7 @@ export default {
 	reflectionFromAyah: 'Dari ayat',
 	reflectionToAyah: 'Sampai ayat',
 	reflectionExamplesTitle: 'Refleksi dari Muslim lainnya',
+	reflectionMore: 'Lihat tadabur lainnya',
 	reflectionExamplesLoading: 'Mencari refleksi terkait…',
 	reflectionExamplesError: 'Refleksi terkait tidak dapat dimuat. Silakan coba lagi nanti.',
 	reflectionNoExamples: 'Belum ada refleksi terkait untuk pilihan ini.',

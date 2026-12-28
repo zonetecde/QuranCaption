@@ -40,7 +40,6 @@ afterEach(() => {
 	globalState.uiState.isSettingsOpen = false;
 	VersionService.latestUpdate = null;
 	Object.assign(promptSession, {
-		reflectionSeen: false,
 		queueReflected: false,
 		testimonialSeen: false,
 		failed: false,

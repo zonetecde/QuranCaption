@@ -8079,11 +8079,11 @@ type RootTranslation = {
 			 */
 			signIn: string;
 			/**
-			 * S​u​g​g​e​s​t​ ​a​ ​r​e​f​l​e​c​t​i​o​n​ ​a​f​t​e​r​ ​e​x​p​o​r​t
+			 * S​h​o​w​ ​Q​u​r​a​n​R​e​f​l​e​c​t​ ​d​u​r​i​n​g​ ​e​x​p​o​r​t
 			 */
 			reflect: string;
 			/**
-			 * A​f​t​e​r​ ​a​ ​s​u​c​c​e​s​s​f​u​l​ ​v​i​d​e​o​ ​e​x​p​o​r​t​.
+			 * R​e​a​d​ ​a​n​d​ ​w​r​i​t​e​ ​r​e​f​l​e​c​t​i​o​n​s​ ​o​n​ ​t​h​e​ ​v​e​r​s​e​s​ ​y​o​u​’​r​e​ ​e​x​p​o​r​t​i​n​g​.
 			 */
 			reflectHelp: string;
 			/**
@@ -12984,6 +12984,10 @@ type RootTranslation = {
 		 * R​e​f​l​e​c​t​i​o​n​s​ ​f​r​o​m​ ​o​t​h​e​r​ ​M​u​s​l​i​m​s
 		 */
 		reflectionExamplesTitle: string;
+		/**
+		 * M​o​r​e​ ​r​e​f​l​e​c​t​i​o​n​s
+		 */
+		reflectionMore: string;
 		/**
 		 * F​i​n​d​i​n​g​ ​r​e​l​a​t​e​d​ ​r​e​f​l​e​c​t​i​o​n​s​…
 		 */
@@ -29764,11 +29768,11 @@ export type TranslationFunctions = {
 			 */
 			signIn: () => LocalizedString;
 			/**
-			 * Suggest a reflection after export
+			 * Show QuranReflect during export
 			 */
 			reflect: () => LocalizedString;
 			/**
-			 * After a successful video export.
+			 * Read and write reflections on the verses you’re exporting.
 			 */
 			reflectHelp: () => LocalizedString;
 			/**
@@ -34591,6 +34595,10 @@ export type TranslationFunctions = {
 		 * Reflections from other Muslims
 		 */
 		reflectionExamplesTitle: () => LocalizedString;
+		/**
+		 * More reflections
+		 */
+		reflectionMore: () => LocalizedString;
 		/**
 		 * Finding related reflections…
 		 */

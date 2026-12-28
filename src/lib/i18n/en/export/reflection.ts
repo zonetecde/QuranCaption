@@ -12,6 +12,7 @@ export default {
 	reflectionFromAyah: 'From ayah',
 	reflectionToAyah: 'To ayah',
 	reflectionExamplesTitle: 'Reflections from other Muslims',
+	reflectionMore: 'More reflections',
 	reflectionExamplesLoading: 'Finding related reflections…',
 	reflectionExamplesError: 'Related reflections could not be loaded. Please try again shortly.',
 	reflectionNoExamples: 'No related reflections are available for this selection yet.',

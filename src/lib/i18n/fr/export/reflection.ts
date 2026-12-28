@@ -12,6 +12,7 @@ export default {
 	reflectionFromAyah: 'Du verset',
 	reflectionToAyah: 'Au verset',
 	reflectionExamplesTitle: 'Réflexions d’autres musulmans',
+	reflectionMore: 'Voir plus de réflexions',
 	reflectionExamplesLoading: 'Recherche de réflexions liées…',
 	reflectionExamplesError:
 		'Impossible de charger les réflexions liées. Veuillez réessayer dans un instant.',

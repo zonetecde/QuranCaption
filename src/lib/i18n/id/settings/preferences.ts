@@ -23,8 +23,8 @@ export default {
 		huggingFaceHelp:
 			'Segmentasi tilawah dengan QUD Cloud. Anda dapat masuk untuk menggunakan kuota GPU Anda.',
 		signIn: 'Hubungkan',
-		reflect: 'Tawarkan tadabur setelah ekspor',
-		reflectHelp: 'Setelah video berhasil diekspor.',
+		reflect: 'Tampilkan QuranReflect saat mengekspor',
+		reflectHelp: 'Baca dan tulis tadabur tentang ayat yang sedang diekspor.',
 		data: 'Cadangan',
 		bug: 'Laporkan bug',
 		idea: 'Usulkan ide',

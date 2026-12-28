@@ -51,7 +51,6 @@
 	} = $props();
 	const PENDING_REFLECTION_KEY = $derived('v4/reflection/' + job.exportId);
 	let menu = $state<ContextMenu>()!;
-	let showExamples = $state(false);
 	let ready = $state(false);
 	let context = $state<QuranReflectionContext | null>(null);
 	let selectedSurahNumber = $state(0);
@@ -64,6 +63,7 @@
 	let pendingAction = $state<ReflectionMode | null>(null);
 	let pendingNoteId = $state<string | null>(null);
 	let examples = $state<QuranReflectionPreview[]>([]);
+	let strip = $state<HTMLDivElement>();
 	let examplesLoading = $state(false);
 	let examplesFailed = $state(false);
 	let isSubmitting = $state(false);
@@ -73,6 +73,12 @@
 	let copy = $derived($LL.export as unknown as ReflectionCopy);
 	let selectedSurah = $derived(context?.surahs.find((item) => item.surah === selectedSurahNumber));
 	let selectedSpan = $derived(selectedSurah?.ranges[selectedSpanIndex]);
+	const passage = $derived(
+		selectedFrom === selectedTo ? String(selectedFrom) : selectedFrom + '-' + selectedTo
+	);
+	const reflectionsUrl = $derived(
+		`https://quranreflect.com/?filters=${selectedSurahNumber}%3A${passage}&tab=popular`
+	);
 	const verseOptions = $derived(
 		selectedSpan
 			? Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, i) => {
@@ -214,9 +220,18 @@
 	 * @returns {void}
 	 */
 	function openReflectionExample(example: QuranReflectionPreview): void {
-		if (!example.url) return;
 		AnalyticsService.track('reflection_example_opened', analyticsProperties());
-		void openUrl(example.url);
+		void openUrl(example.url ?? reflectionsUrl);
+	}
+
+	/** Défile d’une carte dans le sens de lecture. @param {number} step Sens du déplacement. @returns {void} */
+	function scrollReflections(step: number): void {
+		if (!strip?.firstElementChild) return;
+		const direction = strip.matches(':dir(rtl)') ? -1 : 1;
+		strip.scrollBy({
+			left: direction * step * strip.firstElementChild.clientWidth,
+			behavior: 'smooth'
+		});
 	}
 
 	/** Persiste la sélection et le brouillon nécessaires à un retour OAuth. */
@@ -380,7 +395,7 @@
 		if (ready && writing && stage !== 'success') persistPending();
 	});
 	$effect(() => {
-		if (!writing || !showExamples || !selectedSurah) return;
+		if (!selectedSurah || stage !== 'composer') return;
 		const controller = new AbortController();
 		examplesLoading = true;
 		examplesFailed = false;
@@ -417,6 +432,87 @@
 	});
 </script>
 
+{#snippet reflections()}
+	<div class="reflections">
+		{#if examples.length}
+			<div
+				class="reflection-strip"
+				bind:this={strip}
+				role="group"
+				aria-label={copy.reflectionExamplesTitle()}
+			>
+				{#each examples as example, i (example.id)}
+					{@const author = example.author || copy.reflectionContributor()}
+					<button
+						type="button"
+						class="reflection-card"
+						class:order-last={i > 0 && example.author === examples[0].author}
+						onclick={() => openReflectionExample(example)}
+						title={copy.reflectionReadMore()}
+					>
+						<span class="flex items-center gap-2">
+							<span
+								class="reflection-avatar relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold"
+								aria-hidden="true"
+							>
+								{author.charAt(0).toUpperCase()}
+								{#if example.avatarUrl}
+									<img
+										src={example.avatarUrl}
+										alt=""
+										class="absolute inset-0 size-full object-cover"
+										onerror={(e) => e.currentTarget.setAttribute('hidden', '')}
+									/>
+								{/if}
+							</span>
+							<bdi class="truncate text-xs font-semibold">{author}</bdi>
+							<span class="ms-auto flex items-center gap-1 text-xs text-secondary">
+								{#if example.likesCount > 0}
+									<span class="material-icons-outlined" aria-hidden="true">favorite_border</span>
+									<span aria-label={copy.reflectionLikes({ count: example.likesCount })}
+										>{example.likesCount}</span
+									>
+								{/if}
+								<span class="material-icons-outlined ms-2" aria-hidden="true">open_in_new</span>
+							</span>
+						</span>
+						<span class="excerpt" dir="auto"
+							>{example.body
+								.replaceAll('&lt;', '<')
+								.replaceAll('&gt;', '>')
+								.replaceAll('&amp;', '&')}</span
+						>
+					</button>
+				{/each}
+			</div>
+		{:else}
+			<p role="status" class="py-2 text-xs text-secondary">
+				{examplesLoading
+					? copy.reflectionExamplesLoading()
+					: examplesFailed
+						? copy.reflectionExamplesError()
+						: copy.reflectionNoExamples()}
+			</p>
+		{/if}
+		<div class="reflection-footer">
+			<button class="reflection-read-more" onclick={() => void openUrl(reflectionsUrl)}>
+				{copy.reflectionMore()}
+				<span class="material-icons-outlined" aria-hidden="true">open_in_new</span>
+			</button>
+			{#if !writing}
+				<div class="prompt-actions">
+					<button onclick={write} aria-label={$t.write()}>
+						<span class="material-icons-outlined" aria-hidden="true">edit</span>
+						<span class="write-label">{$t.write()}</span><span class="write-short"
+							>{$monitor.writeShort()}</span
+						>
+					</button>
+				</div>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
 {#if context && selectedSurah && selectedSpan}
 	<PromptCard
 		label="QuranReflect"
@@ -428,31 +524,44 @@
 			AnalyticsService.track('reflection_prompt_shown', analyticsProperties());
 		}}
 	>
-		{#snippet icon()}<QuranReflectLogo compact={!writing} />{/snippet}
-		{#if !writing}
-			<h3 class="prompt-title">QuranReflect</h3>
-			<p class="text-secondary">
-				{selectedSurahName}
-				<bdi dir="ltr"
-					>{selectedSurah.ranges
-						.map((r) => (r.from === r.to ? r.from : r.from + '–' + r.to))
-						.join(', ')}</bdi
-				>
-			</p>
-			<div class="prompt-actions">
-				<button onclick={write} aria-label={$t.write()}
-					><span class="material-icons-outlined" aria-hidden="true">edit</span><span
-						class="hidden sm:inline">{$t.write()}</span
-					><span class="sm:hidden">{$monitor.writeShort()}</span></button
-				>
-				<button aria-label={$LL.common.actions()} aria-haspopup="menu" onclick={(e) => menu.show(e)}
-					><span class="material-icons-outlined" aria-hidden="true">more_horiz</span></button
-				>
+		{#snippet icon()}
+			{#if writing}
+				<QuranReflectLogo />
+			{:else}
+				<QuranReflectLogo compact />
+				<h3 class="text-sm font-semibold text-primary">QuranReflect</h3>
+				<span class="passage truncate text-xs font-medium">
+					{selectedSurahName}
+					<bdi dir="ltr">{passage.replace('-', '–')}</bdi>
+				</span>
+				<div class="reflection-menu">
+					{#if examples.length > 1}
+						<button aria-label={$LL.common.back()} onclick={() => scrollReflections(-1)}
+							><span class="material-icons-outlined rtl:rotate-180" aria-hidden="true"
+								>chevron_left</span
+							></button
+						>
+						<button aria-label={$LL.common.next()} onclick={() => scrollReflections(1)}
+							><span class="material-icons-outlined rtl:rotate-180" aria-hidden="true"
+								>chevron_right</span
+							></button
+						>
+					{/if}
+					<button
+						aria-label={$LL.common.actions()}
+						aria-haspopup="menu"
+						onclick={(e) => menu.show(e)}
+						><span class="material-icons-outlined" aria-hidden="true">more_horiz</span></button
+					>
+				</div>
 				<ContextMenu bind:this={menu}>
 					<MenuItem onclick={() => dismissPrompt()}>{$monitor.hideWeek()}</MenuItem>
 					<MenuItem onclick={() => dismissPrompt(true)}>{copy.reflectionDontShowAgain()}</MenuItem>
 				</ContextMenu>
-			</div>
+			{/if}
+		{/snippet}
+		{#if !writing}
+			{@render reflections()}
 		{:else}
 			<div class="space-y-3">
 				<p class="text-secondary truncate">{job.finalFileName}</p>
@@ -628,79 +737,7 @@
 								</p>{/if}
 						</div>
 
-						<details class="min-w-0" bind:open={showExamples}>
-							<summary class="cursor-pointer text-secondary"
-								>{copy.reflectionExamplesTitle()}</summary
-							>
-							<div class="reflection-strip flex min-h-40 snap-x gap-2 overflow-x-auto pb-1">
-								{#if examplesLoading}
-									<div
-										class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
-									>
-										{copy.reflectionExamplesLoading()}
-									</div>
-								{:else if examplesFailed}
-									<div
-										class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
-									>
-										{copy.reflectionExamplesError()}
-									</div>
-								{:else if examples.length === 0}
-									<div
-										class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
-									>
-										{copy.reflectionNoExamples()}
-									</div>
-								{:else}
-									{#each examples as example (example.id)}
-										{@const authorName = example.author || copy.reflectionContributor()}
-										<article class="reflection-card min-w-[85%] snap-start p-3">
-											<div class="mb-2.5 flex items-center gap-2.5">
-												{#if example.avatarUrl}
-													<img
-														src={example.avatarUrl}
-														alt={authorName}
-														class="size-8 shrink-0 rounded-full object-cover"
-													/>
-												{:else}
-													<span
-														class="reflection-avatar flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-														aria-hidden="true"
-													>
-														{authorName.charAt(0).toUpperCase()}
-													</span>
-												{/if}
-												<span class="truncate text-xs font-semibold text-primary">{authorName}</span
-												>
-											</div>
-											<p
-												title={example.body}
-												class="line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-secondary"
-											>
-												{example.body}
-											</p>
-											<div class="mt-2 flex items-center justify-between gap-2">
-												<span class="text-[11px] text-thirdly">
-													{#if example.likesCount > 0}{copy.reflectionLikes({
-															count: example.likesCount
-														})}{/if}
-												</span>
-												{#if example.url}<button
-														type="button"
-														class="reflection-read-more flex items-center gap-1 text-[11px] font-medium"
-														onclick={() => openReflectionExample(example)}
-													>
-														{copy.reflectionReadMore()}
-														<span class="material-icons text-xs" aria-hidden="true"
-															>open_in_new</span
-														>
-													</button>{/if}
-											</div>
-										</article>
-									{/each}
-								{/if}
-							</div>
-						</details>
+						{@render reflections()}
 					</div>
 
 					<div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
@@ -800,17 +837,118 @@
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 45%, transparent);
 	}
 
+	.reflections {
+		container-type: inline-size;
+	}
+	.passage {
+		color: color-mix(in srgb, var(--tint) 62%, var(--text-primary));
+		border-inline-start: 1px solid var(--border-color);
+		padding-inline-start: 10px;
+	}
+	.reflection-menu {
+		display: flex;
+		margin-inline-start: auto;
+		color: var(--text-secondary);
+	}
+	.reflection-menu button {
+		display: grid;
+		place-items: center;
+		min-width: 28px;
+		min-height: 28px;
+		border-radius: 6px;
+	}
+	.reflection-menu button:hover {
+		background: var(--bg-accent);
+	}
 	.reflection-strip {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 100%;
+		gap: 10px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
 		scrollbar-width: thin;
-		scrollbar-color: color-mix(in srgb, var(--accent-primary) 45%, transparent) transparent;
+		scrollbar-color: var(--border-color) transparent;
 	}
-
+	button.reflection-card {
+		scroll-snap-align: start;
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 9px;
+		padding: 13px 15px;
+		text-align: start;
+		border-radius: 10px;
+		border-color: var(--border-color);
+		background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
+	}
+	button.reflection-card:hover {
+		border-color: color-mix(in srgb, var(--tint) 48%, var(--border-color));
+	}
+	.excerpt {
+		font-weight: 400;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow: hidden;
+		font-size: 13px;
+		line-height: 1.6;
+	}
+	.reflection-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-top: 12px;
+	}
+	.reflection-footer .prompt-actions {
+		margin: 0;
+		flex: none;
+		font-size: 12px;
+	}
+	.reflections .material-icons-outlined {
+		font-size: 15px;
+	}
 	.reflection-read-more {
-		color: var(--accent-primary);
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		color: color-mix(in srgb, var(--tint) 62%, var(--text-primary));
+		font-size: 12px;
+		font-weight: 600;
 	}
-
 	.reflection-read-more:hover {
 		text-decoration: underline;
+	}
+	.write-short {
+		display: none;
+	}
+	@container (max-width: 352px) {
+		.write-label {
+			display: none;
+		}
+		.write-short {
+			display: inline;
+		}
+	}
+	@container (min-width: 535px) {
+		.reflection-strip:has(> :nth-child(2)) {
+			grid-auto-columns: calc(50% - 5px);
+		}
+		.excerpt {
+			-webkit-line-clamp: 5;
+			line-clamp: 5;
+		}
+	}
+	@media (max-height: 690px) {
+		.excerpt {
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
+		.reflection-footer {
+			margin-top: 8px;
+		}
 	}
 
 	.reflection-success-actions {

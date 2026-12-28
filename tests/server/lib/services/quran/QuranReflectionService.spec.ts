@@ -187,6 +187,17 @@ describe('Quran reflection OAuth continuity', () => {
 });
 
 describe('Quran reflection API client', () => {
+	it('tries English once for the same passage if the local feed is empty', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(Response.json({ reflections: [] }))
+			.mockResolvedValueOnce(Response.json({ reflections: [] }));
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(getCuratedReflections(1, 1, 7, 'fr')).resolves.toEqual([]);
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(fetchMock.mock.calls[1][0].search).toContain('chapterId=1&from=1&to=7&language=en');
+	});
+
 	it('loads curated reflections and tolerates an empty feed', async () => {
 		const fetchMock = vi.fn().mockResolvedValue(
 			new Response(

@@ -198,7 +198,10 @@ export async function getCuratedReflections(
 	const response = await fetch(endpoint, { signal });
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	const payload = (await response.json()) as { reflections?: QuranReflectionPreview[] };
-	return Array.isArray(payload.reflections) ? payload.reflections : [];
+	const items = Array.isArray(payload.reflections) ? payload.reflections : [];
+	if (!items.length && language !== 'en' && !signal?.aborted)
+		return getCuratedReflections(surah, from, to, 'en', signal);
+	return items;
 }
 
 /** Crée une note Quran.com privée via le proxy Quran Caption. */

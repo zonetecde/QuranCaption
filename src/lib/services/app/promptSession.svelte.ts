@@ -1,7 +1,6 @@
 // Seule la file courante peut déclencher une invitation après export.
 export const promptSession = $state({
 	groups: 0,
-	reflectionSeen: false,
 	queueReflected: false,
 	success: false,
 	failed: false,

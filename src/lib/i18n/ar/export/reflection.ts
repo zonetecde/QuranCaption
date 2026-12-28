@@ -12,6 +12,7 @@ export default {
 	reflectionFromAyah: 'من آية',
 	reflectionToAyah: 'إلى آية',
 	reflectionExamplesTitle: 'تأملات من المسلمين الآخرين',
+	reflectionMore: 'المزيد من التدبّرات',
 	reflectionExamplesLoading: 'جارٍ البحث عن الانعكاسات ذات الصلة...',
 	reflectionExamplesError: 'لا يمكن تحميل الانعكاسات ذات الصلة. يرجى المحاولة مرة أخرى قريبا.',
 	reflectionNoExamples: 'لا توجد أفكار ذات صلة متاحة لهذا الاختيار حتى الآن.',

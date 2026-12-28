@@ -23,8 +23,8 @@ export default {
 		huggingFaceHelp:
 			'Segment recitations with QUD Cloud. Signing in is optional and lets you use your GPU quota.',
 		signIn: 'Connect',
-		reflect: 'Suggest a reflection after export',
-		reflectHelp: 'After a successful video export.',
+		reflect: 'Show QuranReflect during export',
+		reflectHelp: 'Read and write reflections on the verses you’re exporting.',
 		data: 'Backups',
 		bug: 'Report a bug',
 		idea: 'Suggest a feature',

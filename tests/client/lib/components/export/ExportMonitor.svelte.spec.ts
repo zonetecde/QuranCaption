@@ -88,6 +88,33 @@ afterEach(() => {
 	for (const run of batchRuns.values()) finishRun(run);
 	Object.assign(promptSession, { success: false, failed: false, groups: 0 });
 });
+test('keeps QuranReflect during parallel exports next to the correct job', async () => {
+	await page.viewport(1240, 960);
+	const primary = job(37, E.CreatingVideo);
+	const secondary = job(38, E.CreatingVideo);
+	primary.reflectionContext = {
+		multiSurah: false,
+		surahs: [
+			{ surah: 1, firstAyah: 2, lastAyah: 3, ranges: [{ from: 2, to: 3 }], wholeSurah: false }
+		]
+	};
+	vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ reflections: [] })));
+	try {
+		await open(secondary, primary);
+		const card = document.querySelector<HTMLElement>('.invite')!;
+		expect(card.previousElementSibling?.textContent).toContain(primary.finalFileName);
+		expect(card.nextElementSibling?.textContent).toContain(secondary.finalFileName);
+		expect(card.getBoundingClientRect().top).toBe(
+			card.previousElementSibling!.getBoundingClientRect().bottom
+		);
+		expect(card.offsetWidth).toBe(card.previousElementSibling!.clientWidth);
+		g.settings!.persistentUiState.hideReflectionPromptAfterExport = true;
+		await tick();
+		expect(document.querySelector('.invite')).toBeNull();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
 test('opens an empty history, closes with Escape and reopens the queue', async () => {
 	await open();
 	expect(document.querySelector('.empty')?.textContent).toContain('No exports');

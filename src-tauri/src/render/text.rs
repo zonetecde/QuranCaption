@@ -649,8 +649,17 @@ impl<'a> State<'a> {
     }
 }
 
+/// Certains emoji Android ne possèdent qu’une image PNG, sans contour vectoriel.
+#[derive(Clone)]
+struct BitmapGlyph {
+    image: Arc<image::RgbaImage>,
+    origin: Point,
+    ppem: f32,
+}
+
 /// Un mot garde ses glyphes liés et ses éventuelles couches CPAL dans le même repère.
 struct Shaped {
+    bitmaps: Vec<BitmapGlyph>,
     advance: f32,
     baseline: f32,
     space: f32,
@@ -663,6 +672,7 @@ struct Shaped {
 }
 #[derive(Clone)]
 struct Tile {
+    bitmap: bool,
     guide: Option<usize>,
     after: usize,
     bridge: Option<usize>,

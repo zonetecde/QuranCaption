@@ -75,15 +75,18 @@ pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> 
             return Ok(entry.3.clone());
         }
         cache.push_back((family.to_string(), weight, italic, font.clone(), generation));
-        // Évite de conserver toutes les pages du mushaf ou plusieurs gros TTC sur mobile.
+        // Un seul TTC chinois peut dépasser 24 Mio. Garder aussi les petites polices
+        // de la ligne évite de relire ce TTC à chaque caractère de repli.
         let mut size = 0;
+        let mut largest = 0;
         let keep = cache
             .iter()
             .rev()
             .take(16)
             .take_while(|entry| {
                 size += entry.3.bytes.len();
-                size <= 24 * 1024 * 1024
+                largest = largest.max(entry.3.bytes.len());
+                size <= (largest + 6 * 1024 * 1024).clamp(24 * 1024 * 1024, LIMIT)
             })
             .count()
             .max(1);
@@ -320,15 +323,21 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
     }
 }
 
-/// Indexe une fois les métadonnées des polices Android via les commandes de polices système.
-#[cfg(target_os = "android")]
-fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
+/// Partage l’index mobile entre les choix explicites et la recherche de glyphes.
+#[cfg(mobile)]
+fn mobile_sources() -> Result<&'static [crate::media::system_fonts::SystemFontSource], String> {
     use crate::media::system_fonts::{get_system_font_sources, get_system_fonts, SystemFontSource};
     static SOURCES: OnceLock<Result<Vec<SystemFontSource>, String>> = OnceLock::new();
-    let sources = SOURCES
+    SOURCES
         .get_or_init(|| get_system_font_sources(get_system_fonts()?))
-        .as_ref()
-        .map_err(err)?;
+        .as_deref()
+        .map_err(err)
+}
+
+/// Choisit la variante disponible la plus proche sur mobile.
+#[cfg(mobile)]
+fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
+    let sources = mobile_sources()?;
     let family = match name {
         "sans-serif" | "system-ui" | "Arial" | "Candara" => "Roboto",
         "serif" => "Noto Serif",
@@ -346,6 +355,83 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
         })
         .ok_or_else(|| format!("font: {name}"))?;
     Ok((fs::read(&source.path).map_err(err)?, source.font_index))
+}
+
+/// Essaie d’abord les familles demandées, puis les polices embarquées et celles de l’appareil.
+/// L’index des blocs Unicode est rempli à la demande sans garder les fichiers en mémoire.
+pub(super) fn fallback(text: &str, name: &str, weight: u16, italic: bool) -> Option<String> {
+    let covers = |face: &Face<'_>| {
+        text.chars().all(|c| {
+            matches!(c, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}')
+                || face.glyph_index(c).is_some_and(|id| id.0 != 0)
+        })
+    };
+    let arabic = text
+        .chars()
+        .any(|c| unicode_bidi::bidi_class(c) == unicode_bidi::BidiClass::AL);
+    let preferred = if arabic {
+        ["Scheherazade New", "Hafs", "Zain", "sans-serif"]
+    } else {
+        ["sans-serif", "Zain", "Scheherazade New", "Hafs"]
+    };
+    for family in name.split(',').skip(1).chain(preferred) {
+        if family != name && load(family, weight, italic).is_ok_and(|f| covers(&f.face())) {
+            return Some(family.to_owned());
+        }
+    }
+
+    // Une entrée par tranche de 256 points de code. Évite de relire des centaines de
+    // polices pour chaque nouvelle lettre d’une traduction.
+    static SYSTEM: OnceLock<Vec<(String, OnceLock<[u64; 68]>)>> = OnceLock::new();
+    let families = SYSTEM.get_or_init(|| {
+        #[cfg(mobile)]
+        let mut names: Vec<_> = mobile_sources()
+            .unwrap_or_default()
+            .iter()
+            .map(|s| s.family.clone())
+            .collect();
+        #[cfg(desktop)]
+        let mut names = crate::media::system_fonts::get_system_fonts().unwrap_or_default();
+        names.dedup();
+        names.sort_by_key(|n| match n.as_str() {
+            "Segoe UI Emoji" | "Noto Color Emoji" | "Apple Color Emoji" => 0,
+            "Segoe UI Symbol" | "Noto Sans Symbols" | "Symbol" => 1,
+            "Nirmala UI" | "Segoe UI" | "Noto Sans CJK SC" => 2,
+            _ => 3,
+        });
+        names.into_iter().map(|n| (n, OnceLock::new())).collect()
+    });
+    let block = text.chars().next()? as usize >> 8;
+    for (family, blocks) in families {
+        if family == name
+            || blocks
+                .get()
+                .is_some_and(|b| b[block / 64] & (1 << (block % 64)) == 0)
+        {
+            continue;
+        }
+        let Ok(font) = load(family, weight, italic) else {
+            continue;
+        };
+        let face = font.face();
+        blocks.get_or_init(|| {
+            let mut bits = [0; 68];
+            if let Some(cmap) = face.tables().cmap {
+                for table in cmap.subtables.into_iter().filter(|t| t.is_unicode()) {
+                    table.codepoints(|c| {
+                        if c <= 0x10ffff {
+                            bits[(c >> 14) as usize] |= 1 << ((c >> 8) % 64);
+                        }
+                    });
+                }
+            }
+            bits
+        });
+        if covers(&face) {
+            return Some(family.clone());
+        }
+    }
+    None
 }
 
 /// Décompresse uniquement la face demandée et borne la taille déclarée des polices importées.
@@ -416,11 +502,13 @@ fn decode(data: Vec<u8>) -> Result<Vec<u8>, String> {
     Ok(sfnt)
 }
 
-type Layer = (GlyphId, Option<[u8; 4]>);
+type Layer = (GlyphId, Option<[u8; 4]>, Transform);
 
 struct Palette {
     glyph: GlyphId,
     layers: Vec<Layer>,
+    transforms: Vec<Transform>,
+    outline: Transform,
 }
 
 /// Distingue currentColor des véritables noirs de la palette CPAL.
@@ -435,12 +523,22 @@ impl<'a> colr::Painter<'a> for Palette {
     /// Retient le contour auquel s'applique la prochaine couleur.
     fn outline_glyph(&mut self, glyph: GlyphId) {
         self.glyph = glyph;
+        self.outline = self.transforms.last().copied().unwrap_or_default();
     }
     /// Conserve l'ordre de superposition défini par la police.
     fn paint(&mut self, paint: colr::Paint<'a>) {
-        if let colr::Paint::Solid(c) = paint {
+        // Les masques de texte ont une couleur par couche. Pour les dégradés COLR v1,
+        // retenir la première teinte visible plutôt que perdre tout le contour.
+        let visible = |s: &colr::ColorStop| s.color.alpha > 0;
+        let color = match paint {
+            colr::Paint::Solid(c) => Some(c),
+            colr::Paint::LinearGradient(g) => g.stops(0, &[]).find(visible).map(|s| s.color),
+            colr::Paint::RadialGradient(g) => g.stops(0, &[]).find(visible).map(|s| s.color),
+            colr::Paint::SweepGradient(g) => g.stops(0, &[]).find(visible).map(|s| s.color),
+        };
+        if let Some(c) = color {
             let rgba = (c != CURRENT).then_some([c.red, c.green, c.blue, c.alpha]);
-            self.layers.push((self.glyph, rgba));
+            self.layers.push((self.glyph, rgba, self.outline));
         }
     }
     /// Inutilisé par les tables COLR v0.
@@ -453,18 +551,25 @@ impl<'a> colr::Painter<'a> for Palette {
     fn push_layer(&mut self, _: colr::CompositeMode) {}
     /// Inutilisé par les tables COLR v0.
     fn pop_layer(&mut self) {}
-    /// Inutilisé par les tables COLR v0.
-    fn push_transform(&mut self, _: Transform) {}
-    /// Inutilisé par les tables COLR v0.
-    fn pop_transform(&mut self) {}
+    /// Accumule les transformations des composants d’un emoji COLR v1.
+    fn push_transform(&mut self, transform: Transform) {
+        let parent = self.transforms.last().copied().unwrap_or_default();
+        self.transforms.push(Transform::combine(parent, transform));
+    }
+    /// Rétablit le repère du composant parent.
+    fn pop_transform(&mut self) {
+        self.transforms.pop();
+    }
 }
 
 /// Décompose les glyphes de tajwid selon la palette par défaut du navigateur.
 pub fn layers(face: &Face<'_>, glyph: GlyphId) -> Vec<Layer> {
-    if face.tables().colr.is_some_and(|table| table.is_simple()) {
+    if face.is_color_glyph(glyph) {
         let mut palette = Palette {
             glyph,
             layers: Vec::new(),
+            transforms: Vec::new(),
+            outline: Transform::default(),
         };
         if face
             .paint_color_glyph(glyph, 0, CURRENT, &mut palette)
@@ -474,7 +579,7 @@ pub fn layers(face: &Face<'_>, glyph: GlyphId) -> Vec<Layer> {
             return palette.layers;
         }
     }
-    vec![(glyph, None)]
+    vec![(glyph, None, Transform::default())]
 }
 
 #[cfg(test)]
@@ -513,13 +618,14 @@ mod tests {
         let plain = Face::from_slice(bytes, 0).unwrap();
         let face = Face::from_slice(bytes, 1).unwrap();
         let glyph = face.glyph_index('A').unwrap();
-        assert_eq!(layers(&plain, glyph), vec![(glyph, None)]);
+        let identity = Transform::default();
+        assert_eq!(layers(&plain, glyph), vec![(glyph, None, identity)]);
         assert_eq!(
             layers(&face, glyph),
             vec![
-                (GlyphId(2), None),
-                (GlyphId(3), Some([0, 0, 0, 255])),
-                (GlyphId(4), Some([255, 0, 0, 255])),
+                (GlyphId(2), None, identity),
+                (GlyphId(3), Some([0, 0, 0, 255]), identity),
+                (GlyphId(4), Some([255, 0, 0, 255]), identity),
             ]
         );
     }
@@ -539,7 +645,8 @@ mod tests {
             let before = layers(&original, GlyphId(i));
             let after = layers(&face, GlyphId(i));
             assert_eq!(before.len(), after.len());
-            for ((glyph, ink), (new_glyph, new_ink)) in before.into_iter().zip(after) {
+            for ((glyph, ink, tr), (new_glyph, new_ink, new_tr)) in before.into_iter().zip(after) {
+                assert_eq!(tr, new_tr);
                 assert_eq!(glyph, new_glyph);
                 if ink == Some([0, 0, 0, 255]) && new_ink.is_none() {
                     inherited = true;

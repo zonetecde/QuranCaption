@@ -453,6 +453,50 @@ fn preset_matches_png() {
     );
 }
 
+/// Vérifie les pixels de repli dans une traduction, en aperçu et en sortie hors écran.
+#[cfg(all(test, any(windows, target_os = "android")))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn salawat_ltr_fallback_pixels() {
+    use serde_json::{from_value, json};
+    let mut surface = create(Arc::default(), [640, 180], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let media = from_value(json!({"duration":2,"videos":[],"audios":[]})).unwrap();
+    let mut render = |text: &str, preview| {
+        let scene = json!([{
+            "start":0,"end":2000,"size":[640,180],"output":[640,180],
+            "rows":[{"id":"global"},{"id":"en","subtitle":true,"ranges":[[0,2000]],
+                "runs":[{"text":text}],
+                "styles":{"font-size":52,"font-family":if cfg!(windows) {"Georgia"} else {"sans-serif"},
+                    "text-color":"#ffffff"}}]
+        }]);
+        let atlas = text::Atlas::default()
+            .prepare(from_value(scene).unwrap())
+            .unwrap();
+        surface.gpu.captions(Arc::new(atlas));
+        surface.gpu.preview = preview;
+        let mut bytes = Vec::new();
+        surface
+            .still(&media, &buffer, 500., |pixels, _, _| {
+                bytes.extend_from_slice(pixels);
+                Ok(())
+            })
+            .unwrap();
+        bytes
+    };
+    let placeholder = render("�", false);
+    assert!(render("A\u{10ffff}B", true) != render("AB", true));
+    for text in ["ﷺ", "Prophet ﷺ,", "😀"] {
+        let pixels = render(text, true);
+        assert!(
+            pixels.chunks_exact(4).filter(|p| p[0] > 64).count() > 40,
+            "{text}"
+        );
+        assert!(pixels != placeholder, "{text}");
+        assert!(pixels == render(text, false), "{text}");
+    }
+}
+
 /// Un groupe de traduction tient sur sa ligne, même en fin de phrase et après une recherche.
 #[cfg(all(test, desktop))]
 #[test]

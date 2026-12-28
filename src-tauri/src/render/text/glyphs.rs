@@ -102,6 +102,54 @@ fn speech_urdu_fallback() {
     }
 }
 
+/// Conserve la salutation dans une traduction latine, y compris au contact de la ponctuation.
+#[cfg(any(windows, target_os = "android"))]
+#[test]
+fn salawat_ltr_fallback() {
+    let mut cache = Cache::default();
+    let font = if cfg!(windows) {
+        "Georgia"
+    } else {
+        "sans-serif"
+    };
+    let (_, sign) = cache
+        .shape("ﷺ", "Scheherazade New", 400, false, true, 0.)
+        .unwrap();
+    let (_, word) = cache.shape("ﷺ", font, 400, false, false, 0.).unwrap();
+    assert!(!word.paths.is_empty());
+    assert_eq!(word.advance, sign.advance);
+    let (_, latin) = cache.shape("Prophet", font, 400, false, false, 0.).unwrap();
+    let (_, comma) = cache.shape(",", font, 400, false, false, 0.).unwrap();
+    let (_, mixed) = cache
+        .shape("Prophetﷺ,", font, 400, false, false, 0.)
+        .unwrap();
+    assert_eq!(mixed.advance, latin.advance + sign.advance + comma.advance);
+    let (_, replacement) = cache
+        .shape("�", "Scheherazade New", 400, false, false, 0.)
+        .unwrap();
+    let (_, unknown) = cache
+        .shape("\u{10ffff}", font, 400, false, false, 0.)
+        .unwrap();
+    assert_eq!(unknown.paths, replacement.paths);
+    let (_, rtl) = cache.shape("שלום", font, 400, false, true, 0.).unwrap();
+    assert!(!rtl.paths.is_empty() && rtl.paths != replacement.paths);
+    for text in ["हिन्दी", "বাংলা", "שלום", "𝄞", "😀", "A\u{10ffff}B"]
+    {
+        let (_, word) = cache.shape(text, font, 400, false, false, 0.).unwrap();
+        assert!(
+            word.advance > 0. && (!word.paths.is_empty() || !word.bitmaps.is_empty()),
+            "{text}"
+        );
+    }
+    #[cfg(target_os = "android")]
+    {
+        let (_, chinese) = cache.shape("中文", font, 400, false, false, 0.).unwrap();
+        assert_eq!(chinese.paths.len(), 2);
+        let (_, emoji) = cache.shape("😀", font, 400, false, false, 0.).unwrap();
+        assert!(!emoji.bitmaps.is_empty() || emoji.paths.iter().any(|(_, ink)| ink.is_some()));
+    }
+}
+
 /// Le mot ourdou de 45:22 et les formes de présentation A et B doivent rester lisibles.
 #[test]
 fn urdu_presentation_forms() {
@@ -192,6 +240,7 @@ impl Shaped {
             .transform(Transform::from_scale(1. / 24., 1. / 24.))
             .unwrap();
         Self {
+            bitmaps: Vec::new(),
             advance: 1.,
             baseline: -0.5,
             height: 1.,
@@ -255,6 +304,21 @@ impl Cache {
         rtl: bool,
         spacing: f32,
         madds: &[(usize, f64, f64)],
+    ) -> Result<(u64, Arc<Shaped>), String> {
+        self.shape_run(text, name, weight, italic, rtl, spacing, madds, true)
+    }
+
+    /// Les fragments de repli sont façonnés une seule fois, sans boucle entre familles.
+    fn shape_run(
+        &mut self,
+        text: &str,
+        name: &str,
+        weight: u16,
+        italic: bool,
+        rtl: bool,
+        spacing: f32,
+        madds: &[(usize, f64, f64)],
+        fallback: bool,
     ) -> Result<(u64, Arc<Shaped>), String> {
         let mut boundaries = Vec::new();
         if rtl && !madds.is_empty() {
@@ -323,8 +387,10 @@ impl Cache {
                 rustybuzz::Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(tag), 0, start..end)
             })
             .collect::<Vec<_>>();
+        let reverse = input.direction() == rustybuzz::Direction::RightToLeft;
         let glyphs = rustybuzz::shape(&face, &features, input);
         let mut advance = 0.;
+        let mut bitmaps = Vec::new();
         let mut paths = Vec::new();
         let mut joins = Vec::new();
         let mut previous = text.len();
@@ -340,16 +406,25 @@ impl Cache {
                 }
                 if !matches!(missing,'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
                 {
+                    // Les codes des pages et des médaillons n’ont de sens que dans leur propre police.
+                    if !fallback
+                        || name.starts_with("QPC")
+                        || name.starts_with('p') && name.ends_with("-v4")
+                        || name.starts_with("qc-")
+                    {
+                        return Err(format!("{name} U+{:04X}", missing as u32));
+                    }
                     if let Some(expanded) = expand_arabic_forms(text, &face) {
                         let (_, word) =
                             self.shape_madd(&expanded, name, weight, italic, rtl, spacing, madds)?;
                         self.paths.insert(id, word.clone());
                         return Ok((id, word));
                     }
-                    // Ne jamais remplacer un code de page coranique par un caractère d'une autre fonte.
                     if rtl
                         && !name.eq_ignore_ascii_case("Hafs")
-                        && !name.starts_with("QPC")
+                        && !text
+                            .chars()
+                            .any(|c| matches!(bidi_class(c), BidiClass::L | BidiClass::R))
                         && !text.chars().any(|c| matches!(c, '\u{e000}'..='\u{f8ff}'))
                         && (matches!(missing, '\u{0600}'..='\u{06ff}' | '\u{08a0}'..='\u{08ff}')
                             || text.chars().any(|c| bidi_class(c) == BidiClass::AL))
@@ -368,54 +443,87 @@ impl Cache {
                         self.paths.insert(id, word.clone());
                         return Ok((id, word));
                     }
-                    if !rtl && name != "sans-serif" && !matches!(missing, '\u{e000}'..='\u{f8ff}') {
-                        // Garder les avances et les ligatures de la face d'origine de part et d'autre du signe absent.
-                        let mut paths = Vec::new();
-                        let mut advance = 0.;
-                        let at = g.cluster as usize;
-                        let mut end = at + missing.len_utf8();
-                        for c in text[end..].chars() {
-                            if face.glyph_index(c).is_some() {
-                                break;
-                            }
-                            end += c.len_utf8();
-                        }
-                        for (part, family) in [
-                            (&text[..at], name),
-                            (&text[at..end], "sans-serif"),
-                            (&text[end..], name),
-                        ] {
-                            if part.is_empty() {
-                                continue;
-                            }
-                            let (_, w) = self.shape(part, family, weight, italic, rtl, spacing)?;
-                            for (path, ink) in &w.paths {
-                                paths.push((
-                                    path.clone()
-                                        .transform(Transform::from_translate(advance, 0.))
-                                        .ok_or("glyph")?,
-                                    *ink,
-                                ));
-                            }
-                            advance += w.advance;
-                        }
-                        let fallback = Arc::new(Shaped {
-                            advance,
-                            joins: vec![],
-                            max_join_height: 0.,
-                            height: face.height() as f32 * em,
-                            space: face
-                                .glyph_index(' ')
-                                .and_then(|g| face.glyph_hor_advance(g))
-                                .map_or(0.25, |v| v as f32 * em),
-                            synthetic: font.synthetic_bold,
-                            baseline: (face.ascender() as f32 + face.descender() as f32) * em * 0.5,
-                            paths,
-                        });
-                        self.paths.insert(id, fallback.clone());
-                        return Ok((id, fallback));
+                    // Les clusters de Rustybuzz gardent ensemble base, accents et séquences emoji.
+                    let mut clusters = Vec::new();
+                    for group in glyphs.glyph_infos().chunk_by(|a, b| a.cluster == b.cluster) {
+                        clusters.push((
+                            group[0].cluster as usize,
+                            group.iter().any(|g| g.glyph_id == 0),
+                        ));
                     }
-                    return Err(format!("{name} U+{:04X}", missing as u32));
+                    if reverse {
+                        clusters.reverse();
+                    }
+                    clusters.push((text.len(), false));
+                    let mut runs: Vec<(usize, usize, Option<String>)> = Vec::new();
+                    for pair in clusters.windows(2) {
+                        let ((start, absent), (end, _)) = (pair[0], pair[1]);
+                        let part = &text[start..end];
+                        let family = if absent {
+                            fonts::fallback(part, name, weight, italic)
+                        } else {
+                            Some(name.to_owned())
+                        };
+                        if let Some(last) = runs
+                            .last_mut()
+                            .filter(|r| family.is_some() && r.2 == family)
+                        {
+                            last.1 = end;
+                        } else {
+                            runs.push((start, end, family));
+                        }
+                    }
+                    if reverse {
+                        runs.reverse();
+                    }
+                    paths.clear();
+                    bitmaps.clear();
+                    advance = 0.;
+                    joins.clear();
+                    for (start, end, family) in runs {
+                        let part = &text[start..end];
+                        let shaped = family.and_then(|family| {
+                            self.shape_run(part, &family, weight, italic, rtl, spacing, &[], false)
+                                .ok()
+                                .filter(|(_, w)| {
+                                    family == name || !w.paths.is_empty() || !w.bitmaps.is_empty()
+                                })
+                        });
+                        let (_, w) = match shaped {
+                            Some(w) => w,
+                            None => {
+                                // Aucun dessin disponible : conserver le reste de la vidéo.
+                                log::warn!(
+                                    "font {name}: missing U+{:04X}",
+                                    part.chars().next().unwrap_or_default() as u32
+                                );
+                                self.shape_run(
+                                    "�",
+                                    "Scheherazade New",
+                                    weight,
+                                    italic,
+                                    rtl,
+                                    spacing,
+                                    &[],
+                                    false,
+                                )?
+                            }
+                        };
+                        for (path, ink) in &w.paths {
+                            paths.push((
+                                path.clone()
+                                    .transform(Transform::from_translate(advance, 0.))
+                                    .ok_or("glyph")?,
+                                *ink,
+                            ));
+                        }
+                        for mut image in w.bitmaps.iter().cloned() {
+                            image.origin[0] += advance;
+                            bitmaps.push(image);
+                        }
+                        advance += w.advance;
+                    }
+                    break;
                 }
                 continue;
             }
@@ -425,7 +533,7 @@ impl Cache {
                 }
                 previous = g.cluster as usize;
             }
-            for (glyph, ink) in fonts::layers(&face, GlyphId(g.glyph_id as u16)) {
+            for (glyph, ink, layer) in fonts::layers(&face, GlyphId(g.glyph_id as u16)) {
                 let mut outline = Outline::default();
                 face.outline_glyph(glyph, &mut outline);
                 if let Some(path) = outline.0.finish() {
@@ -437,10 +545,39 @@ impl Cache {
                         advance + p.x_offset as f32 * em,
                         -(p.y_offset as f32) * em,
                     );
+                    let tr = tr.pre_concat(Transform::from_row(
+                        layer.a, layer.b, layer.c, layer.d, layer.e, layer.f,
+                    ));
                     paths.push((
                         path.transform(tr).ok_or("glyph")?,
                         ink.map(|v| v.map(|b| b as f32 / 255.)),
                     ));
+                } else if let Some(strike) = face.glyph_raster_image(glyph, 128) {
+                    // Les emoji Android utilisent CBDT. Borner le décodage des polices importées.
+                    if strike.format == rustybuzz::ttf_parser::RasterImageFormat::PNG
+                        && strike.pixels_per_em > 0
+                    {
+                        let mut reader = image::io::Reader::with_format(
+                            std::io::Cursor::new(strike.data),
+                            image::ImageFormat::Png,
+                        );
+                        let mut limits = image::io::Limits::default();
+                        limits.max_image_width = Some(512);
+                        limits.max_image_height = Some(512);
+                        reader.limits(limits);
+                        if let Ok(image) = reader.decode() {
+                            let ppem = strike.pixels_per_em as f32;
+                            bitmaps.push(super::BitmapGlyph {
+                                origin: [
+                                    advance + p.x_offset as f32 * em + strike.x as f32 / ppem,
+                                    -(p.y_offset as f32) * em
+                                        - (strike.y as f32 + image.height() as f32) / ppem,
+                                ],
+                                ppem,
+                                image: Arc::new(image.into_rgba8()),
+                            });
+                        }
+                    }
                 }
             }
             if p.x_advance != 0 {
@@ -460,6 +597,7 @@ impl Cache {
             }
         }
         let entry = Arc::new(Shaped {
+            bitmaps,
             advance,
             joins,
             // Le trait de Lifta Black mesure environ 0,28 em.
@@ -586,6 +724,7 @@ impl Cache {
                             let y = (lo - pad).max(0);
                             let h = (hi + pad + 1).min(height as i32) - y;
                             tiles.push(Tile {
+                                bitmap: false,
                                 guide: None,
                                 after,
                                 bridge: Some(letter),
@@ -602,6 +741,7 @@ impl Cache {
                 }
             }
             tiles.push(Tile {
+                bitmap: false,
                 guide: None,
                 after,
                 bridge: None,
@@ -614,6 +754,26 @@ impl Cache {
                 color: ink,
             });
             first = end;
+        }
+        for glyph in &word.bitmaps {
+            let image = &glyph.image;
+            let area = self.store_pixels(gpu, image.width(), image.height(), image.as_raw())?;
+            tiles.push(Tile {
+                bitmap: true,
+                guide: None,
+                after: 0,
+                bridge: None,
+                width: area[2] * size / glyph.ppem,
+                reveal: 1.,
+                remaining: 0.,
+                area,
+                mask_scale: glyph.ppem / size,
+                origin: [
+                    glyph.origin[0] * size,
+                    (glyph.origin[1] + word.baseline) * size,
+                ],
+                color: None,
+            });
         }
         self.masks.insert(k, tiles.clone());
         Ok(tiles)

@@ -1078,7 +1078,8 @@ impl PaintRow<'_, '_> {
                                  offset: Point,
                                  sigma: f32,
                                  channel: f32| {
-                        if ink[3] > 0. {
+                        // Une image couleur utilise le canal image, jamais les masques de contour.
+                        if ink[3] > 0. && !tile.bitmap {
                             let mut rect = area;
                             rect[0] += offset[0];
                             rect[1] += offset[1];
@@ -1215,7 +1216,18 @@ impl PaintRow<'_, '_> {
                     }
                     let start = foreground.len();
                     paint(&mut foreground, fill_ink, [0.; 2], blur, 1.);
-                    if let Some(q) = foreground.get_mut(start) {
+                    if tile.bitmap {
+                        foreground.push(super::instance([
+                            area,
+                            tile.area,
+                            self.transform,
+                            alpha(fill_ink, word_alpha),
+                            [-1., 0., 0., 0.],
+                            filter,
+                            [0.; 4],
+                            [0.; 4],
+                        ]));
+                    } else if let Some(q) = foreground.get_mut(start) {
                         if tile.color.is_none() {
                             if let Some(sweep) = fx.filter_sweep {
                                 q[8] = sweep;

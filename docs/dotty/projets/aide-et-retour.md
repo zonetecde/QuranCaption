@@ -18,6 +18,15 @@ the project type, and compact mode.
 4. If the time limit is exceeded, check the receipt message before sending again under a different
    reference to avoid duplicates.
 
+In **Settings** → **Report a bug**, expand **Recent preview and export errors**. You can also search
+for `diagnostics` in Settings or with F1. Use **Copy** to share the diagnostic lines separately. The
+app keeps the ten most recent entries on this device. A bug report includes them in
+`qc-settings.json`, even without an open project. For a native rendering panic, check the module and
+line, timeline position in milliseconds, GPU and app version when available. The summary omits raw
+messages and media paths. With analytics enabled, the app sends filtered error codes and technical
+fields, including numeric GPU vendor and model codes. The GPU name stays in the local summary until
+you share it or send a report. [Feedback form](../../../src/lib/components/settings/Feedback.svelte)
+
 ## An idea or opinion
 
 For **Suggest an idea**, describe a specific task, the desired action, and a verifiable result. To

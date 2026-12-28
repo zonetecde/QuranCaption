@@ -105,6 +105,7 @@ impl Gpu {
                     }
                 };
             let info = adapter.get_info();
+            super::ADAPTER.set(Some(info.clone()));
             let name = format!("{} · {:?}", info.name, info.backend);
             #[cfg(desktop)]
             eprintln!("wgpu: {name}, type={:?}", info.device_type);

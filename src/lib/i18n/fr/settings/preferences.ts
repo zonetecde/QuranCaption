@@ -36,6 +36,10 @@ export default {
 		durationHelp: 'Durée par défaut en secondes des nouvelles transitions entre deux clips.',
 		empty: 'Aucun projet ni lot à sauvegarder.',
 		none: 'Aucun résultat',
+		renderLog: 'Erreurs récentes de l’aperçu et de l’export',
+		renderLogEmpty: 'Aucune erreur récente à signaler.',
+		renderLogHelp:
+			'Ces diagnostics sont inclus dans qc-settings.json lors de l’envoi du signalement.',
 		bugHelp:
 			'Décrivez un seul problème par rapport. Seuls les fichiers ajoutés manuellement sont facultatifs.',
 		ideaHelp:

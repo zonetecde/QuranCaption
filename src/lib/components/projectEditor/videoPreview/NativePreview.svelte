@@ -936,7 +936,10 @@
 	</output>
 {:else if error}
 	<output>
-		{formatTimelineError(error, $touchTimeline)}
+		{formatTimelineError(
+			error.startsWith('Render panic:') ? error.split('\n')[0] : error,
+			$touchTimeline
+		)}
 		<button class="pointer-events-auto ms-2 underline" onclick={retry}
 			>{$previewLabels.retry()}</button
 		>

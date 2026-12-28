@@ -36,6 +36,10 @@ export default {
 		durationHelp: 'Durasi bawaan dalam detik untuk transisi baru di antara dua klip.',
 		empty: 'Tidak ada proyek atau batch untuk dicadangkan.',
 		none: 'Tidak ada hasil',
+		renderLog: 'Kesalahan pratinjau dan ekspor terbaru',
+		renderLogEmpty: 'Tidak ada kesalahan terbaru untuk dilaporkan.',
+		renderLogHelp:
+			'Informasi diagnostik ini disertakan dalam qc-settings.json saat Anda mengirim laporan bug.',
 		bugHelp: 'Jelaskan satu masalah per laporan. Hanya lampiran manual yang opsional.',
 		ideaHelp:
 			'Ide yang terlalu umum tidak dapat ditinjau. Jelaskan kasus nyata dan hasil yang diinginkan.',

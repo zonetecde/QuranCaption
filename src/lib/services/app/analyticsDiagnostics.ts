@@ -1,3 +1,82 @@
+import { writable } from 'svelte/store';
+import { allowed } from './analyticsCatalogue';
+import type { UnknownRecord } from '$lib/types/common';
+
+const historyKey = 'qc.render.diagnostics';
+const buildPattern =
+	/^QC \d{1,6}\.\d{1,6}\.\d{1,6} (?:windows|macos|linux|android|ios) [a-z0-9_]{1,16}$/;
+const modelPattern = /^[a-zA-Z0-9 ()+.,_-]{1,100}$/;
+
+/** @param {UnknownRecord} entry Local or stored event. @returns {string} Only validated rendering details. */
+function renderLine(entry: UnknownRecord): string {
+	const safe = allowed('error_diagnostic', entry);
+	if (
+		!['preview', 'video_export', 'image_export'].includes(String(safe.operation)) ||
+		!safe.diagnostic_code ||
+		!safe.diagnostic_step ||
+		typeof entry.time !== 'number' ||
+		!Number.isSafeInteger(entry.time) ||
+		entry.time < 0 ||
+		entry.time > 8640000000000000
+	)
+		return '';
+	const site = safe.source_line
+		? ' at ' + [safe.source_module ?? 'unknown', safe.source_line, safe.source_column].join(':')
+		: '';
+	const model =
+		typeof entry.model === 'string' && modelPattern.test(entry.model) ? entry.model : '';
+	const build =
+		typeof entry.build === 'string' && buildPattern.test(entry.build) ? entry.build : '';
+	return [
+		new Date(entry.time).toISOString(),
+		safe.operation,
+		safe.diagnostic_step,
+		String(safe.diagnostic_code) + site,
+		safe.os_code !== undefined && '(OS ' + safe.os_code + ')',
+		safe.array_length !== undefined && 'length=' + safe.array_length + ' index=' + safe.array_index,
+		safe.timeline_ms !== undefined && 't=' + safe.timeline_ms + 'ms',
+		safe.gpu_backend,
+		model,
+		build
+	]
+		.filter(Boolean)
+		.join(' ');
+}
+
+/** @returns {UnknownRecord[]} Recent local failures, even after restarting the app. */
+function loadHistory(): UnknownRecord[] {
+	try {
+		const entries = JSON.parse(localStorage.getItem(historyKey) ?? '[]');
+		if (Array.isArray(entries))
+			return entries.slice(0, 10).filter((entry) => entry && renderLine(entry));
+	} catch {
+		// Storage can be unavailable in the webview.
+	}
+	return [];
+}
+
+const history = loadHistory();
+export const renderDiagnostics = writable(history.map(renderLine).join('\n'));
+
+/** @param {UnknownRecord} details Classified fields only. @returns {void} Keep the latest ten failures for support. */
+export function recordRenderFailure(details: UnknownRecord): void {
+	const entry = {
+		...allowed('error_diagnostic', details),
+		time: Date.now(),
+		build: details.build,
+		model: details.model
+	};
+	if (!renderLine(entry)) return;
+	history.unshift(entry);
+	history.length = Math.min(history.length, 10);
+	renderDiagnostics.set(history.map(renderLine).join('\n'));
+	try {
+		localStorage.setItem(historyKey, JSON.stringify(history));
+	} catch {
+		// The current session is still available in the bug report.
+	}
+}
+
 /** Bounded technical fields. Never include a request payload or a user-supplied identifier. */
 export type DiagnosticContext = {
 	mode?: string;
@@ -13,6 +92,7 @@ export type DiagnosticContext = {
 };
 
 const reasons: [RegExp, string][] = [
+	[/index out of bounds:/i, 'index_out_of_bounds'],
 	[/state_unsafe_mutation/, 'unsafe_mutation'],
 	[/STT_AUDIO|no (?:valid )?audio|audio file not found/i, 'invalid_audio'],
 	[/STT_SIZE/, 'audio_size'],
@@ -62,6 +142,31 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 	)
 		return;
 
+	const panic =
+		/^(?:Error: )?Render panic: (index_out_of_bounds|rust_panic) at ([a-z0-9_/-]+\.rs|unknown):(\d{1,9}):(\d{1,9})(?:\n|$)/.exec(
+			text
+		);
+	if (panic) {
+		const build = text.split('\n')[1] ?? '';
+		const bounds = /^Length (\d{1,10}) index (\d{1,10})$/m.exec(text);
+		const frame = /^Time (\d{1,10}) ms$/m.exec(text);
+		const gpu = /^GPU (\w+) (\d{1,10}):(\d{1,10}) (.*)$/m.exec(text);
+		return {
+			diagnostic_code: panic[1],
+			source_module: panic[2],
+			source_line: Number(panic[3]),
+			source_column: Number(panic[4]),
+			array_length: bounds && Number(bounds[1]),
+			array_index: bounds && Number(bounds[2]),
+			timeline_ms: frame && Number(frame[1]),
+			gpu_backend: gpu?.[1],
+			gpu_vendor: gpu && Number(gpu[2]),
+			gpu_device: gpu && Number(gpu[3]),
+			// The human-readable adapter name stays in the user-visible report.
+			model: gpu && modelPattern.test(gpu[4]) ? gpu[4] : undefined,
+			build: buildPattern.test(build) ? build : undefined
+		};
+	}
 	const status =
 		context.httpStatus ??
 		Number(
@@ -98,6 +203,8 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 						: 'unknown');
 	return {
 		diagnostic_code: code,
+		source_line: context.line,
+		source_column: context.column,
 		http_status: http,
 		os_code: Number.isInteger(os) ? os : undefined
 	};

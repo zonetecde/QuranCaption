@@ -39,9 +39,12 @@ short sample before repeating a batch.
 
 ### Send a useful report
 
-Open **Settings → Report a bug**. Give a short title, exact steps, what happened, and what you
-expected. Mention the platform, application version, and the smallest project that reproduces the
-issue. Copy export error details if relevant.
+Check [Settings → Report a bug](aide-et-retour.md) for recent preview and export diagnostics. If
+errors are listed, you can copy the entries without sending a project or using Terminal.
+
+Give a short title, exact steps, what happened, and what you expected. Mention the platform,
+application version, and the smallest project that reproduces the issue. Copy export error details
+if relevant.
 
 If a project is open, a bug report includes its current JSON, which can contain text, translations,
 and editing settings. Use a project with sample material to reproduce a sensitive issue. Attach only

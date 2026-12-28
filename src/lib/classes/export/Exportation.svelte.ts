@@ -2,6 +2,7 @@ import type { ExportSettings } from '../settings/Settings.svelte';
 import { SerializableBase } from '../serialization/SerializableBase';
 import type { QuranReflectionContext } from '$lib/services/quran/QuranReflectionService';
 import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/app/AnalyticsService';
+import { classifyFailure } from '$lib/services/app/analyticsDiagnostics';
 import type { UnknownRecord } from '$lib/types/common';
 
 export enum ExportState {
@@ -239,6 +240,15 @@ export default class Exportation extends SerializableBase {
 			!this.analyticsWorkflowId ||
 			this.analyticsStartedAt === null
 		) {
+			// Une reprise de file peut ne plus avoir de session analytique.
+			if (
+				this.exportKind === ExportKind.Video &&
+				!this.analyticsTerminalTracked &&
+				state === ExportState.Error
+			) {
+				this.analyticsTerminalTracked = true;
+				AnalyticsService.diagnose('video_export', 'render', this.errorLog);
+			}
 			return false;
 		}
 		if (
@@ -280,7 +290,13 @@ export default class Exportation extends SerializableBase {
 				...workflow,
 				outcome: 'failed'
 			});
-			AnalyticsService.trackVideoExportFailed(workflow, properties);
+			// Conserver la cause de chaque échec même si le diagnostic détaillé est dédupliqué.
+			const cause = classifyFailure(this.errorLog, {});
+			AnalyticsService.trackVideoExportFailed(workflow, {
+				...properties,
+				diagnostic_code: cause?.diagnostic_code,
+				os_code: cause?.os_code
+			});
 		} else {
 			AnalyticsService.trackVideoExportCanceled(workflow, properties);
 		}

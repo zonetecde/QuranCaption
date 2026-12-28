@@ -49,6 +49,7 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 		['support', 'PayPal  Ko-fi', ''],
 		['support', 'Discord', 'community'],
 		['backup', ll.settings.importBackup(), '', 'JSON'],
+		['bug', t.renderLog(), 'render-log', 'logs diagnostics crash GPU panic journaux'],
 		['review', t.review(), '']
 	] as Result[];
 }

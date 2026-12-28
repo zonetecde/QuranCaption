@@ -355,6 +355,7 @@ pub fn run(
                 us
             }
         });
+        super::FRAME_MS.set(Some(sample_us / 1000));
         let frame = media.rate.frame(sample_us);
         let sample = time::seconds(sample_us);
         let mut presented = None;

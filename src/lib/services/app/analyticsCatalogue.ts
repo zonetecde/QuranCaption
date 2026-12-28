@@ -52,7 +52,7 @@ export const catalogue = {
 		sections.map((k) => k + '_ms').join(' '),
 	video_export_started: video,
 	video_exported: video,
-	video_export_failed: video,
+	video_export_failed: video + ' diagnostic_code os_code',
 	video_export_canceled: video,
 	ai_translation_finished: ai,
 	ai_bold_finished: ai,
@@ -74,7 +74,7 @@ export const catalogue = {
 		project +
 		' ' +
 		result +
-		' operation diagnostic_step diagnostic_code http_status os_code mode provider attempt source_line source_column'
+		' operation diagnostic_step diagnostic_code http_status os_code mode provider attempt source_module source_line source_column timeline_ms gpu_backend gpu_vendor gpu_device array_length array_index'
 } as const;
 export type EventName = keyof typeof catalogue;
 const choices: Record<string, string> = {
@@ -83,7 +83,10 @@ const choices: Record<string, string> = {
 	diagnostic_step:
 		'exception rejection initialize read write open save index import request wait response validate apply finish prepare download install detect decode render encode publish refresh upload connect disconnect authorization manifest store restart',
 	diagnostic_code:
-		'unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http storage_full permission missing busy conflict invalid_input invalid_response empty_response invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit codec decode integrity write_failed window_closed',
+		'rust_panic index_out_of_bounds unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http storage_full permission missing busy conflict invalid_input invalid_response empty_response invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit codec decode integrity write_failed window_closed',
+	gpu_backend: 'Dx12 Vulkan Metal Gl BrowserWebGpu Noop',
+	source_module:
+		'mod.rs player.rs gpu.rs gpu/screen.rs export.rs export/audio.rs export/offscreen.rs media.rs media/video.rs fonts.rs motion.rs platform.rs time.rs macos.rs linux.rs android.rs encoding/codec.rs encoding/ffmpeg_utils.rs encoding/mod.rs encoding/types.rs encoding/constants.rs text.rs text/camera.rs text/design.rs text/geometry.rs text/glyphs.rs text/layout.rs text/motion.rs text/paint.rs text/timing.rs command.rs device.rs queue.rs buffer.rs texture.rs surface.rs render.rs pipeline.rs',
 	provider: 'groq elevenlabs',
 	setup_surface: 'startup settings',
 	archive: '7z zip bundled',

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { locale } from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { preferences as t } from '$lib/i18n/preferences';
 	import type { Project } from '$lib/classes/project/Project';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
+	import { copyExportText } from '../export/monitor';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import {
 		attach,
@@ -151,6 +153,29 @@
 						>{$t.required()}</small
 					>{/if}
 			{:else}<p>ⓘ {type === 'idea' ? $t.ideaHelp() : $t.bugHelp()}</p>{/if}
+			{#if type === 'bug'}
+				<details class="note" data-setting="render-log">
+					<summary class="cursor-pointer font-semibold">{$t.renderLog()}</summary>
+					{#if $renderDiagnostics}
+						<p>{$t.renderLogHelp()}</p>
+						<textarea
+							readonly
+							dir="ltr"
+							rows="5"
+							aria-label={$t.renderLog()}
+							value={$renderDiagnostics}
+						></textarea>
+						<button
+							type="button"
+							class="pref-action"
+							onclick={() => copyExportText($renderDiagnostics, true)}
+						>
+							<span aria-hidden="true" class="material-icons-outlined">content_copy</span
+							>{$LL.common.copy()}
+						</button>
+					{:else}<p>{$t.renderLogEmpty()}</p>{/if}
+				</details>
+			{/if}
 			{#each fields as key}
 				{@const missing = draft.checked && (!draft.values[key]?.trim() || draft.field === key)}
 				<label class:half={key === 'observed' || key === 'expected'}

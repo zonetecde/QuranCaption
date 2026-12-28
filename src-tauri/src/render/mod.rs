@@ -30,6 +30,85 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+// Le lecteur et chaque export ont leur propre thread de rendu, y compris en parallèle.
+thread_local! {
+    static FRAME_MS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    static ADAPTER: std::cell::Cell<Option<wgpu::AdapterInfo>> = const { std::cell::Cell::new(None) };
+}
+
+/// Récupère la position avant le dépilage, sans exposer le message ni les chemins de compilation.
+fn catch_render<T>(render: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    use std::panic;
+    thread_local! {
+        static SITE: std::cell::Cell<Option<String>> = const { std::cell::Cell::new(None) };
+    }
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let previous = panic::take_hook();
+        panic::set_hook(Box::new(move |info| {
+            // Les autres threads gardent leur gestionnaire habituel.
+            let _ = SITE.try_with(|site| {
+                if site.take().is_some() {
+                    if let Some(at) = info.location() {
+                        let path = at.file().replace('\\', "/");
+                        let file = path.rsplit_once("src/render/").map_or_else(
+                            || path.rsplit('/').next().unwrap_or("unknown"),
+                            |(_, file)| file,
+                        );
+                        site.set(Some(format!("{file}:{}:{}", at.line(), at.column())));
+                    }
+                }
+            });
+            previous(info);
+        }));
+    });
+    let previous_frame = FRAME_MS.take();
+    let previous_adapter = ADAPTER.take();
+    let outer = SITE.replace(Some(String::new()));
+    let result = panic::catch_unwind(panic::AssertUnwindSafe(render));
+    let frame = FRAME_MS.replace(previous_frame);
+    let adapter = ADAPTER.replace(previous_adapter);
+    let site = SITE.replace(outer).filter(|s| !s.is_empty());
+    result.unwrap_or_else(|payload| {
+        let message = payload
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&str>().copied())
+            .unwrap_or_default();
+        let code = if message.starts_with("index out of bounds:") {
+            "index_out_of_bounds"
+        } else {
+            "rust_panic"
+        };
+        let site = site.as_deref().unwrap_or("unknown:0:0");
+        let mut error = format!(
+            "Render panic: {code} at {site}\nQC {} {} {}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
+        if let Some((len, index)) = message
+            .strip_prefix("index out of bounds: the len is ")
+            .and_then(|s| s.split_once(" but the index is "))
+        {
+            if let (Ok(len), Ok(index)) = (len.parse::<usize>(), index.parse::<usize>()) {
+                error.push_str(&format!("\nLength {len} index {index}"));
+            }
+        }
+        if let Some(ms) = frame {
+            error.push_str(&format!("\nTime {ms} ms"));
+        }
+        if let Some(info) = adapter {
+            error.push_str(&format!(
+                "\nGPU {:?} {}:{} {}",
+                info.backend, info.vendor, info.device, info.name
+            ));
+        }
+        log::error!(target: "native_preview", "{error}");
+        Err(error)
+    })
+}
+
 #[derive(Clone, Copy, Deserialize, Debug)]
 pub struct View {
     size: [u32; 2],
@@ -228,10 +307,7 @@ pub async fn native_preview(
             let data = status.clone();
             let (tx, rx) = mpsc::channel();
             let thread = thread::spawn(move || {
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    player::run(window, view, rx, &data)
-                }));
-                if let Err(e) = result.unwrap_or_else(|_| Err("wgpu panic".into())) {
+                if let Err(e) = catch_render(|| player::run(window, view, rx, &data)) {
                     #[cfg(windows)]
                     eprintln!("wgpu: {e}");
                     log::error!("preview init: {e}");
@@ -269,6 +345,29 @@ pub async fn native_preview(
 #[cfg(test)]
 mod presentation_tests {
     use super::*;
+
+    /// Reproduit un accès hors limites et vérifie que le rendu suivant reste indépendant.
+    #[test]
+    fn render_panic_location() {
+        let empty = Vec::<u32>::new();
+        let error = catch_render(|| {
+            FRAME_MS.set(Some(55500));
+            Ok(empty[0])
+        })
+        .unwrap_err();
+        assert!(error.contains("Length 0 index 0"));
+        assert!(error.contains("Time 55500 ms"));
+        assert!(error.starts_with("Render panic: index_out_of_bounds at mod.rs:"));
+        let error = catch_render::<()>(|| panic!("/Users/private/project.mp4")).unwrap_err();
+        assert!(error.starts_with("Render panic: rust_panic at mod.rs:"));
+        assert!(!error.contains("private"));
+        assert!(!error.contains("Time "));
+        assert_eq!(catch_render(|| Ok(42)), Ok(42));
+        assert_eq!(
+            catch_render::<()>(|| Err("cancel".into())),
+            Err("cancel".into())
+        );
+    }
 
     /// Les accusés et les sondages inchangés ne transportent aucune boîte, même après un seek.
     #[test]

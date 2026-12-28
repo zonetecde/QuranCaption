@@ -77,6 +77,7 @@ describe('video export analytics terminal guard', () => {
 			ExportKind.Video
 		);
 
+		exportation.errorLog = 'Disk full (os error 112) private-name.mp4';
 		exportation.startAnalytics({ video_width: 1920, video_height: 1080 });
 		expect(
 			exportation.trackAnalyticsTerminal(ExportState.Error, {
@@ -94,6 +95,8 @@ describe('video export analytics terminal guard', () => {
 			workflow,
 			expect.objectContaining({
 				failure_stage: 'capturing_frames',
+				diagnostic_code: 'storage_full',
+				os_code: 112,
 				video_width: 1920,
 				video_height: 1080
 			})

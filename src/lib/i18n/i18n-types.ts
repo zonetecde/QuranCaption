@@ -7945,6 +7945,18 @@ type RootTranslation = {
 			 */
 			none: string;
 			/**
+			 * R​e​c​e​n​t​ ​p​r​e​v​i​e​w​ ​a​n​d​ ​e​x​p​o​r​t​ ​e​r​r​o​r​s
+			 */
+			renderLog: string;
+			/**
+			 * N​o​ ​r​e​c​e​n​t​ ​e​r​r​o​r​s​ ​t​o​ ​r​e​p​o​r​t​.
+			 */
+			renderLogEmpty: string;
+			/**
+			 * T​h​e​s​e​ ​d​i​a​g​n​o​s​t​i​c​s​ ​a​r​e​ ​i​n​c​l​u​d​e​d​ ​i​n​ ​q​c​-​s​e​t​t​i​n​g​s​.​j​s​o​n​ ​w​h​e​n​ ​y​o​u​ ​s​e​n​d​ ​a​ ​b​u​g​ ​r​e​p​o​r​t​.
+			 */
+			renderLogHelp: string;
+			/**
 			 * D​e​s​c​r​i​b​e​ ​o​n​e​ ​p​r​o​b​l​e​m​ ​p​e​r​ ​r​e​p​o​r​t​.​ ​O​n​l​y​ ​m​a​n​u​a​l​ ​a​t​t​a​c​h​m​e​n​t​s​ ​a​r​e​ ​o​p​t​i​o​n​a​l​.
 			 */
 			bugHelp: string;
@@ -29391,6 +29403,18 @@ export type TranslationFunctions = {
 			 * No results
 			 */
 			none: () => LocalizedString;
+			/**
+			 * Recent preview and export errors
+			 */
+			renderLog: () => LocalizedString;
+			/**
+			 * No recent errors to report.
+			 */
+			renderLogEmpty: () => LocalizedString;
+			/**
+			 * These diagnostics are included in qc-settings.json when you send a bug report.
+			 */
+			renderLogHelp: () => LocalizedString;
 			/**
 			 * Describe one problem per report. Only manual attachments are optional.
 			 */

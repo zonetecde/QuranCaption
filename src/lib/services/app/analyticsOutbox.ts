@@ -3,16 +3,27 @@ import type { UnknownRecord } from '$lib/types/common';
 
 const key = 'qc.metrics.4';
 const guard = key + '.guard';
+const diagnostics = key + '.diagnostics';
 const limit = 100;
+const diagnosticLimit = 10;
 const minute = 60_000;
 const ttl = 7 * 86400000;
 type Item = { event: EventName; timestamp: string; uuid: string; properties: UnknownRecord };
 const id = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
+/** @param {string} name Budget key. @returns {UnknownRecord[]} Ignore invalid records and obsolete lock values. */
+function readBudget(name: string): UnknownRecord[] {
+	const raw = localStorage.getItem(name);
+	if (!raw?.startsWith('[')) return [];
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return [];
+	}
+}
 /** @param {string} token Public capture token. @returns {boolean} Local opt-out or unavailable storage. */
 export function optedOut(token: string) {
 	try {
 		return (
-			localStorage.getItem(guard) === 'blocked' ||
 			[localStorage, sessionStorage].some((s) => s.getItem('__ph_opt_in_out_' + token) === '0') ||
 			document.cookie.split(';').some((c) => c.trim() === '__ph_opt_in_out_' + token + '=0')
 		);
@@ -49,7 +60,6 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	} catch {}
 	let timer: number | undefined,
 		busy = false,
-		blocked = false,
 		retry = 2000;
 	/** @returns {void} Keep memory-only delivery if storage becomes full. */
 	function save() {
@@ -61,35 +71,82 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	function clear() {
 		queue = [];
 		try {
-			for (const k of [key, key + '.session', key + '.id']) localStorage.removeItem(k);
+			for (const k of [key, key + '.session', key + '.id', diagnostics]) localStorage.removeItem(k);
 		} catch {}
 	}
-	/**
-	 * Reserve the next batch before fetch, sharing the rolling budget across restarts.
-	 * @returns {Item[]} Empty when delivery must stop on this installation.
-	 */
+	/** @param {UnknownRecord} props Diagnostic fields. @returns {boolean} Admit a representative sample before it can fill the offline queue. */
+	function admitDiagnostic(props: UnknownRecord): boolean {
+		const p = allowed('error_diagnostic', props);
+		// Different frames and export jobs can hit the same failing line.
+		const signature = [
+			dimensions.app_version,
+			p.operation,
+			p.diagnostic_step,
+			p.diagnostic_code,
+			p.http_status,
+			p.os_code,
+			p.mode,
+			p.provider,
+			p.attempt,
+			p.source_module,
+			p.source_line,
+			p.source_column
+		].join('/');
+		const now = Date.now();
+		try {
+			const recent = readBudget(diagnostics).filter(
+				(i): i is { signature: string; at: number } =>
+					typeof i?.signature === 'string' &&
+					typeof i.at === 'number' &&
+					i.at <= now &&
+					now - i.at < 15 * minute
+			);
+			if (
+				recent.some((i) => i.signature === signature) ||
+				recent.filter((i) => now - i.at < minute).length >= diagnosticLimit
+			)
+				return false;
+			recent.push({ signature, at: now });
+			localStorage.setItem(diagnostics, JSON.stringify(recent));
+			return true;
+		} catch {
+			return false;
+		}
+	}
+	/** @returns {Item[]} Reserve each attempted event, including offline replays and retries. */
 	function reserveBatch(): Item[] {
 		const now = Date.now();
 		try {
-			const saved = JSON.parse(localStorage.getItem(guard) ?? '[]');
-			const recent: number[] = saved.filter((t: number) => Number.isFinite(t) && now - t < minute);
-			if (recent.length < limit) {
-				const chunk = queue.slice(0, Math.min(12, limit - recent.length));
-				// Charge at least one request per retry, without treating old offline events as a new burst.
-				const cost = Math.max(
-					1,
-					chunk.filter((i) => now - Date.parse(i.timestamp) < minute).length
-				);
-				localStorage.setItem(guard, JSON.stringify(recent.concat(Array(cost).fill(now))));
-				return chunk;
+			const recent = readBudget(guard).filter(
+				(i): i is { at: number; diagnostic: boolean } =>
+					typeof i?.at === 'number' &&
+					i.at <= now &&
+					now - i.at < minute &&
+					typeof i.diagnostic === 'boolean'
+			);
+			const attempts = recent.filter((i) => i.diagnostic);
+			let remaining = diagnosticLimit - attempts.length;
+			const chunk: Item[] = [];
+			for (const item of queue) {
+				if (chunk.length >= 12 || recent.length >= limit) break;
+				const diagnostic = item.event === 'error_diagnostic';
+				if (diagnostic && remaining <= 0) continue;
+				if (diagnostic) remaining--;
+				recent.push({ at: now, diagnostic });
+				chunk.push(item);
 			}
-			localStorage.setItem(guard, 'blocked');
+			if (!chunk.length) {
+				const oldest = recent.length >= limit ? recent[0] : attempts[0];
+				schedule(oldest.at + minute - now);
+				return [];
+			}
+			localStorage.setItem(guard, JSON.stringify(recent));
+			return chunk;
 		} catch {
-			// Fail closed if the rolling budget cannot be read or persisted.
+			// Retry later without sending an unmetered batch or changing consent.
+			schedule(minute);
+			return [];
 		}
-		blocked = true;
-		clear();
-		return [];
 	}
 	/** @param {number} delay Retry delay in ms. @returns {void} Coalesce synchronous events. */
 	function schedule(delay = 400) {
@@ -98,7 +155,7 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	}
 	/** @returns {Promise<void>} Reconstruct the payload instead of trusting persisted JSON. */
 	async function flush() {
-		if (busy || blocked) return;
+		if (busy) return;
 		window.clearTimeout(timer);
 		timer = undefined;
 		if (optedOut(token)) {
@@ -174,11 +231,11 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	window.addEventListener('pagehide', () => void flush());
 	schedule();
 	return (event: EventName, props: UnknownRecord) => {
-		if (blocked) return;
 		if (optedOut(token)) {
 			clear();
 			return;
 		}
+		if (event === 'error_diagnostic' && !admitDiagnostic(props)) return;
 		const properties = { ...dimensions, ...props };
 		const uuid =
 			event === 'project_editing_session_completed' && typeof props.workflow_id === 'string'

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
+import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
 import { optedOut, outbox } from '$lib/services/app/analyticsOutbox';
 import {
 	AnalyticsService,
@@ -229,21 +231,126 @@ describe('PostHog delivery circuit breaker', () => {
 		vi.useRealTimers();
 	});
 
-	it('cuts off mixed batches at 100 events and stays blocked across restarts', async () => {
+	it('keeps distinct Rust sites for preview and export without sending untrusted paths', async () => {
+		const panic =
+			'Render panic: index_out_of_bounds at text/camera.rs:1096:39\nQC 4.1.1 windows x86_64\nLength 0 index 0\nTime 55500 ms\nGPU Dx12 4318:1234 NVIDIA GeForce RTX 3060';
+		for (const op of ['preview', 'video_export']) {
+			const message = op === 'video_export' ? String(new Error(panic)) : panic;
+			AnalyticsService.diagnose(op, 'render', message);
+			AnalyticsService.diagnose(op, 'render', message);
+		}
+		expect(internals.eventQueue).toHaveLength(2);
+		const push = outbox('public', 'https://example.test', { platform: 'windows' });
+		for (const { properties } of internals.eventQueue) push('error_diagnostic', properties!);
+		await vi.advanceTimersByTimeAsync(500);
+		const body = send.mock.calls[0][1].body;
+		expect(body).not.toContain('GeForce');
+		const { batch } = JSON.parse(body);
+		expect(batch[0].properties.operation).toBe('preview');
+		expect(batch[1].properties).toMatchObject({
+			operation: 'video_export',
+			diagnostic_code: 'index_out_of_bounds',
+			source_module: 'text/camera.rs',
+			source_line: 1096,
+			source_column: 39,
+			array_length: 0,
+			array_index: 0,
+			timeline_ms: 55500,
+			gpu_backend: 'Dx12',
+			gpu_vendor: 4318,
+			gpu_device: 1234
+		});
+		expect(get(renderDiagnostics)).toContain(
+			't=55500ms Dx12 NVIDIA GeForce RTX 3060 QC 4.1.1 windows x86_64'
+		);
+		expect(map.get('qc.render.diagnostics')).toContain('NVIDIA GeForce RTX 3060');
+		AnalyticsService.diagnose(
+			'preview',
+			'render',
+			'Render panic: rust_panic at private/name.rs:9:1'
+		);
+		expect(internals.eventQueue[2].properties).not.toHaveProperty('source_module');
+		expect(get(renderDiagnostics)).not.toContain('private');
+		expect(JSON.stringify(internals.eventQueue)).not.toContain('private');
+	});
+
+	it('resumes after a burst without losing pending events or changing consent', async () => {
+		map.set('qc.metrics.4.guard', 'blocked');
+		expect(optedOut('public')).toBe(false);
 		const push = outbox('public', 'https://example.test', {});
-		for (let i = 0; i < 120; i++) push(i % 2 ? 'error_diagnostic' : 'app_opened', {});
+		for (let i = 0; i < 120; i++) push(i % 2 ? 'video_export_failed' : 'app_opened', {});
 		await vi.advanceTimersByTimeAsync(30_000);
 		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(100);
-		expect(map.has('qc.metrics.4')).toBe(false);
-		expect(optedOut('public')).toBe(true);
-		const calls = send.mock.calls.length;
-		await vi.advanceTimersByTimeAsync(86400000);
-		push('video_exported', {});
-		outbox('public', 'https://example.test', {})('app_opened', {});
-		window.dispatchEvent(new Event('pagehide'));
-		window.dispatchEvent(new Event('online'));
+		expect(JSON.parse(map.get('qc.metrics.4')!)).toHaveLength(20);
+		expect(optedOut('public')).toBe(false);
+		const restartAt = Date.now();
+		vi.clearAllTimers();
+		vi.setSystemTime(restartAt);
+		outbox('public', 'https://example.test', {});
+		await vi.advanceTimersByTimeAsync(29_000);
+		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(100);
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(send).toHaveBeenCalledTimes(calls);
+		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(120);
+	});
+
+	it('respects explicit opt-out even when recovering from a previous block', async () => {
+		map.set('qc.metrics.4.guard', 'blocked');
+		map.set('__ph_opt_in_out_public', '0');
+		expect(optedOut('public')).toBe(true);
+		outbox('public', 'https://example.test', {})('app_opened', {});
+		await vi.advanceTimersByTimeAsync(60000);
+		expect(send).not.toHaveBeenCalled();
+	});
+
+	it('samples the same site once across frames, export jobs and restarts, then allows it again', async () => {
+		const details = { operation: 'video_export', diagnostic_step: 'render', source_line: 1096 };
+		for (let i = 0; i < 5; i++) {
+			const push = outbox('public', 'https://example.test', {});
+			push('error_diagnostic', { ...details, timeline_ms: i, workflow_id: crypto.randomUUID() });
+			await vi.advanceTimersByTimeAsync(1000);
+		}
+		expect(send).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(15 * 60000 - 5000);
+		outbox('public', 'https://example.test', {})('error_diagnostic', details);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	it('counts each failed export with its cause even when the detailed diagnostic is sampled', async () => {
+		const push = outbox('public', 'https://example.test', {});
+		for (let i = 0; i < 60; i++) {
+			const workflow_id = crypto.randomUUID();
+			const cause = { workflow_id, diagnostic_code: 'storage_full', os_code: 112 };
+			push('error_diagnostic', { ...cause, operation: 'video_export', diagnostic_step: 'render' });
+			push('video_export_failed', cause);
+		}
+		await vi.advanceTimersByTimeAsync(15000);
+		const events = send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch);
+		expect(events).toHaveLength(61);
+		expect(events[0].event).toBe('error_diagnostic');
+		for (const item of events.slice(1)) {
+			expect(item.event).toBe('video_export_failed');
+			expect(item.properties).toMatchObject({ diagnostic_code: 'storage_full', os_code: 112 });
+		}
+	});
+
+	it('bounds distinct diagnostics at admission and replay without delaying ordinary events', async () => {
+		Object.assign(navigator, { onLine: false });
+		const push = outbox('public', 'https://example.test', {});
+		for (let i = 1; i <= 50; i++) push('error_diagnostic', { source_line: i });
+		expect(JSON.parse(map.get('qc.metrics.4')!)).toHaveLength(10);
+		await vi.advanceTimersByTimeAsync(61000);
+		push('error_diagnostic', { source_line: 51 });
+		push('app_opened', {});
+		Object.assign(navigator, { onLine: true });
+		window.dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(59000);
+		expect(send).toHaveBeenCalledTimes(1);
+		const { batch } = JSON.parse(send.mock.calls[0][1].body);
+		expect(batch).toHaveLength(11);
+		expect(batch.at(-1).event).toBe('app_opened');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(JSON.parse(send.mock.calls[1][1].body).batch[0].properties.source_line).toBe(51);
 	});
 
 	it('stops before request 101 even on failing requests and forced flushes', async () => {
@@ -254,7 +361,13 @@ describe('PostHog delivery circuit breaker', () => {
 			await vi.advanceTimersByTimeAsync(1);
 		}
 		expect(send).toHaveBeenCalledTimes(100);
-		expect(optedOut('public')).toBe(true);
+		expect(optedOut('public')).toBe(false);
+		send.mockResolvedValue({ ok: true });
+		await vi.advanceTimersByTimeAsync(60000);
+		expect(send).toHaveBeenCalledTimes(101);
+		expect(JSON.parse(send.mock.calls[100][1].body).batch[0].uuid).toBe(
+			JSON.parse(send.mock.calls[0][1].body).batch[0].uuid
+		);
 	});
 
 	it('shares the rolling window across restarts and expires attempts at 60 seconds', async () => {
@@ -267,7 +380,9 @@ describe('PostHog delivery circuit breaker', () => {
 		await vi.advanceTimersByTimeAsync(400);
 		expect(JSON.parse(send.mock.calls.at(-1)![1].body).batch).toHaveLength(12);
 		window.dispatchEvent(new Event('pagehide'));
-		expect(optedOut('public')).toBe(true);
+		expect(optedOut('public')).toBe(false);
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(JSON.parse(send.mock.calls.at(-1)![1].body).batch).toHaveLength(1);
 	});
 
 	it('drains an old offline backlog without permanently disabling analytics', async () => {
@@ -278,6 +393,8 @@ describe('PostHog delivery circuit breaker', () => {
 		expect(send).not.toHaveBeenCalled();
 		Object.assign(navigator, { onLine: true });
 		window.dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(40000);
+		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(100);
 		await vi.advanceTimersByTimeAsync(40000);
 		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(200);
 		expect(optedOut('public')).toBe(false);
@@ -342,6 +459,21 @@ describe('structured error diagnostics', () => {
 		expect(first.properties?.http_status).toBe(http);
 		if (message.includes('os error')) expect(first.properties?.os_code).toBe(28);
 		expect(JSON.stringify(first)).not.toContain('SENSITIVE');
+	});
+
+	it('keeps ten local diagnostics when analytics is off, without queuing a report', () => {
+		internals.state = 'disabled';
+		for (let i = 1; i <= 11; i++)
+			AnalyticsService.diagnose(
+				'preview',
+				'render',
+				'Render panic: rust_panic at gpu.rs:' + i + ':2'
+			);
+		expect(internals.eventQueue).toHaveLength(0);
+		const history = get(renderDiagnostics);
+		expect(history.split('\n')).toHaveLength(10);
+		expect(history).toContain('gpu.rs:11:2');
+		expect(history).not.toContain('gpu.rs:1:2');
 	});
 
 	it('drops arbitrary values, private fields, and cancellations before persistence', () => {

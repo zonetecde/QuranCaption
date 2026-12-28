@@ -6867,6 +6867,13 @@ it.each([
 					)
 				)
 				.toBe(true);
+			await ask('GPU panic', 'setting:bug:render-log');
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() => document.querySelector('details[data-setting="render-log"][open]'))
+				.toBeTruthy();
+			globalState.uiState.isSettingsOpen = false;
+			await tick();
 			await ask('language', 'setting:theme:language');
 			await userEvent.keyboard('{Enter}');
 			await expect

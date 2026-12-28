@@ -1,5 +1,9 @@
 import { allowed, catalogue, sections, type EventName } from './analyticsCatalogue';
-import { classifyFailure, type DiagnosticContext } from './analyticsDiagnostics';
+import {
+	classifyFailure,
+	recordRenderFailure,
+	type DiagnosticContext
+} from './analyticsDiagnostics';
 import { optedOut, outbox } from './analyticsOutbox';
 import * as env from '$app/env/public';
 import { browser } from '$app/env';
@@ -339,6 +343,7 @@ export class AnalyticsService {
 				try {
 					localStorage.removeItem('qc.metrics.4');
 					localStorage.removeItem('qc.metrics.4.session');
+					localStorage.removeItem('qc.metrics.4.diagnostics');
 				} catch {}
 
 			this.disable();
@@ -487,6 +492,10 @@ export class AnalyticsService {
 				is_batch_project: this.session?.is_batch_project,
 				...properties
 			});
+			if (env.PUBLIC_ANALYTICS_SECONDARY === 'off' && event === 'video_export_failed') {
+				delete safe.diagnostic_code;
+				delete safe.os_code;
+			}
 			const payload = { ...safe, app_locale: get(locale) };
 			if (event === 'app_update_detected' && safe.target_version) {
 				const key = 'qc.metrics.4.offer.' + safe.target_version;
@@ -1124,12 +1133,9 @@ export class AnalyticsService {
 		context: DiagnosticContext = {}
 	): void {
 		try {
-			if (
-				this.state === 'disabled' ||
-				this.state === 'failed' ||
-				(error instanceof Error && this.diagnosed.has(error))
-			)
-				return;
+			const render = ['preview', 'video_export', 'image_export'].includes(operation);
+			if (!render && (this.state === 'disabled' || this.state === 'failed')) return;
+			if (error instanceof Error && this.diagnosed.has(error)) return;
 			const fields = classifyFailure(error, context);
 			if (!fields) return;
 			const now = Date.now();
@@ -1142,29 +1148,34 @@ export class AnalyticsService {
 				context.mode,
 				context.provider,
 				context.attempt,
-				context.workflowId,
-				context.line,
-				context.column
+				render ? undefined : context.workflowId,
+				fields.source_module,
+				fields.source_line,
+				fields.source_column
 			].join('/');
 			for (const [k, at] of this.diagnosticTimes) {
-				if (now - at < 30000) break;
+				if (at <= now && now - at < 30000) break;
 				this.diagnosticTimes.delete(k);
 			}
-			if (this.diagnosticTimes.has(key) || this.diagnosticTimes.size >= 30) return;
+			if (this.diagnosticTimes.has(key)) return;
+			// A full telemetry budget must not hide a new render failure from local support.
+			if (this.diagnosticTimes.size >= 30) {
+				if (!render) return;
+				this.diagnosticTimes.delete(this.diagnosticTimes.keys().next().value!);
+			}
 			this.diagnosticTimes.set(key, now);
 			if (error instanceof Error) this.diagnosed.add(error);
+			const { model, build, ...diagnostic } = fields;
+			const details = { operation, diagnostic_step: step, ...diagnostic };
+			if (render) recordRenderFailure({ ...details, model, build });
 			this.track('error_diagnostic', {
-				operation,
-				diagnostic_step: step,
-				...fields,
+				...details,
 				mode: context.mode,
 				provider: context.provider,
 				workflow_id: context.workflowId,
 				attempt: context.attempt,
 				outcome: context.outcome,
-				duration_ms: context.startedAt === undefined ? undefined : now - context.startedAt,
-				source_line: context.line,
-				source_column: context.column
+				duration_ms: context.startedAt === undefined ? undefined : now - context.startedAt
 			});
 		} catch {
 			// A rejection can itself be an object with throwing getters.

@@ -14,6 +14,7 @@ import DonationProgressBar, {
 } from '$lib/components/home/DonationProgressBar.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -47,6 +48,39 @@ afterEach(async () => {
 	ui.isSettingsOpen = open;
 	setLocale('en');
 	await page.viewport(1440, 900);
+});
+
+test('copies the same filtered render diagnostics included in a bug report', async () => {
+	const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+	const send = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+		if (!(init?.body instanceof FormData)) return new Response(null, { status: 503 });
+		return Response.json({ id: JSON.parse(String(init.body.get('report'))).id }, { status: 201 });
+	});
+	AnalyticsService.diagnose(
+		'preview',
+		'render',
+		'Render panic: index_out_of_bounds at media/video.rs:353:9'
+	);
+	AnalyticsService.diagnose('video_export', 'render', 'permission denied /Users/private/movie.mp4');
+	await ModalManager.settingsModal();
+	const view = render(SettingsModal, { resolve: vi.fn() });
+	await view.getByRole('searchbox', { name: 'Search settings' }).fill('diagnostics');
+	await view.getByRole('button', { name: 'Recent preview and export errors' }).click();
+	await view.getByRole('button', { name: 'Copy', exact: true }).click();
+	const text = copy.mock.calls[0][0];
+	expect(text).toContain('index_out_of_bounds at media/video.rs:353:9');
+	expect(text).toContain('video_export render permission');
+	expect(text).not.toContain('private');
+	for (const label of ['Bug title', 'What happens?', 'What should happen?', 'Steps to reproduce'])
+		await view.getByLabelText(label).fill('example');
+	await view.getByPlaceholder('name@example.com').fill('test@example.org');
+	await view.getByRole('button', { name: 'Send', exact: true }).click();
+	await vi.waitFor(() => expect(send).toHaveBeenCalled());
+	const body = send.mock.calls.find(([, init]) => init?.body instanceof FormData)?.[1]
+		?.body as FormData;
+	const file = body.get('attachment') as File;
+	expect(JSON.parse(await file.text()).renderDiagnostics).toBe(text);
+	await view.getByRole('button', { name: 'Report another bug' }).click();
 });
 
 test('isolates drafts, focuses invalid email and confirms a changed retry without losing files', async () => {

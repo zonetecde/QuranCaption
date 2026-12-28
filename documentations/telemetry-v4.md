@@ -59,18 +59,29 @@ séparément les exceptions et rejets à la sortie.
 La classification est locale. Selon le contexte, elle conserve le statut HTTP, le code système, le
 mode IA, le fournisseur, le numéro de tentative, la durée ou la ligne et la colonne du script. Les
 messages bruts, contenus des réponses, chemins, clés et piles d’appels sont exclus. Une même erreur
-relayée est dédupliquée et les répétitions d’une signature sont limitées à une par fenêtre de 30
-secondes, avec au plus 30 signatures sur cette période. Les diagnostics suivent les règles de
-télémétrie secondaire et la file hors connexion.
+relayée est dédupliquée. Par installation, la file accepte au plus dix diagnostics par minute
+glissante et un seul par signature sur quinze minutes, redémarrages compris. Une autre position
+vidéo ou un nouveau traitement ne crée pas une nouvelle signature. Le changement de version permet
+de signaler à nouveau une erreur. Les diagnostics suivent les règles de télémétrie secondaire. Pour
+compter les échecs vidéo, utiliser `video_export_failed`, qui conserve la cause classifiée et le
+code système disponibles même si le diagnostic est dédupliqué. Ne pas additionner ces événements et
+les diagnostics.
+
+Pour une erreur de rendu, filtrer sur `operation` parmi `preview`, `video_export` et `image_export`.
+Pour les paniques Rust interceptées, regrouper par `diagnostic_code` (`rust_panic` ou
+`index_out_of_bounds`), `source_module`, `source_line` et `source_column`. Selon les informations
+disponibles, `timeline_ms` situe la trame dans le projet, `array_length` et `array_index` précisent
+le dépassement. `gpu_backend`, `gpu_vendor` et `gpu_device` identifient le moteur graphique et les
+codes matériels. Le nom de la carte reste dans le résumé local. Les dix derniers diagnostics de
+rendu restent consultables dans **Paramètres → Signaler un bug**, même lorsque la télémétrie est
+désactivée. Ils sont inclus dans `qc-settings.json` lors de l’envoi volontaire d’un signalement.
 
 ## Transport
 
-Chaque installation dispose de 100 unités sur 60 secondes glissantes. Chaque tentative HTTP coûte au
-minimum une unité, y compris les relances. Chaque événement récent d’un même lot compte séparément.
-Une reprise d’événements vieux d’au moins une minute coûte une unité par lot. Si la tentative
-suivante dépasse le plafond, le client purge la file et coupe tous les envois PostHog sans
-réactivation automatique. Le verrou local `qc.metrics.4.guard` persiste au redémarrage. Il est
-indépendant du choix de désactivation de l’utilisateur.
+Chaque installation peut tenter l’envoi de 100 événements sur 60 secondes glissantes, dont 10
+diagnostics maximum. Chaque événement compte séparément, y compris lors des relances et des reprises
+hors connexion. Le budget persiste au redémarrage. À saturation, la file reprend automatiquement dès
+qu’une place se libère. Seul le choix explicite de l’utilisateur désactive durablement les envois.
 
 [File locale](../src/lib/services/app/analyticsOutbox.ts) de 200 événements maximum sur sept jours,
 envois par douze, reprise en ligne avec temporisation, UUID conservé à chaque essai. Les plus

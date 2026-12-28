@@ -160,6 +160,7 @@ impl Offscreen {
             ..
         } = self;
         let [width, height] = view.size;
+        super::super::FRAME_MS.set(Some(time_ms.round() as u64));
         let stride = *stride;
         let mut layers = media::Layers::default();
         layers.upload(

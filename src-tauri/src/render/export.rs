@@ -199,13 +199,15 @@ pub async fn render_project(
         captions.len()
     );
     let result = tauri::async_runtime::spawn_blocking(move || {
-        if output.alpha {
-            media.videos.retain(|clip| clip.foreground());
-        }
-        job.pause.wait(&job.cancel)?;
-        media.resolve(false)?;
-        let atlas = text::Atlas::default().prepare(captions)?;
-        run(media, Arc::new(atlas), output, &job)
+        super::catch_render(|| {
+            if output.alpha {
+                media.videos.retain(|clip| clip.foreground());
+            }
+            job.pause.wait(&job.cancel)?;
+            media.resolve(false)?;
+            let atlas = text::Atlas::default().prepare(captions)?;
+            run(media, Arc::new(atlas), output, &job)
+        })
     })
     .await;
     reservations::finished(&export_id);
@@ -537,6 +539,7 @@ fn run(
             }
             (time::from_ms(out.ranges[segment].start) + (time - elapsed)) as f64 / 1000.
         };
+        super::FRAME_MS.set(Some(time_ms.round() as u64));
         if (!media.videos.is_empty() || !media.screen.is_empty()) && card < 1. {
             layers.upload(&gpu, &media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }

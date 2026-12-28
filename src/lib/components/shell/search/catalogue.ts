@@ -679,6 +679,19 @@ export function catalogue(
 		'export.desk.resolution export.desk.fps export.videoCodec export.advancedSettings export.exportWithoutBackground export.transparentExportFormat export.exportFileName export.desk.folder export.desk.rate export.desk.keyframes export.addRandomBackground export.exportButton',
 		'export.videoExportOption'
 	);
+	for (const key of ['export.oneVideoPerVerse', 'export.oneVideoPerSubtitle']) {
+		add(
+			{
+				area: output,
+				choice: 'video',
+				group: 'output',
+				kind: key === 'export.oneVideoPerVerse' ? 'recitation' : undefined
+			},
+			key,
+			label(key),
+			[ll.export.videoExportOption(), ll.export.advancedSettings()]
+		);
+	}
 	if (!isAndroid)
 		section(
 			{ area: output, choice: 'video', group: 'output' },

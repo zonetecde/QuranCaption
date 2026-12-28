@@ -49,6 +49,8 @@ describe('TitleBar direction', () => {
 
 const featureQueries = {
 	en: {
+		'export one video per verse': 'export.oneVideoPerVerse',
+		'export one video per subtitle': 'export.oneVideoPerSubtitle',
 		'remove green screen': 'editor.nativePreview.key',
 		'make text bigger': 'style:font-size',
 		'old projects': 'home.migration.entry',

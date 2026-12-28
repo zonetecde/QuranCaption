@@ -29,7 +29,11 @@
 	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { presets } from '../../selection/SubtitlePresetPicker.svelte';
 	import VerseRangeSlider from './VerseRangeSlider.svelte';
-	import { exportVerseOptions, getVerseRangeSliderIndexes } from './VerseRangeSlider';
+	import {
+		exportVerseOptions,
+		getVerseRangeSliderIndexes,
+		splitVideoRanges
+	} from './VerseRangeSlider';
 	import {
 		buildMeaningExportPrompts,
 		buildMeaningExportVerses,
@@ -51,6 +55,7 @@
 	const speechCopy = $derived($LL.export.meaning);
 
 	type ExportRangeMode = 'time' | 'verse' | 'meaning';
+	let split = $state<'verse' | 'subtitle' | null>(null);
 	let verseStartIndex = $state(0);
 	let verseEndIndex = $state(0);
 	let skipCopy = $derived(
@@ -67,6 +72,8 @@
 			timeRangeMode: () => string;
 			verseRangeMode: () => string;
 			selectVerseRange: () => string;
+			oneVideoPerVerse: () => string;
+			oneVideoPerSubtitle: () => string;
 			selectedVerseRange: (args: { start: string; end: string }) => string;
 		}
 	);
@@ -418,15 +425,15 @@
 	 */
 	async function startVideoExport(): Promise<void> {
 		if (!valid) return;
-		if (globalState.getExportState.exportRangeMode !== 'meaning' || selectedRanges.length < 2) {
-			await Exporter.exportVideo(globalState.currentProject!);
-			return;
+		if (split || outputs.length > 1) {
+			await Exporter.queueVideoRanges(
+				project,
+				outputs.map((output) => output.range),
+				!!split
+			);
+		} else {
+			await Exporter.exportVideo(project);
 		}
-
-		const sourceProject = globalState.currentProject;
-		if (!sourceProject) return;
-
-		await Exporter.queueVideoRanges(sourceProject, selectedRanges);
 	}
 
 	/** Mémorise le réglage de la carte sans modifier la proposition générée. @returns {void} */
@@ -739,8 +746,20 @@
 			? selectedRanges
 			: [{ startTime: opts.videoStartTime, endTime: opts.videoEndTime }]
 	);
-	const groups = $derived(selection.map((r) => retainedRanges(project, r.startTime, r.endTime)));
+	const outputs = $derived.by(() => {
+		const ranges = split
+			? splitVideoRanges(globalState.getSubtitleTrack.clips, selection, split)
+			: selection;
+		return ranges
+			.map((range) => ({
+				range,
+				kept: retainedRanges(project, range.startTime, range.endTime)
+			}))
+			.filter((output) => !split || output.kept.length);
+	});
+	const groups = $derived(outputs.map((output) => output.kept));
 	const kept = $derived(groups.flat());
+	const fileStarts = $derived(split ? groups.slice(1).map((group) => group[0].start) : []);
 	const marked = $derived(selection.reduce((n, r) => n + r.endTime - r.startTime, 0));
 	const net = $derived(kept.reduce((n, r) => n + r.end - r.start, 0));
 	const promo = $derived(!opts.exportWithoutBackground && pref.includeQuranCaptionPromotion);
@@ -839,6 +858,16 @@
 			(opts.exportRangeMode !== 'time' ||
 				opts.skipRanges.every((r) => r.endTime > r.startTime && r.startTime >= 0))
 	);
+	let advancedPanel: HTMLDetailsElement;
+	let miscPanel = $state<HTMLDetailsElement>();
+	// Laisser le navigateur gérer l’ouverture manuelle, y compris depuis la recherche.
+	$effect(() => {
+		if (unavailable || (invalid && invalid !== 'fps') || opts.addRandomBackground)
+			advancedPanel.open = true;
+	});
+	$effect(() => {
+		if (opts.addRandomBackground && miscPanel) miscPanel.open = true;
+	});
 	let busy = $state(false);
 	const art = $derived.by(() => {
 		const k = Math.max(1200 / dim.width, 800 / dim.height);
@@ -1165,7 +1194,9 @@
 		<div class="pair"><small>{d.output()}</small><bdi>{clock(total)}</bdi></div>
 	</section>
 </aside>
-{#if project.content.videoStyle}<ExportPreview ranges={kept} verses={exportVerses} />{/if}
+{#if project.content.videoStyle}
+	<ExportPreview ranges={kept} {fileStarts} verses={exportVerses} />
+{/if}
 <div class="contents output-stack">
 	<aside class="right">
 		<h2><Icon name="SlidersHorizontal" />{d.settings()}</h2>
@@ -1214,21 +1245,45 @@
 				>{/if}
 		</section>
 		<section>
-			<details open={unavailable || opts.addRandomBackground || (!!invalid && invalid !== 'fps')}>
-				<summary>{$LL.export.advancedSettings()}</summary>
-				<label class="pair"
-					>{$LL.export.exportWithoutBackground()}<input
-						type="checkbox"
-						role="switch"
-						disabled={!opts.exportWithoutBackground &&
-							!!formats &&
-							!formats.includes('mov_prores_4444') &&
-							!formats.includes('webm_vp9_alpha')}
-						bind:checked={opts.exportWithoutBackground}
-					/></label
-				>
+			<details class="advanced" bind:this={advancedPanel}>
+				<summary>{$LL.export.advancedSettings()}<Icon name="ChevronDown" size={16} /></summary>
+				<div class="export-options">
+					<label class="pair"
+						>{$LL.export.exportWithoutBackground()}<input
+							type="checkbox"
+							role="switch"
+							disabled={!opts.exportWithoutBackground &&
+								!!formats &&
+								!formats.includes('mov_prores_4444') &&
+								!formats.includes('webm_vp9_alpha')}
+							bind:checked={opts.exportWithoutBackground}
+						/></label
+					>
+					{#if opts.exportWithoutBackground}
+						<p>{$LL.export.rendersOnlyOverlay()}</p>
+					{/if}
+					{#if !speech}
+						<label class="pair">
+							{rangeCopy.oneVideoPerVerse()}
+							<input
+								type="checkbox"
+								role="switch"
+								checked={split === 'verse'}
+								onchange={(event) => (split = event.currentTarget.checked ? 'verse' : null)}
+							/>
+						</label>
+					{/if}
+					<label class="pair">
+						{rangeCopy.oneVideoPerSubtitle()}
+						<input
+							type="checkbox"
+							role="switch"
+							checked={split === 'subtitle'}
+							onchange={(event) => (split = event.currentTarget.checked ? 'subtitle' : null)}
+						/>
+					</label>
+				</div>
 				{#if opts.exportWithoutBackground}
-					<p>{$LL.export.rendersOnlyOverlay()}</p>
 					<label
 						>{$LL.export.transparentExportFormat()}<Select
 							class="w-full"
@@ -1353,8 +1408,8 @@
 				>{#if invalid === 'audio'}<small role="alert" class="danger-color"
 						>{d.invalidValue()} kbps</small
 					>{/if}
-				{#if !opts.exportWithoutBackground}<details open={opts.addRandomBackground}>
-						<summary>{d.misc()}</summary>
+				{#if !opts.exportWithoutBackground}<details bind:this={miscPanel}>
+						<summary>{d.misc()}<Icon name="ChevronDown" size={16} /></summary>
 						<label class="pair"
 							>{randomBackgroundCopy.addRandomBackground()}<input
 								type="checkbox"
@@ -1483,7 +1538,7 @@
 					}
 				}}
 				><Icon name="Upload" />{groups.length > 1
-					? speech
+					? speech && !split
 						? speechCopy.exportSelected()
 						: meaningCopy.exportAll()
 					: $LL.export.exportButton()}</button
@@ -1504,12 +1559,41 @@
 		list-style: none;
 		padding-block: 6px;
 	}
-	summary:after {
-		content: '⌄';
-		float: inline-end;
+	.advanced summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 	}
-	details[open] > summary:after {
-		content: '⌃';
+	.advanced[open] > summary :global(svg),
+	.advanced details[open] > summary :global(svg) {
+		transform: rotate(180deg);
+	}
+	.advanced[open]::details-content {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.export-options {
+		border-bottom: 1px solid var(--line);
+		padding-bottom: 8px;
+	}
+	.export-options label {
+		min-height: 34px;
+		margin-inline: -6px;
+		padding: 4px 6px;
+		border-radius: var(--ui-radius);
+		cursor: pointer;
+	}
+	.export-options label:hover {
+		background: var(--bg-accent);
+	}
+	.export-options label:has(input:checked) {
+		color: var(--blue);
+	}
+	@media (any-pointer: coarse) {
+		.export-options label {
+			min-height: 44px;
+		}
 	}
 	.add {
 		background: var(--active);
@@ -1524,9 +1608,6 @@
 	}
 	.warning details {
 		gap: 0;
-	}
-	.warning details > summary::after {
-		content: none;
 	}
 	.warning .pair {
 		color: var(--text-primary);

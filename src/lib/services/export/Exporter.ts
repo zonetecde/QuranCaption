@@ -13,7 +13,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportQueue from '$lib/services/export/ExportQueue';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
-import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Utilities } from '$lib/core/Utilities';
 import ExportService from '$lib/services/export/ExportService';
 import LL from '$lib/i18n/i18n-svelte';
@@ -566,11 +566,13 @@ export default class Exporter {
 	 * Ajoute plusieurs plages vidéo du même projet à la file d'export.
 	 * @param {Project} sourceProject Projet source à cloner pour chaque plage.
 	 * @param {ReadonlyArray<{ startTime: number; endTime: number }>} ranges Plages à exporter dans l'ordre.
+	 * @param {boolean} [numbered] Numérote les vidéos découpées, même avec un nom personnalisé.
 	 * @returns {Promise<void>} Promesse résolue après l'ajout de toutes les plages.
 	 */
 	static async queueVideoRanges(
 		sourceProject: Project,
-		ranges: ReadonlyArray<{ startTime: number; endTime: number }>
+		ranges: ReadonlyArray<{ startTime: number; endTime: number }>,
+		numbered = false
 	): Promise<void> {
 		const revision = sourceProject.clone();
 		const options = captureVideoOptions();
@@ -586,25 +588,25 @@ export default class Exporter {
 		beginQueue(globalState.exportations.some((job) => job.isOnGoing()));
 		promptSession.groups++;
 		try {
-			for (const range of requestedRanges) {
-				const project = revision.clone();
-				project.projectEditorState.export.videoStartTime = range.startTime;
-				project.projectEditorState.export.videoEndTime = range.endTime;
-				const subtitleClips = project.content.timeline
-					.getSubtitleTrack()
-					.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
-				const baseFileName = project.detail.generateExportFileName(
-					project.projectEditorState.export,
+			const subtitleClips = getProjectSubtitleClips(revision);
+			const digits = Math.max(3, String(requestedRanges.length).length);
+			for (const [index, range] of requestedRanges.entries()) {
+				// queueProjectVideo fige déjà une copie propre à chaque fichier.
+				revision.projectEditorState.export.videoStartTime = range.startTime;
+				revision.projectEditorState.export.videoEndTime = range.endTime;
+				const baseFileName = revision.detail.generateExportFileName(
+					revision.projectEditorState.export,
 					subtitleClips,
-					options.fileNameFormats[project.kind]
+					options.fileNameFormats[revision.kind]
 				);
 
+				const number = numbered ? '-' + String(index + 1).padStart(digits, '0') : '';
 				let collisionSuffix = 0;
 				let fileName = '';
 				let filePath = '';
 				do {
 					const suffix = collisionSuffix === 0 ? '' : `-${collisionSuffix}`;
-					fileName = `${baseFileName}${suffix}.${videoExtension}`;
+					fileName = `${baseFileName}${number}${suffix}.${videoExtension}`;
 					filePath = await ExportService.constrainFilePathLength(
 						await join(exportFolder, fileName)
 					);
@@ -612,7 +614,7 @@ export default class Exporter {
 				} while (reservedPaths.has(filePath.toLowerCase()) || (await exists(filePath)));
 				reservedPaths.add(filePath.toLowerCase());
 
-				await Exporter.queueProjectVideo(project, filePath, options, 'ranges');
+				await Exporter.queueProjectVideo(revision, filePath, options, 'ranges');
 			}
 		} catch (error) {
 			promptSession.failed = true;

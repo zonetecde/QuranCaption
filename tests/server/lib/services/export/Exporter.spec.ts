@@ -14,7 +14,13 @@ import Exporter, {
 	resolveProjectVideoExportRange,
 	selectRandomBackgroundCandidate
 } from '$lib/services/export/Exporter';
-import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { splitVideoRanges } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import {
+	AssetClip,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, TrackType } from '$lib/classes/enums';
 import { Batch } from '$lib/classes/project/Batch';
 import { Category, Style, StylesData } from '$lib/classes/styles';
@@ -802,6 +808,83 @@ describe('YouTube chapter formatting', () => {
 		});
 
 		expect(line).toBe('0:03  <unknown>');
+	});
+});
+
+describe('Split video export', () => {
+	it('groups verse fragments, preserves repetitions and keeps phrases only for subtitle files', () => {
+		const a = new SubtitleClip(100, 200, 1, 7, 0, 1, 'a', [], true, false);
+		const b = new SubtitleClip(200, 300, 1, 7, 2, 3, 'b', [], false, true);
+		const repeat = new SubtitleClip(400, 500, 1, 7, 0, 3, 'ab', [], true, true);
+		const clips = [b, a, repeat, new PredefinedSubtitleClip(500, 600, 'Amin')];
+		const selection = [
+			{ startTime: 150, endTime: 440 },
+			{ startTime: 400, endTime: 550 }
+		];
+		expect(splitVideoRanges(clips, selection, 'verse')).toEqual([
+			{ startTime: 150, endTime: 300 },
+			{ startTime: 400, endTime: 500 }
+		]);
+		expect(splitVideoRanges(clips, selection, 'subtitle')).toEqual([
+			{ startTime: 150, endTime: 200 },
+			{ startTime: 200, endTime: 300 },
+			{ startTime: 400, endTime: 500 },
+			{ startTime: 500, endTime: 550 }
+		]);
+		expect(selection[0].endTime).toBe(440);
+	});
+
+	it('limits speech clips to selected excerpts without exporting gaps or empty clips', () => {
+		const clips = [
+			new SpeechClip(0, 80, 'one'),
+			new SpeechClip(90, 90, 'two'),
+			new SpeechClip(110, 150, 'three')
+		];
+		const selection = [
+			{ startTime: 10, endTime: 50 },
+			{ startTime: 80, endTime: 130 }
+		];
+		expect(splitVideoRanges(clips, selection, 'subtitle')).toEqual([
+			{ startTime: 10, endTime: 50 },
+			{ startTime: 110, endTime: 130 }
+		]);
+		expect(splitVideoRanges(clips, [], 'subtitle')).toEqual([]);
+	});
+
+	it('numbers custom names without overwriting files or changing the source selection', async () => {
+		initializeClassRegistry();
+		const track = new SubtitleTrack();
+		track.clips.push(new SubtitleClip(0, 2000, 1, 1, 0, 1, 'a', [], true, true));
+		const source = new Project(
+			new ProjectDetail('A', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		const state = source.projectEditorState.export;
+		state.customFileName = 'Test.mp4';
+		state.videoEndTime = 2000;
+		vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('test');
+		vi.spyOn(path, 'join').mockImplementation(async (...parts) => parts.join('/'));
+		vi.spyOn(fs, 'exists').mockImplementation(async (file) => file === 'test/Test-001.mp4');
+		const enqueue = vi.spyOn(ExportQueue, 'enqueue').mockResolvedValue();
+		await Exporter.queueVideoRanges(
+			source,
+			[
+				{ startTime: 0, endTime: 750 },
+				{ startTime: 800, endTime: 1900 }
+			],
+			true
+		);
+		expect(
+			enqueue.mock.calls.map(([p, opts]) => [
+				p.projectEditorState.export.videoStartTime,
+				p.projectEditorState.export.videoEndTime,
+				opts.finalFilePath
+			])
+		).toEqual([
+			[0, 750, 'test/Test-001-1.mp4'],
+			[800, 1900, 'test/Test-002.mp4']
+		]);
+		expect(state.videoEndTime).toBe(2000);
 	});
 });
 

@@ -41,6 +41,20 @@ the cards to adjust the first or last verse. Use Ctrl/Cmd-click or tap the cards
 to select several for separate videos. If the transcript or source changes, generate fresh
 suggestions. Use **By time** to mark your own excerpt.
 
+### Export one file per verse or subtitle
+
+In **Export → Video → Advanced Settings**, choose **Export one video per verse** to keep consecutive
+parts of each verse together. Repeated recitations get separate files. For **Basmala**, **Amin**, or
+individual parts of a verse, choose **Export one video per subtitle** instead. This option also
+works for speech. Each video includes its translations.
+
+Choosing one switch turns the other off. Turn both off to return to the usual export. Check the file
+count in **Export summary** before exporting. The selection limits each clip, skipped sections are
+removed and empty files are omitted. The queue numbers the files in playback order.
+
+On the timeline, each dashed blue line marks the start of the next file. Orange stripes show skipped
+time within the selection. Time outside the blue handles is dimmed.
+
 ### Choose picture quality
 
 Start with **Project resolution** and a frame rate matching the recording. A larger frame or higher
@@ -79,6 +93,7 @@ after you have checked which warnings will remain. Choose **Export Video** when 
 
 **V4 reference points** —
 [ExportVideo.svelte](../../../src/lib/components/projectEditor/tabs/export/ExportVideo.svelte),
+[ExportPreview.svelte](../../../src/lib/components/projectEditor/tabs/export/ExportPreview.svelte),
 [VerseRangeSlider.svelte](../../../src/lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte),
 [MeaningExportModal.svelte](../../../src/lib/components/modals/tools/MeaningExportModal.svelte).
 

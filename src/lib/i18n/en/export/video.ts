@@ -47,6 +47,8 @@ export default {
 	selectRandomBackgroundFolder: 'Select background pool folder',
 	randomBackgroundFolderDescription:
 		'Images and videos directly inside this folder can be selected randomly for each export.',
+	oneVideoPerVerse: 'Export one video per verse',
+	oneVideoPerSubtitle: 'Export one video per subtitle',
 	exportWithoutBackground: 'Export without background',
 	rendersOnlyOverlay: 'Renders only the overlay with transparency (alpha).',
 	transparentExportFormat: 'Transparent export format',

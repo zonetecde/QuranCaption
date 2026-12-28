@@ -66,6 +66,10 @@ const aliases: Record<string, string> = {
 	'export.desk.rate': 'bitrate debit compression poids fichier kbps mbps',
 	'export.exportWithoutBackground':
 		'transparent transparency alpha sans fond png mov webm شفافية خلفية شفافة transparan',
+	'export.oneVideoPerVerse':
+		'bulk individual verses ayah batch lot versets séparés آية آيات منفصلة ayat terpisah',
+	'export.oneVideoPerSubtitle':
+		'bulk individual captions batch lot sous titres séparés مقاطع منفصلة takarir terpisah',
 	'export.videoCodec': 'codec h264 h265 hevc avc mp4 encoder encodage',
 	'export.meaningRangeMode': 'sens meaning clips passages shorts extraits ia',
 	'settings.shortcuts':

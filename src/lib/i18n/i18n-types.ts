@@ -11946,6 +11946,14 @@ type RootTranslation = {
 		 */
 		randomBackgroundFolderDescription: string;
 		/**
+		 * E​x​p​o​r​t​ ​o​n​e​ ​v​i​d​e​o​ ​p​e​r​ ​v​e​r​s​e
+		 */
+		oneVideoPerVerse: string;
+		/**
+		 * E​x​p​o​r​t​ ​o​n​e​ ​v​i​d​e​o​ ​p​e​r​ ​s​u​b​t​i​t​l​e
+		 */
+		oneVideoPerSubtitle: string;
+		/**
 		 * E​x​p​o​r​t​ ​w​i​t​h​o​u​t​ ​b​a​c​k​g​r​o​u​n​d
 		 */
 		exportWithoutBackground: string;
@@ -33339,6 +33347,14 @@ export type TranslationFunctions = {
 		 * Images and videos directly inside this folder can be selected randomly for each export.
 		 */
 		randomBackgroundFolderDescription: () => LocalizedString;
+		/**
+		 * Export one video per verse
+		 */
+		oneVideoPerVerse: () => LocalizedString;
+		/**
+		 * Export one video per subtitle
+		 */
+		oneVideoPerSubtitle: () => LocalizedString;
 		/**
 		 * Export without background
 		 */

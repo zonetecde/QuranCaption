@@ -1,5 +1,6 @@
 import {
 	type Clip,
+	ClipWithTranslation,
 	PredefinedSubtitleClip,
 	SubtitleClip
 } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -88,6 +89,41 @@ export function exportVerseOptions(clips: Clip[]): VerseRangeSliderOption[] {
 				newOccurrence: c instanceof PredefinedSubtitleClip || !(c.startWordIndex > 0),
 				startTime: c.startTime,
 				endTime: c.endTime
+			}))
+	);
+}
+
+/**
+ * Découpe la sélection sans doubler une occurrence couverte par plusieurs extraits.
+ * @param {Clip[]} clips Sous-titres de la piste principale.
+ * @param {readonly {startTime: number, endTime: number}[]} selection Plages demandées.
+ * @param {'verse'|'subtitle'} mode Unité de chaque vidéo.
+ * @returns {{startTime: number, endTime: number}[]} Vidéos dans l’ordre de lecture.
+ */
+export function splitVideoRanges(
+	clips: Clip[],
+	selection: readonly { startTime: number; endTime: number }[],
+	mode: 'verse' | 'subtitle'
+): { startTime: number; endTime: number }[] {
+	const units =
+		mode === 'verse'
+			? exportVerseOptions(clips).filter((unit) => unit.surah > 0)
+			: clips
+					.filter((clip) => clip instanceof ClipWithTranslation && clip.endTime > clip.startTime)
+					.sort((a, b) => a.startTime - b.startTime);
+	const ranges: { startTime: number; endTime: number }[] = [];
+	for (const { startTime, endTime } of [...selection].sort((a, b) => a.startTime - b.startTime)) {
+		if (!(endTime > startTime)) continue;
+		const last = ranges.at(-1);
+		if (last && last.endTime >= startTime) last.endTime = Math.max(last.endTime, endTime);
+		else ranges.push({ startTime, endTime });
+	}
+	return ranges.flatMap((range) =>
+		units
+			.filter((unit) => unit.startTime < range.endTime && unit.endTime > range.startTime)
+			.map((unit) => ({
+				startTime: Math.max(unit.startTime, range.startTime),
+				endTime: Math.min(unit.endTime, range.endTime)
 			}))
 	);
 }

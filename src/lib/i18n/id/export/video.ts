@@ -50,6 +50,8 @@ export default {
 	selectRandomBackgroundFolder: 'Pilih folder kumpulan latar belakang',
 	randomBackgroundFolderDescription:
 		'Gambar dan video yang berada langsung di folder ini dapat dipilih secara acak untuk setiap ekspor.',
+	oneVideoPerVerse: 'Ekspor satu video per ayat',
+	oneVideoPerSubtitle: 'Ekspor satu video per takarir',
 	exportWithoutBackground: 'Ekspor tanpa latar belakang',
 	rendersOnlyOverlay: 'Hanya merender overlay dengan transparansi (alpha).',
 	transparentExportFormat: 'Format ekspor transparan',

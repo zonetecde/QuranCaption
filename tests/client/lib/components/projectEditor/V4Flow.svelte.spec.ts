@@ -6419,6 +6419,99 @@ it('shows source passages without review controls before adding a translation', 
 	expect(root.querySelector('.list progress, .list .search button, .list footer')).toBeNull();
 });
 
+it.each([390, 1440])('keeps advanced video settings open across changes at %i', async (width) => {
+	const root = await openPanelFixture(ProjectEditorTabs.Export, false, width);
+	if (width === 390) await pressPanel(root, '.export-desk .panels button', 1);
+	const panel = root.querySelector<HTMLDetailsElement>('.export-desk .right details')!;
+	const summary = panel.querySelector('summary')!;
+	if (!panel.open) summary.click();
+	await tick();
+	const [background, verse, subtitle] =
+		panel.querySelectorAll<HTMLInputElement>('input[role=switch]');
+	for (const toggle of [background, background, verse, subtitle, subtitle]) {
+		toggle.closest('label')!.click();
+		await tick();
+		expect(panel.open).toBe(true);
+	}
+	summary.click();
+	await tick();
+	expect(panel.open).toBe(false);
+	const opts = globalState.getExportState;
+	opts.bitrate = 250;
+	await tick();
+	expect(panel.open).toBe(true);
+	opts.bitrate = 0;
+	await tick();
+	expect(panel.open).toBe(true);
+});
+
+it('split video export queues the displayed files and drops fully skipped subtitles', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Export, false, 1440);
+	const project = globalState.currentProject!;
+	project.content.projectTranslation.addedTranslationEditions = [];
+	project.content.timeline.getRecitationTrack().clips = [
+		new SubtitleClip(0, 1000, 1, 1, 0, 1, 'A', [], true, false),
+		new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'B', [], false, true),
+		new SubtitleClip(2000, 3000, 1, 2, 0, 1, 'C', [], true, true)
+	];
+	const opts = project.projectEditorState.export;
+	opts.exportRangeMode = 'time';
+	opts.videoStartTime = 200;
+	opts.videoEndTime = 2700;
+	opts.skipRanges = [
+		{ startTime: 200, endTime: 350 },
+		{ startTime: 600, endTime: 700 }
+	];
+	await tick();
+	const [_, verse, subtitle] = root.querySelectorAll<HTMLInputElement>(
+		'.export-desk .right details input[role=switch]'
+	);
+	const queue = vi.spyOn(Exporter, 'queueVideoRanges').mockResolvedValue();
+	verse.click();
+	await tick();
+	expect(verse.checked).toBe(true);
+	const rail = root.querySelector<HTMLElement>('.export-timeline .rail')!;
+	expect(rail.querySelectorAll('.file-boundary')).toHaveLength(1);
+	opts.skipRanges.push({ startTime: 2000, endTime: 2700 });
+	await tick();
+	expect(rail.querySelector('.file-boundary')).toBeNull();
+	expect(root.querySelector('.right')?.textContent).toContain('1 × MP4');
+	subtitle.click();
+	await tick();
+	expect(verse.checked).toBe(false);
+	expect(subtitle.checked).toBe(true);
+	expect(root.querySelector('.right')?.textContent).toContain('2 × MP4');
+	const frame = rail.querySelector('.range-frame')!.getBoundingClientRect();
+	const cuts = Array.from(rail.querySelectorAll('.cut:not(.outside)'), (cut) =>
+		cut.getBoundingClientRect()
+	);
+	expect(cuts).toHaveLength(3);
+	expect(Math.abs(cuts[0].left - frame.left)).toBeLessThan(1);
+	expect(Math.abs(cuts[2].right - frame.right)).toBeLessThan(1);
+	const lines = rail.querySelectorAll('.file-boundary');
+	expect(lines).toHaveLength(1);
+	const line = lines[0].getBoundingClientRect();
+	const secondStart = frame.left + (frame.width * (1000 - 200)) / (2700 - 200);
+	expect(Math.abs(line.left + line.width / 2 - secondStart)).toBeLessThan(1);
+	root.querySelector<HTMLInputElement>('.warning input[type=checkbox]')?.click();
+	await tick();
+	root.querySelector<HTMLButtonElement>('.export-desk footer .action button')!.click();
+	await tick();
+	expect(queue).toHaveBeenCalledExactlyOnceWith(
+		project,
+		[
+			{ startTime: 200, endTime: 1000 },
+			{ startTime: 1000, endTime: 2000 }
+		],
+		true
+	);
+	subtitle.click();
+	await tick();
+	expect(rail.querySelector('.file-boundary')).toBeNull();
+	expect(subtitle.checked).toBe(false);
+	expect(verse.checked).toBe(false);
+});
+
 it.each(['video', 'images'] as const)(
 	'compact panels restore the preview after closing %s output',
 	async (kind) => {
@@ -6865,6 +6958,18 @@ it.each([
 							el.getAnimations().length &&
 							el.textContent?.includes(get(LL).export.desk.resolution())
 					)
+				)
+				.toBe(true);
+			const splitId = speech ? 'export.oneVideoPerSubtitle' : 'export.oneVideoPerVerse';
+			await ask(speech ? 'export one video per subtitle' : 'export one video per verse', splitId);
+			await userEvent.keyboard('{Enter}');
+			await expect
+				.poll(() =>
+					Array.from(
+						container.querySelectorAll<HTMLInputElement>(
+							'.export-desk .right details[open] label input[role=switch]'
+						)
+					).some((input) => !input.checked && input.closest('label')!.getAnimations().length)
 				)
 				.toBe(true);
 			await ask('recovery file', 'exporterMonitor.history');

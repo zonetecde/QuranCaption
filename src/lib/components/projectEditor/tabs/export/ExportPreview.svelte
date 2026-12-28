@@ -24,12 +24,14 @@
 	import { onDestroy } from 'svelte';
 	let {
 		ranges,
+		fileStarts = [],
 		verses: suppliedVerses,
 		imageUnits,
 		imageStart = $bindable(0),
 		imageEnd = $bindable(0)
 	}: {
 		ranges: TimeRange[];
+		fileStarts?: number[];
 		verses?: VerseRangeSliderOption[];
 		imageUnits?: VerseRangeSliderOption[];
 		imageStart?: number;
@@ -47,7 +49,19 @@
 	const disabled = $derived(!byTime && (!units?.length || (imageUnits && !ranges.length)));
 	const rangeStart = $derived(imageUnits ? ranges[0]?.start : opts.videoStartTime);
 	const rangeEnd = $derived(imageUnits ? ranges[0]?.end : opts.videoEndTime);
-	const skipped = $derived(excludeTimeRanges([{ start: 0, end: duration }], ranges));
+	const skipped = $derived.by(() => {
+		// Séparer les coupes aux poignées pour ne hachurer que la partie sélectionnée.
+		const start = Math.max(0, Math.min(rangeStart ?? 0, duration));
+		const end = Math.max(start, Math.min(rangeEnd ?? start, duration));
+		return excludeTimeRanges(
+			[
+				{ start: 0, end: start },
+				{ start, end },
+				{ start: end, end: duration }
+			],
+			ranges
+		);
+	});
 	let rail: HTMLDivElement;
 	let playing = $state(false);
 	let index = 0;
@@ -369,6 +383,9 @@
 				style:left={pct(r.start)}
 				style:width={pct(r.end - r.start)}
 			></div>{/each}
+		{#each fileStarts as start}
+			<div class="file-boundary" style:left={pct(start)} aria-hidden="true"></div>
+		{/each}
 		{#if !disabled}
 			{@render handle('start')}
 			{@render handle('end')}
@@ -451,6 +468,7 @@
 		}
 	}
 	.cut,
+	.file-boundary,
 	.rail button {
 		position: absolute;
 		inset-block: 0;
@@ -461,6 +479,20 @@
 	}
 	.outside {
 		background: #080c149e;
+	}
+	.file-boundary {
+		transform: translateX(-50%);
+		border-left: 2px dashed var(--accent-primary);
+		background: #080c149e;
+		box-shadow: 0 0 0 1px #080c1466;
+	}
+	.file-boundary::before {
+		content: '';
+		position: absolute;
+		left: -1px;
+		transform: translateX(-50%);
+		border-inline: 5px solid transparent;
+		border-top: 6px solid var(--accent-primary);
 	}
 	.rail button {
 		--grip: var(--accent-primary);

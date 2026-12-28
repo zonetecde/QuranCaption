@@ -52,6 +52,8 @@ export default {
 	selectRandomBackgroundFolder: 'Sélectionner le dossier de la pool d’arrière-plans',
 	randomBackgroundFolderDescription:
 		'Les images et vidéos placées directement dans ce dossier peuvent être choisies aléatoirement pour chaque export.',
+	oneVideoPerVerse: 'Exporter une vidéo par verset',
+	oneVideoPerSubtitle: 'Exporter une vidéo par sous-titre',
 	exportWithoutBackground: 'Exporter sans arrière-plan',
 	rendersOnlyOverlay: 'Rend uniquement la superposition avec transparence (alpha).',
 	transparentExportFormat: 'Format d’export transparent',

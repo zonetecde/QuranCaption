@@ -46,6 +46,8 @@ export default {
 	selectRandomBackgroundFolder: 'حدد مجلد تجمع الخلفية',
 	randomBackgroundFolderDescription:
 		'يمكن اختيار الصور ومقاطع الفيديو مباشرة داخل هذا المجلد بشكل عشوائي لكل عملية تصدير.',
+	oneVideoPerVerse: 'تصدير فيديو لكل آية',
+	oneVideoPerSubtitle: 'تصدير فيديو لكل مقطع ترجمة',
 	exportWithoutBackground: 'تصدير بدون خلفية',
 	rendersOnlyOverlay: 'يعرض فقط التراكب بالشفافية (alpha).',
 	transparentExportFormat: 'تنسيق تصدير شفاف',

@@ -7,9 +7,10 @@ library.
 ## Choose calligraphy and place the verse number
 
 - In **Style**, target **Arabic**, then **Quran → Verse Number**. Enable **Show Verse Number** and
-  use **Verse Number Style** to preview a marker. **Keep Verse Number with Last Word** is on by
-  default. It can extend past the subtitle width. Turn it off if that causes clipping. **Verse
-  Number on New Line** takes precedence.
+  use **Verse Number Style** to preview a marker. With the default style, if the selected font draws
+  the digits separately, Quran Caption uses Hafs for the verse number alone. **Keep Verse Number
+  with Last Word** is on by default. It can extend past the subtitle width. Turn it off if that
+  causes clipping. **Verse Number on New Line** takes precedence.
 - For a surah heading, open the surah name element in the composition and choose **Calligraphy
   Style**. For the reciter, check the project's identity and the Arabic design available for that
   name. Expand the gallery for more choices. Additional artwork downloads on demand. If it cannot

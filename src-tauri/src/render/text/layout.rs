@@ -147,6 +147,33 @@ fn guide_font(text: &str) -> &'static str {
 }
 
 impl Cache {
+    /// Conserve le médaillon de la police si elle compose les chiffres en un seul signe.
+    fn verse_number_font<'a>(
+        &mut self,
+        text: &str,
+        name: &'a str,
+        weight: u16,
+        italic: bool,
+    ) -> &'a str {
+        if name.eq_ignore_ascii_case("Hafs") || !text.chars().all(|c| matches!(c, '٠'..='٩')) {
+            return name;
+        }
+        // Un chiffre isolé ne permet pas de distinguer un chiffre nu d'un médaillon.
+        let probe = if text.chars().count() == 1 {
+            "٢٤"
+        } else {
+            text
+        };
+        if self
+            .shape(probe, name, weight, italic, true, 0.)
+            .is_ok_and(|(_, word)| word.paths.len() == 1)
+        {
+            name
+        } else {
+            "Hafs"
+        }
+    }
+
     /// Coupe aux espaces et réduit uniquement les mots indivisibles trop larges.
     fn guides(
         &mut self,
@@ -297,7 +324,7 @@ impl Cache {
             .clamp(1., 1200.);
             let ratio = run_size / font_size;
             // Le médaillon arabe forme un seul signe, même quand sa source contient plusieurs chiffres.
-            let number = r.verse && s.r.id == "arabic";
+            let number = r.verse && (s.r.id == "arabic" || s.r.id.starts_with("arabic-echo-"));
             let requested = if number {
                 0.
             } else {
@@ -352,6 +379,11 @@ impl Cache {
                 }) {
                     let t = part.trim_end_matches([' ', '\n', '\t', '\r']);
                     if !t.is_empty() {
+                        let name = if number {
+                            self.verse_number_font(t, name, weight, italic)
+                        } else {
+                            name
+                        };
                         let extra = letter_spacing(t, name, requested);
                         let (mut id, mut shaped) = self.shape_madd(
                             &indopak_sukun(t, name, &inline),
@@ -841,6 +873,23 @@ impl Cache {
         }
         self.layouts.insert(id, result.clone());
         Ok(result)
+    }
+}
+
+/// Évite que ٢٤ soit dessiné ٤٢ sans cadre par une police à chiffres séparés.
+#[test]
+fn verse_number_medallions() {
+    let mut cache = Cache::default();
+    for font in ["Lifta Black", "Scheherazade New", "Hafs"] {
+        for text in ["٧", "٢٤", "٤٢", "١٢٣", "٢٨٦"] {
+            let name = cache.verse_number_font(text, font, 400, false);
+            assert_eq!(name, "Hafs", "{font} {text}");
+            let (_, word) = cache.shape(text, name, 400, false, true, 0.).unwrap();
+            assert_eq!(word.paths.len(), 1, "{font} {text}");
+        }
+    }
+    for (font, text) in [("qc-markers", "\u{e017}"), ("QPC1_p1", "A")] {
+        assert_eq!(cache.verse_number_font(text, font, 400, false), font);
     }
 }
 

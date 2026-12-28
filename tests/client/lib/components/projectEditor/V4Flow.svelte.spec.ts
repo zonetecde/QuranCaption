@@ -56,6 +56,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { screenDefaults } from '$lib/core/screenEffects';
 import { cameraDefaults, environmentDefaults } from '$lib/core/cameraMotion';
 import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
@@ -190,6 +191,69 @@ async function prepareEditor() {
 	const output = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.srt');
 	return output;
 }
+it.each([390, 1440])('toggles a repeated clip click or tap at %i px', async (width) => {
+	await page.viewport(width, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const asset = new Asset();
+	asset.filePath = '/test/video.mp4';
+	asset.type = AssetType.Video;
+	asset.id = 7;
+	project.content.assets.push(asset);
+	project.content.timeline.getMediaTrack(TrackType.Video).clips = [
+		new AssetClip(0, 6000, asset.id)
+	];
+	project.content.timeline
+		.getCustomClipTrack()!
+		.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 4000);
+	project.content.cameraMotion.push({ ...cameraDefaults('shake'), start: 1000, end: 5000 });
+	const { container } = render(ProjectEditor);
+	container.style.height = 'calc(100vh - 40px)';
+	await expect.poll(() => container.querySelector('[data-subtitle-id]')).toBeTruthy();
+	const first = container.querySelector<HTMLElement>('[data-subtitle-id]')!;
+	const id = Number(first.dataset.subtitleId);
+	const translation = container.querySelector<HTMLElement>(
+		`[data-edition][data-edit-clip="${id}"]`
+	)!;
+	const targets = ['Audio', 'Video', 'Animations', 'CustomClip'].map(
+		(kind) =>
+			container.querySelector<HTMLElement>(`[data-kind="${kind}"] [data-timeline-selectable-clip]`)!
+	);
+	for (const [clip, selected] of [
+		[first, true],
+		[first, false],
+		[first, true],
+		[translation, true],
+		[translation, false],
+		...targets.flatMap(
+			(target) =>
+				[
+					[target, true],
+					[target, false]
+				] as const
+		)
+	] as const) {
+		if (width === 390) {
+			for (const type of ['pointerdown', 'pointerup', 'click'])
+				clip.dispatchEvent(
+					new PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true })
+				);
+		} else if (clip === targets[0]) {
+			// Éviter la ligne de volume au milieu du clip audio.
+			await userEvent.click(clip, { position: { x: 40, y: 8 } });
+		} else await userEvent.click(clip);
+		await tick();
+		if (clip === translation) {
+			expect(selectedClipIds()).toEqual(selected ? [id] : []);
+			expect(textSelection(project).layer).toBe(translation.dataset.edition);
+		} else
+			expect(clip.hasAttribute('data-active-item'), clip.outerHTML.slice(0, 200)).toBe(selected);
+	}
+});
+
 it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations, ProjectEditorTabs.VideoEditor])(
 	'clears timeline selections and focus outlines with Escape in %s',
 	async (tab) => {

@@ -18,8 +18,9 @@ menu. Lock a finished track to protect it. The eye hides a visual track and the 
 Check both before export.
 
 Use **Collapse row** to make more tracks fit on screen. Use **Expand row** to see its waveform or
-individual items again. On Android, tap a clip for actions, hold and drag to move it, and pinch to
-zoom. Other compact layouts can use a long press for actions.
+individual items again. In the video editor, click or tap a selected clip again to deselect it. On
+Android, tap a clip for actions, hold and drag to move it, and pinch to zoom. Other compact layouts
+can use a long press for actions.
 
 ### Place and trim clips
 

@@ -2,7 +2,11 @@ import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 import { previewRecitationSubtitles } from '$lib/services/segmentation/run-preload';
 import type { SegmentationDraft } from '$lib/services/segmentation/types';
 import { applyRecitationSubtitles } from '../tabs/videoEditor/assetsManager/insertMedia';
-import { textSelection, timelineAssetSelection } from '$lib/editor/selection/textSelection.svelte';
+import {
+	textSelection,
+	timelineAssetSelection,
+	usesTimelineSelection
+} from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { capabilities, desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
@@ -90,6 +94,7 @@ export function timelinePlacement(
 	const controller = new AbortController();
 	const options = { capture: true, signal: controller.signal };
 	let cancel: (() => void) | undefined;
+	let repeatedClip: HTMLElement | undefined;
 
 	/** @param {TimelineEditPlan} plan Résultat affiché. @param {string} [edition] Piste saisie. @param {Asset} [asset] Média déposé. @returns {Promise<void>} Insère le montage puis révèle la destination. */
 	async function commit(plan: TimelineEditPlan, edition?: string, asset?: Asset): Promise<void> {
@@ -151,6 +156,7 @@ export function timelinePlacement(
 	 * @param {boolean} held Appui long déjà validé. @returns {void} */
 	function start(down: PointerEvent, held = false): void {
 		cancel?.();
+		repeatedClip = undefined;
 		if (
 			(down.pointerType === 'touch' && !down.isPrimary) ||
 			!(down.target instanceof Element) ||
@@ -160,6 +166,30 @@ export function timelinePlacement(
 		const bin = down.target.closest<HTMLElement>('[data-bin-asset]');
 		const hold = bin && !held && read().holdMedia;
 		if (hold) return hold(down, () => start(down, true));
+		// Mémoriser la cible avant que l’appui ne sélectionne le clip pour un éventuel déplacement.
+		const item = down.target.closest<HTMLElement>('[data-timeline-selectable-clip]');
+		if (
+			item &&
+			root.contains(item) &&
+			!held &&
+			down.button === 0 &&
+			!down.ctrlKey &&
+			!down.metaKey &&
+			!read().tools.multiple &&
+			!down.target.closest('.timeline-grip, button:not([data-edition]), input, .envelope')
+		) {
+			const selection = timelineAssetSelection.current;
+			const ids = selectedClipIds();
+			const same = selection?.animation
+				? item.hasAttribute('data-active-item') && !item.hasAttribute('data-edit-clip')
+				: ids.length === 1 &&
+					ids[0] === Number(item.dataset.editClip) &&
+					(selection?.trackType !== TrackType.Subtitle ||
+						(usesTimelineSelection(project) &&
+							textSelection(project).layer === (item.dataset.edition ?? 'arabic') &&
+							(!selection.layers || Object.keys(selection.layers).length === 1)));
+			if (same) repeatedClip = item;
+		}
 		const node = down.target.closest<HTMLElement>('[data-edit-clip]');
 		const edition = node?.dataset.edition;
 		if (edition && down.pointerType === 'touch' && !isAndroid && !display.compact) return;
@@ -494,6 +524,18 @@ export function timelinePlacement(
 		{ signal: controller.signal }
 	);
 	document.addEventListener('pointerdown', start, options);
+	// Les glissements et appuis longs ont déjà neutralisé leur clic au niveau de la fenêtre.
+	root.addEventListener(
+		'click',
+		(event) => {
+			const item = repeatedClip;
+			repeatedClip = undefined;
+			if (!item || !(event.target instanceof Node) || !item.contains(event.target)) return;
+			event.stopPropagation();
+			dismissClipSelection(project);
+		},
+		options
+	);
 	document.addEventListener('dblclick', insert, options);
 	if (capabilities.fileDrop) {
 		let file: { path: string; asset: Asset } | undefined;

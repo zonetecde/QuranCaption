@@ -38,7 +38,7 @@ export const desktopTargets = {
 		files: ['QuranCaption.MacOS.ARM.app.tar.gz', 'QuranCaption.MacOS.ARM.dmg']
 	},
 	'mac-intel': {
-		os: 'macos-15-intel',
+		os: 'macos-15',
 		rust: 'x86_64-apple-darwin',
 		bundles: 'app,dmg',
 		updaters: { 'darwin-x86_64': 'QuranCaption.MacOS.Intel.app.tar.gz' },

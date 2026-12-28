@@ -161,10 +161,15 @@ jobs:
         env:
           RUST_TARGET: ${{ matrix.rust }}
         run: |
-          tools=(src-tauri/target/"$RUST_TARGET"/release/bundle/macos/*.app/Contents/Resources/binaries)
+          contents=(src-tauri/target/"$RUST_TARGET"/release/bundle/macos/*.app/Contents)
+          if [[ "$RUST_TARGET" == x86_64-apple-darwin ]]; then
+            exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${contents[0]}/Info.plist")
+            lipo "${contents[0]}/MacOS/$exe" -verify_arch x86_64
+          fi
+          tools="${contents[0]}/Resources/binaries"
           sample="$RUNNER_TEMP/qc-probe.mp4"
-          "${tools[0]}/ffmpeg" -v error -y -f lavfi -i color=s=16x16:r=10 -frames:v 1 -c:v libx264 "$sample"
-          codec=$("${tools[0]}/ffprobe" -v error -select_streams v:0 -show_entries stream=codec_name -of default=nw=1:nk=1 "$sample")
+          "$tools/ffmpeg" -v error -y -f lavfi -i color=s=16x16:r=10 -frames:v 1 -c:v libx264 "$sample"
+          codec=$("$tools/ffprobe" -v error -select_streams v:0 -show_entries stream=codec_name -of default=nw=1:nk=1 "$sample")
           test "$codec" = h264
       - name: Verify and stage desktop packages
         shell: bash

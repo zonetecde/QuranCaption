@@ -36,6 +36,15 @@ test('one dispatch pins both architectures, Linux and the Android code', () => {
 	assert.equal(result.tag, 'TEST-4.0.0');
 	assert.equal(result.code, 4_000_000);
 	assert.deepEqual(
+		result.desktop.find(({ target }) => target === 'mac-intel'),
+		{
+			target: 'mac-intel',
+			os: 'macos-15',
+			rust: 'x86_64-apple-darwin',
+			bundles: 'app,dmg'
+		}
+	);
+	assert.deepEqual(
 		result.desktop.map(({ rust }) => rust),
 		[
 			'x86_64-pc-windows-msvc',

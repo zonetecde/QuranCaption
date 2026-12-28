@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Cursor, Read};
+use std::io::{self, Cursor, Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -261,6 +261,7 @@ impl Dependencies {
             .filter(|entry| {
                 entry.file_type().is_ok_and(|kind| kind.is_dir())
                     && entry.file_name().to_string_lossy().starts_with("ready-")
+                    && !incomplete_publication(&entry.path())
             })
             .map(|entry| entry.path())
             .collect();
@@ -666,17 +667,52 @@ fn test_media(directory: &Path) -> io::Result<()> {
     retry_locked(|| fs::remove_file(&sample))
 }
 
+/// Un reçu absent ou vide signale une préparation interrompue. Un refus de lecture ne justifie pas une suppression.
+fn incomplete_publication(dir: &Path) -> bool {
+    match fs::metadata(dir.join("receipt.json")) {
+        Ok(meta) => meta.len() == 0,
+        Err(error) => error.kind() == io::ErrorKind::NotFound,
+    }
+}
+
 /// Nettoie les dossiers de préparation d'une installation interrompue sous le verrou Windows.
 fn clean_staging(root: &Path) {
     if let Ok(entries) = fs::read_dir(root) {
         for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
             if entry.file_type().is_ok_and(|kind| kind.is_dir())
-                && entry.file_name().to_string_lossy().starts_with(".stage-")
+                && (name.starts_with(".stage-")
+                    || (name.starts_with("ready-") && incomplete_publication(&entry.path())))
             {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }
     }
+}
+
+/// Réserve le chemin définitif et le reçu exclusif avant de télécharger les outils.
+fn prepare_publication(
+    root: &Path,
+    revision: u64,
+) -> Result<(tempfile::TempDir, File), DependencyError> {
+    let time = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let staging = tempfile::Builder::new()
+        .prefix(&format!("ready-{revision:020}-{time:039}-"))
+        .tempdir_in(root)
+        .map_err(|e| io_failure(DependencyError::Installation, "create_staging_folder", e))?;
+    let receipt = retry_locked(|| {
+        File::options()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(staging.path().join("receipt.json"))
+    })
+    .map_err(|e| io_failure(DependencyError::Installation, "write_receipt", e))?;
+    Ok((staging, receipt))
 }
 
 /// Prépare, authentifie et teste un composant avant de publier sa nouvelle version en une opération.
@@ -737,13 +773,11 @@ pub async fn install_media_dependency(
         payload.sha256 = "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48".into();
     }
     clean_staging(&root);
-    let staging = tempfile::Builder::new()
-        .prefix(".stage-")
-        .tempdir_in(&root)
-        .map_err(|e| io_error("create_staging_folder", e))?;
+    let (staging, receipt_file) = prepare_publication(&root, revision)?;
     let archive = staging.path().join("download");
     download(&payload, &archive, &on_progress).await?;
     tauri::async_runtime::spawn_blocking(move || {
+        let mut receipt_file = receipt_file;
         let dir = staging.path();
         progress(&on_progress, "extracting", payload.size, payload.size);
         extract(package, &payload, &archive, dir).map_err(|e| io_error("extract", e))?;
@@ -765,15 +799,13 @@ pub async fn install_media_dependency(
         }
         let receipt = serde_json::to_vec(&release.receipt)
             .map_err(|error| report(DependencyError::Installation, error))?;
-        retry_locked(|| fs::write(dir.join("receipt.json"), &receipt))
+        // Windows peut bloquer le renommage du dossier après les sondes. Seule la fermeture
+        // du reçu complet rend ces fichiers accessibles au résolveur.
+        receipt_file
+            .write_all(&receipt)
             .map_err(|e| io_error("write_receipt", e))?;
-        let time = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        let suffix = dir.file_name().unwrap_or_default().to_string_lossy();
-        let ready = root.join(format!("ready-{revision:020}-{time:039}-{suffix}"));
-        retry_locked(|| fs::rename(dir, &ready)).map_err(|e| io_error("publish_folder", e))?;
+        let ready = staging.keep();
+        drop(receipt_file);
         for outdated in manager.publications(package) {
             if outdated != ready
                 && !previous
@@ -819,6 +851,59 @@ mod tests {
         assert_eq!(data["os_code"], 112);
     }
 
+    /// Simule un lecteur Windows qui autorise les accès mais interdit le renommage du dossier.
+    fn lock_directory(dir: &Path) -> File {
+        File::options()
+            .read(true)
+            .share_mode(3) // FILE_SHARE_READ | FILE_SHARE_WRITE, sans FILE_SHARE_DELETE
+            .custom_flags(0x02000000) // FILE_FLAG_BACKUP_SEMANTICS
+            .open(dir)
+            .unwrap()
+    }
+
+    /// Le reçu reste invisible pendant la préparation, même si Windows bloque le renommage.
+    #[test]
+    fn publishes_without_renaming_locked_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let (staging, mut receipt) = prepare_publication(root.path(), 1)
+            .unwrap_or_else(|e| panic!("{}", serde_json::to_string(&e).unwrap()));
+        let dir = staging.path();
+        let _reader = lock_directory(dir);
+        assert!(matches!(
+            fs::rename(dir, root.path().join("moved"))
+                .unwrap_err()
+                .raw_os_error(),
+            Some(5 | 32)
+        ));
+        assert!(incomplete_publication(dir));
+        receipt.write_all(b"{}").unwrap();
+        assert!(File::open(dir.join("receipt.json")).is_err());
+        let ready = staging.keep();
+        drop(receipt);
+        assert!(!incomplete_publication(&ready));
+        assert_eq!(fs::read(ready.join("receipt.json")).unwrap(), b"{}");
+    }
+
+    /// Au redémarrage, seuls les dossiers interrompus sont éliminés sous le verrou d'installation.
+    #[test]
+    fn cleans_only_unpublished_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let previous = root.path().join("ready-previous");
+        fs::create_dir(&previous).unwrap();
+        fs::write(previous.join("receipt.json"), b"previous").unwrap();
+        let (pending, receipt) = prepare_publication(root.path(), 1)
+            .unwrap_or_else(|e| panic!("{}", serde_json::to_string(&e).unwrap()));
+        drop(receipt);
+        let interrupted = pending.keep();
+        fs::create_dir(root.path().join("ready-empty")).unwrap();
+        fs::create_dir(root.path().join(".stage-old")).unwrap();
+        clean_staging(root.path());
+        assert!(!interrupted.exists());
+        assert!(!root.path().join("ready-empty").exists());
+        assert!(!root.path().join(".stage-old").exists());
+        assert!(previous.join("receipt.json").is_file());
+    }
+
     /// Vérifie les deux archives publiées dans un dossier isolé, sans toucher aux outils de l'utilisateur.
     #[test]
     #[ignore = "Télécharge les archives Windows de FFmpeg (340 Mo)"]
@@ -841,18 +926,46 @@ mod tests {
                 verified: Mutex::default(),
             })
             .is_ok());
+        let manager = MANAGER.get().unwrap();
+        let root = manager.root.join(Package::Media.directory());
+        let mut previous = None;
         for zip in [false, true] {
+            let reader = std::sync::Arc::new(OnceLock::new());
+            let hold = reader.clone();
+            let folder = root.clone();
             let result = tauri::async_runtime::block_on(install_media_dependency(
                 Package::Media,
                 revision,
                 true,
                 Some(zip),
-                Channel::new(|_| Ok(())),
+                Channel::new(move |_| {
+                    hold.get_or_init(|| {
+                        let dir = fs::read_dir(&folder)
+                            .unwrap()
+                            .flatten()
+                            .map(|entry| entry.path())
+                            .find(|path| path.is_dir() && incomplete_publication(path))
+                            .unwrap();
+                        assert_eq!(manager.publications(Package::Media).len(), usize::from(zip));
+                        lock_directory(&dir)
+                    });
+                    Ok(())
+                }),
             ))
             .unwrap_or_else(|e| panic!("zip={zip}: {}", serde_json::to_string(&e).unwrap()));
             assert!(result
                 .iter()
                 .any(|tool| tool.package == Package::Media && tool.state == "installed"));
+            assert!(reader.get().is_some());
+            let active = manager.installed(Package::Media).unwrap().directory;
+            assert_eq!(resolve("ffmpeg").unwrap(), active.join("ffmpeg.exe"));
+            assert_eq!(resolve("ffprobe").unwrap(), active.join("ffprobe.exe"));
+            if let Some(old) = previous {
+                assert_ne!(active, old);
+                fs::write(active.join("ffprobe.exe"), b"invalid").unwrap();
+                assert_eq!(manager.installed(Package::Media).unwrap().directory, old);
+            }
+            previous = Some(active);
             eprintln!("FFmpeg + FFprobe OK (zip={zip})");
         }
     }

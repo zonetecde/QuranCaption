@@ -70,11 +70,13 @@ un Deno compatible ou Node.js 22 et versions ultérieures.
 Le catalogue initial fixe les versions et les SHA-256 dans l'application signée. Chaque
 téléchargement utilise HTTPS et vérifie la taille et la somme de l'archive, puis celles de chaque
 exécutable extrait. Seuls les exécutables attendus sont écrits sur disque. Pour FFmpeg, un encodage
-H.264 court suivi d'une lecture par FFprobe vérifie aussi le couple installé. Le paquet est ensuite
-publié par renommage dans `%LOCALAPPDATA%/com.qurancaption/media-tools`, sous le compte utilisateur.
-Le PATH du système reste intact. Le prochain appel natif résout les nouveaux outils dans la même
-session. La somme des fichiers gérés est revérifiée au premier usage dans chaque processus et
-lorsque leurs métadonnées changent.
+H.264 court suivi d'une lecture par FFprobe vérifie aussi le couple installé. Chaque paquet est
+préparé dans son dossier définitif sous `%APPDATA%/com.qurancaption/v4/media-tools`. L'installateur
+réserve un fichier `receipt.json` vide en accès exclusif avant le téléchargement. Il le remplit et
+le ferme après les vérifications. Le résolveur peut alors lire le reçu et utiliser le paquet, même
+si Windows bloque le renommage du dossier. Le PATH du système reste intact. Le prochain appel natif
+résout les nouveaux outils dans la même session. La somme des fichiers gérés est revérifiée au
+premier usage dans chaque processus et lorsque leurs métadonnées changent.
 
 Un verrou Windows empêche deux processus de publier le même composant à la fois. Une tentative
 interrompue laisse les paquets prêts utilisables. Le dossier partiel est écarté et nettoyé à la

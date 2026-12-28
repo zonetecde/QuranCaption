@@ -364,9 +364,10 @@ it('detects changes to the editor catalogue used by the API', () => {
 		),
 		transitions: transitionCatalog
 	});
-	expect(createHash('sha256').update(catalogue).digest('hex')).toBe(
-		'45b0b26c1557933eb221a30565b2ac9fd39c97cd5a2a4215de2a7d0020205caf'
-	);
+	expect(
+		createHash('sha256').update(catalogue).digest('hex'),
+		'Review the editor changes and sync the API snapshot in src/aiCatalogue.ts before updating both catalogue tests.'
+	).toBe('5f37f45fd9dcc24efb58787f825bfcce2df4888a112f7750b2793446fc0353e8');
 });
 it('applies and restores a reading scene with independent camera, environment and screen changes', async () => {
 	const p = await fixture();
@@ -845,6 +846,23 @@ it('uses native split and visual groups on the requested adjacent Speech clips',
 	for (let i = 0; i < 3; i++) expect(history.undo()).toBe(true);
 	expect(encodeProject(p)).toEqual(before);
 });
+it('checks the limits of every clip parameter before applying a Dotty edit', async () => {
+	const p = await fixture();
+	const clip = new AssetClip(0, 2000, 1);
+	p.content.timeline.tracks.find((t) => t.type === 'Video')!.clips.push(clip);
+	const target = 'clip:' + clip.id;
+	for (const [key, [, min, max]] of Object.entries(clipParameters)) {
+		for (const value of [min, max]) {
+			const changes = [{ target, key, value, time: 500 }];
+			expect(() => prepare(p, { summary: 'test', changes }), key).not.toThrow();
+		}
+		for (const value of [min - 1, max + 1]) {
+			const changes = [{ target, key, value, time: 500 }];
+			expect(() => prepare(p, { summary: 'test', changes }), key).toThrow();
+		}
+	}
+});
+
 it('refuses colliding copies and allows separate media cuts', async () => {
 	const p = await fixture();
 	const track = p.content.timeline.tracks.find((t) => t.type === 'Video')!;

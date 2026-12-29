@@ -11,6 +11,7 @@
 		layer,
 		name,
 		multiple = false,
+		padded = false,
 		preview = true,
 		back,
 		open,
@@ -20,6 +21,7 @@
 		layer?: string;
 		name?: string;
 		multiple?: boolean;
+		padded?: boolean;
 		preview?: boolean;
 		back?: () => void;
 		open?: () => void;
@@ -42,6 +44,24 @@
 					: $copy.textTab()
 	);
 	const action = $derived(multiple ? $copy.add() : $copy.change());
+	let heading: HTMLElement;
+	$effect(() => {
+		if (!display.compact) return;
+		const panel = heading.closest<HTMLElement>('.settings-content, .motion-detail');
+		if (!panel) return;
+		const search = panel.querySelector<HTMLElement>('.studio-search');
+		let previous = panel.scrollTop;
+		/** Réaffiche le titre dès la remontée, sans modifier la hauteur du contenu. @returns {void} */
+		function followScroll(): void {
+			const top = Math.max(0, panel!.scrollTop);
+			heading.style.setProperty('--heading-offset', (top < previous ? 0 : -top) + 'px');
+			previous = top;
+		}
+		heading.style.top = (search?.offsetHeight ?? 0) + 'px';
+		followScroll();
+		panel.addEventListener('scroll', followScroll);
+		return () => panel.removeEventListener('scroll', followScroll);
+	});
 </script>
 
 {#snippet label()}
@@ -51,7 +71,7 @@
 	</span>
 {/snippet}
 
-<header class="studio-title">
+<header class="studio-title" class:padded bind:this={heading}>
 	{#if display.compact && close && !back}
 		<button
 			type="button"
@@ -93,6 +113,26 @@
 	}
 	.studio-title {
 		padding-block: 13px 15px;
+	}
+	.studio-title.padded {
+		padding-inline: var(--studio-pad);
+		flex-shrink: 0;
+	}
+	@media (width < 64rem) {
+		:global(:is(.settings-content, .motion-detail)) .studio-title {
+			position: sticky;
+			z-index: 2;
+			background: var(--bg-secondary);
+			translate: 0 max(-100%, var(--heading-offset));
+		}
+		:global(:is(.settings-content, .motion-detail)) .studio-title:focus-within {
+			translate: none;
+		}
+		@media (prefers-reduced-motion: no-preference) {
+			:global(:is(.settings-content, .motion-detail)) .studio-title {
+				transition: translate 140ms ease-out;
+			}
+		}
 	}
 	.studio-title > span,
 	.studio-title > .back {

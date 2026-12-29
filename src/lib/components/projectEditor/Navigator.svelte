@@ -245,8 +245,8 @@
 			max-width: 100%;
 		}
 		button[aria-current]::after {
-			inset: -1px 26% auto;
-			border-radius: 0 0 3px 3px;
+			inset: auto 26% 0;
+			border-radius: 3px 3px 0 0;
 		}
 	}
 

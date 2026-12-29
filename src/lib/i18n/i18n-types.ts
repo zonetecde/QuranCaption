@@ -18457,7 +18457,7 @@ type RootTranslation = {
 			 */
 			noMatches: string;
 			/**
-			 * S​e​a​r​c​h​ ​a​n​i​m​a​t​i​o​n​s​ ​a​n​d​ ​s​e​t​t​i​n​g​s
+			 * S​e​a​r​c​h​ ​a​n​i​m​a​t​i​o​n​s
 			 */
 			search: string;
 			/**
@@ -19151,7 +19151,7 @@ type RootTranslation = {
 			 */
 			positionSize: string;
 			/**
-			 * C​o​m​m​u​n​i​t​y​ ​P​r​e​s​e​t
+			 * C​o​m​m​u​n​i​t​y​ ​P​r​e​s​e​t​s
 			 */
 			styleModels: string;
 			/**
@@ -40082,7 +40082,7 @@ export type TranslationFunctions = {
 			 */
 			noMatches: () => LocalizedString;
 			/**
-			 * Search animations and settings
+			 * Search animations
 			 */
 			search: () => LocalizedString;
 			/**
@@ -40774,7 +40774,7 @@ export type TranslationFunctions = {
 			 */
 			positionSize: () => LocalizedString;
 			/**
-			 * Community Preset
+			 * Community Presets
 			 */
 			styleModels: () => LocalizedString;
 			/**

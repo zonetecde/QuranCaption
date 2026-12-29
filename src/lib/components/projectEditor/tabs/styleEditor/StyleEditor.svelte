@@ -168,6 +168,7 @@
 			styles.compactStyleInspector = true;
 		}
 	});
+	const inlineModes = $derived(compact && (!controls || layers || timelineOpen));
 	const showingTimeline = $derived(compact && timelineOpen);
 	$effect(() => {
 		if (showingTimeline && project) project.projectEditorState.videoPreview.showLayers = false;
@@ -276,29 +277,79 @@
 	class:landscape
 	style:--preview-height={split + '%'}
 >
+	{#snippet returnButton()}
+		<button
+			type="button"
+			class="mode"
+			title={$LL.common.back()}
+			aria-label={$LL.common.back()}
+			onclick={back}
+			use:androidBackButton={back}
+		>
+			<span class="material-icons-outlined rtl:rotate-180">arrow_back</span>
+		</button>
+	{/snippet}
+	{#snippet modes()}
+		<div class="modes" class:inlineModes>
+			{#if compact && layers && !timelineOpen}
+				{@render returnButton()}
+			{:else}
+				<button
+					type="button"
+					class="mode layers"
+					data-command="TOGGLE_LAYERS"
+					onclick={toggleLayers}
+					aria-pressed={layers}
+					title={shortcutTitle(
+						$LL.settings.shortcutAction.TOGGLE_LAYERS(),
+						globalState.settings?.shortcuts.VIDEO_PREVIEW.TOGGLE_LAYERS.keys
+					)}
+					aria-label={$LL.settings.shortcutAction.TOGGLE_LAYERS()}
+				>
+					<span class="material-icons-outlined">layers</span>
+					{#if !inlineModes}<span>{$LL.settings.shortcutAction.TOGGLE_LAYERS()}</span>{/if}
+				</button>
+			{/if}
+			{#if showingTimeline}
+				{@render returnButton()}
+			{:else if compact}
+				<button
+					type="button"
+					class="mode"
+					data-studio-timeline
+					title={$LL.editor.timeline()}
+					aria-label={$LL.editor.timeline()}
+					aria-pressed={timelineOpen}
+					onclick={() => (styles[timelineKey] = !timelineOpen)}
+				>
+					<span class="material-icons-outlined">view_timeline</span>
+					{#if !inlineModes}{$LL.editor.timeline()}{/if}
+				</button>
+			{/if}
+		</div>
+	{/snippet}
 	<div class="contents">
 		{#if compact || inspector.libraryOpen}
 			<section
 				class="panel-start settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col"
 				style:width={compact ? undefined : grid.left + 'px'}
-				class:invisible={showingTimeline}
-				inert={showingTimeline}
 			>
-				{#if showingTimeline && presetLibraryOpen}
-					<!-- Le tiroir fermé ne doit pas conserver de projection native. -->
-				{:else if compact && (controls || layers) && project}
+				{#if compact && !inlineModes && project}
 					{@render properties(true)}
 				{:else if project && animations}
-					<LibraryHeader layer={target} animations />
+					<LibraryHeader layer={target} animations modes={inlineModes ? modes : undefined} />
 				{:else if project}
 					<StyleEditorSettings
 						navigation
+						modes={inlineModes ? modes : undefined}
 						layer={target}
 						presetLibraryOpen={false}
 						{openPresetLibrary}
 						{closePresetLibrary}
 					/>
 				{/if}
+				{#if compact && layers && !timelineOpen && project}{@render properties(true)}{/if}
+				{#if compact}{@render timeline()}{/if}
 			</section>
 			{#if !compact}
 				<DiviseurRedimensionnable
@@ -333,8 +384,12 @@
 			/>
 		{/if}
 		<section class="panel-center work-area relative flex-1 min-w-0 flex flex-col min-h-0">
-			<nav class="style-tools text-primary" aria-label={$touchTimeline.inspector()}>
-				{#if compact}
+			<nav
+				class="style-tools text-primary"
+				class:inlineModes
+				aria-label={$touchTimeline.inspector()}
+			>
+				{#if compact && !inlineModes}
 					{@const title = animations ? $animationLabels.title() : $LL.editor.style()}
 					<strong class="px-2 text-sm">
 						{#if panelOpen || timelineOpen || layers}
@@ -342,40 +397,10 @@
 						{:else}{title}{/if}
 					</strong>
 				{/if}
-				{#if (compact || !timelineOpen) && !videoMotion && !layers && project && usesTimelineSelection(project)}
+				{#if (compact || !timelineOpen) && !videoMotion && (!layers || inlineModes) && project && usesTimelineSelection(project)}
 					<TextScope layer={target} selectionOnly={compact} />
 				{/if}
-				<div class="modes">
-					<button
-						type="button"
-						class="mode layers"
-						data-command="TOGGLE_LAYERS"
-						onclick={toggleLayers}
-						aria-pressed={layers}
-						title={shortcutTitle(
-							$LL.settings.shortcutAction.TOGGLE_LAYERS(),
-							globalState.settings?.shortcuts.VIDEO_PREVIEW.TOGGLE_LAYERS.keys
-						)}
-						aria-label={$LL.settings.shortcutAction.TOGGLE_LAYERS()}
-					>
-						<span class="material-icons-outlined">layers</span><span
-							>{$LL.settings.shortcutAction.TOGGLE_LAYERS()}</span
-						>
-					</button>
-					{#if compact}
-						<button
-							type="button"
-							class="mode"
-							data-studio-timeline
-							title={$LL.editor.timeline()}
-							aria-label={$LL.editor.timeline()}
-							aria-pressed={timelineOpen}
-							onclick={() => (styles[timelineKey] = !timelineOpen)}
-						>
-							<span class="material-icons-outlined">view_timeline</span>{$LL.editor.timeline()}
-						</button>
-					{/if}
-				</div>
+				{#if !inlineModes}{@render modes()}{/if}
 			</nav>
 			<div
 				class="preview-area workspace-viewer relative"
@@ -426,15 +451,18 @@
 			{/if}
 		{/if}
 	</div>
-	<TimelineRow>
-		<div
-			class="timeline-area"
-			class:invisible={compact && !timelineOpen}
-			inert={compact && !timelineOpen}
-		>
-			<Timeline transitionsEnabled={!compact} />
-		</div>
-	</TimelineRow>
+	{#if !compact}{@render timeline()}{/if}
+	{#snippet timeline()}
+		<TimelineRow>
+			<div
+				class="timeline-area"
+				class:invisible={compact && !timelineOpen}
+				inert={compact && !timelineOpen}
+			>
+				<Timeline transitionsEnabled={!compact} />
+			</div>
+		</TimelineRow>
+	{/snippet}
 </div>
 
 <style>
@@ -645,6 +673,7 @@
 		grid-area: divider;
 	}
 	.compact .settings {
+		position: relative;
 		container-type: size;
 		background: var(--bg-secondary);
 	}
@@ -799,7 +828,7 @@
 		border-block-end: 1px solid var(--border-color);
 		flex: none;
 	}
-	.style-tools .mode {
+	.mode {
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -816,12 +845,12 @@
 		background: var(--bg-accent);
 		color: var(--accent-primary);
 	}
-	.style-tools .modes {
+	.modes {
 		display: flex;
 		gap: 4px;
 		margin-inline-start: auto;
 	}
-	.style-tools .material-icons-outlined {
+	.modes .material-icons-outlined {
 		font-size: 19px;
 	}
 	.style-tools :global(.scope) {
@@ -833,6 +862,13 @@
 		line-height: 1.2;
 		min-height: 27px;
 	}
+	.compact .style-tools.inlineModes:not(:has(:global(.scope))) {
+		display: none;
+	}
+	.compact .style-tools.inlineModes {
+		display: flex;
+		justify-content: center;
+	}
 	.compact .style-tools {
 		display: grid;
 		grid-template-columns: 1fr auto 1fr;
@@ -840,6 +876,13 @@
 	}
 	.compact .style-tools .modes {
 		grid-column: 3;
+	}
+	.modes.inlineModes .mode {
+		width: 42px;
+		height: 42px;
+		background: var(--bg-accent);
+		border: 1px solid var(--border-color);
+		border-radius: var(--ui-radius);
 	}
 	.compact .style-tools .mode {
 		min-height: 44px;
@@ -850,7 +893,7 @@
 		min-height: 32px;
 	}
 	@media (width < 560px) {
-		.compact .style-tools .mode {
+		.compact .mode {
 			flex-direction: column;
 			font-size: 11px;
 			padding-inline: 4px;
@@ -914,8 +957,9 @@
 		overscroll-behavior: contain;
 		scrollbar-width: thin;
 	}
-	.motion-detail :global(.library),
-	.motion-detail :global(.inspector),
+	/* Seul le panneau défile pour que la recherche et le titre restent ancrés. */
+	.compact .motion-detail :global(.library),
+	.compact .motion-detail :global(.inspector),
 	.motion-detail :global(.h-full),
 	.motion-detail :global(.screen-inspector) {
 		height: auto;
@@ -941,15 +985,21 @@
 	.motion-detail :global(.library section .grid.grid-cols-2) {
 		grid-template-columns: repeat(auto-fill, minmax(min(103px, 100%), 1fr));
 	}
-	.compact .settings,
-	.compact .timeline-area {
+	.compact .settings {
 		grid-area: editor;
+	}
+	.compact .timeline-area {
+		flex: 1;
 		min-width: 0;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
 	}
-	/* Les deux panneaux gardent leur géométrie même pendant la rotation. */
+	/* Garder la timeline mesurable sans prendre de place dans le catalogue. */
+	.compact .timeline-area.invisible {
+		position: absolute;
+		inset: 0;
+	}
 	.compact .timeline-area :global(.timeline-section) {
 		height: auto !important;
 	}

@@ -448,7 +448,7 @@ export default {
 		wordShort: 'Kata',
 		timing: 'Waktu',
 		noMatches: 'Tidak ada animasi atau pengaturan yang cocok dengan pencarian Anda.',
-		search: 'Cari animasi dan pengaturan',
+		search: 'Cari animasi',
 		sync: 'Sinkronisasi',
 		fixed: 'Durasi tetap',
 		clip: 'Durasi klip',

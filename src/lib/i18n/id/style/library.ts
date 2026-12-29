@@ -108,7 +108,7 @@ export default {
 		wordAnimation: 'Animasi per kata',
 		scenes: 'Gerakan 3D',
 		positionSize: 'Posisi dan ukuran',
-		styleModels: 'Prasetel gaya',
+		styleModels: 'Prasetel komunitas',
 		animationModels: 'Prasetel animasi',
 		searchSettings: 'Cari pengaturan',
 		merge: 'Gabungkan',

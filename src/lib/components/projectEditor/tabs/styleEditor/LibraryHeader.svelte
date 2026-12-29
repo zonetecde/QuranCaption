@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getContext, type Snippet } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import {
@@ -39,17 +40,26 @@
 	let {
 		layer,
 		animations = false,
+		modes,
 		panels = [],
 		getPanelLabel
 	}: {
 		layer: string;
 		animations?: boolean;
+		modes?: Snippet;
 		panels?: StylePanel[];
 		getPanelLabel?: (p: StylePanel) => string;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const styles = $derived(project.projectEditorState.stylesEditor);
 	const compact = $derived(display.compact);
+	const back = getContext<() => void>('studio-back');
+	const searchingLayers = $derived(!!modes && project.projectEditorState.videoPreview.showLayers);
+	const toolbarOnly = $derived(
+		!!modes &&
+			(project.projectEditorState.videoPreview.showLayers ||
+				(animations ? styles.compactAnimationTimeline : styles.compactStyleTimeline))
+	);
 	const overlayActive = $derived.by(() => {
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
 		const clips = globalState.selectedStyleVideos;
@@ -73,6 +83,7 @@
 	const memory = $derived(
 		panelContext(project, animations ? 'animation-navigation' : 'style-navigation')
 	);
+	const searchMemory = $derived(searchingLayers ? panelContext(project, 'layers') : memory);
 	const query = $derived(memory.query.trim());
 	let matches: StyleSearchResults | undefined = $state();
 	const browsing = $derived(
@@ -216,22 +227,28 @@
 		{/if}
 	</div>
 {/snippet}
-<aside class="catalogue">
+<aside class="catalogue" class:toolbarOnly>
 	<header>
 		<div class="flex items-stretch gap-2">
 			<InspectorSearch
 				library
-				bind:query={memory.query}
-				label={$copy.searchSettings()}
+				bind:query={searchMemory.query}
+				oninput={toolbarOnly && !searchingLayers ? back : undefined}
+				label={searchingLayers
+					? $LL.common.search()
+					: animations
+						? $labels.search()
+						: $LL.style.searchStyles()}
 				onkeydown={(e) => {
-					if (e.key === 'Enter') {
+					if (!toolbarOnly && e.key === 'Enter') {
 						matches?.openFirst();
 					}
 				}}
 			/>
+			{@render modes?.()}
 			<button
 				type="button"
-				class="presets flex shrink-0 items-center gap-1.5 px-2.5 text-xs"
+				class="presets flex shrink-0 items-center justify-center gap-1.5 px-2.5 text-xs"
 				disabled={animations && !supportsAnimation(scope, 0)}
 				aria-pressed={browsing &&
 					(animations
@@ -243,10 +260,10 @@
 				onclick={() => (animations ? openMotion(-1) : openStyle('presets'))}
 			>
 				<span class="material-icons-outlined text-[18px]!" aria-hidden="true">style</span>
-				{$LL.editor.presetsLabel()}
+				{animations ? $copy.animationModels() : $copy.styleModels()}
 			</button>
 		</div>
-		<StyleTarget {layer} />
+		{#if !toolbarOnly}<StyleTarget {layer} />{/if}
 	</header>
 	<div class="items" use:rememberScroll={memory}>
 		{#if query}
@@ -360,22 +377,35 @@
 		padding: var(--pad) var(--pad) 4px;
 		flex: none;
 	}
-	.presets {
-		border: 1px solid var(--border-color);
-		border-radius: var(--ui-radius);
-		background: var(--bg-accent);
-		color: var(--text-primary);
+	header :global(input[type='search']) {
+		height: 100%;
+		min-height: 36px;
 	}
-	.presets[aria-pressed='true'] {
+	header :global(input:placeholder-shown) {
+		padding-inline-end: 6px;
+		text-overflow: ellipsis;
+	}
+	@container (width < 500px) {
+		.presets {
+			max-width: 40%;
+			padding-inline: 5px;
+		}
+		.presets span {
+			display: none;
+		}
+	}
+	.presets {
+		border: 1px solid var(--accent-primary);
+		border-radius: var(--ui-radius);
 		background: var(--accent-primary);
-		border-color: var(--accent-primary);
 		color: var(--text-on-accent);
 	}
-	@media (hover: hover) {
-		.presets[aria-pressed='false']:hover {
-			background: color-mix(in srgb, var(--bg-accent) 92%, var(--text-primary));
-			border-color: var(--accent-primary);
-		}
+	.toolbarOnly {
+		height: auto;
+		flex: none;
+	}
+	.toolbarOnly .items {
+		display: none;
 	}
 	.items {
 		min-height: 0;

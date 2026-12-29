@@ -109,7 +109,7 @@ export default {
 		wordAnimation: 'Animation mot à mot',
 		scenes: 'Mouvement 3D',
 		positionSize: 'Position et taille',
-		styleModels: 'Modèles de style',
+		styleModels: 'Modèles communautaires',
 		animationModels: 'Modèles d’animation',
 		searchSettings: 'Rechercher…',
 		merge: 'Fusionner',

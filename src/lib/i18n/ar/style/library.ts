@@ -105,7 +105,7 @@ export default {
 		wordAnimation: 'تحريك كلمة بكلمة',
 		scenes: 'حركة ثلاثية الأبعاد',
 		positionSize: 'الموضع والحجم',
-		styleModels: 'قوالب الأنماط',
+		styleModels: 'قوالب المجتمع',
 		animationModels: 'قوالب الحركة',
 		searchSettings: 'البحث في الإعدادات',
 		merge: 'دمج',

@@ -52,6 +52,7 @@
 
 	let {
 		navigation = false,
+		modes,
 		layer,
 		layout,
 		layoutMatches,
@@ -64,6 +65,7 @@
 		closePresetLibrary
 	}: {
 		navigation?: boolean;
+		modes?: Snippet;
 		layer?: string;
 		layout?: Snippet;
 		layoutMatches?: boolean;
@@ -977,7 +979,7 @@
 </script>
 
 {#if navigation && layer}
-	<LibraryHeader {layer} panels={stylePanels()} {getPanelLabel} />
+	<LibraryHeader {layer} {modes} panels={stylePanels()} {getPanelLabel} />
 {:else}
 	<div
 		class:studio={studio && !libraryQuery}
@@ -1008,9 +1010,7 @@
 						(p) => p.id === globalState.getStylesState.currentPanel
 					)}
 					{#if current && (!current.categoryIds.includes('overlay') || styleSearchQuery())}
-						<div class="px-(--studio-pad) shrink-0">
-							<StudioHeading title={getPanelLabel(current)} {layer} preview={false} />
-						</div>
+						<StudioHeading padded title={getPanelLabel(current)} {layer} preview={false} />
 					{/if}
 				{/if}
 				<StyleEditorHeader

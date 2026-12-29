@@ -10,7 +10,7 @@
 	import { tick } from 'svelte';
 	import { inheritedLockLabel } from '../timeline/timelineLanes';
 	import { createTimelineDrag } from '../timeline/timelineDrag';
-	import { AssetType, TrackType } from '$lib/classes/enums';
+	import { AssetType, TrackType, isStyleWorkspace } from '$lib/classes/enums';
 	import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
@@ -229,38 +229,40 @@
 </script>
 
 <section class="layers">
-	<header>
-		<label
-			><span class="material-icons-outlined">search</span><input
-				type="search"
-				bind:value={memory.query}
-				placeholder={$LL.common.search()}
-				aria-label={$LL.common.search()}
-			/></label
-		>
-		{#if display.compact}<button
-				type="button"
-				title={$LL.common.close()}
-				onclick={() => (onClose ? onClose() : (inspector.open = false))}
-				><span class="material-icons-outlined">close</span></button
-			>{/if}
-	</header>
+	{#if !display.compact || !isStyleWorkspace(project.projectEditorState.currentTab)}
+		<header>
+			<label
+				><span class="material-icons-outlined">search</span><input
+					type="search"
+					bind:value={memory.query}
+					placeholder={$LL.common.search()}
+					aria-label={$LL.common.search()}
+				/></label
+			>
+			{#if display.compact}<button
+					type="button"
+					title={$LL.common.close()}
+					onclick={() => (onClose ? onClose() : (inspector.open = false))}
+					><span class="material-icons-outlined">close</span></button
+				>{/if}
+		</header>
+	{/if}
 	<div class="modes" use:choiceKeys>
 		<button
 			type="button"
 			aria-pressed={!preview.layersNow}
 			onclick={() => (preview.layersNow = false)}
 			>{$layerCopy.layersAll()}
-			<span
-				>{#if memory.query && !preview.layersNow}{filtered.length}/{/if}{used.size}</span
-			></button
+			{#if used.size}<span
+					>{#if memory.query && !preview.layersNow}{filtered.length}/{/if}{used.size}</span
+				>{/if}</button
 		>
 		<button
 			type="button"
 			aria-pressed={preview.layersNow}
 			onclick={() => (preview.layersNow = true)}
 			>{$layerCopy.layersNow()}
-			{#if preview.layersNow}<span>{filtered.length}</span>{/if}</button
+			{#if preview.layersNow && used.size}<span>{filtered.length}</span>{/if}</button
 		>
 	</div>
 	<div
@@ -447,7 +449,11 @@
 		border-radius: 7px;
 		gap: 3px;
 	}
+	.modes:first-child {
+		margin-top: 6px;
+	}
 	.modes button {
+		gap: 5px;
 		flex: 1;
 		font-size: 11px;
 		width: auto;

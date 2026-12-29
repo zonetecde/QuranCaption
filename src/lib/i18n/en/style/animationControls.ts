@@ -446,7 +446,7 @@ export default {
 		wordShort: 'Word',
 		timing: 'Timing',
 		noMatches: 'No animations or settings match your search.',
-		search: 'Search animations and settings',
+		search: 'Search animations',
 		sync: 'Sync',
 		fixed: 'Fixed duration',
 		clip: 'Clip duration',

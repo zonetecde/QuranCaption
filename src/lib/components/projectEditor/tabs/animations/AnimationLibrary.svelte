@@ -320,15 +320,14 @@
 <aside
 	class="library flex flex-col h-full min-h-0 overflow-hidden bg-secondary text-primary text-xs"
 >
-	<div class="mx-(--studio-pad)">
-		<StudioHeading
-			title={heading}
-			name={currentName}
-			layer={screen || tab === 4 || (tab === 3 && preferences.environmentTab) ? undefined : layer}
-			multiple={screen || tab === 4 || (family >= 2 && family !== 13)}
-			back={hasChoice ? () => focusLibraryItem(scope.project) : undefined}
-		/>
-	</div>
+	<StudioHeading
+		padded
+		title={heading}
+		name={currentName}
+		layer={screen || tab === 4 || (tab === 3 && preferences.environmentTab) ? undefined : layer}
+		multiple={screen || tab === 4 || (family >= 2 && family !== 13)}
+		back={hasChoice ? () => focusLibraryItem(scope.project) : undefined}
+	/>
 	{#if tab === 3 && preferences.environmentTab}
 		<EnvironmentPanel clear={clearFilters} {query} />
 	{:else if tab === 4}

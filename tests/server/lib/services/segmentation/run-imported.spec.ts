@@ -549,6 +549,35 @@ describe('importing consecutive aligner JSON files', () => {
 		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({ startTime: 1000, endTime: 3000 });
 	});
 
+	it('keeps usable entries from a bare JSON array and shows broken rows before applying', async () => {
+		const segment = payload.segments[0];
+		const confirmDraft = vi.fn(async () => true);
+		const result = await runAutoSegmentationFromImportedJsonForProject(
+			globalState.currentProject!,
+			JSON.stringify([null, segment, { ...segment, time_from: ' ' }, { time_from: 7 }]),
+			{ confirmDraft }
+		);
+		expect(result).toMatchObject({
+			status: 'completed',
+			diagnostics: ['invalid_segment_timing']
+		});
+		expect(confirmDraft).toHaveBeenCalledWith(
+			expect.objectContaining({ rejected: [{ segment: 1 }, { segment: 3 }, { segment: 4 }] })
+		);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
+		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({ startTime: 1000, endTime: 3000 });
+	});
+
+	it('leaves the track intact when an entire JSON import lacks times', async () => {
+		const original = globalState.getSubtitleTrack.clips[0];
+		const result = await runAutoSegmentationFromImportedJsonForProject(
+			globalState.currentProject!,
+			{ segments: [{ time_to: 5 }, null] }
+		);
+		expect(result).toMatchObject({ status: 'failed', diagnostics: ['invalid_segment_timing'] });
+		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+	});
+
 	it('keeps existing subtitles when the appended JSON contains no usable segments', async () => {
 		const original = globalState.getSubtitleTrack.clips[0];
 		const result = await runAutoSegmentationFromImportedJsonForProject(

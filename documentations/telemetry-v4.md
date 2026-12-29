@@ -66,12 +66,17 @@ erreur 502 du service donne par exemple `hugging_face`, `service_unavailable` et
 traitements en échec sur cet événement, même lorsque le diagnostic associé a été dédupliqué. Les
 détails copiables et la trace des étapes restent sur l'appareil.
 
-À l’étape `apply` de la segmentation, `invalid_word_reference` et `invalid_word_timing` signalent
-des repères de mots écartés. `invalid_segment_reference`, `invalid_segment_timing` et
-`segment_error` signalent des passages exclus. Une réponse vide donne `empty_response` et l’absence
-de sous-titres exploitables après préparation donne `no_usable_clips`. Chaque cause est comptée une
-fois par traitement. Une application avec exclusions est classée `partial`, même sans ouvrir la
-vérification.
+Filtrer aussi `ai_segmentation_finished` sur `operation = segmentation` pour exclure le découpage
+`subtitle_split`. Dans l’éditeur, `completed_count` compte les sous-titres appliqués, `failed_count`
+les passages rejetés et `needs_review_count` les sous-titres à vérifier dans le brouillon. Une
+application avec exclusions est classée `partial`. Ouvrir la vérification ne change pas le résultat.
+
+À l’étape `import`, `syntax_error` signale un JSON illisible et `invalid_input` une structure
+incompatible. Un `segment_error` à l’étape `response` indique que le moteur cloud a lui-même signalé
+une erreur sur un passage. À l’étape `apply`, `invalid_word_reference` et `invalid_word_timing`
+signalent des repères écartés. `invalid_segment_reference` et `invalid_segment_timing` signalent des
+passages exclus. Une réponse vide donne `empty_response` et l’absence de sous-titres exploitables
+après préparation donne `no_usable_clips`.
 
 Un diagnostic décrit un incident qui peut être suivi d’une reprise. Quand `workflow_id` est présent,
 le rapprocher du résultat final du même traitement. Les outils multimédias utilisent

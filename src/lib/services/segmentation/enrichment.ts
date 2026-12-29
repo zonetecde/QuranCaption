@@ -1,5 +1,6 @@
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { Quran } from '$lib/classes/quran/Quran';
+import { validQuranAlignment } from '$lib/core/quran';
 import { parseVerseRef } from './verse-ref';
 import { invokeSegmentation } from './operation';
 import type { SegmentationResponse, SegmentationSegment } from './types';
@@ -35,15 +36,36 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 	signal?: AbortSignal
 ): Promise<SegmentationResponse> {
 	const segments = response.segments ?? [];
-	if (!response.audio_id || !Array.isArray(segments)) return response;
-	const missing = segments.filter((s) => s && !s.error && invalidTimings(s));
+	if (response.error || !response.audio_id || !Array.isArray(segments)) return response;
+	const missing = segments.filter((s) => {
+		// Une occurrence sans plage valide ne doit pas faire refuser la requête entière.
+		if (
+			!s ||
+			!Number.isFinite(s.time_from) ||
+			!Number.isFinite(s.time_to) ||
+			s.time_from! < 0 ||
+			s.time_to! <= s.time_from! ||
+			!invalidTimings(s)
+		)
+			return false;
+		if (!s.error) return true;
+		// Un minutage peut être recalculé. Une reconnaissance incertaine reste exclue.
+		return (
+			typeof s.error === 'string' &&
+			/^word[ _-](?:timestamps?|timings?)[ _-](?:failed|error|unavailable)\.?$/i.test(
+				s.error.trim()
+			) &&
+			validQuranAlignment(s.ref_from, s.ref_to, [])
+		);
+	});
 	if (!missing.length) return response;
 	// Les numéros de requête sont uniques, y compris pour les versets répétés.
-	const sent = missing.map((s, i) => ({ ...s, segment: i + 1, words: [] }));
+	const sent = missing.map((s, i) => ({ ...s, segment: i + 1, words: [], error: null }));
 	try {
 		const result = await getSegmentationMfaTimestampsSession(response.audio_id, sent, signal);
+		if (result.error) return response;
 		const received = normalizeMfaSegments(
-			result.segments?.filter((s) => Number.isInteger(s.segment)),
+			result.segments?.filter((s) => Number.isInteger(s?.segment)),
 			sent
 		);
 		const verseLoads = new Map<string, ReturnType<typeof Quran.getVerse>>();
@@ -80,7 +102,7 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 				invalidTimings(candidate)
 			)
 				return;
-			updates.set(s, { ...s, words: candidate.words });
+			updates.set(s, { ...s, error: null, words: candidate.words });
 		});
 		return { ...response, segments: segments.map((s) => updates.get(s) ?? s) };
 	} catch (error) {

@@ -47,6 +47,40 @@ it('matches reordered session results to each occurrence and never retries a fai
 	]);
 });
 
+it('only recovers explicit word timing failures with complete matching session timings', async () => {
+	const ipc = vi.mocked(invoke).mockReset();
+	const failed = { ...sample, words: [], error: 'Word timestamps failed' };
+	const unmatched = { ...failed, error: 'No match' };
+	const response = {
+		audio_id: 'test',
+		segments: [unmatched, failed, { ...sample, time_to: 0 }, { ...failed, ref_to: '1:999:1' }]
+	};
+	ipc.mockResolvedValueOnce({ segments: [{ segment: 1, words }] });
+	const result = await enrichSegmentationResponseWithWordTimestamps(response);
+	expect(ipc.mock.calls[0][1]).toMatchObject({ segments: [{ segment: 1, error: null }] });
+	expect(result.segments?.[0]).toEqual(unmatched);
+	expect(result.segments?.[1]).toMatchObject({ words, error: null });
+	expect(failed.error).toBe('Word timestamps failed');
+	for (const segment of [
+		{ segment: 1, words, ref_to: '1:1:4' },
+		{ segment: 1, words, error: 'No match' },
+		{ segment: 1, words: words.slice(1) },
+		{ segment: 1, words, time_from: 3 }
+	]) {
+		ipc.mockResolvedValueOnce({ segments: [segment] });
+		expect(await enrichSegmentationResponseWithWordTimestamps(response)).toEqual(response);
+	}
+	ipc.mockResolvedValueOnce({ error: 'Session expired', segments: [{ segment: 1, words }] });
+	expect(await enrichSegmentationResponseWithWordTimestamps(response)).toEqual(response);
+	ipc.mockResolvedValueOnce({
+		segments: [
+			{ segment: 1, words },
+			{ segment: 1, words }
+		]
+	});
+	expect(await enrichSegmentationResponseWithWordTimestamps(response)).toEqual(response);
+});
+
 it('cancels the reserved native operation once, waits for cleanup and permits immediate reuse', async () => {
 	const controller = new AbortController();
 	const ipc = vi.mocked(invoke);

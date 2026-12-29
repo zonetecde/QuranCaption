@@ -25,8 +25,8 @@ import {
 	resetSubtitlesEditorProjectFixture
 } from '../../../../../fixtures/subtitlesEditor/projectFixture';
 vi.mock('$lib/services/segmentation/audio', () => ({
-	getAutoSegmentationAudioClips: () => [],
-	getAutoSegmentationAudioInfo: () => null,
+	getAutoSegmentationAudioClips: () => [{ startMs: 0, endMs: 42000 }],
+	getAutoSegmentationAudioInfo: () => ({ clipCount: 1 }),
 	getAutoSegmentationAudioDurationS: () => 0,
 	recitationPlan: () => ({ audios: [{ end: 42 }] })
 }));
@@ -94,7 +94,11 @@ test('summarizes discarded timings and rejected verses before applying a partial
 		(cmd) => {
 			if (cmd === 'segment_quran_audio')
 				return {
-					segments: [segment, { ...segment, time_from: 4, time_to: 6, ref_to: '1:200:1' }]
+					segments: [
+						segment,
+						{ ...segment, time_from: 4, time_to: 6, ref_to: '1:200:1' },
+						{ time_from: 7, time_to: 9, error: 'No match' }
+					]
 				};
 			return { configured: false, valid: false };
 		},
@@ -113,6 +117,19 @@ test('summarizes discarded timings and rejected verses before applying a partial
 		expect(globalState.getSubtitleTrack.clips).toHaveLength(0);
 		await view.getByRole('button', { name: /^Apply( and close)?$/i }).click();
 		await expect.poll(() => finish.mock.calls[0]?.[1]).toBe('partial');
+		expect(finish.mock.calls[0][2]).toMatchObject({
+			completed_count: 1,
+			failed_count: 2,
+			diagnostic_step: 'response',
+			diagnostic_code: 'segment_error',
+			provider: 'hugging_face'
+		});
+		expect(diagnose).toHaveBeenCalledWith(
+			'segmentation',
+			'response',
+			undefined,
+			expect.objectContaining({ code: 'segment_error', provider: 'hugging_face' })
+		);
 		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
 		for (const code of ['invalid_word_reference', 'invalid_segment_reference']) {
 			expect(diagnose).toHaveBeenCalledWith(
@@ -126,6 +143,60 @@ test('summarizes discarded timings and rejected verses before applying a partial
 		diagnose.mockRestore();
 		finish.mockRestore();
 		save.mockRestore();
+	}
+});
+
+test('separates invalid JSON from applying a valid import and opening review', async () => {
+	loadLocale('en');
+	setLocale('en');
+	setupSubtitlesEditorProjectFixture({ clips: [] });
+	seedSubtitlesEditorQuranFixture();
+	initializeClassRegistry();
+	const timeline = globalState.currentProject!.content.timeline;
+	timeline.tracks.push(new AssetTrack(TrackType.Audio));
+	globalState.currentProject = new Project(
+		new ProjectDetail('Import', ''),
+		new ProjectContent(timeline)
+	);
+	globalState.settings!.autoSegmentationSettings.mode = 'api';
+	mockIPC(() => ({ configured: false, valid: false }), { shouldMockEvents: true });
+	const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
+	const finish = vi.spyOn(AnalyticsService, 'trackSegmentationUsage').mockImplementation(() => {});
+	try {
+		const view = render(AutoSegmentationModal, { close: vi.fn() });
+		await view.getByRole('button', { name: 'Import Hugging Face JSON' }).click();
+		const input = view.getByRole('textbox');
+		await input.fill('{"segments":');
+		await view.getByRole('button', { name: 'Apply Segments' }).click();
+		await expect
+			.poll(() => finish.mock.calls[0]?.[2])
+			.toMatchObject({
+				diagnostic_step: 'import',
+				diagnostic_code: 'syntax_error'
+			});
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(0);
+		await input.fill(
+			JSON.stringify([
+				{
+					time_from: 1,
+					time_to: 3,
+					ref_from: '1:2:1',
+					ref_to: '1:2:2',
+					confidence: 0.5
+				}
+			])
+		);
+		await view.getByRole('button', { name: 'Apply Segments' }).click();
+		await view.getByRole('button', { name: 'Apply and review' }).click();
+		await expect.poll(() => finish.mock.calls[1]?.[1]).toBe('completed');
+		expect(finish.mock.calls[1][2]).toMatchObject({
+			completed_count: 1,
+			failed_count: 0,
+			needs_review_count: 1
+		});
+	} finally {
+		save.mockRestore();
+		finish.mockRestore();
 	}
 });
 

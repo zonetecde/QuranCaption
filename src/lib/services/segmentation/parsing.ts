@@ -164,15 +164,22 @@ export function normalizeMfaSegments(
  * @throws {Error} Si le segment est invalide.
  */
 export function normalizeImportedSegment(raw: unknown, index: number): SegmentationSegment {
-	if (!raw || typeof raw !== 'object') {
-		throw new Error(`Invalid segment at index ${index}: expected an object.`);
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+		throw new RangeError(`Invalid segment at index ${index}: expected an object.`);
 	}
 
 	const segment = raw as Record<string, unknown>;
-	const timeFrom = asFiniteNumber(segment.time_from);
-	const timeTo = asFiniteNumber(segment.time_to);
+	// Une case vide dans le JSON n'est pas un début de récitation à zéro seconde.
+	const timeFrom = asFiniteNumber(
+		typeof segment.time_from === 'string' ? asNonEmptyString(segment.time_from) : segment.time_from
+	);
+	const timeTo = asFiniteNumber(
+		typeof segment.time_to === 'string' ? asNonEmptyString(segment.time_to) : segment.time_to
+	);
 	if (timeFrom === undefined || timeTo === undefined) {
-		throw new Error(`Invalid segment at index ${index}: 'time_from' and 'time_to' are required.`);
+		throw new RangeError(
+			`Invalid segment at index ${index}: 'time_from' and 'time_to' are required.`
+		);
 	}
 
 	const normalizedError =
@@ -213,7 +220,7 @@ export function parseImportedSegmentationJson(
 			parsed = JSON.parse(trimmed);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			throw new Error(`Invalid JSON format: ${message}`);
+			throw new SyntaxError(`Invalid JSON format: ${message}`);
 		}
 	}
 
@@ -222,14 +229,25 @@ export function parseImportedSegmentationJson(
 	}
 
 	const root = parsed as Record<string, unknown>;
-	const rawSegments = root.segments;
+	const rawSegments = Array.isArray(parsed) ? parsed : root.segments;
 	if (!Array.isArray(rawSegments)) {
 		throw new Error("Invalid payload: missing 'segments' array.");
 	}
 
-	const normalizedSegments = rawSegments.map((segment, index) =>
-		normalizeImportedSegment(segment, index)
-	);
+	let firstInvalid: RangeError | undefined;
+	let invalid = 0;
+	const normalizedSegments = rawSegments.map((segment, index) => {
+		try {
+			return normalizeImportedSegment(segment, index);
+		} catch (error) {
+			if (!(error instanceof RangeError)) throw error;
+			firstInvalid ??= error;
+			invalid++;
+			// Sans bornes, le validateur commun signalera la ligne dans le brouillon.
+			return { segment: index + 1 };
+		}
+	});
+	if (firstInvalid && invalid === rawSegments.length) throw firstInvalid;
 	if (normalizedSegments.length === 0) {
 		throw new Error("Invalid payload: 'segments' array is empty.");
 	}

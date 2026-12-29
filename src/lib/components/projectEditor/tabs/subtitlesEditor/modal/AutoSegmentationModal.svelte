@@ -240,7 +240,7 @@
 		error = '';
 		diagnostic = '';
 		warning = '';
-		stage = importing ? 'reviewing' : mode === 'api' ? 'checking' : 'preparing';
+		stage = importing ? 'import' : mode === 'api' ? 'checking' : 'preparing';
 		elapsed = 0;
 		percent = undefined;
 		started = performance.now();
@@ -257,7 +257,7 @@
 		});
 		let outcome: 'completed' | 'canceled' | 'failed' | 'partial' = 'canceled';
 		let diagnostics: string[] = [];
-		let failureFields;
+		let resultFields;
 		const timer = setInterval(() => elapsed++, 1000);
 		try {
 			if (!(await task.nativeSlot())) return;
@@ -287,7 +287,7 @@
 				void Settings.save();
 			}
 			const result = importing
-				? await runAutoSegmentationFromImportedJson(project, json, options)
+				? await runAutoSegmentationFromImportedJson(project, json, { ...options, onApplying })
 				: await runAutoSegmentation(
 						project,
 						{
@@ -309,10 +309,23 @@
 			if (result && result.status !== 'cancelled') diagnostics = result.diagnostics ?? [];
 			if (result?.status === 'failed') outcome = 'failed';
 			if (result?.status === 'completed') {
-				outcome = verify || diagnostics.length ? 'partial' : 'completed';
+				// Ouvrir la vérification ne change pas la qualité du résultat.
+				outcome = diagnostics.length ? 'partial' : 'completed';
+				const cause = diagnostics.includes('segment_error') ? 'segment_error' : diagnostics[0];
+				const cloudError = workflow.mode === 'cloud' && cause === 'segment_error';
+				resultFields = {
+					completed_count: result.segmentsApplied,
+					failed_count: draft?.rejected.length ?? 0,
+					needs_review_count: issues.length,
+					diagnostic_code: cause,
+					diagnostic_step: cause ? (cloudError ? 'response' : 'apply') : undefined,
+					provider: cloudError ? 'hugging_face' : undefined
+				};
 				for (const code of diagnostics) {
-					AnalyticsService.diagnose('segmentation', 'apply', undefined, {
+					const fromCloud = cloudError && code === 'segment_error';
+					AnalyticsService.diagnose('segmentation', fromCloud ? 'response' : 'apply', undefined, {
 						...workflow,
+						provider: fromCloud ? 'hugging_face' : undefined,
 						outcome,
 						code
 					});
@@ -342,7 +355,9 @@
 				const detail = segmentationDiagnostic(error || $LL.editor.segmentationFailed());
 				if (mode === 'api' && !importing && stage !== 'reviewing')
 					failure = cloudSegmentationFailure(detail);
-				const provider = failure ? 'hugging_face' : workflow.mode === 'local' ? 'qrtt' : undefined;
+				const cloudError = workflow.mode === 'cloud' && diagnostics[0] === 'segment_error';
+				const provider =
+					failure || cloudError ? 'hugging_face' : workflow.mode === 'local' ? 'qrtt' : undefined;
 				const report = { ...workflow, outcome, provider, httpStatus: failure?.status };
 				const reason =
 					failure?.reason === 'service'
@@ -351,13 +366,18 @@
 							? 'rate_limit'
 							: undefined;
 				for (const code of diagnostics.length ? diagnostics : [reason]) {
-					AnalyticsService.diagnose('segmentation', phase, detail, { ...report, code });
+					AnalyticsService.diagnose(
+						'segmentation',
+						workflow.mode === 'cloud' && code === 'segment_error' ? 'response' : phase,
+						detail,
+						{ ...report, code }
+					);
 				}
 				// Le diagnostic est dédupliqué. Garder la cause sur chaque échec, sans texte libre.
 				const cause = classifyFailure(detail, { ...report, code: diagnostics[0] ?? reason });
-				failureFields = {
+				resultFields = {
 					provider,
-					diagnostic_step: phase,
+					diagnostic_step: cloudError ? 'response' : phase,
 					diagnostic_code: cause?.diagnostic_code,
 					http_status: cause?.http_status,
 					os_code: cause?.os_code
@@ -384,7 +404,7 @@
 			AnalyticsService.trackSegmentationUsage(
 				workflow,
 				task.error && outcome !== 'canceled' ? 'failed' : outcome,
-				failureFields
+				resultFields
 			);
 		}
 	}
@@ -463,7 +483,9 @@
 			{/if}
 			{#each draft.rejected as rejected, i (i)}<p class="text-yellow-400">
 					{copy.rejected()}
-					{new Duration((rejected.time_from ?? 0) * 1000).getFormattedTime(false)}
+					{rejected.time_from == null
+						? '#' + (rejected.segment ?? i + 1)
+						: new Duration(rejected.time_from * 1000).getFormattedTime(false)}
 					{rejected.error ?? ''}
 				</p>{/each}
 			{#if draft.warning}<p role="status">{draft.warning}</p>{/if}

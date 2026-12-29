@@ -152,6 +152,8 @@ export type AutoSegmentationOptions = {
 };
 
 export type SegmentationDiagnosticCode =
+	| 'syntax_error'
+	| 'invalid_input'
 	| 'invalid_response'
 	| 'conflict'
 	| 'empty_response'

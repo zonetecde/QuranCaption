@@ -5,7 +5,11 @@ import { parseImportedSegmentationJson } from './parsing';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import { getAutoSegmentationAudioInfo, getAutoSegmentationAudioClips } from './audio';
 
-import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
+import type {
+	AutoSegmentationExecutionOptions,
+	AutoSegmentationOptions,
+	AutoSegmentationResult
+} from './types';
 import {
 	AutoSegmentationExecutionCoordinator,
 	getAutoSegmentationBusyMessage
@@ -16,7 +20,8 @@ import { normalizeRiwayahSegmentationResponse } from './riwayah';
 type ImportedOptions = Pick<
 	AutoSegmentationOptions,
 	'signal' | 'confirmDraft' | 'audioLaneIndex' | 'audioTrackId' | 'subtitleApplicationMode'
->;
+> &
+	Pick<AutoSegmentationExecutionOptions, 'onApplying'>;
 
 /**
  * Applique les sous-titres à partir d'un JSON exporté par Hugging Face Multi-Aligner.
@@ -49,8 +54,24 @@ async function runAutoSegmentationFromImportedJsonCore(
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
+	let parsed;
 	try {
-		const parsed = parseImportedSegmentationJson(importedPayload);
+		parsed = parseImportedSegmentationJson(importedPayload);
+	} catch (error) {
+		return {
+			status: 'failed',
+			message: error instanceof Error ? error.message : String(error),
+			diagnostics: [
+				error instanceof SyntaxError
+					? 'syntax_error'
+					: error instanceof RangeError
+						? 'invalid_segment_timing'
+						: 'invalid_input'
+			]
+		};
+	}
+	try {
+		options.onApplying?.();
 		const response = await normalizeRiwayahSegmentationResponse(parsed.response, riwayah);
 		return await applySegmentationResponseToProject({
 			response,

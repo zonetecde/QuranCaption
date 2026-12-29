@@ -85,12 +85,6 @@ export class QPCFontProvider {
 				corpusRevision.update((value) => value + 1);
 			})
 			.catch((error) => {
-				// Une installation refusée est déjà signalée avant toute lecture des tables.
-				if (!library.failures[id])
-					AnalyticsService.diagnose('font', 'read', error, {
-						resourcePack: id,
-						resourceStep: 'read'
-					});
 				this.layouts.delete(version);
 				throw error;
 			});
@@ -113,9 +107,18 @@ export class QPCFontProvider {
 		if (existing) return existing;
 		const task = packBytes(id, file)
 			.then(async (bytes) => {
-				const face = await new FontFace(family, bytes).load();
-				document.fonts.add(face);
-				this.loadedFonts.add(family);
+				try {
+					const face = await new FontFace(family, bytes).load();
+					document.fonts.add(face);
+					this.loadedFonts.add(family);
+				} catch (error) {
+					AnalyticsService.diagnose('font', 'decode', error, {
+						resourcePack: id,
+						resourceStep: 'decode',
+						code: 'decode'
+					});
+					throw error;
+				}
 			})
 			.catch((error) => {
 				this.fontLoadPromises.delete(family);

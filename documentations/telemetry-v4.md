@@ -29,9 +29,12 @@ extrapolée à partir des schémas antérieurs.
 
 Pour `resources_finished` et les diagnostics associés, `resource_pack` distingue les trois packs
 QPC, la calligraphie, les riwayat, le mot à mot et la catégorie générique `translation`.
-`resource_step` précise l’opération, `diagnostic_code`, `http_status` et `os_code` sa cause. Aucune
-URL, aucun chemin, texte ni identifiant d’édition ne sont transmis. Le bilan `startup` résume le
-démarrage et ne représente pas une tentative supplémentaire de téléchargement.
+`resource_step` précise l’opération, `diagnostic_code`, `http_status` et `os_code` sa cause. En cas
+d’échec, `provider` identifie le catalogue (`qc`, `enc`, `packs`). Le bilan indique le numéro de
+tentative côté application et les derniers nombres d’octets connus. La lecture, le décodage,
+l’aperçu et la suppression peuvent aussi produire un diagnostic. Aucune URL, aucun chemin, texte ni
+identifiant d’édition ne sont transmis. Le bilan `startup` résume le démarrage et ne représente pas
+une tentative supplémentaire de téléchargement.
 
 ## Diagnostics d’erreur
 
@@ -71,9 +74,12 @@ fois par traitement. Une application avec exclusions est classée `partial`, mê
 vérification.
 
 Un diagnostic décrit un incident qui peut être suivi d’une reprise. Quand `workflow_id` est présent,
-le rapprocher du résultat final du même traitement. Les installations FFmpeg gardent leurs
-événements `media_tools_detection_failed` et `media_tools_install_failed`. Le bilan `error` compte
-séparément les exceptions et rejets à la sortie.
+le rapprocher du résultat final du même traitement. Les outils multimédias utilisent
+`media_tools_detection_failed` et `media_tools_install_failed`. Sur Windows, `operation` vaut
+`yt-dlp` ou `deno` pour ces outils et reste absent pour FFmpeg et FFprobe. `diagnostic_step`
+distingue installation, réparation et mise à jour. La phase, l’étape native, le format, la version
+de l’outil et la progression complètent les codes disponibles. Le bilan `error` compte séparément
+les exceptions et rejets à la sortie.
 
 La classification est locale. Selon le contexte, elle conserve le statut HTTP, le code système, le
 mode IA, le fournisseur, le numéro de tentative, la durée ou la ligne et la colonne du script. Les

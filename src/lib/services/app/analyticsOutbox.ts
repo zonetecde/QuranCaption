@@ -81,6 +81,8 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 		const signature = [
 			dimensions.app_version,
 			p.operation,
+			p.resource_pack,
+			p.resource_step,
 			p.diagnostic_step,
 			p.diagnostic_code,
 			p.http_status,

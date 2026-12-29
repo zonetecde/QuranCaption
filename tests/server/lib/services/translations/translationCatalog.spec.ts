@@ -207,11 +207,14 @@ it('reports a blocked font transfer once with bounded details and lets the user 
 	const qpc = { id: 'qpc4', size: 10, fonts: 5, version: '3', sha256: 'trusted' };
 	library.catalogs.packs = { synced: Date.now(), items: [qpc as Resource] };
 	let failed = true;
-	vi.mocked(invoke).mockImplementation(async (command) => {
+	vi.mocked(invoke).mockImplementation(async (command, args) => {
 		if (command === 'resource_list') return {};
 		if (command === 'resource_catalog') return { synced: Date.now(), items: [qpc] };
 		if (command === 'resource_read') return [65];
-		if (command === 'resource_install' && failed) throw 'cdn: HTTP 403';
+		if (command === 'resource_install' && failed) {
+			(args as { progress: { onmessage: (n: number) => void } }).progress.onmessage(11);
+			throw 'cdn: HTTP 403';
+		}
 	});
 	try {
 		await expect(packBytes('qpc4', '1')).rejects.toBe('cdn: HTTP 403');
@@ -221,6 +224,10 @@ it('reports a blocked font transfer once with bounded details and lets the user 
 			expect.objectContaining({
 				resource_pack: 'qpc4',
 				resource_step: 'cdn',
+				provider: 'packs',
+				attempt: 1,
+				received_bytes: 11,
+				total_bytes: 15,
 				diagnostic_code: 'forbidden',
 				http_status: 403
 			})
@@ -235,6 +242,13 @@ it('reports a blocked font transfer once with bounded details and lets the user 
 		failed = false;
 		expect(new Uint8Array(await packBytes('qpc4', '1'))).toEqual(new Uint8Array([65]));
 		expect(library.failures.qpc4).toBeUndefined();
+		vi.mocked(invoke).mockRejectedValueOnce('checksum');
+		await expect(packBytes('qpc4', '1')).rejects.toBe('checksum');
+		expect(diagnose).toHaveBeenLastCalledWith('font', 'read', 'checksum', {
+			resourcePack: 'qpc4',
+			provider: 'packs',
+			resourceStep: 'read'
+		});
 	} finally {
 		track.mockRestore();
 		diagnose.mockRestore();

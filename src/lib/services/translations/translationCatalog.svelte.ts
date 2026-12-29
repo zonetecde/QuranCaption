@@ -156,9 +156,37 @@ function rebuild(): void {
 	);
 }
 
+/** @param {string} id Ressource demandée. @returns {{resourcePack: string, provider: Provider}} Catégories sans identifiant d'édition. */
+function resourceContext(id: string): { resourcePack: string; provider: Provider } {
+	if (/^(qpc[124]|riwayat|wbw|calligraphy)$/.test(id))
+		return { resourcePack: id, provider: 'packs' };
+	return { resourcePack: 'translation', provider: id.startsWith('enc-') ? 'enc' : 'qc' };
+}
+
+/**
+ * @param {string} id Ressource demandée.
+ * @param {string} step Étape en échec.
+ * @param {unknown} error Erreur locale à transmettre à l'appelant.
+ * @returns {never} Propage le rejet d'origine après le diagnostic.
+ */
+function resourceFailure(id: string, step: string, error: unknown): never {
+	const operation = id.startsWith('qpc') || id === 'calligraphy' ? 'font' : 'resource';
+	const action = step === 'remove' ? 'write' : step === 'preview' ? 'request' : step;
+	AnalyticsService.diagnose(operation, action, error, {
+		...resourceContext(id),
+		resourceStep: step
+	});
+	throw error;
+}
+
 /** @returns {Promise<void>} Lit les tailles sans contacter les fournisseurs. */
 async function inventory(): Promise<void> {
-	library.installed = await invoke<Inventory>('resource_list');
+	try {
+		library.installed = await invoke<Inventory>('resource_list');
+	} catch (error) {
+		AnalyticsService.diagnose('resource', 'read', error, { resourceStep: 'inventory' });
+		throw error;
+	}
 }
 
 /** @param {Provider} provider Source indépendante. @param {boolean} refresh Réseau autorisé. @param {boolean} force Ignorer la validation conditionnelle. @returns {Promise<void>} Dernière copie valide. */
@@ -178,6 +206,10 @@ async function catalog(provider: Provider, refresh: boolean, force = false): Pro
 			packCatalog = undefined;
 		}
 		library.failures[provider] = true;
+		AnalyticsService.diagnose('resource', refresh ? 'refresh' : 'read', error, {
+			provider,
+			resourceStep: 'catalog'
+		});
 		console.warn(provider, error);
 	}
 }
@@ -243,7 +275,10 @@ export function installResource(id: string, force = false): Promise<void> {
 	if (!force && checked.has(id)) return Promise.resolve();
 	const started = Date.now();
 	let stage = 'catalog';
-	const pack = /^(qpc[124]|riwayat|wbw|calligraphy)$/.test(id) ? id : 'translation';
+	const { resourcePack: pack, provider } = resourceContext(id);
+	let attempt = 1;
+	let received: number | undefined;
+	let total: number | undefined;
 	const exists = !force && !!library.installed[id]?.item;
 	const task = (async () => {
 		await localLibrary();
@@ -257,7 +292,7 @@ export function installResource(id: string, force = false): Promise<void> {
 			if (installed && Number(installed.version) < 3) force = true;
 			if ((force || !installed) && Number(resourceInfo(id)?.version ?? 0) < 3) {
 				await (packCatalog = catalog('packs', true));
-				if (Number(resourceInfo(id)?.version ?? 0) < 3) throw new Error(id);
+				if (Number(resourceInfo(id)?.version ?? 0) < 3) throw packCatalogError ?? new Error(id);
 			}
 		}
 		const item = resourceInfo(id);
@@ -266,8 +301,10 @@ export function installResource(id: string, force = false): Promise<void> {
 		if (!library.installed[id]?.item || force) library.progress[id] = 0;
 		delete library.failures[id];
 		stage = 'install';
+		total = item.size + item.fonts;
 		const progress = new Channel<number>();
 		progress.onmessage = (bytes) => {
+			received = bytes;
 			library.progress[id] = Math.max(
 				library.progress[id] ?? 0,
 				Math.min(99, Math.floor((bytes * 100) / (item.size + item.fonts)))
@@ -280,6 +317,9 @@ export function installResource(id: string, force = false): Promise<void> {
 			if (resourceInfo(id)?.sha256 === item.sha256) await (packCatalog = catalog('packs', true));
 			const updated = resourceInfo(id);
 			if (!updated || updated.sha256 === item.sha256) throw error;
+			attempt++;
+			received = undefined;
+			total = updated.size + updated.fonts;
 			await invoke('resource_install', { id, force: true, progress });
 		}
 		if (force) changed(id);
@@ -303,17 +343,16 @@ export function installResource(id: string, force = false): Promise<void> {
 		.catch((error) => {
 			const message = error instanceof Error ? error.message : String(error);
 			const step =
-				/^(write|cdn|download|archive|backup|calligraphy|catalog):/.exec(message)?.[1] ?? stage;
-			const code = /\b(?:integrity|size)\b/.test(message)
-				? 'integrity'
-				: message === 'cdn'
-					? 'network'
-					: /\bos error 161\b/.test(message)
-						? 'invalid_input'
-						: step === 'archive'
-							? 'decode'
-							: undefined;
-			const fields = classifyFailure(error, { code });
+				/^(write|cdn|download|archive|backup|calligraphy|catalog)(?:$|:)/.exec(message)?.[1] ??
+				stage;
+			const context = {
+				resourcePack: pack,
+				provider,
+				resourceStep: step,
+				attempt,
+				code: stage === 'catalog' && message === id ? 'missing' : undefined
+			};
+			const fields = classifyFailure(error, context);
 			const reason =
 				!fields || /abort|cancel/i.test(message)
 					? 'canceled'
@@ -333,6 +372,10 @@ export function installResource(id: string, force = false): Promise<void> {
 				reason,
 				resource_pack: pack,
 				resource_step: step,
+				provider,
+				attempt,
+				received_bytes: received,
+				total_bytes: total,
 				diagnostic_code: fields?.diagnostic_code,
 				http_status: fields?.http_status,
 				os_code: fields?.os_code
@@ -350,7 +393,7 @@ export function installResource(id: string, force = false): Promise<void> {
 									? 'install'
 									: 'download',
 					error,
-					{ startedAt: started, code, resourcePack: pack, resourceStep: step }
+					{ startedAt: started, ...context }
 				);
 			library.failures[id] = true;
 			throw error;
@@ -371,7 +414,7 @@ export function installResource(id: string, force = false): Promise<void> {
 /** @param {string} id Identifiant installé. @returns {Promise<void>} Retire les sources sans toucher aux projets. */
 export async function removeResource(id: string): Promise<void> {
 	await pending.get(id);
-	await invoke('resource_remove', { id });
+	await invoke('resource_remove', { id }).catch((error) => resourceFailure(id, 'remove', error));
 	checked.delete(id);
 	texts.delete(id);
 	delete library.failures[id];
@@ -392,13 +435,20 @@ function changed(id: string): void {
 export async function packBytes(id: string, name: string): Promise<ArrayBuffer> {
 	await installResource(id);
 	// Le canal IPC de secours de Tauri sérialise les octets en tableau JSON.
-	const bytes = await invoke<ArrayBuffer | number[]>('resource_read', { id, name });
+	const bytes = await invoke<ArrayBuffer | number[]>('resource_read', { id, name }).catch((error) =>
+		resourceFailure(id, 'read', error)
+	);
 	return Array.isArray(bytes) ? Uint8Array.from(bytes).buffer : bytes;
 }
 
 /** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<T>} Données JSON locales. */
 export async function packJson<T>(id: string, name: string): Promise<T> {
-	return JSON.parse(new TextDecoder().decode(await packBytes(id, name)));
+	const bytes = await packBytes(id, name);
+	try {
+		return JSON.parse(new TextDecoder().decode(bytes));
+	} catch (error) {
+		resourceFailure(id, 'decode', error);
+	}
 }
 
 /**
@@ -410,8 +460,15 @@ export async function previewEdition(edition: Edition): Promise<LocalText> {
 	if (edition.personal === 'local') return editionText(edition);
 	const id = edition.key;
 	if (library.installed[id]?.item)
-		return texts.get(id) ?? invoke<LocalText>('resource_verses', { id });
-	return invoke<LocalText>('resource_preview', { id });
+		return (
+			texts.get(id) ??
+			invoke<LocalText>('resource_verses', { id }).catch((error) =>
+				resourceFailure(id, 'read', error)
+			)
+		);
+	return invoke<LocalText>('resource_preview', { id }).catch((error) =>
+		resourceFailure(id, 'preview', error)
+	);
 }
 
 /** @param {Edition} edition Source choisie. @returns {Promise<LocalText>} Édition complète partagée entre les projets. */
@@ -437,7 +494,9 @@ export function editionText(edition: Edition): Promise<LocalText> {
 			return await invoke<LocalText>('resource_verses', { id });
 		} catch {
 			await installResource(id, true);
-			return invoke<LocalText>('resource_verses', { id });
+			return invoke<LocalText>('resource_verses', { id }).catch((error) =>
+				resourceFailure(id, 'read', error)
+			);
 		}
 	})().catch((error) => {
 		texts.delete(id);

@@ -166,6 +166,41 @@ describe('analytics surface and queue', () => {
 		});
 	});
 
+	it('extracts only bounded codes from native resource rejections', () => {
+		AnalyticsService.diagnose(
+			'resource',
+			'read',
+			{
+				detail: 'C:\\Users\\Private\\pack',
+				os_code: 32,
+				http_status: 503,
+				code: 'private label'
+			},
+			{ resourcePack: 'wbw', resourceStep: 'read' }
+		);
+		expect(internals.eventQueue[0].properties).toMatchObject({
+			diagnostic_code: 'http',
+			os_code: 32,
+			http_status: 503,
+			resource_pack: 'wbw'
+		});
+		AnalyticsService.track('media_tools_install_failed', {
+			operation: 'filename.exe',
+			diagnostic_step: 'path',
+			http_status: 900,
+			os_code: 999999,
+			received_bytes: -42,
+			total_bytes: 10.1,
+			install_step: 'private'
+		});
+		expect(internals.eventQueue[1].properties).toEqual({
+			app_locale: 'en',
+			is_error: true,
+			error_kind: 'failure'
+		});
+		expect(JSON.stringify(internals.eventQueue)).not.toMatch(/private/i);
+	});
+
 	it('rejects undeclared events and untrusted dimensions', () => {
 		AnalyticsService.track('private_event');
 		AnalyticsService.track('project_created', {
@@ -359,6 +394,26 @@ describe('PostHog delivery circuit breaker', () => {
 		outbox('public', 'https://example.test', {})('app_opened', {});
 		await vi.advanceTimersByTimeAsync(60000);
 		expect(send).not.toHaveBeenCalled();
+	});
+
+	it('samples repeated diagnostics separately by resource and step', async () => {
+		const push = outbox('public', 'https://example.test', {});
+		for (const [pack, step] of [
+			['qpc1', 'cdn'],
+			['qpc1', 'cdn'],
+			['qpc2', 'cdn'],
+			['qpc2', 'backup']
+		]) {
+			push('error_diagnostic', {
+				operation: 'font',
+				diagnostic_step: 'download',
+				diagnostic_code: 'network',
+				resource_pack: pack,
+				resource_step: step
+			});
+		}
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch)).toHaveLength(3);
 	});
 
 	it('samples the same site once across frames, export jobs and restarts, then allows it again', async () => {

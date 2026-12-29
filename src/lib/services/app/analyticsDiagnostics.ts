@@ -100,12 +100,34 @@ export type DiagnosticContext = {
 
 // Windows localizes the message. The same numbers mean different errors on Android.
 const windowsCauses: Partial<Record<number, string>> = {
+	2: 'missing',
 	3: 'missing',
 	5: 'permission',
 	32: 'busy',
 	33: 'busy',
-	161: 'invalid_input'
+	112: 'storage_full',
+	161: 'invalid_input',
+	206: 'invalid_input',
+	740: 'permission'
 };
+const dependencyCauses = new Map([
+	['verification', 'integrity'],
+	['network', 'network'],
+	['unavailable', 'engine_unavailable'],
+	['catalogue_changed', 'source_changed'],
+	['busy', 'busy']
+]);
+const resourceCauses: [RegExp, string][] = [
+	[/\b(?:integrity|checksum|size|sha256)\b/i, 'integrity'],
+	[/^cdn$/, 'network'],
+	[/\bos error 161\b/, 'invalid_input'],
+	[
+		/^(?:catalog|empty|columns|metadata|duplicate|range|receipt|verses|edition|pack|calligraphy|fallback|CSV|COLR)$/,
+		'invalid_response'
+	],
+	[/^write:/, 'write_failed'],
+	[/^archive:/, 'decode']
+];
 const reasons: [RegExp, string][] = [
 	[/index out of bounds:/i, 'index_out_of_bounds'],
 	[/state_unsafe_mutation/, 'unsafe_mutation'],
@@ -120,7 +142,10 @@ const reasons: [RegExp, string][] = [
 	[/MULTITRACK_RESOURCE_LIMIT|out of memory/i, 'resource_limit'],
 	[/wgpu|SurfaceError|GPU device/i, 'gpu'],
 	[/ENOSPC|disk full|no space left|not enough space|os error 112\b/i, 'storage_full'],
-	[/QRTT (?:exit|status|worker exited)|process exited|ffmpeg error/i, 'process_exit'],
+	[
+		/QRTT (?:exit|status|worker exited)|process exited|\.exe exited with|ffmpeg error/i,
+		'process_exit'
+	],
 	[/broken pipe|\bEPIPE\b/i, 'broken_pipe'],
 	[/encoder|codec|encoding failed/i, 'codec'],
 	[/decod(?:er|ing)|unreadable media/i, 'decode'],
@@ -152,8 +177,16 @@ const reasons: [RegExp, string][] = [
  * @returns {object | undefined} Diagnostic fields, or nothing for intentional cancellations.
  */
 export function classifyFailure(error: unknown, context: DiagnosticContext) {
+	// Tauri also rejects commands with structured data. Read the detail locally only.
+	const native = error && typeof error === 'object' ? (error as UnknownRecord) : {};
 	const text = (
-		typeof error === 'string' ? error : error instanceof Error ? error.message : ''
+		typeof error === 'string'
+			? error
+			: typeof native.detail === 'string'
+				? native.detail
+				: typeof native.message === 'string'
+					? native.message
+					: ''
 	).slice(0, 2048);
 	if (
 		(error instanceof Error && error.name === 'AbortError') ||
@@ -208,13 +241,17 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 			: undefined;
 	const status =
 		context.httpStatus ??
+		(typeof native.http_status === 'number' ? native.http_status : undefined) ??
 		Number(
 			text.match(
-				/(?:\bHTTP(?: error)?[: ]+|STT_HTTP_|API error[: (]+|(?:failed|request|creation) \()([45]\d\d)\b/i
+				/(?:\bHTTP(?: (?:client |server )?error)?[: (]+|STT_HTTP_|API error[: (]+|(?:failed|request|creation) \()([45]\d\d)\b/i
 			)?.[1]
 		);
 	const http = Number.isInteger(status) && status >= 400 && status < 600 ? status : undefined;
-	const os = Number(text.match(/\bos error (\d{1,5})\b/i)?.[1]);
+	const os =
+		typeof native.os_code === 'number'
+			? native.os_code
+			: Number(text.match(/\bos error (\d{1,5})\b/i)?.[1]);
 	const httpCode =
 		http === 429
 			? 'rate_limit'
@@ -227,11 +264,18 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 						: http
 							? 'http'
 							: undefined;
+	const dependency = native.code ?? text;
 	const code =
 		context.code ??
 		httpCode ??
 		(isWindows ? windowsCauses[os] : undefined) ??
+		(native.step === 'timeout' ? 'timeout' : undefined) ??
 		reasons.find(([pattern]) => pattern.test(text))?.[1] ??
+		(typeof dependency === 'string' ? dependencyCauses.get(dependency) : undefined) ??
+		(native.step === 'extract' ? 'decode' : undefined) ??
+		(context.resourceStep
+			? resourceCauses.find(([pattern]) => pattern.test(text))?.[1]
+			: undefined) ??
 		(error instanceof TypeError
 			? 'type_error'
 			: error instanceof SyntaxError
@@ -249,6 +293,6 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 		source_line: context.line ?? (site ? Number(site[1]) : undefined),
 		source_column: context.column ?? (site ? Number(site[2]) : undefined),
 		http_status: http,
-		os_code: Number.isInteger(os) ? os : undefined
+		os_code: Number.isInteger(os) && os >= 0 && os <= 65535 ? os : undefined
 	};
 }

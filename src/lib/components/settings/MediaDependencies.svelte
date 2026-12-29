@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { classifyFailure } from '$lib/services/app/analyticsDiagnostics';
 
 	import { copyExportText } from '../export/monitor';
 	import MediaInstallHelp from './MediaInstallHelp.svelte';
@@ -93,12 +94,14 @@
 			['Unexpected executable size', 'executable_size'],
 			['Unexpected executable SHA-256', 'executable_hash']
 		].find(([message]) => detail.includes(message))?.[1];
+		const cause = classifyFailure(failure, {});
 		return {
 			error_code: error,
 			install_step: native.step,
-			os_code: native.os_code,
-			http_status: native.http_status,
-			diagnostic_kind: kind
+			os_code: cause?.os_code,
+			http_status: cause?.http_status,
+			diagnostic_code: cause?.diagnostic_code === 'unknown' ? undefined : cause?.diagnostic_code,
+			diagnostic_kind: native.step === 'postcheck' ? native.state : kind
 		};
 	}
 
@@ -139,14 +142,14 @@
 			}
 		} catch (failure) {
 			const codes = showError(failure, updates ? 'Check updates' : 'Detect media tools');
-			if (updates) AnalyticsService.diagnose('media_tools', 'refresh', failure);
-			else {
-				AnalyticsService.track('media_tools_detection_failed', {
-					setup_surface: setupSurface,
-					...codes
-				});
-				manual = recheck;
-			}
+			AnalyticsService.track('media_tools_detection_failed', {
+				setup_surface: setupSurface,
+				windows_build: mediaTool?.windowsBuild,
+				operation: updates ? 'media_tools' : undefined,
+				diagnostic_step: updates ? 'refresh' : 'detect',
+				...codes
+			});
+			if (!updates) manual = recheck;
 		} finally {
 			checking = false;
 			reportRequiredState();
@@ -165,9 +168,11 @@
 		manual = false;
 		const started = Date.now();
 		const media = tool.package === 'media';
+		const repair =
+			tool.state === 'incompatible' || (tool.state === 'installed' && !tool.updateAvailable);
 		const context = {
 			setup_surface: setupSurface,
-			archive: useZip ? 'zip' : '7z',
+			archive: tool.package === 'yt-dlp' ? 'exe' : useZip || tool.package === 'deno' ? 'zip' : '7z',
 			tool_release: tool.availableVersion,
 			revision: tool.revision,
 			windows_build: tool.windowsBuild
@@ -186,18 +191,14 @@
 				package: tool.package,
 				revision: tool.revision,
 				useZip,
-				repair:
-					tool.state === 'incompatible' || (tool.state === 'installed' && !tool.updateAvailable),
+				repair,
 				onProgress
 			});
+			const state = tools.find((item) => item.package === tool.package)?.state ?? 'missing';
+			if (state !== 'installed' && state !== 'detected') {
+				throw { code: 'installation', step: 'postcheck', state, detail: copy.state[state]() };
+			}
 			if (media) {
-				if (!mediaReady) {
-					throw {
-						code: 'installation',
-						step: 'postcheck',
-						detail: copy.state[mediaTool?.state ?? 'missing']()
-					};
-				}
 				AnalyticsService.track('media_tools_installed', {
 					...context,
 					duration_ms: Date.now() - started
@@ -205,7 +206,6 @@
 				window.dispatchEvent(new Event('qc-media-tools'));
 			}
 		} catch (failure) {
-			if (!media) AnalyticsService.diagnose(tool.package, 'install', failure);
 			if (failure === 'catalogue_changed') await refresh(false);
 			const codes = showError(
 				failure,
@@ -219,15 +219,17 @@
 					useZip ||
 					error === 'unavailable' ||
 					(!tool.zipSize && error !== 'busy' && error !== 'catalogue_changed');
-				AnalyticsService.track('media_tools_install_failed', {
-					...context,
-					...codes,
-					install_phase: progress.phase,
-					received_bytes: progress.received,
-					total_bytes: progress.total,
-					duration_ms: Date.now() - started
-				});
 			}
+			AnalyticsService.track('media_tools_install_failed', {
+				...context,
+				...codes,
+				operation: media ? undefined : tool.package,
+				diagnostic_step: tool.updateAvailable ? 'update' : repair ? 'repair' : 'install',
+				install_phase: progress.phase,
+				received_bytes: progress.received,
+				total_bytes: progress.total,
+				duration_ms: Date.now() - started
+			});
 		} finally {
 			active = undefined;
 			reportRequiredState();

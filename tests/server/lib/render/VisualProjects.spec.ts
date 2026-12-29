@@ -8,7 +8,8 @@ import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { animationVariantCounts } from '$lib/classes/styles/definitions/animations';
-import { textPart } from '$lib/core/speechParts';
+import { quranPart, textPart } from '$lib/core/speechParts';
+import { loadReferencedVerse } from '$lib/services/speech/TranscriptReferenceService';
 import { transitionCatalog } from '$lib/core/transitions';
 import {
 	cameraDefaults,
@@ -162,6 +163,47 @@ it('covers every native animation family and exports the editor catalogue for vi
 		)!.styles;
 		const scenes = nativeCaptions(decodeProject(encodeProject(speech)), 10);
 		expect(scenes.length).toBeGreaterThanOrEqual(2);
+		for (const verse of [1, 2]) expect(await loadReferencedVerse(102, verse)).toBeTruthy();
+		const quran = content.videoStyle.getStylesOfTarget('arabic-quran');
+		quran.setStyle('show-decorative-brackets', true);
+		quran.setStyle('show-verse-number', true);
+		quran.setStyle('font-family', 'Hafs');
+		quran.setStyle('mushaf-style', 'Uthmani');
+		quran.setStyle('font-size', 114);
+		content.videoStyle.getStylesOfTarget('global').setStyle('show-reciter-name', false);
+		const arabic = content.videoStyle.getStylesOfTarget('arabic');
+		arabic.setStyle('width', 42);
+		arabic.setStyle('max-height', 760);
+		arabic.setStyle('vertical-position', 0);
+		arabic.setStyle('line-height', 1.3);
+		const first = { surah: 102, verse: 1, startWord: null, endWord: null };
+		const second = { ...first, verse: 2 };
+		content.timeline.getSubtitleTrack().clips = [
+			new SpeechClip(0, 1000, [textPart('ربنا يقول'), quranPart(first), quranPart(second)]),
+			new SpeechClip(1000, 2000, [
+				textPart('قال'),
+				quranPart(first),
+				textPart('ثم قال'),
+				quranPart(second)
+			]),
+			new SpeechClip(2000, 3000, [
+				textPart('قال'),
+				quranPart({ ...second, startWord: 1, endWord: 1 })
+			]),
+			new SpeechClip(3500, 4500, [quranPart({ ...second, startWord: 2, endWord: 3 })]),
+			new SpeechClip(4500, 5500, [quranPart(second), textPart('انتهى')]),
+			new SpeechClip(5500, 6500, [quranPart(first)]),
+			new SpeechClip(6500, 7500, [
+				textPart('قال الله تعالى'),
+				quranPart(first),
+				textPart('ثم قال'),
+				quranPart(second)
+			])
+		];
+		const examples = content.timeline.getSubtitleTrack().clips;
+		quran.setStyleForClips([examples[5].id, examples[6].id], 'show-verse-number', false);
+		arabic.setStyleForClips([examples[6].id], 'width', 24);
+		const brackets = nativeCaptions(decodeProject(encodeProject(speech)), 10);
 		writeFileSync(
 			destination,
 			JSON.stringify({
@@ -178,6 +220,7 @@ it('covers every native animation family and exports the editor catalogue for vi
 					'wbw-enable': true
 				},
 				speech: scenes,
+				brackets,
 				transitions: Object.entries(transitionCatalog)
 					.filter(([, t]) => t.kind === 'video')
 					.map(([id]) => id),

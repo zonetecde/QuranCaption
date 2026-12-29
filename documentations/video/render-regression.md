@@ -30,7 +30,7 @@ and preview controls. Device encoders still need platform tests.
 
 | Change                                  | Projects                                                                                                        |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Text layout and fonts                   | `verse-portrait`, `fonts`, `speech`, `square`, `compositions`                                                   |
+| Text layout and fonts                   | `verse-portrait`, `fonts`, `speech`, `speech-brackets`, `square`, `compositions`                                |
 | Translation numbers                     | `numbers-before`, `numbers-after`, `numbers-current`, `numbers-fit`                                             |
 | Arabic Orbit and translation collisions | `orbit-free`, `orbit-resolved`                                                                                  |
 | Text animation                          | `enter`, `exit`, `loop`, `echo`, `word`, `translation-word`, `arabic-3d`, `translation-3d`, `spiral-groups`     |
@@ -48,6 +48,10 @@ dissolve.
 
 Independent pixel checks catch obscured progressive underlines, intersections between automatic
 underlines and Arabic glyphs, and internal outlines at the Madd Stretch join.
+
+The `speech-brackets` project reopens a Speech project with At-Takathur 1 and 2. Check a single pair
+across verses, separate pairs around an interruption, a split and repeated verse across a pause, and
+narrow wrapping with verse numbers hidden.
 
 The translation cases reopen a project before exporting the word associations. They check prefixes
 and suffixes in reading order with reordered, linked, shared, partially mapped, right-to-left and

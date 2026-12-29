@@ -9,6 +9,7 @@ import {
 import { speechSeparator, type QuranTranscriptReference } from '$lib/core/speechParts';
 import { resolveQuranTextTags } from '$lib/services/quran/QuranTextTagResolver.svelte';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
+import type { TimeRange } from '$lib/services/export/exportRanges';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
 import type { Layer, Run, Values } from './nativeCaptions';
 import { verseNumberRun, type SceneSource } from './nativeDecorations';
@@ -27,28 +28,31 @@ type SpeechReferences = {
 /**
  * Indexe les citations sans reparcourir toute la piste à chaque image.
  * @param {SpeechClip[]} clips Sous-titres ordonnés.
- * @returns {SpeechReferences} Premières occurrences et bornes de versets découpés.
+ * @param {TimeRange[]} [ranges] Intervalles conservés dans la vidéo, hors fenêtre de prévisualisation.
+ * @returns {SpeechReferences} Premières occurrences et jonctions entre passages coraniques.
  */
-export function speechReferences(clips: SpeechClip[]): SpeechReferences {
+export function speechReferences(clips: SpeechClip[], ranges?: TimeRange[]): SpeechReferences {
 	const first = new Map<string, string>();
 	const continuations = new Set<string>();
-	for (const [index, clip] of clips.entries()) {
-		const parts = clip.parts.filter((part) => part.type === 'quran' || part.text.trim());
-		for (const part of parts) {
-			if (part.type !== 'quran') continue;
-			const ref = part.reference;
-			const key = ref.surah + ':' + ref.verse;
+	// Un silence ou un changement de verset ne termine pas la citation.
+	let previous: string | undefined;
+	let segment = 0;
+	for (const clip of clips) {
+		while (ranges && segment < ranges.length && ranges[segment].end <= clip.startTime) segment++;
+		const visible = !ranges || ranges[segment]?.start < clip.endTime;
+		for (const part of clip.parts) {
+			if (part.type !== 'quran') {
+				if (visible && part.text.trim()) previous = undefined;
+				continue;
+			}
+			const key = part.reference.surah + ':' + part.reference.verse;
 			if (!first.has(key)) first.set(key, part.id);
-			if (!ref.startWord || index === 0 || part !== parts[0]) continue;
-			const previous = clips[index - 1].parts.findLast(
-				(item) => item.type === 'quran' || item.text.trim()
-			);
-			if (previous?.type !== 'quran') continue;
-			const end = previous.reference;
-			if (end.surah === ref.surah && end.verse === ref.verse && end.endWord === ref.startWord - 1) {
-				continuations.add(previous.id + ':end');
+			if (!visible) continue;
+			if (previous) {
+				continuations.add(previous + ':end');
 				continuations.add(part.id + ':start');
 			}
+			previous = part.id;
 		}
 	}
 	return { first, continuations };
@@ -281,10 +285,11 @@ export function speechContent(
 			const first = fragment.find((r) => r.words?.length)?.words;
 			const last = fragment.findLast((r) => r.words?.length)?.words;
 			if (part.words && /^\s/.test(part.text)) runs.push({ text: ' ' });
-			// Le séparateur ajouté à la portion doit précéder son numéro, pas le suivre.
-			if (number && before && fragment[0] && !fragment[0].text.trim()) runs.push(fragment.shift()!);
+			// L’espace entre portions doit précéder le numéro ou la parenthèse ouvrante.
+			if (((number && before) || brackets) && fragment[0] && !fragment[0].text.trim())
+				runs.push(fragment.shift()!);
 			if (brackets && !refs.continuations.has(part.id + ':start'))
-				runs.push({ ...base, text: brackets.closing + ' ', font: 'QPC2BSML', words: first });
+				runs.push({ ...base, text: brackets.closing, font: 'QPC2BSML', words: first });
 			const verse =
 				number || part.suffix ? verseNumberRun(clip, id, part.id, source.editWords) : undefined;
 			const finalWord = last?.slice(-1);
@@ -310,8 +315,13 @@ export function speechContent(
 					words: finalWord
 				});
 			}
-			if (brackets && !refs.continuations.has(part.id + ':end'))
-				runs.push({ ...base, text: ' ' + brackets.opening, font: 'QPC2BSML', words: last });
+			if (brackets && !refs.continuations.has(part.id + ':end')) {
+				// Un retour manuel après le dernier mot ou numéro doit suivre la parenthèse.
+				const tail = runs.at(-1)!;
+				const lineBreak = tail.lineBreak;
+				if (lineBreak) delete tail.lineBreak;
+				runs.push({ ...base, text: brackets.opening, font: 'QPC2BSML', words: last, lineBreak });
+			}
 		}
 	}
 	row.runs =

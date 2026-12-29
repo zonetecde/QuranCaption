@@ -273,6 +273,7 @@ def projects(c):
     yield 'alpha', [scene(0, subtitle(**{'animation-0': '{"variant":0,"duration":600}'}))], {}
     yield 'square', [scene(0, backdrop, subtitle(**{'width': 60}), size=(640, 640), output=(480, 480))], {}
     yield 'speech', [dict(s, output=[480, 270]) for s in c['speech'] if s['start'] < 2000], {}
+    yield 'speech-brackets', [dict(s, output=[960, 540]) for s in c['brackets'] if s['start'] < 7500], {}
 
     shots = []
     for i, rows in enumerate(c['presets']):

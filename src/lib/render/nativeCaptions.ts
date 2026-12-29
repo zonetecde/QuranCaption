@@ -1009,7 +1009,10 @@ export function nativeCaptions(
 		project,
 		references:
 			project.kind === 'speech'
-				? speechReferences(subs.filter((clip): clip is SpeechClip => clip instanceof SpeechClip))
+				? speechReferences(
+						subs.filter((clip): clip is SpeechClip => clip instanceof SpeechClip),
+						bounds && (bounds.cameraRanges ?? [{ start: bounds.startTime, end: bounds.endTime }])
+					)
 				: undefined,
 		subtitles,
 		schedule,

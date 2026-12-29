@@ -28,6 +28,7 @@ import {
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import Exporter from '$lib/services/export/Exporter';
 import ExportFileService from '$lib/services/export/ExportFileService';
+import { speechReferences } from '$lib/render/speechCaptions';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import * as references from '$lib/services/speech/TranscriptReferenceService';
 import QPC from '$lib/services/styles/FontProvider';
@@ -52,6 +53,117 @@ afterEach(() => {
 	globalState.currentProject = null;
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+});
+
+// Chaque barre sépare deux sous-titres. Les signes attendus entourent les portions coraniques.
+it.each([
+	['single verse', 'A', '(A)'],
+	['introduction', 'tA', 't(A)'],
+	['conclusion', 'At', '(A)t'],
+	['quotation surrounded by speech', 'tAt', 't(A)t'],
+	['two verses', 'AB', '(AB)'],
+	['new chapter', 'AC', '(AC)'],
+	['repeated verse', 'AA', '(AA)'],
+	['split verse', 'xy', '(xy)'],
+	['two passages', 'tAtB', 't(A)t(B)'],
+	['other citation', 'AcB', '(A)c(B)'],
+	['whitespace', 'A B', '(A B)'],
+	['two subtitles', 'A|B', '(A|B)'],
+	['split after silence', 'x|y', '(x|y)'],
+	['repeated after silence', 'A|A', '(A|A)'],
+	['repeated fragment', 'x|x|y', '(x|x|y)'],
+	['overlapping quotation', 'x|A', '(x|A)'],
+	['empty subtitle', 'A||B', '(A||B)'],
+	['speech between subtitles', 'A|t|B', '(A)|t|(B)'],
+	['speech before second verse', 'A|tB', '(A)|t(B)'],
+	['speech after first verse', 'At|B', '(A)t|(B)'],
+	['two transitions inside a subtitle', 'A|BtA|B', '(A|B)t(A|B)'],
+	['long passage', 'tx|yB|ACt', 't(x|yB|AC)t'],
+	['no Quran', 't|c', 't|c']
+])('groups Speech brackets: %s', (_, input, expected) => {
+	const clips = input.split('|').map(
+		(line, i) =>
+			new SpeechClip(
+				i * 2000,
+				i * 2000 + (input === 'A|B' ? 2000 : 1000),
+				Array.from(line, (char) => {
+					if (char === 't' || char === ' ') return textPart(char);
+					if (char === 'c') return citationPart(char);
+					return quranPart({
+						surah: char === 'C' ? 2 : 1,
+						verse: char === 'B' || char === 'C' ? 2 : 1,
+						startWord: char === 'x' ? 1 : char === 'y' ? 3 : null,
+						endWord: char === 'x' ? 2 : char === 'y' ? 4 : null
+					});
+				})
+			)
+	);
+	const { continuations } = speechReferences(clips);
+	const result = clips.map((clip, i) => {
+		let index = 0;
+		const line = input.split('|')[i];
+		return clip.parts
+			.map((part) => {
+				if (part.type !== 'quran') {
+					index += part.text.length;
+					return part.text;
+				}
+				const open = continuations.has(part.id + ':start') ? '' : '(';
+				const close = continuations.has(part.id + ':end') ? '' : ')';
+				return open + line[index++] + close;
+			})
+			.join('');
+	});
+	expect(result.join('|')).toBe(expected);
+});
+
+it('keeps Speech brackets on the text or number across preview, cuts and forced line breaks', async () => {
+	const content = await ProjectContent.getDefaultProjectContent('speech');
+	const project = new Project(
+		new ProjectDetail('Talk', '', undefined, undefined, null, null, 'speech'),
+		content
+	);
+	const styles = content.videoStyle.getStylesOfTarget('arabic-quran');
+	styles.setStyle('show-decorative-brackets', true);
+	styles.setStyle('font-family', 'Hafs');
+	const ref = { surah: 1, verse: 1, startWord: null, endWord: null };
+	const part = quranPart(ref);
+	const clip = new SpeechClip(1000, 2000, [part]);
+	content.timeline.getSubtitleTrack().clips = [
+		new SpeechClip(0, 1000, [quranPart(ref)]),
+		clip,
+		new SpeechClip(3000, 4000, [quranPart(ref)])
+	];
+	const middle = nativeCaptions(project, 10, [1200, 1300])[0].rows.find((r) => r.id === 'arabic')!;
+	expect(middle.runs.some((r) => r.font === 'QPC2BSML')).toBe(false);
+	const bounds = { startTime: 1000, endTime: 2000, cameraRanges: [{ start: 1000, end: 2000 }] };
+	for (const numbers of [true, false]) {
+		styles.setStyle('show-verse-number', numbers);
+		const flags = {
+			startWordIndex: numbers ? 0 : 3,
+			endWordIndex: numbers ? 0 : 3,
+			bold: false,
+			italic: false,
+			underline: false,
+			lineBreak: true
+		};
+		if (numbers) clip.verseNumberStyles.arabic = { [part.id]: flags };
+		else clip.parts.find((p) => p.type === 'quran')!.inlineStyleRuns = [flags];
+		const row = nativeCaptions(project, 10, [1200, 1300], bounds)[0].rows.find(
+			(r) => r.id === 'arabic'
+		)!;
+		expect(row.runs[0]).toMatchObject({ font: 'QPC2BSML', text: 'M' });
+		expect(row.runs[1].text).toBe('بسم');
+		expect(row.runs.at(-1)).toMatchObject({ font: 'QPC2BSML', text: 'L', lineBreak: true });
+		expect(row.runs.at(-2)?.lineBreak).toBeFalsy();
+		if (numbers) expect(row.runs.at(-2)?.verse).toBe(true);
+		else expect(row.runs.at(-2)?.text).toBe('الرحيم');
+	}
+	styles.setStyle('show-decorative-brackets', false);
+	const off = nativeCaptions(project, 10, [1200, 1300], bounds)[0].rows.find(
+		(r) => r.id === 'arabic'
+	)!;
+	expect(off.runs.some((r) => r.font === 'QPC2BSML')).toBe(false);
 });
 
 it('keeps a single microphone on the visible name across keyframes and reopening', async () => {
@@ -212,6 +324,7 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 		],
 		flags
 	);
+	video.getStylesOfTarget('arabic-quran').setStyle('show-decorative-brackets', true);
 	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', false);
 	expect(
 		video.getStylesOfTarget('global').getEffectiveValue('reciter-name-vertical-position')
@@ -232,6 +345,7 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	expect(mp4.rows).toEqual(preview.rows);
 	const source = preview.rows.find((r) => r.id === 'arabic')!;
 	expect(source.styles['text-direction']).toBe(false);
+	expect(source.runs.filter((r) => r.font === 'QPC2BSML').map((r) => r.words)).toEqual([[2], [3]]);
 	expect(source.times).toEqual([1000, 1500, 2000, 3000, 3500].map((i) => [i, i + 500]));
 	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({ font: 'QPC2_p001', words: [3] });
 	const quote = source.runs.find((r) => r.text === 'dit')!;

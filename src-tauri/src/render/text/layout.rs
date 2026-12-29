@@ -386,6 +386,12 @@ impl Cache {
         let mut trailing = None;
         let mut previous = ' ';
         let cjk = s.r.runs.iter().any(|r| r.text.chars().any(is_cjk));
+        let speech_brackets = speech
+            && s.r.id == "arabic"
+            && s.r
+                .runs
+                .iter()
+                .any(|r| r.font.as_deref() == Some("QPC2BSML"));
         let mut newline = false;
         let mut has_break = false;
         for (i, r) in s.r.runs.iter().enumerate() {
@@ -648,7 +654,7 @@ impl Cache {
                 let width = v.advance * (size * ratio);
                 // Réserver aussi les signes attachés au caractère, même dans un autre run.
                 let mut needed = width;
-                if cjk && (*soft || *sp) {
+                if (cjk || speech_brackets) && (*soft || *sp) {
                     for (i, part) in parts.iter().enumerate().skip(index + 1) {
                         if part.3 || part.4 || part.6 || starts_plane(i) {
                             break;

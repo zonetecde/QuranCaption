@@ -634,9 +634,9 @@ def validate(name, project, check):
             xs = np.flatnonzero(cyan[cyan.sum(axis=1).argmax()])
             if len(xs) < 40 or np.diff(xs).max() > 2:
                 raise ValueError(f'frame {i}: progressive underline missing or interrupted')
-        if name == 'duet-cut' and 18 <= i <= 22:
-            # At full stretch, the cream stroke must cross the join without an internal outline.
-            join = frame[115:130, 346:364]
+        if (name == 'duet-cut' and 18 <= i <= 22) or (name == 'outline' and i == 35):
+            # The cream stroke must cross the join both at rest and at full stretch.
+            join = frame[93:101, 86:90] if name == 'outline' else frame[115:130, 346:364]
             if not (join.min(axis=(1, 2)) > 145).any():
                 raise ValueError(f'frame {i}: broken Madd Stretch join')
         if name == 'stack-tunnel' and i == 22:

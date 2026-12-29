@@ -1162,6 +1162,8 @@
 				{canCenter}
 				{selectionRange}
 				{openLibrary}
+				{openMedia}
+				{mediaOpen}
 				zoomControls={display.touchControls ? undefined : zoomControls}
 				bind:showWords
 				bind:showVerses

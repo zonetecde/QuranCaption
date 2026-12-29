@@ -27,6 +27,7 @@ export default {
 		search: 'Cari media proyek…',
 		layout: 'Ubah tampilan',
 		addTrack: 'Tambah trek',
+		shortTrack: 'Trek',
 		fromDevice: 'Impor dari perangkat',
 		dragToTimelineHint: 'Tekan lama file, lalu seret ke linimasa.',
 		terms: 'Sumber dan hak penggunaan',

@@ -974,6 +974,10 @@ type RootTranslation = {
 			 */
 			addTrack: string;
 			/**
+			 * T​r​a​c​k
+			 */
+			shortTrack: string;
+			/**
 			 * I​m​p​o​r​t​ ​f​r​o​m​ ​d​e​v​i​c​e
 			 */
 			fromDevice: string;
@@ -22852,6 +22856,10 @@ export type TranslationFunctions = {
 			 * Add track
 			 */
 			addTrack: () => LocalizedString;
+			/**
+			 * Track
+			 */
+			shortTrack: () => LocalizedString;
 			/**
 			 * Import from device
 			 */

@@ -27,6 +27,7 @@ export default {
 		search: 'Search project media…',
 		layout: 'Change layout',
 		addTrack: 'Add track',
+		shortTrack: 'Track',
 		fromDevice: 'Import from device',
 		dragToTimelineHint: 'Hold a file, then drag it onto the timeline.',
 		terms: 'Sources and usage rights',

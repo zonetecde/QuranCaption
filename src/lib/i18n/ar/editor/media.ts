@@ -27,6 +27,7 @@ export default {
 		search: 'بحث في وسائط المشروع…',
 		layout: 'تغيير العرض',
 		addTrack: 'إضافة مسار',
+		shortTrack: 'مسار',
 		fromDevice: 'استيراد من الجهاز',
 		dragToTimelineHint: 'اضغط مطولًا على الملف، ثم اسحبه إلى الخط الزمني.',
 		terms: 'المصادر وحقوق الاستخدام',

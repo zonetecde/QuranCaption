@@ -56,6 +56,8 @@
 		narrow = false,
 		transitionsEnabled = false,
 		zoomControls,
+		openMedia,
+		mediaOpen,
 		openLibrary
 	}: {
 		more?: ReturnType<typeof ContextMenu>;
@@ -70,6 +72,8 @@
 		narrow?: boolean;
 		transitionsEnabled?: boolean;
 		zoomControls?: Snippet;
+		openMedia?: (stock?: boolean) => void;
+		mediaOpen?: boolean;
 		openLibrary?: (texts: boolean) => void;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
@@ -243,16 +247,20 @@
 	bind:this={nav}
 	aria-label={$labels.tracks()}
 >
+	{#if isAndroid && mobileVideo && openMedia}
+		<button class="asset-switch" aria-expanded={mediaOpen} onclick={() => openMedia()}>
+			<Icon name="Plus" size={15} />{$LL.batch.media()}
+		</button>
+	{/if}
 	<button
 		class="add"
 		aria-label={$workspaceMedia.addTrack()}
 		aria-haspopup="menu"
 		title={$workspaceMedia.addTrack()}
 		onclick={(e) => menu?.show(e)}
-		><Icon
-			name="Plus"
-			size={15}
-		/>{#if !narrow}{$workspaceMedia.addTrack()}{/if}{#if !display.compact && !narrow}<Icon
+		><Icon name="Plus" size={15} />{#if !narrow}{isAndroid && mobileVideo
+				? $workspaceMedia.shortTrack()
+				: $workspaceMedia.addTrack()}{/if}{#if !display.compact && !narrow}<Icon
 				name="ChevronDown"
 				size={12}
 			/>{/if}</button
@@ -638,7 +646,7 @@
 	}
 	nav.creation {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(max-content, 1fr));
 		gap: 8px;
 		padding: 6px 10px;
 		height: auto;
@@ -652,12 +660,28 @@
 		font-weight: 500;
 		border: 1px solid var(--border-color);
 		border-radius: 9px;
-		white-space: normal;
+		white-space: nowrap;
 		line-height: 1.1;
 	}
 	nav.creation button :global(svg) {
 		color: var(--accent-primary);
 		flex: none;
+	}
+	@media (width < 520px) {
+		nav.creation {
+			gap: 5px;
+			padding-inline: 6px;
+		}
+		nav.creation button {
+			height: 40px;
+			gap: 3px;
+			font-size: clamp(11px, 3vw, 12px);
+		}
+		nav.creation button :global(svg) {
+			display: block;
+			width: 13px;
+			height: 13px;
+		}
 	}
 	nav.creation button:active {
 		background: var(--active-surface);

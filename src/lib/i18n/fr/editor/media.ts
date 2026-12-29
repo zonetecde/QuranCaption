@@ -27,6 +27,7 @@ export default {
 		search: 'Rechercher un média…',
 		layout: 'Changer la disposition',
 		addTrack: 'Ajouter une piste',
+		shortTrack: 'Piste',
 		fromDevice: 'Importer de l’appareil',
 		dragToTimelineHint: 'Maintiens le doigt sur un média, puis fais-le glisser sur la timeline.',
 		terms: 'Sources et droits d’utilisation',

@@ -483,13 +483,14 @@
 	<div class="flex items-center flex-1 min-w-0 overflow-x-auto">
 		{@render subtitleActions?.()}
 		{#if openInspector}<button
-				class="media inspector-switch"
+				class="inspector-switch"
+				class:media={!androidVideo}
 				aria-label={$labels.inspector()}
 				onclick={openInspector}
 				><span class="material-icons-outlined">tune</span
 				>{#if !mobileVideo}{$labels.inspector()}{/if}</button
 			>{/if}
-		{#if openMedia}<button
+		{#if openMedia && !androidVideo}<button
 				class="media asset-switch"
 				aria-label={$LL.batch.media()}
 				aria-expanded={mediaOpen}
@@ -780,15 +781,9 @@
 	.timeline-toolbar.androidVideo > div:first-child {
 		gap: clamp(4px, 1.5vw, 8px);
 	}
-	.androidVideo:has(.clip-actions) :is(.asset-switch, .inspector-switch) {
+	.androidVideo .inspector-switch {
 		background: var(--bg-accent);
-		border-color: transparent;
-		color: var(--text-primary);
-	}
-	@media (width < 435px) {
-		.androidVideo:has(.clip-actions) .asset-switch span {
-			display: none;
-		}
+		color: var(--text-secondary);
 	}
 	@media (width < 370px) {
 		.androidVideo .clip-actions :global(svg) {

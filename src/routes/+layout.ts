@@ -87,7 +87,7 @@ window.addEventListener('error', (event) => {
 	event.preventDefault();
 	const error = event.error ?? event.message;
 	if (import.meta.env.PROD)
-		AnalyticsService.trackError(error, 'exception', event.lineno, event.colno);
+		AnalyticsService.trackError(error, 'exception', event.lineno, event.colno, event.filename);
 	// Le navigateur reporte ces mesures à l’image suivante, sans exception applicative.
 	if (
 		event.error == null &&

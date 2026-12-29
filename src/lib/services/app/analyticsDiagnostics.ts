@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 import { isWindows } from '$lib/platform/capabilities';
-import { allowed, graphicsFields } from './analyticsCatalogue';
+import { allowed, graphicsFields, technicalSummary } from './analyticsCatalogue';
 import type { UnknownRecord } from '$lib/types/common';
 
 const historyKey = 'qc.render.diagnostics';
@@ -95,6 +95,7 @@ export type DiagnosticContext = {
 	startedAt?: number;
 	line?: number;
 	column?: number;
+	filename?: string;
 	outcome?: 'failed' | 'partial' | 'completed';
 };
 
@@ -234,11 +235,21 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 			build: buildPattern.test(build) ? build : undefined
 		};
 	}
-	// Only retain numeric coordinates from the first bundled JS frame, never the stack or URL.
-	const site =
-		error instanceof Error && context.line == null
-			? error.stack?.match(/\.js:(\d{1,9}):(\d{1,9})\)?\s*$/m)
-			: undefined;
+	// Preserve only generated bundle names and positions, never URLs, arguments or function names.
+	const stack = typeof native.stack === 'string' ? native.stack.slice(0, 8192) : '';
+	const sites = [...stack.matchAll(/([^\s()]+\.js):([1-9]\d{0,8}):([1-9]\d{0,8})\)?\s*$/gm)].slice(
+		0,
+		6
+	);
+	const first = sites[0];
+	const line = context.line || (first && Number(first[2]));
+	const column =
+		context.column || (first && line === Number(first[2]) ? Number(first[3]) : undefined);
+	const frames = sites.map(([, file, row, col]) => bundleSite(file, Number(row), Number(col)));
+	if (context.filename && line && column) {
+		const location = bundleSite(context.filename, line, column);
+		if (frames[0] !== location) frames.unshift(location);
+	}
 	const status =
 		context.httpStatus ??
 		(typeof native.http_status === 'number' ? native.http_status : undefined) ??
@@ -287,12 +298,27 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 						: 'unknown');
 	return {
 		diagnostic_code: code,
+		exception_type:
+			typeof native.name === 'string'
+				? native.name
+				: typeof error === 'string'
+					? 'String'
+					: undefined,
+		technical_summary: text ? technicalSummary(text) : undefined,
+		call_sites: frames.slice(0, 6).join(' > ') || undefined,
 		source_module: undefined,
 		model: undefined,
 		build: undefined,
-		source_line: context.line ?? (site ? Number(site[1]) : undefined),
-		source_column: context.column ?? (site ? Number(site[2]) : undefined),
+		source_line: line,
+		source_column: line ? column : undefined,
 		http_status: http,
 		os_code: Number.isInteger(os) && os >= 0 && os <= 65535 ? os : undefined
 	};
+}
+
+/** @param {string} file Script URL. @param {number} line Source line. @param {number} column Source column.
+ * @returns {string} Coordinates with a generated SvelteKit bundle name when available. */
+function bundleSite(file: string, line: number, column: number): string {
+	const name = file.match(/\/_app\/immutable\/(?:chunks|nodes|entry)\/([\w.-]{1,64}\.js)$/)?.[1];
+	return (name ? name + ':' : '') + line + ':' + column;
 }

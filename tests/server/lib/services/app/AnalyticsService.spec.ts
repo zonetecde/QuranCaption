@@ -396,6 +396,57 @@ describe('PostHog delivery circuit breaker', () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
+	it('preserves the current tab and counts a burst across an offline replay', async () => {
+		const service = AnalyticsService as unknown as {
+			deliver?: ReturnType<typeof outbox>;
+			section: string;
+		};
+		const previous = { deliver: service.deliver, section: service.section, state: internals.state };
+		Object.assign(navigator, { onLine: false });
+		try {
+			internals.state = 'ready';
+			service.deliver = outbox('public', 'https://example.test', {
+				app_version: '4.1.4',
+				platform: 'windows'
+			});
+			service.section = 'translations';
+			for (let i = 0; i < 10; i++)
+				AnalyticsService.trackError('Unexpected translation failure', 'exception', 0, 0);
+			await vi.advanceTimersByTimeAsync(2500);
+			expect(send).not.toHaveBeenCalled();
+			Object.assign(navigator, { onLine: true });
+			outbox('public', 'https://example.test', {});
+			await vi.advanceTimersByTimeAsync(500);
+			const { batch } = JSON.parse(send.mock.calls[0][1].body);
+			expect(batch).toHaveLength(1);
+			expect(batch[0].properties).toMatchObject({
+				editor_tab: 'translations',
+				burst_count: 10,
+				platform: 'windows',
+				app_version: '4.1.4',
+				technical_summary: 'Unexpected translation failure'
+			});
+		} finally {
+			Object.assign(service, previous);
+		}
+	});
+
+	it('counts a burst once and keeps two distinct messages without source positions', async () => {
+		const push = outbox('public', 'https://example.test', {});
+		const props = {
+			operation: 'javascript',
+			diagnostic_code: 'unknown',
+			diagnostic_step: 'exception'
+		};
+		for (let i = 0; i < 10; i++)
+			push('error_diagnostic', { ...props, technical_summary: 'Invalid frame' });
+		push('error_diagnostic', { ...props, technical_summary: 'Missing buffer' });
+		await vi.advanceTimersByTimeAsync(2500);
+		const events = send.mock.calls.flatMap(([, init]) => JSON.parse(init.body).batch);
+		expect(events.map((item) => item.properties.burst_count)).toEqual([10, 1]);
+		expect(events[1].properties.technical_summary).toBe('Missing buffer');
+	});
+
 	it('samples repeated diagnostics separately by resource and step', async () => {
 		const push = outbox('public', 'https://example.test', {});
 		for (const [pack, step] of [
@@ -516,6 +567,68 @@ describe('PostHog delivery circuit breaker', () => {
 });
 
 describe('structured error diagnostics', () => {
+	it('preserves new browser messages without inventing a position', () => {
+		AnalyticsService.trackError(
+			'ResizeObserver loop completed with undelivered notifications.',
+			'exception',
+			0,
+			0
+		);
+		AnalyticsService.trackError('Unexpected buffer failure', 'exception', 0, 0);
+		expect(internals.eventQueue.map((e) => e.properties?.technical_summary)).toEqual([
+			'ResizeObserver loop completed with undelivered notifications',
+			'Unexpected buffer failure'
+		]);
+		expect(internals.eventQueue[0].properties).not.toHaveProperty('source_line');
+		expect(internals.eventQueue[0].properties).not.toHaveProperty('source_column');
+	});
+
+	it('uses generated stack positions and filters paths, quotes, credentials and response bodies', () => {
+		const failure = new TypeError(
+			"Cannot read properties of null (reading 'SENSITIVE') bearer access\nprivate"
+		);
+		failure.stack =
+			'TypeError: private\n at private (https://tauri.localhost/_app/immutable/chunks/abcD2026.js:12:34)\nfoo@file:///private.js:1:75';
+		AnalyticsService.trackError(failure, 'exception', 0, 0);
+		AnalyticsService.trackError(
+			'Request failed https://private.test/token?key=private',
+			'rejection'
+		);
+		AnalyticsService.trackError(new Error('File missing C:\\Users\\private\\My Video.mp4'));
+		AnalyticsService.trackError(
+			{ message: 'Invalid response {"body":"private"}', name: 'UnexpectedError' },
+			'rejection'
+		);
+		expect(internals.eventQueue[0].properties).toMatchObject({
+			exception_type: 'TypeError',
+			source_line: 12,
+			source_column: 34,
+			call_sites: 'abcD2026.js:12:34 > 1:75',
+			technical_summary: 'Cannot read properties of null reading ...'
+		});
+		expect(JSON.stringify(internals.eventQueue)).not.toMatch(
+			/SENSITIVE|private|access|My Video|body/i
+		);
+	});
+
+	it('keeps script location without a stack and accepts only safe values on replay', () => {
+		AnalyticsService.trackError(
+			'Script error.',
+			'exception',
+			42,
+			17,
+			'tauri://localhost/_app/immutable/nodes/1.XYZ.js'
+		);
+		expect(internals.eventQueue[0].properties?.call_sites).toBe('1.XYZ.js:42:17');
+		AnalyticsService.track('error_diagnostic', {
+			technical_summary: 'private@example.test',
+			call_sites: '/private.js:12:34',
+			editor_tab: 'private',
+			exception_type: 'private'
+		});
+		expect(JSON.stringify(internals.eventQueue)).not.toContain('private');
+	});
+
 	it('keeps only bundle coordinates for rejected JavaScript errors', () => {
 		const error = new Error('private');
 		error.stack = 'Error: private\n    at fn (https://tauri.localhost/private.js:12:34)';

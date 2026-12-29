@@ -44,6 +44,7 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	const distinct_id = id.test(stored) ? stored : crypto.randomUUID();
 	localStorage.setItem(key + '.id', distinct_id);
 	let queue: Item[] = [];
+	const bursts = new Map<string, UnknownRecord>();
 	try {
 		const parsed = JSON.parse(localStorage.getItem(key) ?? '[]');
 		if (Array.isArray(parsed))
@@ -70,6 +71,7 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 	/** @returns {void} Discard pending data after opt-out. */
 	function clear() {
 		queue = [];
+		bursts.clear();
 		try {
 			for (const k of [key, key + '.session', key + '.id', diagnostics]) localStorage.removeItem(k);
 		} catch {}
@@ -92,8 +94,17 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 			p.attempt,
 			p.source_module,
 			p.source_line,
-			p.source_column
+			p.source_column,
+			p.editor_tab,
+			p.exception_type,
+			p.technical_summary,
+			p.call_sites?.toString().split(' > ', 1)[0]
 		].join('/');
+		const pending = bursts.get(signature);
+		if (pending) {
+			pending.burst_count = Math.min(100000, Number(pending.burst_count) + 1);
+			return false;
+		}
 		const now = Date.now();
 		try {
 			const recent = readBudget(diagnostics).filter(
@@ -110,6 +121,10 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 				return false;
 			recent.push({ signature, at: now });
 			localStorage.setItem(diagnostics, JSON.stringify(recent));
+			if (p.operation === 'javascript') {
+				props.burst_count = 1;
+				bursts.set(signature, props);
+			}
 			return true;
 		} catch {
 			return false;
@@ -169,6 +184,9 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 		if (!queue.length || !navigator.onLine) return;
 		const chunk = reserveBatch();
 		if (!chunk.length) return;
+		// Freeze counts for retries of the same event UUID.
+		for (const [signature, props] of bursts)
+			if (chunk.some((item) => item.properties === props)) bursts.delete(signature);
 		busy = true;
 		try {
 			const batch = chunk.map(({ event, uuid, timestamp, properties: p }) => ({
@@ -237,16 +255,20 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 			clear();
 			return;
 		}
-		if (event === 'error_diagnostic' && !admitDiagnostic(props)) return;
 		const properties = { ...dimensions, ...props };
+		if (event === 'error_diagnostic' && !admitDiagnostic(properties)) return;
 		const uuid =
 			event === 'project_editing_session_completed' && typeof props.workflow_id === 'string'
 				? props.workflow_id
 				: crypto.randomUUID();
 		if (queue.some((i) => i.uuid === uuid)) return;
-		if (queue.length >= 200) queue.shift();
+		if (queue.length >= 200) {
+			const dropped = queue.shift();
+			for (const [signature, props] of bursts)
+				if (props === dropped?.properties) bursts.delete(signature);
+		}
 		queue.push({ event, uuid, timestamp: new Date().toISOString(), properties });
 		save();
-		schedule();
+		schedule(properties.operation === 'javascript' ? 2000 : 400);
 	};
 }

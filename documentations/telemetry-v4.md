@@ -83,14 +83,23 @@ les exceptions et rejets à la sortie.
 
 La classification est locale. Selon le contexte, elle conserve le statut HTTP, le code système, le
 mode IA, le fournisseur, le numéro de tentative, la durée ou la ligne et la colonne du script. Les
-messages bruts, contenus des réponses, chemins, clés et piles d’appels sont exclus. Une même erreur
-relayée est dédupliquée. Par installation, la file accepte au plus dix diagnostics par minute
+messages bruts, contenus des réponses, chemins, clés et piles d’appels brutes sont exclus. Une même
+erreur relayée est dédupliquée. Par installation, la file accepte au plus dix diagnostics par minute
 glissante et un seul par signature sur quinze minutes, redémarrages compris. Une autre position
 vidéo ou un nouveau traitement ne crée pas une nouvelle signature. Le changement de version permet
 de signaler à nouveau une erreur. Les diagnostics suivent les règles de télémétrie secondaire. Pour
 compter les échecs vidéo, utiliser `video_export_failed`, qui conserve la cause classifiée et le
 code système disponibles même si le diagnostic est dédupliqué. Ne pas additionner ces événements et
 les diagnostics.
+
+Pour les erreurs de l’interface, filtrer sur `operation = javascript`. Le champ `editor_tab` désigne
+l’onglet actif si une session est ouverte. Même pour un code `unknown`, `exception_type` et
+`technical_summary` peuvent préciser le problème. Le résumé conserve uniquement des mots techniques
+de la première ligne et remplace les passages écartés par `...`. Il peut être absent. `call_sites`
+contient au plus six positions, avec les noms des fichiers compilés de l’application quand ils sont
+reconnaissables. Les positions absentes ou nulles sont omises. `burst_count` compte les occurrences
+regroupées avant la première tentative d’envoi. Le quota et la déduplication restent actifs après
+cet envoi. Le volume du tableau compte les événements reçus.
 
 Pour une erreur de rendu, filtrer sur `operation` parmi `preview`, `video_export` et `image_export`.
 Pour les paniques Rust interceptées, regrouper par `diagnostic_code` (`rust_panic` ou
@@ -125,7 +134,8 @@ anciens peuvent être perdus en cas de saturation. La désactivation locale purg
 attente. L’identifiant d’installation est un UUID pseudonyme, indépendant de Dotty. Dimensions
 communes limitées à l’application, sa version, sa langue, son environnement, la plateforme, le
 système et le schéma. Pas de SDK de capture automatique, de profil, de géolocalisation demandée, de
-contenu ou de message d’erreur. Le serveur de transport voit nécessairement la connexion réseau.
+contenu de projet ou de message d’erreur brut. Le serveur de transport voit nécessairement la
+connexion réseau.
 
 Une sauvegarde locale de session toutes les 15 secondes visibles, aux changements d’onglet et de
 visibilité permet un bilan interrompu au redémarrage avec le même UUID. Les dernières secondes

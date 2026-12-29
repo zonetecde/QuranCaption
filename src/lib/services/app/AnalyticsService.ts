@@ -1138,10 +1138,15 @@ export class AnalyticsService {
 			if (error instanceof Error && this.diagnosed.has(error)) return;
 			const fields = classifyFailure(error, context);
 			if (!fields) return;
+			const editor_tab = this.section || undefined;
 			const now = Date.now();
 			const key = [
 				operation,
 				step,
+				editor_tab,
+				fields.exception_type,
+				fields.technical_summary,
+				fields.call_sites?.split(' > ', 1)[0],
 				fields.diagnostic_code,
 				fields.http_status,
 				fields.os_code,
@@ -1159,16 +1164,18 @@ export class AnalyticsService {
 				if (at <= now && now - at < 30000) break;
 				this.diagnosticTimes.delete(k);
 			}
-			if (this.diagnosticTimes.has(key)) return;
+			// The outbox counts repeated UI events before its first delivery.
+			if (this.diagnosticTimes.has(key) && (operation !== 'javascript' || this.state !== 'ready'))
+				return;
 			// A full telemetry budget must not hide a new render failure from local support.
 			if (this.diagnosticTimes.size >= 30) {
 				if (!render) return;
 				this.diagnosticTimes.delete(this.diagnosticTimes.keys().next().value!);
 			}
-			this.diagnosticTimes.set(key, now);
+			if (!this.diagnosticTimes.has(key)) this.diagnosticTimes.set(key, now);
 			if (error instanceof Error) this.diagnosed.add(error);
 			const { model, build, ...diagnostic } = fields;
-			const details = { operation, diagnostic_step: step, ...diagnostic };
+			const details = { operation, diagnostic_step: step, editor_tab, ...diagnostic };
 			if (render) recordRenderFailure({ ...details, model, build });
 			this.track('error_diagnostic', {
 				...details,
@@ -1187,18 +1194,20 @@ export class AnalyticsService {
 	}
 
 	/**
-	 * Tracks an application error without messages, stacks, logs, or paths.
+	 * Tracks a filtered technical summary and bounded script positions.
 	 * @param {unknown} error Local error or rejection.
 	 * @param {'exception'|'rejection'} [step] Source of this error.
 	 * @param {number} [line] Script line.
 	 * @param {number} [column] Script column.
+	 * @param {string} [filename] Local script URL, reduced to a generated bundle name.
 	 * @returns {void}
 	 */
 	static trackError(
 		error: unknown,
 		step: 'exception' | 'rejection' = 'exception',
 		line?: number,
-		column?: number
+		column?: number,
+		filename?: string
 	): void {
 		try {
 			if (error instanceof Error) {
@@ -1210,6 +1219,6 @@ export class AnalyticsService {
 			return;
 		}
 		this.errors = Math.min(100000, this.errors + 1);
-		this.diagnose('javascript', step, error, { line, column });
+		this.diagnose('javascript', step, error, { line, column, filename });
 	}
 }

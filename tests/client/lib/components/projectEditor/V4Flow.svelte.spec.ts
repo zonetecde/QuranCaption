@@ -4570,6 +4570,23 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	}
 });
 
+it('keeps the underline position automatic until a manual offset is selected', async () => {
+	await prepareEditor();
+	globalState.currentProject = decodeProject(JSON.parse(tutorial));
+	const editor = wordEditor(globalState.currentProject);
+	editor.brush = { ...editor.brush, underline: true };
+	const { container } = render(WordInspector);
+	const field = container.querySelector('.numeric')!;
+	expect(field.querySelector('button')!.textContent?.trim()).toBe('Auto');
+	await userEvent.click(field.querySelector('button')!);
+	const offset = container.querySelector<HTMLInputElement>('.numeric input[type=number]')!;
+	await userEvent.fill(offset, '0');
+	expect(editor.brush.appearance?.offset).toBe(0);
+	await userEvent.click(field.querySelector('button')!);
+	expect(editor.brush.appearance?.offset).toBeUndefined();
+	expect(field.querySelector('button')!.textContent?.trim()).toBe('Auto');
+});
+
 it('saves, reorders and deletes global word presets across projects', async () => {
 	await prepareEditor();
 	vi.mocked(Settings.save).mockRestore();

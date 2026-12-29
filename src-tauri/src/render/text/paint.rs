@@ -547,6 +547,8 @@ impl PaintRow<'_, '_> {
             );
             self.pose.apply(&mut out[start..]);
         }
+        // Un fond ajouté par un mot ultérieur ne doit pas recouvrir le trait du groupe.
+        let mut underlines = Vec::new();
         let mut glyphs = Vec::new();
         let mut foreground = Vec::with_capacity(l.groups);
         let mut designs = Vec::new();
@@ -824,6 +826,7 @@ impl PaintRow<'_, '_> {
             if animating {
                 line_pose.apply(&mut out[line_start..]);
             }
+            let mut rtl_underline = None;
             for (j, word) in line.words.iter().enumerate() {
                 let r = &s.r.runs[word.index];
                 let reveal = s.reveal(r);
@@ -946,6 +949,7 @@ impl PaintRow<'_, '_> {
                     )
                 });
                 let begin = out.len();
+                let underline_start = underlines.len();
                 let bounds = [word.x, word.width, word.height];
                 let mut background_bounds = bounds;
                 let mut underline_bounds = bounds;
@@ -1029,7 +1033,7 @@ impl PaintRow<'_, '_> {
                                 continue;
                             };
                             self.rect(
-                                out,
+                                &mut underlines,
                                 [
                                     start,
                                     line.y + look.offset.unwrap_or(l.size * 0.46),
@@ -1166,7 +1170,20 @@ impl PaintRow<'_, '_> {
                 if underline > 0. {
                     let ink = local.underline_color.as_deref().map(color).unwrap_or(fill);
                     let h = local.thickness.unwrap_or(l.size * 0.08);
-                    let y = local.offset.unwrap_or(l.size * 0.30);
+                    let y = local.offset.unwrap_or_else(|| {
+                        if !rtl {
+                            return l.size * 0.30;
+                        }
+                        // Suivre les signes sous la ligne et l’agrandissement, sans les guides.
+                        *rtl_underline.get_or_insert_with(|| {
+                            line.words
+                                .iter()
+                                .flat_map(|w| &w.tiles)
+                                .filter(|t| t.guide.is_none())
+                                .map(|t| t.origin[1] + t.area[3] / t.mask_scale + l.size * 0.06)
+                                .fold(l.size * 0.30, f32::max)
+                        })
+                    });
                     // Un seul segment inline reste souligné dans les espaces entre deux mots.
                     let [mut left, width, _] = underline_bounds;
                     let mut right = left + width;
@@ -1178,7 +1195,7 @@ impl PaintRow<'_, '_> {
                         }
                     }
                     self.rect(
-                        out,
+                        &mut underlines,
                         [left, line.y + y, right - left, h],
                         alpha(ink, word_alpha * underline),
                         0.,
@@ -1416,8 +1433,13 @@ impl PaintRow<'_, '_> {
                         }
                     }
                 }
+                if !r.madds.is_empty() && word.tiles.len() > 1 {
+                    // Les contours des fragments du madd doivent rester sous toute l’encre du mot.
+                    foreground[front..].sort_by_key(|q| q[4][0] != 2.);
+                }
                 if animating {
                     pose.apply(&mut out[begin..]);
+                    pose.apply(&mut underlines[underline_start..]);
                     pose.apply(&mut glyphs[back..]);
                     pose.apply(&mut foreground[front..]);
                 }
@@ -1430,6 +1452,7 @@ impl PaintRow<'_, '_> {
                     }
                     for q in out[begin..]
                         .iter_mut()
+                        .chain(&mut underlines[underline_start..])
                         .chain(&mut glyphs[back..])
                         .chain(&mut foreground[front..])
                     {
@@ -1438,6 +1461,7 @@ impl PaintRow<'_, '_> {
                 }
             }
         }
+        out.append(&mut underlines);
         out.append(&mut glyphs);
         out.append(&mut foreground);
     }

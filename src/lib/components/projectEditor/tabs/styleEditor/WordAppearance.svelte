@@ -43,7 +43,7 @@
 </script>
 
 {#snippet number(key: keyof typeof wordLimits, fallback: number, auto: boolean | 'em' = false)}
-	{#if variant !== undefined}
+	{#if variant !== undefined || auto}
 		{@const [min, max] = wordLimits[key]}
 		<div class="numeric">
 			<label for="{prefix}-{key}">{$copy[key]()}</label>
@@ -60,7 +60,10 @@
 							)
 						})}
 				>
-					{$desk.auto()} <bdi>{auto === 'em' ? fallback + ' em' : fallback + ' px'}</bdi>
+					{$desk.auto()}
+					{#if variant !== undefined}
+						<bdi>{auto === 'em' ? fallback + ' em' : fallback + ' px'}</bdi>
+					{/if}
 				</button>
 			{:else}
 				<NumberControl
@@ -189,7 +192,7 @@
 		{#if flags.underline}
 			{@render swatch('underlineColor', '#ffffff')}
 			{@render number('thickness', 3)}
-			{@render number('offset', 18)}
+			{@render number('offset', 18, true)}
 		{/if}
 		<hr />
 		{@render swatch('outlineColor', '#10151f')}

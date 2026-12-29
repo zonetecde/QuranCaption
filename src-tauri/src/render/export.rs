@@ -567,6 +567,12 @@ fn attempt(
                 }
                 encoding.extend(["-g".into(), (fps.rounded()*seconds.min(60)).to_string()]);
             }
+            #[cfg(all(test, desktop))]
+            if software && std::env::var_os("QC_RENDER_PROJECTS").is_some() {
+                // Même parallélisme x264 que les références, indépendamment des cœurs du runner.
+                let threads = (height.div_ceil(16) / 2).clamp(1, 30);
+                encoding.extend(["-threads:v".into(), threads.to_string()]);
+            }
             args.extend(encoding);
             if !gpu_yuv {
                 filters.push("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".into());
@@ -658,7 +664,8 @@ fn attempt(
             (time::from_ms(out.ranges[segment].start) + (time - elapsed)) as f64 / 1000.
         };
         super::FRAME_MS.set(Some(time_ms.round() as u64));
-        if (!media.videos.is_empty() || !media.screen.is_empty()) && card < 1. {
+        // L'onde audio utilise aussi les calques, même sans vidéo ni effet d'écran.
+        if card < 1. {
             layers.upload(&gpu, media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }
         let mut commands = gpu.draw(&target, &view, &layers, time_ms, card)?;
@@ -711,6 +718,36 @@ fn android_encoder_retry() {
     assert!(!retry_mediacodec("Broken pipe (os error 32): File too large"));
     assert!(!retry_mediacodec("mediacodec: out of memory"));
     assert!(!retry_mediacodec("EXPORT_CANCELLED"));
+}
+
+/// Rejoue les projets de référence avec le même export hors écran que l'éditeur.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "scripts/render-regression.py prépare les médias et les projets"]
+fn visual_regression() {
+    use serde_json::{from_value, Value};
+
+    let path = std::env::var_os("QC_RENDER_PROJECTS").unwrap();
+    let projects: Vec<Value> = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert!(!projects.is_empty());
+    for mut project in projects {
+        println!("Export {}", project["output"]["path"]);
+        let mut media: media::ProjectMedia = from_value(project["media"].take()).unwrap();
+        media.resolve(false).unwrap();
+        let captions = from_value(project["captions"].take()).unwrap();
+        let atlas = Arc::new(text::Atlas::default().prepare(captions).unwrap());
+        if let Some(controls) = project["controls"].as_object() {
+            offscreen::check_word_layers(&media, atlas.clone(), controls);
+        }
+        run(
+            media,
+            atlas,
+            from_value(project["output"].take()).unwrap(),
+            &Job::default(),
+            &VideoPhase::default(),
+        )
+        .unwrap();
+    }
 }
 
 /// Relit l'export encodé pour contrôler le fondu, le déplacement animé et la balance.

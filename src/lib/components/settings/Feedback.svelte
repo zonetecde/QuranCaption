@@ -35,6 +35,12 @@
 	} = $props();
 	let title = $state<HTMLInputElement>();
 	let picker = $state<HTMLInputElement>();
+	const homeProject = $derived(
+		type === 'bug' && !owner && globalState.currentPage === 'home'
+			? globalState.lastOpenedProject
+			: undefined
+	);
+	const attached = $derived(owner?.detail ?? homeProject);
 	const fields = $derived(
 		type === 'bug'
 			? (['title', 'observed', 'expected', 'steps'] as const)
@@ -100,7 +106,8 @@
 			source,
 			owner,
 			() => globalState.currentProject,
-			globalState.settings
+			globalState.settings,
+			homeProject?.id
 		);
 		if (!draft.sent) {
 			await tick();
@@ -218,9 +225,9 @@
 			{/each}
 			{#if type === 'bug'}
 				<div class="note">
-					{#if owner}<input type="checkbox" checked disabled /> <b>{$t.include()}</b>
+					{#if attached}<input type="checkbox" checked disabled /> <b>{$t.include()}</b>
 						<p>{$t.notice()}</p>
-						<code>{owner.detail.name}.json</code>{:else}{$t.noProject()}{/if}
+						<code>{attached.name}.json</code>{:else}{$t.noProject()}{/if}
 				</div>
 				<div
 					class="drop"
@@ -326,6 +333,12 @@
 	}
 	.note {
 		background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+	}
+	.note label {
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 8px;
+		cursor: pointer;
 	}
 	.note p,
 	.drop p {

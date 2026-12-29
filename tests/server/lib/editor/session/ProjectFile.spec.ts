@@ -1817,6 +1817,50 @@ it.each(['recitation', 'speech'] as const)(
 	}
 );
 
+it('attaches the last opened project from Home without opening it again', async () => {
+	const storage = new Map<string, string>();
+	vi.stubGlobal('localStorage', {
+		getItem: storage.get.bind(storage),
+		setItem: storage.set.bind(storage)
+	});
+	try {
+		const project = decodeProject(tutorial);
+		await ProjectService.saveAndIndex(project);
+		globalState.currentProject = project;
+		globalState.currentProject = null;
+		const other = decodeProject(tutorial);
+		other.detail.id = 42;
+		globalState.userProjectsDetails.unshift(other.detail);
+		const last = globalState.lastOpenedProject;
+		expect(last?.id).toBe(project.detail.id);
+		const draft = createDraft();
+		draft.values.email = 'test@example.org';
+		vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('4');
+		const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: draft.id }));
+		await deliver(
+			'bug',
+			draft,
+			'settings_support',
+			null,
+			() => globalState.currentProject,
+			new Settings(),
+			last?.id
+		);
+		expect(draft.sent).toBe(true);
+		expect(globalState.currentProject).toBeNull();
+		const body = send.mock.calls[0][1]!.body as FormData;
+		expect(JSON.parse(String(body.get('report')))).toMatchObject({
+			context: 'project',
+			kind: project.kind
+		});
+		expect(await (body.get('project') as File).text()).toBe(await reportProject(project).text());
+		globalState.userProjectsDetails = [other.detail];
+		expect(globalState.lastOpenedProject).toBeUndefined();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
 it('[QC review] keeps a retry safe when the user edits a report after a lost response', async () => {
 	const draft = createDraft();
 	draft.values = {

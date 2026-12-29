@@ -96,7 +96,24 @@ class GlobalState {
 			detachEditor(this.#currentProject);
 		}
 		this.#currentProject = project;
-		if (this.#currentProject) attachEditor(this.#currentProject, reflectChange);
+		if (this.#currentProject) {
+			attachEditor(this.#currentProject, reflectChange);
+			try {
+				localStorage.setItem('qc.lastOpenedProject', String(this.#currentProject.detail.id));
+			} catch {
+				// Le stockage local peut être indisponible.
+			}
+		}
+	}
+
+	/** @returns {ProjectDetail | undefined} Dernier projet ouvert encore présent dans la bibliothèque. */
+	get lastOpenedProject(): ProjectDetail | undefined {
+		try {
+			const id = localStorage.getItem('qc.lastOpenedProject');
+			if (id) return this.userProjectsDetails.find((detail) => String(detail.id) === id);
+		} catch {
+			return undefined;
+		}
 	}
 
 	// Current app page (when no project is open)

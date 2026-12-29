@@ -12,9 +12,10 @@ the project type, and compact mode.
    disappears during playback.”
 2. Add the platform and version. Check whether a reduced copy of the project is enough to reproduce
    the issue. Avoid screenshots showing accounts, tokens, or private paths.
-3. Check the project data option before sending. The JSON may contain text, translations, and
-   settings. Media files are not attached automatically. Check the selected files and the limits
-   shown in the form.
+3. Check the project name before sending. From Home, a bug report includes the last project you
+   opened if it is still in your library. The JSON may contain text, translations, and settings.
+   Media files are not attached automatically. Check the selected files and the limits shown in the
+   form.
 4. If the time limit is exceeded, check the receipt message before sending again under a different
    reference to avoid duplicates.
 

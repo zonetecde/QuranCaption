@@ -40,6 +40,7 @@ export function createDraft() {
 			values: string;
 			files: File[];
 			owner: Project | null;
+			homeProjectId?: number;
 		},
 		error: '' as
 			| ''
@@ -154,6 +155,7 @@ function sameSubmission(draft: Draft, type: FeedbackType, pending: NonNullable<D
 /** @param {FeedbackType} type Formulaire. @param {Draft} draft Saisie validée. @param {string} source Origine.
  * @param {Project|null} owner Projet à l'ouverture. @param {Function} current Contexte Toujours actif.
  * @param {Settings} [settings] Préférences actives requises pour les bugs.
+ * @param {number} [homeProjectId] Dernier projet affiché dans le formulaire depuis l’accueil.
  * @returns {Promise<void>} Envoie seulement après validation et contrôle de l'identité. */
 export async function deliver(
 	type: FeedbackType,
@@ -161,7 +163,8 @@ export async function deliver(
 	source: string,
 	owner: Project | null,
 	current: () => Project | null,
-	settings?: Settings
+	settings?: Settings,
+	homeProjectId?: number
 ) {
 	if (draft.busy || draft.sent) return;
 	if (owner !== current() || (draft.pending && draft.pending.owner !== owner)) {
@@ -176,7 +179,10 @@ export async function deliver(
 		return;
 	}
 	const previous = draft.pending;
-	if (previous && !sameSubmission(draft, type, previous)) {
+	if (
+		previous &&
+		(previous.homeProjectId !== homeProjectId || !sameSubmission(draft, type, previous))
+	) {
 		draft.error = 'conflict';
 		return;
 	}
@@ -187,6 +193,12 @@ export async function deliver(
 	try {
 		if (!previous) {
 			const version = await VersionService.getAppVersion();
+			let project = owner;
+			if (type === 'bug' && !owner && homeProjectId !== undefined) {
+				const { ProjectService } = await import('$lib/services/project/ProjectService');
+				project = await ProjectService.load(homeProjectId);
+				if (project.detail.id !== homeProjectId) throw Error();
+			}
 			if (owner !== current()) throw Error();
 			const values = JSON.stringify([type, draft.values, draft.rating]);
 			const files = [...draft.files];
@@ -198,8 +210,8 @@ export async function deliver(
 				source,
 				platform,
 				version,
-				context: owner ? 'project' : 'home',
-				kind: owner?.kind,
+				context: project ? 'project' : 'home',
+				kind: project?.kind,
 				rating: type === 'review' ? draft.rating : undefined
 			};
 			const body = new FormData();
@@ -208,24 +220,24 @@ export async function deliver(
 			if (type === 'bug') {
 				if (!settings) throw Error();
 				const diagnostics = reportSettings(settings);
-				const project = owner ? reportProject(owner) : null;
+				const attachment = project ? reportProject(project) : null;
 				if (
-					(project?.size ?? 0) > 32 * MiB ||
+					(attachment?.size ?? 0) > 32 * MiB ||
 					draft.files.reduce(
 						(n, f) => n + f.size,
-						(project?.size ?? 0) + diagnostics.size + new Blob([meta]).size
+						(attachment?.size ?? 0) + diagnostics.size + new Blob([meta]).size
 					) >
 						160 * MiB
 				) {
 					draft.error = 'limit';
 					return;
 				}
-				if (project) body.append('project', project, 'project.json');
+				if (attachment) body.append('project', attachment, 'project.json');
 				body.append('attachment', diagnostics, 'qc-settings.json');
 				for (const file of files) body.append('attachment', file);
 			}
 			if (owner !== current()) throw Error();
-			draft.pending = { values, files, owner, body };
+			draft.pending = { values, files, owner, homeProjectId, body };
 		}
 		const pending = draft.pending!;
 		prepared = true;

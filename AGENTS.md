@@ -61,10 +61,13 @@ Rules:
 - Mirror source domains under `tests/server/lib` or `tests/client/lib`. Run `npm run verify` and
   targeted browser or Rust tests for affected paths. Check both kinds after serialization changes.
   For performance work, measure the same workloads before and after the change.
-- For visual changes, run only the smallest set of directly affected
-  [video regressions](documentations/video/render-regression.md) by name. Leave the full suite to
-  CI, even for shared code. Add a project and reference for each new visual feature. Review
-  differences and update only references whose output intentionally changed.
+- Run [video reference tests](documentations/video/render-regression.md) only when adding or
+  changing what appears in the video preview or exported frames. Skip these tests and do not wait
+  for their CI results for audio-only changes (including local alignment), editor UI changes or
+  other work that leaves video rendering unchanged.
+- For affected video output, run only the relevant tests by name. Leave the full suite to CI. Add a
+  project and reference for each new video rendering feature. Review differences and update only
+  references whose output intentionally changed.
 - Make each new desktop action bindable when practical, even without a default key. Follow
   [the shortcut guide](documentations/shortcuts.md) to register it and show the current binding
   beside the action in its context menu, dropdown, or tooltip. Keep touch actions independent.

@@ -2,7 +2,8 @@
 
 Use Windows x64, Node 22, Rust MSVC, Python 3.13, FFmpeg and FFprobe on PATH. Run `npm ci`,
 `python -m pip install numpy==2.3.5 Pillow==13.0.0` and `./scripts/distribution/windows-warp.ps1`
-from the repository root. Use the same FFmpeg build as CI when reviewing small differences.
+from the repository root. Use the Gyan 8.0 full build of both FFmpeg and FFprobe pinned in the
+workflow. Changing versions can alter encoded outlines and the colors of transparent pixels.
 
 ## Run and review
 

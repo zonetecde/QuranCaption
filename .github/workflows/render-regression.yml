@@ -36,7 +36,16 @@ jobs:
           cache-bin: false
           key: visual
       - run: ./scripts/distribution/windows-warp.ps1
-      - run: choco install ffmpeg --no-progress -y
+      - name: Install reference FFmpeg and FFprobe
+        run: |
+          $archive = "$env:RUNNER_TEMP/ffmpeg-8.0.7z"
+          Invoke-WebRequest 'https://github.com/GyanD/codexffmpeg/releases/download/8.0/ffmpeg-8.0-full_build.7z' -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '973db2088fc8dacc927443a95e1ddbfc686170a7e748d0ac810ae5ab81587b30') {
+            throw 'Unexpected FFmpeg archive'
+          }
+          7z e $archive -o"$env:RUNNER_TEMP/qc-ffmpeg" -r ffmpeg.exe ffprobe.exe -y
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$env:RUNNER_TEMP/qc-ffmpeg" >> $env:GITHUB_PATH
       - name: Compare all reviewed exports
         run: python -u scripts/render-regression.py check
       - name: Check preview drag, collision warnings and release against export

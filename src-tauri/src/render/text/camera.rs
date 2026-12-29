@@ -333,7 +333,7 @@ impl Camera {
             if row.id == "arabic" || row.id.is_empty() {
                 return Some(scene);
             }
-            let ensemble = matches!(scene.variant, 21..=23) && scene.get("transition", 0.) != 1.;
+            let ensemble = scene.ensemble();
             let Some(mut reordered) = translation_groups(row, &ids, ensemble) else {
                 return Some(scene);
             };
@@ -372,6 +372,11 @@ impl Camera {
     /// Les fonds continus ne peuvent pas relier des mots placés sur des plans distincts.
     pub(super) fn by_word(&self) -> bool {
         !self.groups.is_empty()
+    }
+
+    /// Ces trajets assemblent les plans à leur emplacement dans la phrase complète.
+    pub(super) fn ensemble(&self) -> bool {
+        matches!(self.variant, 21..=23) && self.get("transition", 0.) != 1.
     }
 
     /// Index du panneau associé au fragment déjà façonné.
@@ -802,7 +807,7 @@ impl Camera {
         let mut planes = vec![None; boxes.len()];
         let mut depths = vec![0.; boxes.len()];
         let spatial = self.variant >= 15 && mode != 1;
-        let ensemble = spatial && matches!(self.variant, 21..=23);
+        let ensemble = self.ensemble();
         // Cadrer la phrase assemblée une seule fois. Une contrainte par mot déforme
         // l'espacement et laisse sortir les deux extrémités lors d'un zoom.
         let frame = (ensemble && safe).then(|| {

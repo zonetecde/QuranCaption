@@ -1523,6 +1523,44 @@ fn preview_geometry_matches_export() {
         assert!((layer["frame"][3].as_f64().unwrap() - size * 1.2 * lines).abs() < 0.01);
     }
 
+    // Un même dernier mot et son médaillon gardent leur cadrage même après un long verset.
+    for fit in [false, true] {
+        let mut reference = None;
+        for count in [1, 3, 9] {
+            let mut runs = (0..count)
+                .map(|i| json!({"font":"Hafs","text":" الْحَمْدُ","words":[i]}))
+                .collect::<Vec<_>>();
+            runs.push(json!({"font":"Hafs","text":" ٦","words":[count-1],"verse":true}));
+            let times = (0..count)
+                .map(|i| [i * 1000, (i + 1) * 1000])
+                .collect::<Vec<_>>();
+            let offset = if count == 1 { 0 } else { -420 };
+            let scene = json!({
+                "start":0,"end":count*1000,"size":[1080,608],"output":[1280,720],
+                "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,count*1000]],
+                    "styles":{"font-size":200,"line-height":1.6,"max-height":311,"fit-text-to-box":fit,
+                              "verse-number-keep-with-word":true,"horizontal-position":offset,"text-color":"#ffffff",
+                              "animation-13":r#"{"variant":2,"camera":{"rhythm":2,"drift":0}}"#},
+                    "times":times,"runs":runs}]
+            });
+            let atlas = text::Atlas::default()
+                .prepare(vec![serde_json::from_value(scene).unwrap()])
+                .unwrap();
+            let t = (count * 1000 - 500) as f64;
+            let frame = preview
+                .frame(&atlas, t, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(frame, export.frame(&atlas, t, 0., None, upload()).unwrap());
+            let layer = &serde_json::to_value(&geometry).unwrap()["layers"][0];
+            let height = layer["ink"][3].as_f64().unwrap();
+            let expected = *reference.get_or_insert(height);
+            assert!(
+                (height - expected).abs() < 0.1,
+                "{fit} {count}: {height} vs {expected}"
+            );
+        }
+    }
+
     // Une transformation autour du coin supérieur gauche conserve la césure et déplace la collision.
     let mut transformed = input.clone();
     transformed["rows"][2] = json!({

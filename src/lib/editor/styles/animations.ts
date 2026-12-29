@@ -109,10 +109,18 @@ export function animationVariant(family: number, animation: Animation): number |
 		: animation.variant;
 }
 
+/** @param {number} family Native slot. @param {number} variant Stored effect index.
+ * @returns {string} Label key describing the direction of travel without changing saved effects. */
+export function animationNameKey(family: number, variant: number): string {
+	if (family === 0 && (variant === 1 || variant === 2)) return variant === 1 ? 'f0v2' : 'f0v1';
+	if (family === 1 && (variant === 3 || variant === 4)) return variant === 3 ? 'f0v4' : 'f0v3';
+	return 'f' + (family === 1 ? 0 : family) + 'v' + variant;
+}
+
 /** @param {number} family Native slot. @param {number|'cut'} variant Effect index. @returns {string} Title shared between entry and exit. */
 export function animationName(family: number, variant: number | 'cut'): string {
 	if (variant === 'cut') return title('cut');
-	return title('f' + (family === 1 ? 0 : family) + 'v' + variant);
+	return title(animationNameKey(family, variant));
 }
 
 /** @param {number} index Built-in preset index. @returns {string} Localized composition title. */

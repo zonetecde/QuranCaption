@@ -30,6 +30,7 @@ import { effectGroups } from '$lib/editor/styles/styleEffects';
 import {
 	animationCategories,
 	animationFields,
+	animationNameKey,
 	combinations,
 	cameraCombinations
 } from '$lib/editor/styles/animations';
@@ -634,7 +635,7 @@ export function catalogue(
 					kind: isMadd(family, i) ? maddStretch.kind : undefined
 				},
 				'animation:' + family + '-' + i,
-				label('style.animationNames.f' + (family === 1 ? 0 : family) + 'v' + i),
+				label('style.animationNames.' + animationNameKey(family, i)),
 				[families[family]]
 			);
 	});

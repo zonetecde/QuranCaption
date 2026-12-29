@@ -98,6 +98,24 @@ function target(): EffectScope {
 	return { project, layer, clips: [], styles: project.content.videoStyle.getStylesOfTarget(layer) };
 }
 
+it('names slides by their direction of travel for existing entry and exit variants', () => {
+	loadLocale('en');
+	setLocale('en');
+	const slides = [1, 2, 3, 4];
+	expect(slides.map((v) => animationName(0, v))).toEqual([
+		'Slide Left',
+		'Slide Right',
+		'Slide Up',
+		'Slide Down'
+	]);
+	expect(slides.map((v) => animationName(1, v))).toEqual([
+		'Slide Right',
+		'Slide Left',
+		'Slide Down',
+		'Slide Up'
+	]);
+});
+
 it.each(locales)(
 	'resolves all 217 labels, both directions and all combinations in %s',
 	(locale) => {

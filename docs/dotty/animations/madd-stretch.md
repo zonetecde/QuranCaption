@@ -19,6 +19,13 @@ keep an existing highlight such as Reading Bar.
    found nothing, check the audio and [word timing](../coran/temps-des-mots.md) for this occurrence.
    Only vowels with a suitable letter connection inside the word can stretch.
 
+## Choose the timing method
+
+**Enable letter timing** uses the recited letter to choose where to stretch. If the letter is
+ambiguous, the editor uses the vowel sound and spelling as in **Use classic**. The choice also
+applies to [local segmentation](../coran/temps-des-mots.md). Switching alone leaves saved intervals
+untouched. Choose **Calculate phoneme timings** to recalculate with the selected engine.
+
 ## Correct one vowel without retiming the word
 
 Select the Arabic clip, choose **Show timing** below the preview and find **Madd Stretch**. Drag the

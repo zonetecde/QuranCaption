@@ -21,6 +21,15 @@ works across readings using Hafs word references. When two references correspond
 in the chosen reading, the editor treats them as one editable word. Listen after switching readings
 to check that the boundaries still match.
 
+### Choose the local aligner
+
+Open **Local word timings** from the settings button in **Word timings**. Existing installations
+keep the classic engine. Select **Enable letter timing** to switch, or **Use classic** to switch
+back. New installations start with letter timing. Both use the same local models. Windows and macOS
+may download a small extra program. Android and Linux supply both programs with the module or app.
+Switching changes future full analyses and [Madd Stretch](../animations/madd-stretch.md)
+calculations. It preserves saved timings and keeps the existing engine for targeted corrections.
+
 ### Set the end of each Arabic word by hand
 
 1. Open **Edit word timings** for a passage. Play from the first word. Choose **Mark word end**

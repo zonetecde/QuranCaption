@@ -3552,6 +3552,26 @@ type RootTranslation = {
 		timingDetails: RequiredParams<'padding' | 'silence' | 'speech'>;
 		recitationAI: {
 			/**
+			 * C​l​a​s​s​i​c​ ​l​o​c​a​l​ ​a​l​i​g​n​e​r
+			 */
+			classicEngine: string;
+			/**
+			 * L​o​c​a​l​ ​a​l​i​g​n​e​r​ ​w​i​t​h​ ​l​e​t​t​e​r​ ​t​i​m​i​n​g
+			 */
+			letterEngine: string;
+			/**
+			 * U​s​e​ ​c​l​a​s​s​i​c
+			 */
+			useClassic: string;
+			/**
+			 * E​n​a​b​l​e​ ​l​e​t​t​e​r​ ​t​i​m​i​n​g
+			 */
+			useLetters: string;
+			/**
+			 * C​o​u​l​d​ ​n​o​t​ ​s​w​i​t​c​h​ ​a​l​i​g​n​e​r​s​.​ ​T​h​e​ ​p​r​e​v​i​o​u​s​ ​o​n​e​ ​i​s​ ​s​t​i​l​l​ ​a​v​a​i​l​a​b​l​e​.
+			 */
+			switchFailed: string;
+			/**
 			 * S​e​t​u​p
 			 */
 			config: string;
@@ -25270,6 +25290,26 @@ export type TranslationFunctions = {
 			speech: unknown;
 		}) => LocalizedString;
 		recitationAI: {
+			/**
+			 * Classic local aligner
+			 */
+			classicEngine: () => LocalizedString;
+			/**
+			 * Local aligner with letter timing
+			 */
+			letterEngine: () => LocalizedString;
+			/**
+			 * Use classic
+			 */
+			useClassic: () => LocalizedString;
+			/**
+			 * Enable letter timing
+			 */
+			useLetters: () => LocalizedString;
+			/**
+			 * Could not switch aligners. The previous one is still available.
+			 */
+			switchFailed: () => LocalizedString;
 			/**
 			 * Setup
 			 */

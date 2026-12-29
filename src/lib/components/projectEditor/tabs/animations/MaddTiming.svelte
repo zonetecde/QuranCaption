@@ -23,6 +23,7 @@
 	const project = $derived(scope.project);
 	const timeline = $derived(project.projectEditorState.timeline);
 	let ready = $state(false);
+	let letters = $state(false);
 	const track = $derived(project.content.timeline.getRecitationTrack());
 	const clips = $derived(track.clips.filter((c): c is SubtitleClip => c instanceof SubtitleClip));
 	const count = $derived(clips.reduce((n, c) => n + (c.madd?.intervals.length ?? 0), 0));
@@ -126,7 +127,7 @@
 					percent = offset + payload.progress * (offset ? 0.05 : 0.9);
 				}
 			);
-			const total = await calculateMadd(owner, task.signal);
+			const total = await calculateMadd(owner, task.signal, letters);
 			if (total < 0) error = $LL.editor.failedToComputeWbwTimestamps();
 			else if (!total) error = $labels.maddEmpty();
 		} catch (e) {
@@ -140,8 +141,10 @@
 </script>
 
 <div class="mb-3 text-xs" data-field="maddCalculate">
+	<LocalEngineStatus bind:ready bind:letters details />
 	{#await digest then hash}
-		{#if hash && clips.every((c) => c.madd?.key === maddKey(c, hash))}
+		{@const key = (letters ? 'letters:' : '') + hash}
+		{#if hash && clips.every((c) => c.madd?.key === maddKey(c, key))}
 			<div class="space-y-2 text-secondary">
 				<div class="flex items-center gap-1.5 text-primary">
 					<span class="material-icons-outlined text-teal-400" aria-hidden="true">check_circle</span>
@@ -170,7 +173,6 @@
 			<p class="text-accent font-semibold" role="status">{$labels.maddRunning()}</p>
 		{:else}
 			<p class="mb-2 text-secondary">{$labels.maddHint()}</p>
-			<LocalEngineStatus bind:ready details />
 			{#if ready}
 				<button
 					class="action"

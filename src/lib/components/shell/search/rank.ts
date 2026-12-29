@@ -10,6 +10,8 @@ const aliases: Record<string, string> = {
 		'chroma key chromakey remove green screen background enlever supprimer detourer incrustation fond vert bleu effacer arriere plan kunci kroma hapus latar belakang layar hijau إزالة حذف الخلفية الخضراء كروما الشاشة',
 	'screen:rain':
 		'rain rainfall weather raining drops tomber pluie pleuvoir meteo gouttes effet hujan turun efek مطر امطار نزول المطر تأثير',
+	'editor.localTimingTitle':
+		'local aligner update qrtt classic letter timing madd mise à jour aligneur local lettres moteur classique perbarui penyelaras lokal huruf تحديث المحاذاة المحلية توقيت الحروف',
 	'editor.autoSegment':
 		'segmentation automatique segmenter aligner decouper automatiquement versets audio synchroniser synchro ayat auto split verses automatically subtitles timing alignment quran qrtt qud segmentasi otomatis potong ayat تقسيم الايات تلقائيا تقطيع مزامنة التلاوة',
 	'editor.captionDesk.wbw':

@@ -96,8 +96,50 @@
 			);
 	}
 
-	/** @returns {Promise<void>} Keep the calculation alive when switching tabs or closing the inspector. */
-	async function calculate(): Promise<void> {
+	/** @param {DOMRect} from Button bounds before it disappears. @param {ToolTask} task Background calculation.
+	 * @returns {void} Guide the eye to the task's current position in the draggable tray. */
+	function pointToBadge(from: DOMRect, task: ToolTask): void {
+		const pill = task.pill;
+		if (!pill?.isConnected || !from.width || !pill.offsetWidth) return;
+		pill.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+		const to = pill.getBoundingClientRect();
+		const zoom = to.width / pill.offsetWidth;
+		const x = (from.left + from.width / 2) / zoom;
+		const y = (from.top + from.height / 2) / zoom;
+		const dx = (to.left + to.width / 2) / zoom - x;
+		const dy = (to.top + to.height / 2) / zoom - y;
+		const icon = document.createElement('span');
+		icon.className =
+			'material-icons pointer-events-none fixed z-[2147483001] rounded-full bg-[var(--accent-primary)] p-2 text-[color:var(--text-on-accent)] shadow-lg';
+		icon.setAttribute('aria-hidden', 'true');
+		icon.textContent = 'graphic_eq';
+		icon.style.cssText = `left:${x}px;top:${y}px;translate:-50% -50%`;
+		document.body.append(icon);
+		const flight = icon.animate(
+			[
+				{ transform: 'scale(0.65)' },
+				{
+					transform: `translate(${dx * 0.5}px, ${dy * 0.5 - Math.min(48, y / 2)}px) scale(1)`,
+					opacity: 1
+				},
+				{ transform: `translate(${dx}px, ${dy}px) scale(0.4)`, opacity: 0 }
+			],
+			{ duration: 540, easing: 'ease-in-out' }
+		);
+		flight.onfinish = flight.oncancel = () => icon.remove();
+		pill.animate(
+			[
+				{ opacity: 0, transform: 'scale(0.65)' },
+				{ opacity: 1, transform: 'scale(1)', filter: 'brightness(1.65)', offset: 0.4 },
+				{ opacity: 1, transform: 'scale(1)', filter: 'brightness(1)' }
+			],
+			{ delay: 360, duration: 420, fill: 'backwards', easing: 'ease-out' }
+		);
+	}
+
+	/** @param {MouseEvent} event Calculate button click.
+	 * @returns {Promise<void>} Keep the calculation alive when switching tabs or closing the inspector. */
+	async function calculate(event: MouseEvent): Promise<void> {
 		const owner = project;
 		const task = new ToolTask();
 		let percent = $state<number>();
@@ -114,6 +156,14 @@
 		)
 			return;
 		task.hide();
+		if (
+			event.currentTarget instanceof HTMLElement &&
+			!matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			const from = event.currentTarget.getBoundingClientRect();
+			// Let the tray measure its safe area before reading the destination.
+			requestAnimationFrame(() => requestAnimationFrame(() => pointToBadge(from, task)));
+		}
 		let off: (() => void) | undefined;
 		let error = '';
 		try {

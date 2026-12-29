@@ -80,11 +80,12 @@ Rules:
 
 ## Dotty documentation
 
-- Treat `docs/dotty/` as part of the feature. In the same change, update affected guides whenever
-  documented behavior, labels, paths, defaults or limitations change. Cover every new user-facing
-  feature in an existing guide or create a focused English guide and link it from the index. Remove
-  obsolete steps and references when a feature goes away.
-- Verify steps, prerequisites and platform differences against the current UI and implementation.
+- Update `docs/dotty/` only for major functional changes that affect how users complete a task, such
+  as a new workflow, a required step, a prerequisite or a significant limitation. Skip cosmetic
+  changes, interface animations, minor label edits and routine fixes. If existing instructions would
+  mislead users or prevent them from completing a task, correct those steps.
+- When a guide needs updating, keep it focused on what users need to do. Prefer an existing guide.
+  Link any new English guide from the index. Verify steps, prerequisites and platform differences.
   Use the visible control names and link the relevant source files with relative Markdown links.
   Check the index, related guides and links before finishing.
 - When public guides or tutorials change, check the website navigation and the published

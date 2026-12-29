@@ -35,7 +35,7 @@ export class ToolTask {
 	options!: Options;
 	active = $state(false);
 	minimized = $state(false);
-	pill?: HTMLElement;
+	pill = $state<HTMLElement>();
 	private motion?: Animation;
 	stopped = $state(false);
 	waiting = $state(false);

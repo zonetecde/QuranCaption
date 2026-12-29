@@ -1,0 +1,61 @@
+name: Mac Intel Metal test
+
+on:
+  push:
+    branches: [fix/mac-intel-metal-preview]
+
+permissions:
+  contents: read
+
+jobs:
+  mac-intel:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      RUST_TARGET: x86_64-apple-darwin
+      CARGO_BUILD_JOBS: '2'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+          cache-bin: false
+          key: mac-intel-metal-test
+      - run: bash scripts/distribution/macos-media.sh "$RUST_TARGET"
+      - run: npm ci
+      - name: Build the Intel app without updater artifacts
+        run: |
+          npm run tauri -- build --target "$RUST_TARGET" --bundles app --ci --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Test Intel selection and Metal shader translation
+        run: |
+          cargo test --locked --release --target "$RUST_TARGET" --manifest-path src-tauri/Cargo.toml --lib -- metal_intel_selection translate_shaders_to_metal --test-threads=1
+      - name: Check and archive the test app
+        run: |
+          apps=(src-tauri/target/"$RUST_TARGET"/release/bundle/macos/*.app)
+          app="${apps[0]}"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          lipo "$app/Contents/MacOS/$exe" -verify_arch x86_64
+          "$app/Contents/Resources/binaries/ffmpeg" -version
+          "$app/Contents/Resources/binaries/ffprobe" -version
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" QuranCaption-Mac-Intel-test.zip
+          shasum -a 256 QuranCaption-Mac-Intel-test.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: mac-intel-metal-test
+          path: QuranCaption-Mac-Intel-test.zip
+          retention-days: 1
+          if-no-files-found: error

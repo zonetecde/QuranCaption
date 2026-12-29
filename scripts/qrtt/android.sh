@@ -11,8 +11,9 @@ for target in aarch64-linux-android x86_64-linux-android; do
   export RUSTFLAGS="-Clink-arg=-Wl,-z,max-page-size=16384 -Clinker=$QRTT_CC"
   cargo build --locked --release --lib --target "$target"
   mkdir -p "../jni/$abi"
-  cp "target/$target/release/libqrtt_vad.so" "../jni/$abi/"
-  "$bin/llvm-strip" --strip-unneeded "../jni/$abi/libqrtt_vad.so"
+  dest="../jni/$abi/${1:-libqrtt_vad.so}"
+  cp "target/$target/release/libqrtt_vad.so" "$dest"
+  "$bin/llvm-strip" --strip-unneeded "$dest"
   for so in ../jni/"$abi"/*.so; do
     "$bin/llvm-readelf" -lW "$so" | awk '/ LOAD / { n++; if ($NF != "0x4000" && $NF != "0x10000") exit 1 } END { if (!n) exit 1 }'
   done

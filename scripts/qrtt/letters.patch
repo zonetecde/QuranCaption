@@ -1,0 +1,125 @@
+diff --git a/src/export/captions.rs b/src/export/captions.rs
+index 10d83da..f66fc37 100644
+--- a/src/export/captions.rs
++++ b/src/export/captions.rs
+@@ -13,6 +13,8 @@ struct CaptionWord<'a> {
+     end: f64,
+     phonemes: &'a [Sound],
+     #[serde(skip_serializing_if = "Option::is_none")]
++    letters: Option<&'a [(usize, f64, f64)]>,
++    #[serde(skip_serializing_if = "Option::is_none")]
+     score: Option<f64>,
+     #[serde(skip_serializing_if = "std::ops::Not::not")]
+     is_repetition: bool,
+@@ -47,6 +49,7 @@ fn caption<'a>(words: &'a [Word], special: Option<&'a str>, is_repetition: bool)
+         start: r3(w.start - first.start).max(0.0),
+         end: r3(w.end - first.start).max(0.0).min(length),
+         phonemes: &w.phonemes,
++        letters: w.letters.as_deref(),
+         score: special.is_none().then(|| round(w.score, 2)),
+         is_repetition: special.is_none() && w.is_repetition,
+     };
+diff --git a/src/host/ffi.rs b/src/host/ffi.rs
+index 825be7d..f1efaf2 100644
+--- a/src/host/ffi.rs
++++ b/src/host/ffi.rs
+@@ -91,10 +91,26 @@ pub extern "C" fn qrtt_engine_set(engine: *mut QrttEngine, key: *const c_char, v
+     0
+ }
+
++thread_local! {
++    static INPUT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
++}
++
++/// Stop inference when Android unlinks the temporary mix.
++pub(crate) fn check_input() -> Result<(), String> {
++    INPUT.with(|input| match input.borrow().as_ref() {
++        Some(path) if !std::path::Path::new(path).exists() => Err("Cancelled".into()),
++        _ => Ok(()),
++    })
++}
++
+ /// Transcribes an audio file (mp3, wav, flac and ogg; other containers need ffmpeg on PATH).
+ #[no_mangle]
+ pub extern "C" fn qrtt_run_file(engine: *mut QrttEngine, audio_path: *const c_char) -> *mut c_char {
+-    reply(engine, |engine| engine.run(&audio::load_audio_file(&string(audio_path).ok_or("null audio path")?)?))
++    let path = string(audio_path);
++    INPUT.with(|v| v.replace(path.clone()));
++    let result = reply(engine, |engine| engine.run(&audio::load_audio_file(&path.ok_or("null audio path")?)?));
++    INPUT.with(|v| v.take());
++    result
+ }
+
+ /// Transcribes mono f32 samples at 16 kHz.
+diff --git a/src/listen/models.rs b/src/listen/models.rs
+index a64fd6f..fe40476 100644
+--- a/src/listen/models.rs
++++ b/src/listen/models.rs
+@@ -48,6 +48,7 @@ impl Silero {
+         let mut state = tensor(vec![2, n, 128], vec![0.0; 2 * n * 128])?;
+         let mut probs = vec![Vec::new(); n];
+         for step in 0..streams.iter().map(|s| s.len() / WINDOW).max().unwrap_or(0) {
++            crate::host::ffi::check_input()?;
+             for (row, stream) in input.chunks_exact_mut(ROW).zip(&streams) {
+                 row.copy_within(WINDOW.., 0);
+                 match stream.chunks_exact(WINDOW).nth(step) {
+@@ -102,6 +103,7 @@ impl Zipformer {
+         let mut states = self.zeros()?;
+         let chunks = (feats.len() / FBANK_BANDS + flush).div_ceil(step);
+         for chunk in 0..chunks {
++            crate::host::ffi::check_input()?;
+             let from = (chunk * step * FBANK_BANDS).min(feats.len());
+             let mut x = feats[from..feats.len().min(from + read * FBANK_BANDS)].to_vec();
+             x.resize(read * FBANK_BANDS, 0.0);
+diff --git a/src/pipeline.rs b/src/pipeline.rs
+index d184206..4f70831 100644
+--- a/src/pipeline.rs
++++ b/src/pipeline.rs
+@@ -2,11 +2,11 @@
+
+ use crate::align::{align, DEFAULT_BLANK_PENALTY};
+ use crate::audio::{spectrum::fbank, vad, Signal, SAMPLE_RATE};
+-use crate::export::{self, Documents};
++use crate::export::{captions::captions, Documents};
+ use crate::letters::time_letters;
+ use crate::listen::{ctc, models, recovery};
+ use crate::matching::{qiraat, Matcher};
+-use crate::math::{r3, round};
++use crate::math::round;
+ use crate::model::Tokens;
+ use serde_json::{json, Value};
+ use std::time::Instant;
+@@ -128,16 +128,13 @@ impl Engine {
+         drop(fbank);
+         let mut timeline = ctc::assemble(duration, &segments, &heard);
+         drop(heard);
+-        let raw = export::raw(duration, &timeline.phonemes, &pauses);
+
+-        let clock = Instant::now();
++
+         let (scanned, mut gaps) = recovery::find_gaps(audio, duration, &timeline.phonemes);
+         for gap in &mut gaps {
+             gap.heard = hear(&gap.feats)?;
+         }
+-        let mut recovered = recovery::merge(scanned, &gaps, &mut timeline);
+-        recovered["audio_duration_seconds"] = json!(r3(duration));
+-        recovered["recovery_summary"]["recovery_time_seconds"] = json!(r3(clock.elapsed().as_secs_f64()));
++        recovery::merge(scanned, &gaps, &mut timeline);
+
+         let mut timed = |stage: &str, message: &str, work: &mut dyn FnMut()| {
+             progress(json!({"stage": stage, "percent": 0.0, "message": message}));
+@@ -160,12 +157,7 @@ impl Engine {
+         if self.config.letters {
+             time_letters(&mut ayahs, &self.matcher.verses);
+         }
+-        let mut documents = vec![
+-            ("raw_transcription.json".into(), raw),
+-            ("recovered_speech.json".into(), recovered),
+-            ("ctc_aligned_phonemes.json".into(), export::aligned(duration, &aligned)),
+-        ];
+-        documents.extend(export::outputs(&ayahs, &self.config.qiraat));
+-        Ok(documents)
++        // Keep only the caption contract consumed by both QC hosts.
++        Ok(vec![("qurancaption_segments.json".into(), json!({"segments": captions(&ayahs)}))])
+     }
+ }

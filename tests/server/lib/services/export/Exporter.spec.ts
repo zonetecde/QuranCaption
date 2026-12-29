@@ -62,6 +62,49 @@ vi.mock('@tauri-apps/plugin-fs', { spy: true });
 
 afterEach(() => vi.restoreAllMocks());
 
+it('exports QPC2 from disk only and keeps Hafs when the pack is missing or unreadable', async () => {
+	const { prepareRenderResources } = await import('$lib/services/export/prepareRender');
+	const { default: fonts } = await import('$lib/services/styles/FontProvider');
+	const resources = await import('$lib/services/translations/translationCatalog.svelte');
+	const { library } = resources;
+	const project = new Project(
+		new ProjectDetail('Offline', ''),
+		new ProjectContent(new Timeline([new SubtitleTrack()]))
+	);
+	const family = new Style({ id: 'font-family', value: 'QPC2' });
+	project.content.videoStyle.styles.push(
+		new StylesData('arabic', [new Category({ id: 'text', styles: [family] })])
+	);
+	vi.spyOn(resources, 'localLibrary').mockResolvedValue(undefined);
+	const ipc = vi.spyOn(core, 'invoke').mockRejectedValue(new Error('read'));
+	const installed = library.installed;
+	const failures = library.failures;
+	vi.stubGlobal('window', {});
+	vi.stubGlobal('document', { fonts: new Set() });
+	try {
+		library.installed = {};
+		library.failures = {};
+		await prepareRenderResources(project);
+		expect(fonts.getFontNameForVerse(1, 1, '2')).toBe('Hafs');
+		expect(ipc).not.toHaveBeenCalled();
+
+		library.installed.qpc2 = { bytes: 1, item: { id: 'qpc2' } } as (typeof installed)[string];
+		await prepareRenderResources(project);
+		expect(fonts.getFontNameForVerse(1, 1, '2')).toBe('Hafs');
+		expect(family.value).toBe('QPC2');
+
+		ipc.mockResolvedValue(new TextEncoder().encode('{"1:1":"QPC2_p0002"}').buffer);
+		await prepareRenderResources(project);
+		expect(fonts.getFontNameForVerse(1, 1, '2')).toBe('QPC2_p0002');
+		expect(ipc.mock.calls.map(([cmd]) => cmd)).toEqual(Array(4).fill('resource_read'));
+	} finally {
+		fonts.invalidate('qpc2');
+		library.installed = installed;
+		library.failures = failures;
+		vi.unstubAllGlobals();
+	}
+});
+
 const baseValues: YouTubeChapterFormatValues = {
 	timestamp: '0:03',
 	surahNumber: 20,

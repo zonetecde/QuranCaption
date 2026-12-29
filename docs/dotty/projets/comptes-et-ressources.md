@@ -5,8 +5,9 @@
 In **Settings → Quranic Resources**, refresh the catalog while connected to the internet. Install
 what your project needs, such as recitations, a Mushaf font, word-by-word meanings, editions, and
 notes. Check a verse with the desired recitation, open a translation preview, and select it for the
-project. If the Madinah Mushaf font is unavailable, continue with Hafs if that works for you, then
-download the font separately.
+project. If the Madinah Mushaf font fails to download at startup, choose **Continue with available
+resources** to use Hafs. Video exports also use Hafs while QPC2 is unavailable. The project keeps
+its font preference. Retry the font download in **Settings → Quran resources** when you reconnect.
 
 You can remove a local resource without deleting text already saved in the project. To add more
 content offline later, reinstall the required resources. Original media, analysis engines, and

@@ -64,14 +64,14 @@ export class QPCFontProvider {
 		corpusRevision.update((value) => value + 1);
 	}
 
-	/** @param {'1'|'2'} version Jeu de glyphes. @returns {Promise<void>} Police et tables de la même version. */
-	static loadLayout(version: '1' | '2' = '2'): Promise<void> {
+	/** @param {'1'|'2'} version Jeu de glyphes. @param {boolean} [localOnly] Lire sans installer. @returns {Promise<void>} Police et tables de la même version. */
+	static loadLayout(version: '1' | '2' = '2', localOnly = false): Promise<void> {
 		const existing = this.layouts.get(version);
 		if (existing) return existing;
 		const id = 'qpc' + version;
 		const task = Promise.all([
-			packJson<Record<string, string>>(id, 'qpc-v' + version + '.json'),
-			packJson<Record<string, string>>(id, 'verse-mapping.json')
+			packJson<Record<string, string>>(id, 'qpc-v' + version + '.json', localOnly),
+			packJson<Record<string, string>>(id, 'verse-mapping.json', localOnly)
 		])
 			.then(([glyphs, mapping]) => {
 				if (version === '1') {
@@ -95,8 +95,13 @@ export class QPCFontProvider {
 	/** @param {'1'|'2'} version Police à utiliser. @returns {boolean} Le texte Hafs reste lisible pendant le transfert. */
 	static ready(version: '1' | '2'): boolean {
 		if (version === '1' ? this.qpc1Glyphs : this.qpc2Glyphs) return true;
-		if (typeof window !== 'undefined' && !library.failures['qpc' + version])
-			void this.loadLayout(version).catch(console.warn);
+		// Après un démarrage sans QPC2, le rendu doit rester sur Hafs jusqu’à l’installation explicite.
+		if (
+			typeof window !== 'undefined' &&
+			!library.failures['qpc' + version] &&
+			(version === '1' || library.installed.qpc2?.item)
+		)
+			void this.loadLayout(version, version === '2').catch(console.warn);
 		return false;
 	}
 

@@ -9185,11 +9185,11 @@ type RootTranslation = {
 			 */
 			connection: string;
 			/**
-			 * N​o​ ​s​e​r​v​i​c​e​ ​c​o​u​l​d​ ​b​e​ ​r​e​a​c​h​e​d​.​ ​C​o​n​n​e​c​t​ ​t​o​ ​t​h​e​ ​i​n​t​e​r​n​e​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 * C​o​n​t​i​n​u​e​ ​w​i​t​h​ ​a​v​a​i​l​a​b​l​e​ ​r​e​s​o​u​r​c​e​s
 			 */
 			offline: string;
 			/**
-			 * T​h​e​ ​M​a​d​i​n​a​h​ ​M​u​s​h​a​f​ ​f​o​n​t​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​Y​o​u​ ​c​a​n​ ​c​o​n​t​i​n​u​e​ ​w​i​t​h​ ​H​a​f​s​ ​a​n​d​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​f​o​n​t​ ​l​a​t​e​r​.
+			 * T​h​e​ ​d​o​w​n​l​o​a​d​ ​f​a​i​l​e​d​.​ ​Y​o​u​ ​c​a​n​ ​u​s​e​ ​H​a​f​s​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​u​n​d​e​r​ ​Q​u​r​a​n​ ​r​e​s​o​u​r​c​e​s​.
 			 */
 			hafsFallback: string;
 			/**
@@ -19151,11 +19151,11 @@ type RootTranslation = {
 			 */
 			positionSize: string;
 			/**
-			 * S​t​y​l​e​ ​p​r​e​s​e​t​s
+			 * C​o​m​m​u​n​i​t​y​ ​P​r​e​s​e​t
 			 */
 			styleModels: string;
 			/**
-			 * A​n​i​m​a​t​i​o​n​ ​p​r​e​s​e​t​s
+			 * A​n​i​m​a​t​i​o​n​ ​P​r​e​s​e​t​s
 			 */
 			animationModels: string;
 			/**
@@ -30972,11 +30972,11 @@ export type TranslationFunctions = {
 			 */
 			connection: () => LocalizedString;
 			/**
-			 * No service could be reached. Connect to the internet and try again.
+			 * Continue with available resources
 			 */
 			offline: () => LocalizedString;
 			/**
-			 * The Madinah Mushaf font is unavailable. You can continue with Hafs and download the font later.
+			 * The download failed. You can use Hafs and try again later in Settings under Quran resources.
 			 */
 			hafsFallback: () => LocalizedString;
 			/**
@@ -40774,11 +40774,11 @@ export type TranslationFunctions = {
 			 */
 			positionSize: () => LocalizedString;
 			/**
-			 * Style presets
+			 * Community Preset
 			 */
 			styleModels: () => LocalizedString;
 			/**
-			 * Animation presets
+			 * Animation Presets
 			 */
 			animationModels: () => LocalizedString;
 			/**

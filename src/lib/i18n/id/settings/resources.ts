@@ -12,9 +12,9 @@ export default {
 		welcome: 'Selamat datang di Quran Caption',
 		connection:
 			'Koneksi internet diperlukan untuk pengaturan awal. Sumber daya yang terpasang tetap tersedia secara luring.',
-		offline: 'Tidak ada layanan yang dapat dijangkau. Hubungkan ke internet lalu coba lagi.',
+		offline: 'Lanjutkan dengan sumber daya yang tersedia',
 		hafsFallback:
-			'Fon Mushaf Madinah tidak tersedia. Anda dapat melanjutkan dengan Hafs dan mengunduh fon nanti.',
+			'Unduhan gagal. Anda dapat menggunakan Hafs dan mencoba lagi nanti di bagian Sumber daya Al-Qur’an di Pengaturan.',
 		mushafFont: 'Fon Mushaf Madinah',
 		reinstallTools:
 			'FFmpeg atau FFprobe tidak dapat dijalankan. Pasang ulang Quran Caption atau pasang kedua alat, lalu coba lagi.',

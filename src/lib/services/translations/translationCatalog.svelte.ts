@@ -431,9 +431,9 @@ function changed(id: string): void {
 		window.dispatchEvent(new Event('qc-surface'));
 }
 
-/** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<ArrayBuffer>} Octets du profil courant. */
-export async function packBytes(id: string, name: string): Promise<ArrayBuffer> {
-	await installResource(id);
+/** @param {string} id Pack. @param {string} name Entrée. @param {boolean} [localOnly] Lire sans installer. @returns {Promise<ArrayBuffer>} Octets du profil courant. */
+export async function packBytes(id: string, name: string, localOnly = false): Promise<ArrayBuffer> {
+	if (!localOnly) await installResource(id);
 	// Le canal IPC de secours de Tauri sérialise les octets en tableau JSON.
 	const bytes = await invoke<ArrayBuffer | number[]>('resource_read', { id, name }).catch((error) =>
 		resourceFailure(id, 'read', error)
@@ -441,9 +441,9 @@ export async function packBytes(id: string, name: string): Promise<ArrayBuffer> 
 	return Array.isArray(bytes) ? Uint8Array.from(bytes).buffer : bytes;
 }
 
-/** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<T>} Données JSON locales. */
-export async function packJson<T>(id: string, name: string): Promise<T> {
-	const bytes = await packBytes(id, name);
+/** @param {string} id Pack. @param {string} name Entrée. @param {boolean} [localOnly] Lire sans installer. @returns {Promise<T>} Données JSON locales. */
+export async function packJson<T>(id: string, name: string, localOnly = false): Promise<T> {
+	const bytes = await packBytes(id, name, localOnly);
 	try {
 		return JSON.parse(new TextDecoder().decode(bytes));
 	} catch (error) {

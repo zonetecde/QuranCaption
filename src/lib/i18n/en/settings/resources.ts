@@ -12,9 +12,9 @@ export default {
 		welcome: 'Welcome to Quran Caption',
 		connection:
 			'Connect to the internet to complete the initial setup. Installed resources will be available offline.',
-		offline: 'No service could be reached. Connect to the internet and try again.',
+		offline: 'Continue with available resources',
 		hafsFallback:
-			'The Madinah Mushaf font is unavailable. You can continue with Hafs and download the font later.',
+			'The download failed. You can use Hafs and try again later in Settings under Quran resources.',
 		mushafFont: 'Madinah Mushaf font',
 		reinstallTools:
 			'The bundled FFmpeg or FFprobe could not start. Reinstall Quran Caption or install both tools, then try again.',

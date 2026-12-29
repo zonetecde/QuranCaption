@@ -23,7 +23,11 @@ import {
 import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 import { nativeMedia, resolveVisualizer } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
-import { installResource } from '$lib/services/translations/translationCatalog.svelte';
+import {
+	installResource,
+	library,
+	localLibrary
+} from '$lib/services/translations/translationCatalog.svelte';
 import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 import LL from '$lib/i18n/i18n-svelte';
@@ -86,8 +90,19 @@ export async function prepareRenderResources(
 	const mushafs = variants('mushaf-style');
 	const fonts = variants('font-family');
 	if (fonts.has('QPC1')) await QPCFontProvider.loadLayout('1');
-	if (fonts.has('QPC2') || mushafs.has('Tajweed')) await QPCFontProvider.loadLayout('2');
-	if (mushafs.has('Tajweed')) await installResource('qpc4');
+	if (mushafs.has('Tajweed')) {
+		await QPCFontProvider.loadLayout('2');
+		await installResource('qpc4');
+	} else if (fonts.has('QPC2') && !QPCFontProvider.qpc2Glyphs) {
+		// La fenêtre d’export possède son propre inventaire. Sans tables locales, garder Hafs comme dans l’aperçu.
+		try {
+			await localLibrary();
+			if (library.installed.qpc2?.item) await QPCFontProvider.loadLayout('2', true);
+		} catch (error) {
+			library.failures.qpc2 = true;
+			console.warn('QPC2', error);
+		}
+	}
 	if (mushafs.has('Indopak')) {
 		await IndopakQuranProvider.prefetch(
 			subtitles.clips

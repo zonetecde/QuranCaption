@@ -15,6 +15,7 @@
 	import LanguageSwitcher from '../shared/LanguageSwitcher.svelte';
 	import { copyExportText } from '../export/monitor';
 	import MediaDependencies from '../settings/MediaDependencies.svelte';
+	import ResourceCard from '../settings/ResourceCard.svelte';
 	import MediaInstallHelp from '../settings/MediaInstallHelp.svelte';
 	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
 
@@ -33,7 +34,7 @@
 	let preparing = $state(true);
 	let fontReady = $state(false);
 	const connected = $derived(Object.values(library.catalogs).some((catalog) => !!catalog?.synced));
-	const resourcesReady = $derived(!preparing && (fontReady || connected));
+	const fontFailed = $derived(first && !preparing && !fontReady);
 	const visible = $derived(first === true || mediaReady === false);
 
 	/** @returns {Promise<void>} Teste les outils fournis par le paquet macOS ou Linux. */
@@ -97,14 +98,13 @@
 		try {
 			await localLibrary();
 			first ??= !library.installed.qpc2?.item && !connected;
-			const sync = syncLibrary();
+			// La mise à jour des autres catalogues ne doit pas retarder le mode hors ligne.
+			void syncLibrary();
 			try {
 				await QPCFontProvider.loadLayout();
 				fontReady = true;
 			} catch (error) {
 				console.warn('QPC V2', error);
-				// Un fournisseur joignable suffit pour démarrer avec Hafs en cas de panne du CDN et de GitHub.
-				if (first && !connected) await sync;
 			}
 		} catch (error) {
 			AnalyticsService.diagnose('startup', 'initialize', error);
@@ -167,12 +167,12 @@
 			</header>
 			<div class="space-y-2">
 				<h1 id="welcome-title" class="text-2xl font-bold">{copy.welcome()}</h1>
-				{#if first}
+				{#if first && preparing}
 					<p class="text-sm text-secondary">{copy.connection()}</p>
 				{/if}
 			</div>
 			{#if first}
-				<div class="rounded-xl border border-color bg-primary p-4 space-y-3">
+				<ResourceCard message={fontFailed ? copy.hafsFallback() : undefined} retry={prepare}>
 					<div class="flex items-center justify-between gap-3" role="status">
 						<bdi class="font-semibold">{copy.mushafFont()}</bdi>
 						{#if fontReady}
@@ -191,60 +191,54 @@
 							max="100"
 							value={library.progress.qpc2}
 						></progress>
-					{:else if !fontReady}
-						<p role="alert" class="text-sm text-primary">
-							{connected ? copy.hafsFallback() : copy.offline()}
-						</p>
-						<button class="btn-accent px-4 py-2" onclick={() => void prepare()}
-							>{$LL.common.retry()}</button
-						>
 					{/if}
-				</div>
+				</ResourceCard>
 			{/if}
 			{#if managed}
-				<MediaDependencies
-					onRequiredState={(ready) => (mediaReady = ready)}
-					onSkip={resourcesReady ? complete : undefined}
-				/>
+				<MediaDependencies onRequiredState={(ready) => (mediaReady = ready)} />
 			{:else if mediaReady === false}
-				<div
-					role="alert"
-					class="space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm"
-				>
-					<p>{copy.reinstallTools()}</p>
-					<details>
-						<summary class="cursor-pointer">{$LL.common.details()}</summary>
-						<pre
-							dir="ltr"
-							class="my-2 whitespace-pre-wrap break-all select-text text-xs">{bundleDiagnostic}</pre>
-						<button class="underline" onclick={() => copyExportText(bundleDiagnostic, true)}
-							>{$LL.export.copyErrorButton()}</button
-						>
-					</details>
-					{#if retriedBundle}
-						<MediaInstallHelp
-							manager={import.meta.env.TAURI_ENV_PLATFORM === 'macos' ? 'brew' : packageManager}
-						/>
+				<ResourceCard message={copy.reinstallTools()} retry={checkBundle}>
+					<h4 class="font-semibold"><bdi>FFmpeg FFprobe</bdi></h4>
+					{#snippet details()}
+						<details>
+							<summary class="cursor-pointer">{$LL.common.details()}</summary>
+							<pre
+								dir="ltr"
+								class="my-2 whitespace-pre-wrap break-all select-text text-xs">{bundleDiagnostic}</pre>
+							<button class="underline" onclick={() => copyExportText(bundleDiagnostic, true)}
+								>{$LL.export.copyErrorButton()}</button
+							>
+						</details>
+						{#if retriedBundle}
+							<MediaInstallHelp
+								manager={import.meta.env.TAURI_ENV_PLATFORM === 'macos' ? 'brew' : packageManager}
+							/>
+						{/if}
+					{/snippet}
+				</ResourceCard>
+			{/if}
+			{#if !preparing && mediaReady !== undefined && (fontFailed || !mediaReady)}
+				<div class="space-y-2 border-t border-color pt-3">
+					{#if !mediaReady}
+						<p class="text-sm text-secondary">{$LL.settings.mediaDependencies.skipWarning()}</p>
 					{/if}
-					{#if resourcesReady}
-						<button
-							class="underline underline-offset-2"
-							onclick={() => {
+					<button
+						type="button"
+						class="block min-h-11 w-full text-sm text-accent-primary underline underline-offset-4"
+						onclick={() => {
+							if (!mediaReady)
 								AnalyticsService.track('media_tools_skipped', { setup_surface: 'startup' });
-								complete();
-							}}>{$LL.settings.mediaDependencies.skip()}</button
-						>
-					{/if}
+							complete();
+						}}>{copy.offline()}</button
+					>
 				</div>
-				<button class="btn-accent px-4 py-2" onclick={() => void checkBundle()}
-					>{$LL.common.retry()}</button
+			{:else}
+				<button
+					class="btn-accent w-full py-3 disabled:opacity-50"
+					disabled={!mediaReady || preparing}
+					onclick={complete}>{$LL.home.continue()}</button
 				>
 			{/if}
-			<button
-				class="btn-accent w-full py-3 disabled:opacity-50"
-				disabled={!mediaReady || !resourcesReady}
-				onclick={complete}>{$LL.home.continue()}</button
-			>
 		</section>
 	</div>
 </div>

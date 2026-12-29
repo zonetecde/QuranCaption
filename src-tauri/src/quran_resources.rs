@@ -123,24 +123,31 @@ fn transient(message: &str) -> bool {
 
 /// Réessaie uniquement les pannes temporaires. Une plage doit correspondre exactement au ZIP épinglé.
 async fn fetch(
+    client: &reqwest::Client,
     url: &str,
     max: usize,
     range: Option<(usize, usize)>,
     progress: impl Fn(usize),
 ) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
     for attempt in 0..=2 {
+        // Seuls les blocs du ZIP épinglé ont des bornes connues et une validation par page.
+        if range.is_none() || bytes.len() == max {
+            bytes.clear();
+        }
         let result = async {
-            let mut request = http().get(url);
-            if let Some((start, _)) = range {
-                request = request.header("Range", format!("bytes={start}-{}", start + max - 1));
+            let mut request = client.get(url);
+            let bounds = range.map(|(start, total)| (start + bytes.len(), start + max - 1, total));
+            if let Some((start, end, _)) = bounds {
+                request = request.header("Range", format!("bytes={start}-{end}"));
             }
             let response = request
                 .send()
                 .await
                 .and_then(reqwest::Response::error_for_status)
                 .map_err(network_error)?;
-            if let Some((start, total)) = range {
-                let expected = format!("bytes {start}-{}/{total}", start + max - 1);
+            if let Some((start, end, total)) = bounds {
+                let expected = format!("bytes {start}-{end}/{total}");
                 if response.status() != reqwest::StatusCode::PARTIAL_CONTENT
                     || response
                         .headers()
@@ -151,15 +158,15 @@ async fn fetch(
                     return Err("range".to_string());
                 }
             }
-            let bytes = read_response(response, max, &progress).await?;
+            read_response(response, max, &progress, &mut bytes).await?;
             if range.is_some() && bytes.len() != max {
                 return Err("network".into());
             }
-            Ok(bytes)
+            Ok(())
         }
         .await;
         if attempt == 2 || !matches!(&result, Err(e) if transient(e)) {
-            return result;
+            return result.map(|()| bytes);
         }
         tokio::time::sleep(Duration::from_millis(400 << attempt)).await;
     }
@@ -168,7 +175,7 @@ async fn fetch(
 
 /// Télécharge en HTTPS avec une limite stricte même sans longueur HTTP.
 async fn get(url: &str, max: usize, progress: impl Fn(usize)) -> Result<Vec<u8>> {
-    fetch(url, max, None, progress).await
+    fetch(http(), url, max, None, progress).await
 }
 
 /// Borne également les réponses sans en-tête Content-Length.
@@ -176,8 +183,8 @@ async fn read_response(
     mut response: reqwest::Response,
     max: usize,
     progress: impl Fn(usize),
-) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
+    bytes: &mut Vec<u8>,
+) -> Result<()> {
     while let Some(chunk) = response.chunk().await.map_err(network_error)? {
         if bytes.len() + chunk.len() > max {
             return Err("size".into());
@@ -185,7 +192,7 @@ async fn read_response(
         bytes.extend_from_slice(&chunk);
         progress(bytes.len());
     }
-    Ok(bytes)
+    Ok(())
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -436,7 +443,8 @@ async fn qc_catalog(path: &Path, refresh: bool, force: bool) -> Result<Catalog> 
             .error_for_status()
             .map_err(err)?;
         if response.status() == reqwest::StatusCode::OK {
-            let bytes = read_response(response, 4 * 1024 * 1024, |_| {}).await?;
+            let mut bytes = Vec::new();
+            read_response(response, 4 * 1024 * 1024, |_| {}, &mut bytes).await?;
             if !valid_cache || bytes != cached {
                 items = qc_editions(&bytes)?;
                 save(path, &bytes)?;
@@ -1121,7 +1129,6 @@ fn valid_page(bytes: &[u8], sha: &str, n: usize, item: &Item) -> bool {
 
 /// Reprend les pages manquantes depuis l'archive GitHub sans charger 98 Mo en mémoire sur mobile.
 async fn backup_pages(
-    base: &str,
     dir: &Path,
     item: &Item,
     list: &[(usize, String)],
@@ -1131,8 +1138,10 @@ async fn backup_pages(
     if item.id != "qpc2" || backup.size == 0 || backup.size > 128 * 1024 * 1024 {
         return Err("size".into());
     }
-    let url = format!("{base}/qpc2-fonts-{}.zip", item.version);
-    let file = stream_archive(http(), &url, dir, backup, |received| {
+    let name = format!("qpc2-fonts-{}.zip", item.version);
+    let url = format!("{RELEASE}/{name}");
+    let mirror = format!("{MIRROR}/{name}");
+    let file = stream_archive(http(), &url, Some(&mirror), dir, backup, |received| {
         let _ = progress
             .send(item.size + (item.fonts as u64 * received as u64 / backup.size as u64) as usize);
     }).await?;
@@ -1160,7 +1169,8 @@ async fn backup_pages(
 /// Reprend le ZIP de secours interrompu en conservant le préfixe et son empreinte en mémoire constante.
 async fn stream_archive(
     client: &reqwest::Client,
-    url: &str,
+    primary: &str,
+    mirror: Option<&str>,
     dir: &Path,
     backup: &Fallback,
     progress: impl Fn(usize),
@@ -1170,7 +1180,10 @@ async fn stream_archive(
     let mut file = NamedTempFile::new_in(dir).map_err(write)?;
     let mut received = 0;
     let mut digest = Sha256::new();
-    for attempt in 0..=2 {
+    let mut url = primary;
+    let mut mirror = mirror;
+    let mut attempt = 0;
+    loop {
         let result: Result<()> = async {
             let mut request = client.get(url).timeout(Duration::from_secs(900));
             if received > 0 {
@@ -1209,21 +1222,32 @@ async fn stream_archive(
             if received != backup.size {
                 return Err("network".into());
             }
+            if format!("{:x}", digest.finalize_reset()) != backup.sha256 {
+                return Err("integrity".into());
+            }
             Ok(())
         }
         .await;
         match result {
+            Ok(()) => return Ok(file),
+            Err(e) if e.starts_with("write:") => return Err(e),
             Err(e) if attempt < 2 && transient(&e) && received < backup.size => {
                 tokio::time::sleep(Duration::from_millis(400 << attempt)).await;
+                attempt += 1;
             }
-            Err(e) => return Err(e),
-            Ok(()) => break,
+            Err(e) => {
+                let Some(next) = mirror.take() else { return Err(e) };
+                url = next;
+                attempt = 0;
+                // Le miroir sert le même ZIP. Ne conserver que les préfixes interrompus.
+                if !transient(&e) || received >= backup.size {
+                    file.rewind().map_err(write)?;
+                    received = 0;
+                    digest = Sha256::new();
+                }
+            }
         }
     }
-    if format!("{:x}", digest.finalize()) != backup.sha256 {
-        return Err("integrity".into());
-    }
-    Ok(file)
 }
 
 /// Le reçu est écrit après validation des 604 polices. Une modification déclenche le contrôle complet.
@@ -1316,7 +1340,7 @@ async fn archive_pages(
         let ranges_ref = &ranges;
         let bytes = with_mirror(|base| async move {
             let url = format!("{base}/qpc2-fonts-{}.zip", item.version);
-            let bytes = fetch(&url, size, Some((start, backup.size)), |_| {}).await?;
+            let bytes = fetch(http(), &url, size, Some((start, backup.size)), |_| {}).await?;
             for &n in batch {
                 let (offset, len) = ranges_ref[n - 1];
                 if !valid_page(
@@ -1450,7 +1474,7 @@ async fn pages(
             Ok(None) => return Ok(()),
             Err(error) if error == "cdn" => {
                 drop(pending);
-                return with_mirror(|base| backup_pages(base, dir, item, &list, progress))
+                return backup_pages(dir, item, &list, progress)
                     .await
                     .map_err(|e| if e.starts_with("write:") { e } else { format!("backup: {e}") });
             }
@@ -1836,7 +1860,7 @@ mod tests {
                 (status, body.as_bytes().to_vec()),
             ])
             .await;
-            let file = stream_archive(&http, &url, temp.path(), &backup, |_| {}).await;
+            let file = stream_archive(&http, &url, None, temp.path(), &backup, |_| {}).await;
             assert_eq!(file.is_ok(), valid);
             if let Ok(file) = file {
                 assert_eq!(fs::read(file.path()).unwrap(), b"abcdef");
@@ -1844,6 +1868,64 @@ mod tests {
             assert!(requests.await.unwrap()[1]
                 .to_lowercase()
                 .contains("range: bytes=3-"));
+        }
+    }
+
+    /// Une coupure au milieu d'un bloc ne doit pas faire redemander son préfixe.
+    #[tokio::test]
+    async fn resume_page_range() {
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        for (status, valid) in [
+            ("206 Partial Content\r\nContent-Range: bytes 13-15/20", true),
+            ("206 Partial Content\r\nContent-Range: bytes 12-14/20", false),
+        ] {
+            let (url, requests) = crate::segmentation::resources::tests::server(vec![
+                ("206 Partial Content\r\nContent-Range: bytes 10-15/20", b"abc".to_vec()),
+                (status, b"def".to_vec()),
+            ])
+            .await;
+            let block = fetch(&http, &url, 6, Some((10, 20)), |_| {}).await;
+            if valid {
+                assert_eq!(block.unwrap(), b"abcdef");
+            } else {
+                assert_eq!(block.unwrap_err(), "range");
+            }
+            let calls = requests.await.unwrap();
+            assert!(calls[0].to_lowercase().contains("range: bytes=10-15"));
+            assert!(calls[1].to_lowercase().contains("range: bytes=13-15"));
+        }
+    }
+
+    /// Le miroir reprend le ZIP incomplet mais remplace un ZIP dont l'empreinte est fausse.
+    #[tokio::test]
+    async fn mirror_resumes_interrupted_archive() {
+        use crate::segmentation::resources::tests::server;
+        let temp = tempfile::tempdir().unwrap();
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let backup = Fallback {
+            size: 6,
+            sha256: hash(b"abcdef"),
+            alternatives: HashMap::new(),
+        };
+        for interrupted in [true, false] {
+            let responses = if interrupted {
+                vec![("200 OK", b"abc".to_vec()), ("503 Busy", vec![]), ("503 Busy", vec![])]
+            } else {
+                vec![("200 OK", b"wrong!".to_vec())]
+            };
+            let (url, primary) = server(responses).await;
+            let (mirror, requests) = server(vec![if interrupted {
+                ("206 Partial Content\r\nContent-Range: bytes 3-5/6", b"def".to_vec())
+            } else {
+                ("200 OK", b"abcdef".to_vec())
+            }])
+            .await;
+            let file = stream_archive(&http, &url, Some(&mirror), temp.path(), &backup, |_| {})
+                .await
+                .unwrap();
+            assert_eq!(fs::read(file.path()).unwrap(), b"abcdef");
+            primary.await.unwrap();
+            assert_eq!(requests.await.unwrap()[0].to_lowercase().contains("range: bytes=3-"), interrupted);
         }
     }
 

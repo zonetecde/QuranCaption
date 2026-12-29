@@ -12,9 +12,9 @@ export default {
 		welcome: 'Bienvenue dans Quran Caption',
 		connection:
 			'Une connexion Internet est nécessaire pour la première configuration. Les ressources installées resteront disponibles hors ligne.',
-		offline: 'Aucun service n’est accessible. Connectez-vous à Internet, puis réessayez.',
+		offline: 'Continuer avec les ressources disponibles',
 		hafsFallback:
-			'La police du mushaf de Médine est indisponible. Vous pouvez continuer avec Hafs et télécharger la police plus tard.',
+			'Le téléchargement a échoué. Vous pouvez utiliser Hafs et réessayer plus tard dans les paramètres, sous Ressources coraniques.',
 		mushafFont: 'Police d’écriture du mushaf de Médine',
 		reinstallTools:
 			'Impossible de lancer FFmpeg ou FFprobe. Réinstallez Quran Caption ou installez les deux outils, puis réessayez.',

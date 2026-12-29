@@ -1,3 +1,4 @@
+import { page } from 'vitest/browser';
 import { chooseOption, openOptions } from '../select';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -7,11 +8,12 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { get } from 'svelte/store';
 import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
-import { library } from '$lib/services/translations/translationCatalog.svelte';
+import { library, syncLibrary } from '$lib/services/translations/translationCatalog.svelte';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
 import FirstLaunchLanguageModal from '$lib/components/home/modals/FirstLaunchLanguageModal.svelte';
 import LanguageSwitcher from '$lib/components/shared/LanguageSwitcher.svelte';
 import FirstLaunchSetup from '$lib/components/home/FirstLaunchSetup.svelte';
+import 'material-icons/iconfont/material-icons.css';
 import '../../../../../src/app.css';
 
 const platform = vi.hoisted(() => ({ mediaTools: 'managed' }));
@@ -102,7 +104,18 @@ test('keeps startup hidden while detecting media tools on an existing profile', 
 	await expect.poll(() => complete.mock.calls.length).toBe(1);
 });
 
-test('blocks Windows until installation succeeds without requiring the optional download tools', async () => {
+test('retries detection instead of installing when Windows could not check the tools', async () => {
+	platform.mediaTools = 'managed';
+	vi.mocked(invoke)
+		.mockRejectedValueOnce('unavailable')
+		.mockResolvedValueOnce([{ package: 'media', state: 'detected' }]);
+	const screen = render(FirstLaunchSetup, { complete: vi.fn() });
+	await screen.getByRole('button', { name: 'Retry' }).click();
+	await expect.element(screen.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
+	expect(invoke).toHaveBeenLastCalledWith('media_dependencies_status');
+});
+
+test('can retry the Windows installation without requiring optional tools', async () => {
 	platform.mediaTools = 'managed';
 	const tool = { package: 'media', state: 'missing', size: 75000000, revision: 1 };
 	vi.mocked(invoke)
@@ -112,27 +125,94 @@ test('blocks Windows until installation succeeds without requiring the optional 
 	const complete = vi.fn();
 	const screen = render(FirstLaunchSetup, { complete });
 	const next = screen.getByRole('button', { name: 'Continue', exact: true });
-	await expect.element(next).toBeDisabled();
+	const skip = screen.getByRole('button', { name: 'Continue with available resources' });
+	await expect.element(skip).toBeVisible();
 	expect(document.body.textContent).not.toContain('yt-dlp');
 	await screen.getByRole('button', { name: 'Install', exact: true }).click();
 	await expect.element(screen.getByRole('alert')).toBeVisible();
-	await expect.element(next).toBeDisabled();
+	await expect.element(skip).toBeVisible();
 	expect(complete).not.toHaveBeenCalled();
-	await screen.getByRole('button', { name: 'Install', exact: true }).click();
+	await screen.getByRole('button', { name: 'Retry', exact: true }).click();
 	await next.click();
 	expect(complete).toHaveBeenCalledOnce();
 });
 
-test('requires a connection on a fresh Android profile without invoking desktop tools', async () => {
+test.each(['native', 'managed'])(
+	'can continue offline after a failed font download with %s tools',
+	async (tools) => {
+		platform.mediaTools = tools;
+		await page.viewport(tools === 'native' ? 393 : 1280, tools === 'native' ? 852 : 800);
+		loadLocale('fr');
+		setLocale('fr');
+		if (tools === 'managed')
+			vi.mocked(invoke).mockResolvedValueOnce([{ package: 'media', state: 'detected' }]);
+		vi.mocked(syncLibrary).mockReturnValueOnce(Promise.withResolvers<void>().promise);
+		vi.mocked(QPCFontProvider.loadLayout).mockRejectedValueOnce('network');
+		const complete = vi.fn();
+		const screen = render(FirstLaunchSetup, { complete });
+		const skip = screen.getByRole('button', { name: 'Continuer avec les ressources disponibles' });
+		await expect.element(skip).toBeVisible();
+		expect(complete).not.toHaveBeenCalled();
+		await skip.click();
+		expect(complete).toHaveBeenCalledOnce();
+		expect(QPCFontProvider.loadLayout).toHaveBeenCalledOnce();
+	}
+);
+
+test.each([true, false])(
+	'offers a single exit after FFmpeg fails on Windows (font also failed: %s)',
+	async (both) => {
+		platform.mediaTools = 'managed';
+		await page.viewport(1440, 1080);
+		loadLocale('fr');
+		setLocale('fr');
+		const install = Promise.withResolvers<unknown>();
+		vi.mocked(invoke)
+			.mockResolvedValueOnce([
+				{
+					package: 'media',
+					state: 'missing',
+					size: 75000000,
+					zipSize: 264300000,
+					availableVersion: '8.0',
+					revision: 1
+				}
+			])
+			.mockReturnValueOnce(install.promise);
+		if (both) vi.mocked(QPCFontProvider.loadLayout).mockRejectedValueOnce('network');
+		const complete = vi.fn();
+		const screen = render(FirstLaunchSetup, { complete });
+		await screen.getByRole('button', { name: 'Installer', exact: true }).click();
+		const skip = screen.getByRole('button', { name: 'Continuer avec les ressources disponibles' });
+		await expect.element(skip).not.toBeInTheDocument();
+		install.reject('network');
+		await expect.element(skip).toBeVisible();
+		await expect
+			.element(screen.getByText(get(LL).settings.mediaDependencies.skipWarning()))
+			.toBeVisible();
+		expect(complete).not.toHaveBeenCalled();
+		const alerts = screen.container.querySelectorAll<HTMLElement>('article [role="alert"]');
+		expect(alerts).toHaveLength(both ? 2 : 1);
+		for (const alert of alerts) {
+			const header = alert.previousElementSibling!;
+			expect(alert.getBoundingClientRect().top).toBe(header.getBoundingClientRect().bottom);
+			expect(getComputedStyle(header).borderBottomWidth).toBe('0px');
+			expect(getComputedStyle(alert).borderTopWidth).toBe('0px');
+			expect(alert.querySelector('button')?.textContent).toContain('Réessayer');
+		}
+		await skip.click();
+		expect(complete).toHaveBeenCalledOnce();
+	}
+);
+
+test('can retry on a fresh Android profile without invoking desktop tools', async () => {
 	platform.mediaTools = 'native';
 	vi.mocked(QPCFontProvider.loadLayout).mockRejectedValueOnce('offline');
 	const complete = vi.fn();
 	const screen = render(FirstLaunchSetup, { complete });
-	await expect.element(screen.getByRole('alert')).toHaveTextContent('Connect to the internet');
-	const next = screen.getByRole('button', { name: 'Continue', exact: true });
-	await expect.element(next).toBeDisabled();
+	await expect.element(screen.getByRole('alert')).toHaveTextContent('Hafs');
 	await screen.getByRole('button', { name: 'Retry' }).click();
-	await next.click();
+	await screen.getByRole('button', { name: 'Continue', exact: true }).click();
 	expect(complete).toHaveBeenCalledOnce();
 	expect(invoke).not.toHaveBeenCalled();
 });

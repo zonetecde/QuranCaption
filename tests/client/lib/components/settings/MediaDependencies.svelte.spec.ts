@@ -17,6 +17,8 @@ vi.mock('$lib/services/app/AnalyticsService', () => ({
 }));
 vi.mock('$lib/components/export/monitor', () => ({ copyExportText: vi.fn() }));
 vi.mock('$lib/platform/capabilities', () => ({
+	isWindows: false,
+	isAndroid: false,
 	isMobile: false,
 	capabilities: { mediaTools: 'bundled' }
 }));
@@ -64,7 +66,7 @@ it('reports both attempts before opening Details and keeps the WinGet fallback u
 		.mockRejectedValueOnce(failure)
 		.mockResolvedValueOnce([missing])
 		.mockResolvedValueOnce([{ ...missing, state: 'detected' }]);
-	render(MediaDependencies, { onRequiredState: ready, onSkip: vi.fn() });
+	render(MediaDependencies, { onRequiredState: ready });
 	await page.getByRole('button', { name: 'Install', exact: true }).click();
 	expect(AnalyticsService.track).toHaveBeenCalledWith(
 		'media_tools_install_failed',
@@ -89,13 +91,12 @@ it('reports both attempts before opening Details and keeps the WinGet fallback u
 	expect(document.querySelector('[role=alert]')).toBeNull();
 });
 
-it('treats a failed post-install check as a failure and still allows skipping', async () => {
-	const skip = vi.fn();
+it('reports missing tools after a failed post-install check', async () => {
+	const ready = vi.fn();
 	vi.mocked(invoke).mockResolvedValue([missing]);
-	render(MediaDependencies, { onRequiredState: vi.fn(), onSkip: skip });
+	render(MediaDependencies, { onRequiredState: ready });
 	await page.getByRole('button', { name: 'Install', exact: true }).click();
-	await page.getByRole('button', { name: 'Continue without installing' }).click();
-	expect(skip).toHaveBeenCalledOnce();
+	expect(ready).toHaveBeenLastCalledWith(false);
 	expect(AnalyticsService.track).toHaveBeenCalledWith(
 		'media_tools_install_failed',
 		expect.objectContaining({ install_step: 'postcheck' })

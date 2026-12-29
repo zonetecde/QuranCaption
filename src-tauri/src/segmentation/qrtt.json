@@ -84,5 +84,53 @@
       "size": 35123888,
       "sha256": "8b842c5da1b1926f6569aec26dd890477fdc97c47a5112822595374118202bbe"
     }
+  ],
+  "win-x64-letters": [
+    {
+      "name": "qrtt_letters.exe",
+      "asset": "qrtt-cd21c6125b908cd7-qrtt_letters.exe",
+      "size": 4508672,
+      "sha256": "cd21c6125b908cd76871de45dde55d7facc856b7ca897f608db0e69c6c29834b"
+    }
+  ],
+  "osx-x64-letters": [
+    {
+      "name": "qrtt_letters",
+      "asset": "qrtt-b6ca19b3d6850cb6-qrtt_letters",
+      "size": 5166752,
+      "sha256": "b6ca19b3d6850cb696164539cde97682b064b8318d65c5010a48ed7e40165ca7"
+    }
+  ],
+  "osx-arm64-letters": [
+    {
+      "name": "qrtt_letters",
+      "asset": "qrtt-9ead8e7433a0279d-qrtt_letters",
+      "size": 4339824,
+      "sha256": "9ead8e7433a0279da968d0c764e34818cffa1e795654714cfbe60647780887c3"
+    }
+  ],
+  "win-x64-legacy": [
+    {
+      "name": "qrtt_vad.exe",
+      "asset": "qrtt-6b898819c86d028d-qrtt_vad.exe",
+      "size": 3416576,
+      "sha256": "6b898819c86d028d98e35b44a84709e8b00e04081d13f9a018ea96dcb808b434"
+    }
+  ],
+  "osx-x64-legacy": [
+    {
+      "name": "qrtt_vad",
+      "asset": "qrtt-0e936df94251c24c-qrtt_vad",
+      "size": 3601872,
+      "sha256": "0e936df94251c24c9b721773a0c25e0f42e9d87e56165bb46ba55917c6a04bac"
+    }
+  ],
+  "osx-arm64-legacy": [
+    {
+      "name": "qrtt_vad",
+      "asset": "qrtt-65e78903d0e998ff-qrtt_vad",
+      "size": 2858976,
+      "sha256": "65e78903d0e998ffd9675f550f592d581e97603a84583917cbee354d6ee7db65"
+    }
   ]
 }

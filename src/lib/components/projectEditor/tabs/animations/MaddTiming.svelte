@@ -144,7 +144,9 @@
 	<LocalEngineStatus bind:ready bind:letters details />
 	{#await digest then hash}
 		{@const key = (letters ? 'letters:' : '') + hash}
-		{#if hash && clips.every((c) => c.madd?.key === maddKey(c, key))}
+		{@const current = hash && clips.every((c) => c.madd?.key === maddKey(c, key))}
+		{@const previous = (letters ? '' : 'letters:') + hash}
+		{#if current || (hash && clips.every((c) => c.madd?.key === maddKey(c, previous)))}
 			<div class="space-y-2 text-secondary">
 				<div class="flex items-center gap-1.5 text-primary">
 					<span class="material-icons-outlined text-teal-400" aria-hidden="true">check_circle</span>
@@ -169,9 +171,10 @@
 					<p>{$labels.maddThreshold()}</p>
 				{/if}
 			</div>
-		{:else if busy?.options.tab === ProjectEditorTabs.Animations}
+		{/if}
+		{#if !current && busy?.options.tab === ProjectEditorTabs.Animations}
 			<p class="text-accent font-semibold" role="status">{$labels.maddRunning()}</p>
-		{:else}
+		{:else if !current}
 			<p class="mb-2 text-secondary">{$labels.maddHint()}</p>
 			{#if ready}
 				<button

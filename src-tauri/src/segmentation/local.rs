@@ -17,8 +17,8 @@ pub async fn segment_quran_audio_local(
     madd: Option<bool>,
 ) -> Result<Value, String> {
     let op = super::operation::Operation::get(operation_id)?;
-    let root = op.until_cancelled(resources::installed(&app)).await?;
-    tauri::async_runtime::spawn_blocking(move || align(app, &root, plan, op, madd.unwrap_or(false)))
+    let (root, letters) = op.until_cancelled(resources::installed(&app)).await?;
+    tauri::async_runtime::spawn_blocking(move || align(app, &root, plan, op, madd.unwrap_or(false), letters))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -30,11 +30,12 @@ fn align(
     plan: Value,
     op: super::operation::Operation,
     madd: bool,
+    letters: bool,
 ) -> Result<Value, String> {
     let audio = recitation_mix(plan, &op, None)?;
     op.check()?;
     #[cfg(target_os = "android")]
-    let mut result: Value = {
+    let result: Value = {
         use tauri_plugin_android_media::AndroidMediaExt;
         *op.input.lock().unwrap() = Some(audio.0.clone());
         op.check()?;
@@ -43,14 +44,15 @@ fn align(
             .align_recitation(
                 root.to_str().ok_or("UTF-8")?,
                 audio.0.to_str().ok_or("UTF-8")?,
+                letters, madd,
             )
             .map_err(|e| e.to_string())?;
         serde_json::from_str(&json).map_err(|e| e.to_string())?
     };
     #[cfg(not(target_os = "android"))]
-    let mut result: Value = {
+    let result: Value = {
         let output = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let mut command = super::desktop::command(root, &audio.0, output.path());
+        let mut command = super::desktop::command(root, &audio.0, output.path(), letters, madd);
         crate::utils::process::configure_command_no_window(&mut command);
         let mut child = command
             .stdout(Stdio::piped())
@@ -98,7 +100,17 @@ fn align(
             .map_err(|e| format!("QRTT output: {e}"))?;
         serde_json::from_reader(BufReader::new(file)).map_err(|e| format!("QRTT JSON: {e}"))?
     };
-    let mut wav = madd.then(|| std::fs::File::open(&audio.0).ok()).flatten();
+    reduce(result, &audio.0, madd, &op)
+}
+
+/// Ne conserve que les repères utiles au montage et les voyelles demandées.
+pub(super) fn reduce(
+    mut result: Value,
+    audio: &std::path::Path,
+    madd: bool,
+    op: &super::operation::Operation,
+) -> Result<Value, String> {
+    let mut wav = madd.then(|| std::fs::File::open(audio).ok()).flatten();
     op.check()?;
     for segment in result["segments"].as_array_mut().ok_or("QRTT segments")? {
         op.check()?;
@@ -106,6 +118,7 @@ fn align(
         let words = segment["words"].as_array_mut().ok_or("QRTT words")?;
         for word in words.iter_mut() {
             let fields = word.as_object_mut().ok_or("QRTT word")?;
+            let timed = fields.remove("letters");
             if let Some(Value::Array(phones)) = fields.remove("phonemes").filter(|_| madd) {
                 let mut vowels = Vec::new();
                 for (i, phone) in phones.iter().enumerate() {
@@ -124,7 +137,10 @@ fn align(
                     if let (Some(file), Some(next)) = (wav.as_mut(), phones.get(i + 1)) {
                         end = vowel_end(file, start, end, next, vowel).unwrap_or(end);
                     }
-                    vowels.push(serde_json::json!([vowel, start, end]));
+                    vowels.push(match vowel_letter(timed.as_ref(), phone) {
+                        Some(index) => serde_json::json!([vowel, start, end, index]),
+                        None => serde_json::json!([vowel, start, end]),
+                    });
                 }
                 fields.insert("vowels".into(), Value::Array(vowels));
             }
@@ -142,6 +158,19 @@ fn align(
         }
     }
     Ok(result)
+}
+
+/// Retrouve la lettre qui porte le son avant toute correction acoustique de sa fin.
+/// Les repères du moteur sont absolus et arrondis à la milliseconde.
+fn vowel_letter(letters: Option<&Value>, phone: &Value) -> Option<u64> {
+    let start = phone["start"].as_f64()?;
+    let end = phone["end"].as_f64()?;
+    let mut matches = letters?.as_array()?.iter().filter(|entry| {
+        entry[1].as_f64().is_some_and(|a| a <= start + 0.001)
+            && entry[2].as_f64().is_some_and(|b| b >= end - 0.001)
+    });
+    let index = matches.next()?[0].as_u64()?;
+    matches.next().is_none().then_some(index)
 }
 
 /// Recale les longues voyelles avant une liquide ou une nasale sur la chute d'énergie
@@ -203,11 +232,11 @@ fn vowel_end(
 /// Vérifie que le module installé prend en charge les mots ciblés, sans lancer le modèle.
 #[tauri::command]
 pub async fn recitation_engine_word_alignment_available(app: tauri::AppHandle) -> bool {
-    if resources::recitation_engine_status() != resources::Status::Ready {
+    if !matches!(resources::recitation_engine_status(), resources::Status::Ready { .. }) {
         return false;
     }
     #[cfg(not(target_os = "android"))]
-    let Ok(root) = resources::installed(&app).await
+    let Ok((root, _)) = resources::installed(&app).await
     else {
         return false;
     };
@@ -255,7 +284,7 @@ pub async fn align_quran_words_local(
     let _slot = op
         .until_cancelled(async { WORKER.acquire().await.map_err(|error| error.to_string()) })
         .await?;
-    let root = op.until_cancelled(resources::installed(&app)).await?;
+    let (root, _) = op.until_cancelled(resources::installed(&app)).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let audio = recitation_mix(plan, &op, Some((start_ms, end_ms)))?;
         op.check()?;
@@ -281,4 +310,22 @@ pub async fn align_quran_words_local(
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Les sons absents et partagés doivent conserver la recherche phonétique.
+    #[test]
+    fn assigns_only_unambiguous_letter_times() {
+        let phone = json!({"start":44.065, "end":49.905});
+        let letters = json!([[2,43.32,44.065],[5,44.065,49.905],[7,49.905,50.545]]);
+        assert_eq!(vowel_letter(Some(&letters), &phone), Some(5));
+        assert_eq!(vowel_letter(None, &phone), None);
+        let shared = json!([[5,44.065,49.905],[6,44.065,49.905]]);
+        assert_eq!(vowel_letter(Some(&shared), &phone), None);
+        assert_eq!(vowel_letter(Some(&letters), &json!({"start":2.0,"end":2.3})), None);
+    }
 }

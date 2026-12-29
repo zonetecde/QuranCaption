@@ -19,3 +19,11 @@ unzip -oj ort.zip LICENSE ThirdPartyNotices.txt runtimes/linux-x64/native/libonn
 install -m 755 qrtt/target/release/qrtt_vad "$out/"
 cp qrtt/LICENSE "$out/QRTT-LICENSE"
 ORT_DYLIB_PATH="$out/libonnxruntime.so" "$out/qrtt_vad" --word-alignment-version
+
+# Les extraits ciblés continuent à utiliser qrtt_vad.
+git init -q "$tmp/letters"
+git -C "$tmp/letters" fetch -q --depth=1 https://github.com/hussein12347/qrtt-rust.git 6e1d2186f58a39ba60324d2027f706375e977ecb
+git -C "$tmp/letters" checkout -q FETCH_HEAD
+git -C "$tmp/letters" apply --ignore-space-change "$root/scripts/qrtt/letters.patch"
+cargo build --locked --manifest-path "$tmp/letters/Cargo.toml" --release --bin qrtt_vad
+install -m 755 "$tmp/letters/target/release/qrtt_vad" "$out/qrtt_letters"

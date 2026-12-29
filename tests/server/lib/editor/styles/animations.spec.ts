@@ -218,6 +218,21 @@ it('uses the timed alif after a silent candidate and preserves the phoneme fallb
 	expect(maddIntervals({ ...source, vowels: [['ا', 1, 2, 50]] }, 0, 0, 3000)[0].letter).toBe(1);
 });
 
+it('distinguishes a timed long ya from a glide with sukun', () => {
+	const source = { location: '67:27:4', word: 'سِيٓـَٔتْ', start: 0, end: 2 };
+	expect(maddIntervals({ ...source, vowels: [['ۦ', 0.1, 1.8, 2]] }, 0, 0, 2000)).toEqual([
+		{ word: 0, letter: 2, start: 100, end: 1800 }
+	]);
+	expect(
+		maddIntervals(
+			{ ...source, location: '66:11:14', word: 'بَيْتًۭا', vowels: [['ۦ', 0.1, 0.34, 2]] },
+			0,
+			0,
+			2000
+		)
+	).toEqual([]);
+});
+
 it('matches both vowels of 1:7:9 and clips them to the subtitle', () => {
 	expect(
 		maddIntervals(

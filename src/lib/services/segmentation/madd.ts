@@ -40,6 +40,8 @@ export function maddIntervals(source: Word, word: number, from: number, to: numb
 				offset < group.index + group[0].length &&
 				match.test(group[0])
 		);
+		// Un yā ou wāw avec sukūn peut aussi représenter une semi-voyelle brève.
+		if (timed >= 0 && /[ْۡ]/u.test(letters[timed]) && !/ٓ/u.test(letters[timed])) continue;
 		const i =
 			timed >= 0
 				? timed

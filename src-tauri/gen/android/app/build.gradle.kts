@@ -124,7 +124,7 @@ dependencies {
     if (qrttDev) {
         tasks.named("preBuild").configure { dependsOn(":prepareQrtt") }
         debugImplementation("net.java.dev.jna:jna:5.17.0@aar")
-        debugImplementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+        debugImplementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
     }
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7")
     implementation("com.arthenica:smart-exception-java:0.2.1")

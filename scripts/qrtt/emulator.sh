@@ -15,10 +15,10 @@ trap 'tail -20 emulator.log; adb emu kill || true' EXIT
 bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 mkdir engine
 node scripts/qrtt/test.mjs --data-only
-aar=com/microsoft/onnxruntime/onnxruntime-android/1.23.2/onnxruntime-android-1.23.2.aar
+aar=com/microsoft/onnxruntime/onnxruntime-android/1.24.3/onnxruntime-android-1.24.3.aar
 curl -fsSL --retry 2 "https://repo.maven.apache.org/maven2/$aar" -o ort.aar ||
   curl -fsSL --retry 2 "https://maven-central.storage-download.googleapis.com/maven2/$aar" -o ort.aar
-echo "82048d1f462218adae4ba76477089ab0ba76093d84f733540066db1a8ba6b827  ort.aar" | sha256sum -c -
+echo "67397e4a970e75617f765d2015ceaf911917e1d822276cfb5792744e8085cbce  ort.aar" | sha256sum -c -
 unzip -j ort.aar jni/x86_64/libonnxruntime.so -d engine
 cp jni/x86_64/libqrtt_letters.so jni/x86_64/libqrtt_vad.so "$bin/../sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" engine/
 "$bin/x86_64-linux-android24-clang" scripts/qrtt/probe.c -Lengine -lqrtt_vad -Wl,-z,max-page-size=16384 -o engine/probe

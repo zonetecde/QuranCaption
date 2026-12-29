@@ -58,5 +58,5 @@ tasks.named("preBuild").configure { dependsOn("verifyQrtt") }
 dependencies {
     implementation(project(":app"))
     implementation("net.java.dev.jna:jna:5.17.0@aar")
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
 }

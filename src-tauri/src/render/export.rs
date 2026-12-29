@@ -245,6 +245,7 @@ struct VideoPhase {
     stage: Cell<Option<&'static str>>,
     recovery: Cell<Option<PathBuf>>,
     software: Cell<bool>,
+    compatibility: Cell<bool>,
     #[cfg(target_os = "android")]
     mediacodec: Cell<bool>,
     #[cfg(target_os = "android")]
@@ -269,10 +270,12 @@ fn retry_mediacodec(error: &str) -> bool {
     ]
     .iter()
     .any(|s| message.contains(s))
-        && (message.contains("broken pipe") || message.contains("mediacodec"))
+        && (message.contains("broken pipe")
+            || message.contains("mediacodec")
+            || message == "ffmpegkit fifo write timeout")
 }
 
-/// Conserve les réservations et le même atlas pour une seule reprise après erreur matérielle.
+/// Conserve les réservations et l'atlas pour une seule reprise par composant défaillant.
 fn run(
     media: media::ProjectMedia,
     atlas: Arc<text::Atlas>,
@@ -280,35 +283,42 @@ fn run(
     job: &Job,
     phase: &VideoPhase,
 ) -> Result<String, String> {
-    let result = super::catch_render(|| attempt(&media, atlas.clone(), &out, job, phase));
-    #[cfg(target_os = "android")]
-    if phase.stage.get() == Some("encode")
-        && phase.mediacodec.get()
-        && result.as_ref().is_err_and(|e| retry_mediacodec(e))
-    {
-        job.pause.wait(&job.cancel)?;
-        log::warn!("MediaCodec stopped during export, retrying with a software encoder");
+    loop {
+        let error = match super::catch_render(|| attempt(&media, atlas.clone(), &out, job, phase)) {
+            Ok(path) => return Ok(path),
+            Err(error) => error,
+        };
+        if job.cancel.load(Ordering::Acquire) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        match phase.stage.get() {
+            #[cfg(target_os = "android")]
+            Some("encode") if phase.mediacodec.get() && !phase.retry_encoder.get()
+                && retry_mediacodec(&error) => {
+                log::warn!("MediaCodec stopped during export, retrying with a software encoder");
+                phase.retry_encoder.set(true);
+                phase.mediacodec.set(false);
+            }
+            Some("render") if out.renderer == gpu::Renderer::Auto && !phase.software.get()
+                && !phase.compatibility.get() && gpu::recoverable(&error) => {
+                if gpu::cpu_available() {
+                    log::warn!("Retrying export on CPU after graphics failure");
+                    out.renderer = gpu::Renderer::Cpu;
+                } else if cfg!(target_os = "android") && out.images.is_none()
+                    && error.lines().next() == Some("GPU_DEVICE_LOST") {
+                    log::warn!("Retrying Android export with a fresh device and serial RGBA readback");
+                    phase.compatibility.set(true);
+                } else {
+                    return Err(error);
+                }
+            }
+            _ => return Err(error),
+        }
+        // FFmpeg ne peut pas reprendre une vidéo partielle. Le premier temporaire est déjà fermé.
         job.done.store(0, Ordering::Release);
         phase.stage.set(None);
-        phase.retry_encoder.set(true);
-        return attempt(&media, atlas, &out, job, phase);
+        job.pause.wait(&job.cancel)?;
     }
-    if out.renderer != gpu::Renderer::Auto
-        || phase.stage.get() != Some("render")
-        || phase.software.get()
-        || !result.as_ref().is_err_and(|e| gpu::recoverable(e))
-        || job.cancel.load(Ordering::Acquire)
-        || !gpu::cpu_available()
-    {
-        return result;
-    }
-    // FFmpeg ne peut pas reprendre une vidéo partielle. Le premier temporaire est déjà fermé.
-    log::warn!("Retrying export on CPU after graphics failure");
-    job.done.store(0, Ordering::Release);
-    phase.stage.set(None);
-    out.renderer = gpu::Renderer::Cpu;
-    job.pause.wait(&job.cancel)?;
-    attempt(&media, atlas, &out, job, phase)
 }
 
 /// Produit les trames vidéo ou les images finales demandées par l'onglet Images.
@@ -413,7 +423,9 @@ fn attempt(
         descriptor,
         gpu_yuv,
         yuv_size,
-    } = offscreen::create_with_renderer(atlas, [width, height], out.alpha, true, out.renderer)?;
+    } = offscreen::create_with_renderer(
+        atlas, [width, height], out.alpha, !phase.compatibility.get(), out.renderer,
+    )?;
     phase.software.set(gpu.software);
     // Le GPU convertit la trame suivante pendant que FFmpegKit lit la précédente.
     let converter = gpu_yuv.then(|| {
@@ -597,7 +609,11 @@ fn attempt(
         // Le flux brut contient déjà exactement les images de la plage et atrim borne le son.
         // Un second -t arrondirait à l'image la plus proche et pourrait supprimer la dernière.
         args.push(temp.to_str().ok_or("UTF-8")?.into());
-        platform::Pipe::writer(args)?
+        platform::Pipe::writer(
+            args,
+            #[cfg(target_os = "android")]
+            job.cancel.clone(),
+        )?
     };
     phase.stage.set(Some("render"));
     // L'écriture libère le tampon avant la copie GPU suivante.
@@ -694,7 +710,8 @@ fn attempt(
         if let Some((frame, previous, submission, rx)) = pending.take() {
             write_frame(&gpu, frame, previous, submission, rx)?;
         }
-        if n + 1 == count {
+        // Après une perte Vulkan, terminer la lecture avant de soumettre la trame suivante.
+        if n + 1 == count || phase.compatibility.get() {
             write_frame(&gpu, n, buffer, submission, rx)?;
         } else {
             pending = Some((n, buffer, submission, rx));
@@ -712,6 +729,8 @@ fn attempt(
 #[cfg(test)]
 #[test]
 fn android_encoder_retry() {
+    assert!(retry_mediacodec("FFmpegKit FIFO write timeout"));
+    assert!(!retry_mediacodec("FFmpegKit · timeout"));
     assert!(retry_mediacodec("Broken pipe (os error 32)"));
     assert!(retry_mediacodec("FFmpegKit h264_mediacodec failure"));
     assert!(!retry_mediacodec("Broken pipe (os error 32): No space left on device"));
@@ -891,7 +910,11 @@ pub(crate) fn segmentation_wav(
         "-n", "-v", "error", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", "pipe:0",
         "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", &path.to_string_lossy(),
     ];
-    let (mut encoder, input) = platform::Pipe::writer(args.into_iter().map(String::from).collect())?;
+    let (mut encoder, input) = platform::Pipe::writer(
+        args.into_iter().map(String::from).collect(),
+        #[cfg(target_os = "android")]
+        cancel.clone(),
+    )?;
     segmentation_mix(plan, cancel, excerpt, input)?;
     encoder.finish()
 }

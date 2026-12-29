@@ -345,8 +345,11 @@ impl Pipe {
         Self::open(args, false)
     }
     /// Envoie les trames composées à l'encodeur.
-    pub fn writer(args: Vec<String>) -> Result<(Self, Fifo), String> {
-        Self::open(args, true)
+    pub fn writer(args: Vec<String>, cancel: Arc<AtomicBool>) -> Result<(Self, Fifo), String> {
+        let (pipe, mut input) = Self::open(args, true)?;
+        // Fermer une tentative ne doit pas annuler le job lors d'une reprise.
+        input.stop = cancel;
+        Ok((pipe, input))
     }
     /// Attend le muxage final sans bloquer le thread UI.
     pub fn finish(&mut self) -> Result<(), String> {
@@ -419,25 +422,54 @@ impl Read for Fifo {
     }
 }
 impl Write for Fifo {
-    /// Conserve la contre-pression du codec et borne l'attente.
+    /// Chaque écriture partielle relance le délai. Une pause du codec ne perd aucun octet.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        let start = Instant::now();
-        loop {
+        let mut blocked = None;
+        while !self.stop.load(Ordering::Acquire) {
             match self.file.write(buf) {
-                Err(e)
-                    if e.kind() == io::ErrorKind::WouldBlock
-                        && start.elapsed() < Duration::from_secs(8) =>
-                {
-                    self.wait(libc::POLLOUT)
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                    if blocked.get_or_insert_with(Instant::now).elapsed() >= Duration::from_secs(60) {
+                        return Err(io::Error::new(io::ErrorKind::TimedOut, "FFmpegKit FIFO write timeout"));
+                    }
+                    self.wait(libc::POLLOUT);
                 }
                 other => return other,
             }
         }
+        Err(io::Error::other("EXPORT_CANCELLED"))
     }
     /// Le FIFO n'a pas de tampon utilisateur.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
+}
+
+/// Reproduit la lecture tardive de FFmpegKit sur un vrai tube non bloquant.
+#[cfg(test)]
+#[test]
+fn fifo_backpressure() {
+    use std::os::fd::FromRawFd;
+    let mut fds = [0; 2];
+    // Chaque extrémité créée par pipe est transférée à un seul fichier.
+    let (mut reader, file) = unsafe {
+        assert_eq!(libc::pipe(fds.as_mut_ptr()), 0);
+        assert_eq!(libc::fcntl(fds[1], libc::F_SETFL, libc::O_NONBLOCK), 0);
+        (File::from_raw_fd(fds[0]), File::from_raw_fd(fds[1]))
+    };
+    let mut fifo = Fifo { file, session: 0, stop: Arc::default() };
+    let frame: Vec<_> = (0..4_194_304).map(|i| (i % 251) as u8).collect();
+    let consumer = thread::spawn(move || {
+        let mut bytes = vec![0; 100];
+        reader.read_exact(&mut bytes).unwrap();
+        thread::sleep(Duration::from_secs(9));
+        reader.read_to_end(&mut bytes).unwrap();
+        bytes
+    });
+    fifo.write_all(&frame).unwrap();
+    fifo.stop.store(true, Ordering::Release);
+    assert_eq!(fifo.write_all(&frame).unwrap_err().to_string(), "EXPORT_CANCELLED");
+    drop(fifo);
+    assert!(consumer.join().unwrap() == frame);
 }
 
 #[derive(Default)]

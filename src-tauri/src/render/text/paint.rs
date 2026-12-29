@@ -1690,34 +1690,53 @@ impl Cache {
                         break;
                     }
                 }
-            }
-            let mut out = Vec::new();
-            // Réserver la place des pistes voisines sans modifier leur position.
-            for i in 0..items.len() {
-                if items[i].s.r.camera.is_none() {
-                    continue;
-                }
-                let mut band = [0., c.size[1]];
-                let cy = items[i].transform[1];
-                for other in &items {
-                    if other.s.neighbor
-                        || other.s.r.id == items[i].s.r.id
-                        || !other.s.r.subtitle
-                        || other.s.r.runs.is_empty()
-                        || other.opacity <= 0.
-                    {
+                // Garder le cadrage initial de chaque piste pendant le geste. Seule la bande
+                // de la cible suit le pointeur, y compris pour ses mots voisins.
+                let drag_y = drag
+                    .and_then(|d| d.get("originY")?.as_f64())
+                    .and_then(|origin| {
+                        items
+                            .iter()
+                            .find(|row| !row.s.neighbor && Some(row.s.r.id.as_str()) == target)
+                            .map(|row| row.s.num("vertical-position", 0.) - origin as f32)
+                    })
+                    .unwrap_or(0.);
+                for i in 0..items.len() {
+                    if items[i].s.r.camera.is_none() {
                         continue;
                     }
-                    let [_, top, _, bottom] = other.bounds();
-                    if top > cy {
-                        band[1] = band[1].min(top)
+                    let mut band = [0., c.size[1]];
+                    let dy = if Some(items[i].s.r.id.as_str()) == target {
+                        drag_y
+                    } else {
+                        0.
+                    };
+                    let cy = items[i].transform[1] - dy;
+                    for other in &items {
+                        if other.s.neighbor
+                            || other.s.r.id == items[i].s.r.id
+                            || !other.s.r.subtitle
+                            || other.s.r.runs.is_empty()
+                            || other.opacity <= 0.
+                        {
+                            continue;
+                        }
+                        let [_, mut top, _, mut bottom] = other.bounds();
+                        if Some(other.s.r.id.as_str()) == target {
+                            top -= drag_y;
+                            bottom -= drag_y;
+                        }
+                        if top > cy {
+                            band[1] = band[1].min(top)
+                        }
+                        if bottom < cy {
+                            band[0] = band[0].max(bottom)
+                        }
                     }
-                    if bottom < cy {
-                        band[0] = band[0].max(bottom)
-                    }
+                    items[i].band = band.map(|edge| edge + dy);
                 }
-                items[i].band = band;
             }
+            let mut out = Vec::new();
             let mut iter = items.iter_mut().peekable();
             let mut offsets = Vec::new();
             let mut pending: Option<(&State, &Camera, std::ops::Range<usize>, Projection)> = None;
@@ -1774,6 +1793,7 @@ impl Cache {
                             stretched.as_ref().unwrap_or(&item.layout),
                             c.size,
                             item.band,
+                            item.collision_y,
                             item.transform,
                             &mut out,
                             start,

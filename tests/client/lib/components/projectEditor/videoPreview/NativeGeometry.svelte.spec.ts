@@ -191,7 +191,7 @@ test.each([ProjectEditorTabs.Style, ProjectEditorTabs.VideoEditor])(
 		expect(fr.getEffectiveValue('vertical-position')).toBe(89);
 		await expect
 			.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
-			.toMatchObject({ target: 'fr' });
+			.toMatchObject({ target: 'fr', originY: 108.5 });
 		expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(89);
 		expect(global.getEffectiveValue('anti-collision')).toBe(true);
 		await expect.poll(() => overlay.querySelectorAll('.position-drag-collision').length).toBe(2);

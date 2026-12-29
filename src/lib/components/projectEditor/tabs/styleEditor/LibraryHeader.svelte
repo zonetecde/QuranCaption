@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { ProjectEditorTabs as Tabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import {
@@ -23,12 +22,10 @@
 		animationSlots,
 		supportsAnimation
 	} from '$lib/editor/styles/animations';
-	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { prepare, requirement, reveal } from '$lib/components/shell/search/navigate';
-	import { rank } from '$lib/components/shell/search/rank';
-	import type { Destination } from '$lib/components/shell/search/catalogue';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
+	import StyleSearchResults from './StyleSearchResults.svelte';
 	import InspectorSearch from '../InspectorSearch.svelte';
 	import { animationLabels as labels, familyNames } from '../animations/animationLabels';
 	import { browseAnimation, studioFamily } from '../animations/animationUi.svelte';
@@ -51,7 +48,7 @@
 		getPanelLabel?: (p: StylePanel) => string;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
-	const state = $derived(project.projectEditorState.stylesEditor);
+	const styles = $derived(project.projectEditorState.stylesEditor);
 	const compact = $derived(display.compact);
 	const overlayActive = $derived.by(() => {
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
@@ -77,67 +74,20 @@
 		panelContext(project, animations ? 'animation-navigation' : 'style-navigation')
 	);
 	const query = $derived(memory.query.trim());
-	const results = $derived.by(() => {
-		if (!query) return [];
-		const { entries, index } = prepare($locale, compact, project.kind === 'speech');
-		const saved: Destination[] = globalState
-			.settings!.effectPresets.filter((p) =>
-				p.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-			)
-			.map((p) => ({
-				area: Tabs.Style,
-				group: 'effect',
-				id: 'look:' + p.category + ':' + p.id,
-				item: p.category,
-				field: p.id,
-				title: p.name,
-				path: [$copy.effects(), getStyleName(p.category, $LL)],
-				icon: 'bookmark',
-				keywords: p.name
-			}));
-		return saved
-			.concat(rank(query, entries, index, project.projectEditorState.currentTab))
-			.filter(
-				(item) =>
-					[Tabs.Style, Tabs.Animations].some((area) => area === item.area) &&
-					item.group &&
-					item.group !== 'preview' &&
-					(item.group !== 'merge' || panels.some((p) => p.id === 'merge')) &&
-					(!item.kind || item.kind === project.kind)
-			);
-	});
+	let matches: StyleSearchResults | undefined = $state();
 	const browsing = $derived(
 		!project.projectEditorState.videoPreview.showLayers && !studioInspector()
 	);
 	const selected = $derived(
-		state.libraryTab === 'presets'
+		styles.libraryTab === 'presets'
 			? 'presets'
-			: state.libraryTab === 'elements' && layer === 'global'
+			: styles.libraryTab === 'elements' && layer === 'global'
 				? 'elements'
-				: state.currentPanel === 'effect'
-					? state.effectCategory
-					: state.currentPanel
+				: styles.currentPanel === 'effect'
+					? styles.effectCategory
+					: styles.currentPanel
 	);
 
-	/** @param {Destination} hit Réglage ou carte. @returns {Promise<void>} Suit la navigation F1 sans appliquer le résultat. */
-	async function openResult(hit: Destination): Promise<void> {
-		if (requirement(hit)) return;
-		const text =
-			hit.area === Tabs.Style
-				? ['arabic', 'translation', 'words', 'effect'].includes(hit.group!)
-				: ![
-						'motion',
-						'motionControls',
-						'environment',
-						'environmentControls',
-						'screen',
-						'screenControls'
-					].includes(hit.group!);
-		if (text && textSelection(project).layer === 'global') select(textLayer);
-		memory.query = '';
-		showStudioPanel();
-		await reveal(hit);
-	}
 	/** @param {string} id Rubrique ou effet. @returns {void} Montre un seul panneau et conserve les clips de la piste active. */
 	function openStyle(id: string): void {
 		showStudioPanel();
@@ -146,16 +96,16 @@
 		if (global && layer !== 'global') select('global');
 		else if (!global && id !== 'presets' && video) select(textLayer);
 		project.projectEditorState.videoPreview.showLayers = false;
-		state.libraryTab = id === 'presets' || id === 'elements' ? id : 'effects';
-		if (effect) state.effectCategory = id;
-		state.currentPanel = effect ? 'effect' : id;
-		state.searchQuery = '';
-		state.scrollPosition = 0;
+		styles.libraryTab = id === 'presets' || id === 'elements' ? id : 'effects';
+		if (effect) styles.effectCategory = id;
+		styles.currentPanel = effect ? 'effect' : id;
+		styles.searchQuery = '';
+		styles.scrollPosition = 0;
 		inspector.effectKey = undefined;
 		Object.assign(panelContext(project, 'style-effects'), { query: '', gallery: false });
 		if (compact) {
-			state.compactStyleTimeline = false;
-			state.compactStyleInspector = true;
+			styles.compactStyleTimeline = false;
+			styles.compactStyleInspector = true;
 		} else inspector.open = true;
 	}
 	/** @param {number} id Destination du panneau. @returns {void} Les scènes de texte et l'environnement ont leur propre entrée. */
@@ -275,8 +225,7 @@
 				label={$copy.searchSettings()}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') {
-						const match = results.find((hit) => !requirement(hit));
-						if (match) void openResult(match);
+						matches?.openFirst();
 					}
 				}}
 			/>
@@ -287,9 +236,9 @@
 				aria-pressed={browsing &&
 					(animations
 						? family === -1 &&
-							(compact ? state.compactAnimationInspector : inspector.open !== false)
-						: state.libraryTab === 'presets' &&
-							(compact ? state.compactStyleInspector : inspector.open !== false))}
+							(compact ? styles.compactAnimationInspector : inspector.open !== false)
+						: styles.libraryTab === 'presets' &&
+							(compact ? styles.compactStyleInspector : inspector.open !== false))}
 				title={animations ? $copy.animationModels() : $copy.styleModels()}
 				onclick={() => (animations ? openMotion(-1) : openStyle('presets'))}
 			>
@@ -301,22 +250,14 @@
 	</header>
 	<div class="items" use:rememberScroll={memory}>
 		{#if query}
-			{#each results as hit (hit.id)}
-				{@const reason = requirement(hit)}
-				<button
-					type="button"
-					class="entry result"
-					disabled={!!reason}
-					title={reason || hit.title}
-					data-result={hit.id}
-					onclick={() => openResult(hit)}
-				>
-					<span class="material-icons-outlined" aria-hidden="true">{hit.icon}</span>
-					<span>{hit.title}<small>{hit.path.join(' / ')}</small></span>
-				</button>
-			{:else}
-				<p class="text-secondary text-sm p-2">{$LL.style.noMatchingStyles()}</p>
-			{/each}
+			<StyleSearchResults
+				bind:this={matches}
+				{query}
+				{layer}
+				{panels}
+				clear={() => (memory.query = '')}
+				showEmpty
+			/>
 		{:else}
 			{#if compact && video}{@render videoRows()}{/if}
 			<h3>{animations ? $copy.textMotion() : $copy.textTab()}</h3>
@@ -523,16 +464,6 @@
 		background: var(--accent-primary);
 		border-radius: 50%;
 	}
-	.result {
-		padding: 8px;
-		min-height: 48px;
-	}
-	small {
-		display: block;
-		color: var(--text-secondary);
-		font-size: 11px;
-		padding-top: 3px;
-	}
 	footer {
 		padding: 9px var(--pad);
 		border-block-start: 1px solid var(--border-color);
@@ -574,10 +505,6 @@
 		header {
 			padding-block-start: 9px;
 			gap: 8px;
-		}
-		.result {
-			background: none;
-			border-color: transparent;
 		}
 	}
 	@container (height < 285px) {

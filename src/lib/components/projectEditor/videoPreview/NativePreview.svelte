@@ -255,10 +255,10 @@
 		}
 		// Pendant le geste, le texte saisi suit le pointeur et les autres restent en place.
 		if (previewDrag?.offsets) {
-			const { timeMs, target, offsets } = previewDrag;
+			const { timeMs, target, offsets, originY } = previewDrag;
 			const active = captions.find(({ start, end }) => start <= timeMs && timeMs < end);
 			const global = active?.rows.find((row) => row.id === 'global');
-			if (global) global.styles['preview-drag'] = { target, offsets };
+			if (global) global.styles['preview-drag'] = { target, offsets, originY };
 		}
 		const usesPack = prepareCalligraphy(captions, [{ start, end }]);
 		return { data: JSON.stringify(captions), usesPack };

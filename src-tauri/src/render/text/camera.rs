@@ -109,6 +109,7 @@ type Plane = (Point, Point, [f32; 3], [f32; 3], f32, [f32; 2], f32);
 /// Plans projetés avant application des matrices aux glyphes.
 pub(super) struct Projection {
     pub(super) frame: Option<Point>,
+    collision_y: f32,
     planes: Vec<Option<Plane>>,
     active: usize,
     cursor: f32,
@@ -738,6 +739,7 @@ impl Camera {
         layout: &Layout,
         size: Point,
         band: Point,
+        collision_y: f32,
         tr: Color,
         out: &mut Vec<Instance>,
         start: usize,
@@ -1009,6 +1011,7 @@ impl Camera {
         out.truncate(start + visible);
         Projection {
             frame: None,
+            collision_y,
             planes,
             active,
             cursor,
@@ -1029,6 +1032,7 @@ impl Camera {
             active,
             tr,
             frame: layout,
+            collision_y,
             cursor,
         } = projection;
         let [cx, cy, _, _] = tr;
@@ -1127,7 +1131,7 @@ impl Camera {
                     bounds,
                     rect,
                     None,
-                    0.,
+                    collision_y,
                     None,
                     None,
                     1.,
@@ -1168,6 +1172,7 @@ fn camera_caption_spacing() {
             .insert("reverse".into(), if dir < 0. { 1. } else { 0. });
         let mut left = Projection {
             frame: None,
+            collision_y: 0.,
             planes: vec![Some((
                 [0.; 2],
                 [500., 0.],

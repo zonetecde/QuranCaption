@@ -1249,6 +1249,70 @@ fn preview_geometry_matches_export() {
         ["overlay-svg", "arabic", "en", "custom:5", "verse-number"]
     );
     assert_eq!(frames[0][2]["collisionY"], 120.);
+    // Sans anticollision, traverser le bord de la traduction ne doit pas bloquer le mot 3D.
+    let mut drag = input.clone();
+    drag["rows"].as_array_mut().unwrap().truncate(3);
+    drag["rows"][0]["styles"]["anti-collision"] = json!(false);
+    drag["rows"][1]["styles"]["animation-13"] =
+        json!(r#"{"variant":0,"camera":{"rhythm":2,"drift":0}}"#);
+    drag["rows"][2]["styles"]["vertical-position"] = json!(150);
+    let mut previous: Option<f64> = None;
+    for y in [70, 80, 90, 100, 110] {
+        drag["rows"][1]["styles"]["vertical-position"] = json!(y);
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(drag.clone()).unwrap()])
+            .unwrap();
+        let visible = preview
+            .frame(&atlas, 210., 0., Some(&mut geometry), upload())
+            .unwrap();
+        assert_eq!(
+            visible,
+            export.frame(&atlas, 210., 0., None, upload()).unwrap()
+        );
+        let layers = serde_json::to_value(&geometry).unwrap();
+        let center = layers["layers"][0]["transform"][5].as_f64().unwrap();
+        if let Some(last) = previous {
+            assert!((center - last - 10.).abs() < 0.01, "{last} -> {center}");
+        }
+        previous = Some(center);
+    }
+    // Le cadrage 3D reste solidaire du pointeur, même au franchissement de la traduction.
+    drag["rows"][0]["styles"]["anti-collision"] = json!(true);
+    drag["rows"][1]["styles"]["vertical-position"] = json!(20);
+    let initial = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(drag.clone()).unwrap()])
+        .unwrap();
+    preview
+        .frame(&initial, 210., 0., Some(&mut geometry), upload())
+        .unwrap();
+    let start = serde_json::to_value(&geometry).unwrap();
+    let top = start["layers"][0]["transform"][5].as_f64().unwrap();
+    drag["rows"][0]["styles"]["preview-drag"] = json!({"target":"arabic","originY":20});
+    for y in [21, 60, 90, 110] {
+        drag["rows"][1]["styles"]["vertical-position"] = json!(y);
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(drag.clone()).unwrap()])
+            .unwrap();
+        preview
+            .frame(&atlas, 210., 0., Some(&mut geometry), upload())
+            .unwrap();
+        let data = serde_json::to_value(&geometry).unwrap();
+        let moved = data["layers"][0]["transform"][5].as_f64().unwrap() - top;
+        assert!((moved - f64::from(y - 20)).abs() < 0.01, "{y}: {moved}");
+        assert_eq!(data["layers"][1]["transform"], start["layers"][1]["transform"]);
+        if y >= 60 {
+            assert_eq!(data["collisions"], json!(["arabic", "en"]));
+        }
+    }
+    drag["rows"][0]["styles"]["preview-drag"] = json!(null);
+    let released = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(drag).unwrap()])
+        .unwrap();
+    let visible = preview
+        .frame(&released, 210., 0., Some(&mut geometry), upload())
+        .unwrap();
+    assert_eq!(visible, export.frame(&released, 210., 0., None, upload()).unwrap());
+    assert_eq!(serde_json::to_value(&geometry).unwrap()["layers"][1]["collisionY"], 80.);
     assert_eq!(frames[0][2]["transform"][5], 660.);
     assert_eq!(frames[0][2]["background"], json!([-304., -50., 608., 100.]));
     assert_eq!(frames[0][3]["fittedFontSize"], 40.);

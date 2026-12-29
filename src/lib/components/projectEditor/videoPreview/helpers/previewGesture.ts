@@ -309,7 +309,14 @@ export function prepareGesture(
 					if (layer.id !== id && layer.native.collisionY)
 						offsets[layer.id] = layer.native.collisionY;
 			}
-			frame.setPreviewDrag({ target: id, timeMs: time, offsets });
+			// Le cadrage 3D part de la position affichée, décalage d'anticollision compris.
+			const originY = subtitle
+				? value(
+						vertical!,
+						project.content.timeline.getSubtitleTrack().getCurrentSubtitleToDisplay(time)?.id
+					) + native.collisionY
+				: undefined;
+			frame.setPreviewDrag({ target: id, timeMs: time, offsets, originY });
 		}
 	}
 	/** @param {'x'|'y'} axis Axe de la vue.

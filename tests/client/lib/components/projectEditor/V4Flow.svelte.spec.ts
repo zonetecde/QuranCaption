@@ -1330,6 +1330,36 @@ it.each([390, 1440])('keeps camera and word animations independent at %i px', as
 	expect(container.querySelectorAll(chips)).toHaveLength(1);
 });
 
+it('opens anti-collision from an empty Arabic inspector search without changing styles', async () => {
+	await page.viewport(1280, 800);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	const { container } = render(ProjectEditor);
+	await tick();
+	await pressPanel(container, '[data-studio="essentials"]');
+	const history = getProjectSession(project).history;
+	const before = history.mutation;
+	const search = container.querySelector<HTMLInputElement>('.studio-search input')!;
+	search.value = 'anti';
+	search.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	const inspector = container.querySelector('.style-settings-scroll')!;
+	expect(inspector.textContent).toContain('No styles match');
+	expect(inspector.querySelector('h3')?.textContent?.trim()).toBe('Suggestions');
+	const result = inspector.querySelector<HTMLButtonElement>(
+		'[data-result="style:anti-collision"]'
+	)!;
+	const icon = result.querySelector('.material-icons-outlined')!;
+	expect(
+		Math.abs(icon.getBoundingClientRect().left - search.getBoundingClientRect().left)
+	).toBeLessThan(3);
+	result.click();
+	await expect.poll(() => container.querySelector('[data-style="anti-collision"]')).toBeTruthy();
+	expect(history.mutation).toBe(before);
+});
+
 it('keeps conditional Quran controls reachable from text search on Video', async () => {
 	await page.viewport(1280, 800);
 	await prepareEditor();

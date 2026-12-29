@@ -15,6 +15,7 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import EmptySearch from '../EmptySearch.svelte';
 	import EffectResults from './EffectResults.svelte';
+	import StyleSearchResults from './StyleSearchResults.svelte';
 	import LibraryHeader from './LibraryHeader.svelte';
 	import StyleLibrary from './StyleLibrary.svelte';
 
@@ -1048,6 +1049,14 @@
 						</div>
 					{:else if styleSearchQuery() !== '' && visiblePanels().length === 0 && !hits.length}
 						<EmptySearch message={$LL.style.noMatchingStyles()} clear={clearSearch} />
+						{#if layer}
+							<StyleSearchResults
+								query={styleSearchQuery()}
+								{layer}
+								panels={stylePanels()}
+								clear={clearSearch}
+							/>
+						{/if}
 					{:else}
 						<EffectResults results={hits} />
 						{#each visiblePanels() as panel (panel.id)}

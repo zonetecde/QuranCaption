@@ -25,7 +25,12 @@ export type FrameGeometry = {
 };
 export type PreviewView = { rect: number[]; clip: number[]; size: number[] };
 export const previewGeometryKey = Symbol('previewGeometry');
-export type PreviewDrag = { timeMs: number; target: string; offsets?: Record<string, number> };
+export type PreviewDrag = {
+	timeMs: number;
+	target: string;
+	offsets?: Record<string, number>;
+	originY?: number;
+};
 export type PreviewFrame = NonNullable<ReturnType<PreviewGeometry>>;
 export type ResizeDirection = {
 	x: number;

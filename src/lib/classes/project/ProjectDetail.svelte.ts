@@ -14,6 +14,10 @@ import type { AssetTrack, SubtitleTrack } from '../timeline/tracks';
 import { Quran } from '../quran/Quran';
 import { formatVideoName } from '$lib/constants/export';
 
+type VideoFileSelection = VideoVerseSelection &
+	Pick<ExportState, 'customFileName'> &
+	Partial<Pick<ExportState, 'meaningRanges' | 'selectedMeaningRangeIds' | 'meaningAdjustments'>>;
+
 export class ProjectDetail extends SerializableBase {
 	static NAME_MAX_LENGTH: number = 150;
 	static RECITER_MAX_LENGTH: number = 35;
@@ -178,19 +182,30 @@ export class ProjectDetail extends SerializableBase {
 
 	/**
 	 * Génère, en fonction des paramètres d'export actuels, le nom du fichier d'export.
-	 * @param {VideoVerseSelection & Pick<ExportState, 'customFileName'>} exportState Paramètres d'export à utiliser.
+	 * @param {VideoFileSelection} exportState Paramètres d'export à utiliser.
 	 * @param {SubtitleClip[]} subtitleClips Sous-titres du projet à utiliser pour calculer la plage.
 	 * @param {string} [fileNameFormat] Modèle fixé à la soumission du lot.
 	 */
 	generateExportFileName(
-		exportState: VideoVerseSelection & Pick<ExportState, 'customFileName'>,
+		exportState: VideoFileSelection,
 		subtitleClips: SubtitleClip[],
 		fileNameFormat = ''
 	): string {
-		// Si un nom de fichier personnalisé est défini, l'utiliser
-		const customFileName = exportState.customFileName
-			.trim()
-			.replace(/(?:\.(?:mp4|mov|webm))+$/i, '');
+		let name = exportState.customFileName.trim();
+		if (!name && this.kind === 'speech' && exportState.exportRangeMode === 'meaning') {
+			// En sélection multiple, chaque fichier reprend le titre de sa propre plage.
+			const { selectedMeaningRangeIds: ids, videoStartTime, videoEndTime } = exportState;
+			const excerpt = exportState.meaningRanges?.find((r) => {
+				const range = exportState.meaningAdjustments?.[r.id] ?? r;
+				return (
+					range.startTime === videoStartTime &&
+					range.endTime === videoEndTime &&
+					ids?.includes(r.id)
+				);
+			});
+			if (excerpt && 'title' in excerpt) name = excerpt.title.trim();
+		}
+		const customFileName = name.replace(/(?:\.(?:mp4|mov|webm))+$/i, '');
 		if (customFileName) {
 			const sanitized = customFileName.replace(/[/\\:*?"<>|]/g, '_');
 			return sanitized;

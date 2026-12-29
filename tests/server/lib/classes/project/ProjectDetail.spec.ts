@@ -150,3 +150,30 @@ it('uses the Speech format without empty parentheses and respects custom filenam
 		detail.generateExportFileName({ ...state, customFileName: 'Other.mov.mp4' }, [], 'Ignored')
 	).toBe('Other');
 });
+
+it('names each selected Speech excerpt by title unless a filename was entered', () => {
+	const detail = new ProjectDetail('Talk', '', undefined, undefined, null, null, 'speech');
+	const state = {
+		exportRangeMode: 'meaning' as const,
+		selectedMeaningRangeIds: ['0', '1'],
+		meaningRanges: ['First', 'Second: part'].map((title, i) => ({
+			id: String(i),
+			title,
+			context: '',
+			startTime: i * 1000,
+			endTime: (i + 1) * 1000,
+			durationMs: 1000,
+			exceedsMaxDuration: false
+		})),
+		videoStartTime: 0,
+		videoEndTime: 1000,
+		customFileName: ''
+	};
+	expect(detail.generateExportFileName(state, [])).toBe('First');
+	state.videoStartTime = 1000;
+	state.videoEndTime = 2000;
+	expect(detail.generateExportFileName(state, [])).toBe('Second_ part');
+	expect(detail.generateExportFileName({ ...state, exportRangeMode: 'time' }, [])).toBe('Talk');
+	state.customFileName = 'My talk.mp4';
+	expect(detail.generateExportFileName(state, [])).toBe('My talk');
+});

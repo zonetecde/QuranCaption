@@ -6282,12 +6282,50 @@ it('keeps the end handle under the pointer during a drag in fit mode', async () 
 	expect(frameBox.right).toBeLessThan(rail.getBoundingClientRect().right);
 	for (const handle of rail.querySelectorAll<HTMLButtonElement>('[data-edge]')) {
 		const box = handle.getBoundingClientRect();
-		const range = handle.hasAttribute('data-skip') ? skipBox : frameBox;
-		expect(box.height).toBe(rail.getBoundingClientRect().height);
-		if (handle.dataset.edge === 'start') expect(box.right).toBeCloseTo(range.left, 0);
-		else expect(box.left).toBeCloseTo(range.right, 0);
+		const start = handle.dataset.edge === 'start';
+		if (handle.hasAttribute('data-skip')) {
+			expect(box.top).toBeGreaterThan(skipBox.top);
+			expect(box.bottom).toBeLessThan(skipBox.bottom);
+			if (start) expect(box.left).toBeCloseTo(skipBox.left, 0);
+			else expect(box.right).toBeCloseTo(skipBox.right, 0);
+		} else {
+			expect(box.height).toBe(rail.getBoundingClientRect().height);
+			if (start) expect(box.right).toBeCloseTo(frameBox.left, 0);
+			else expect(box.left).toBeCloseTo(frameBox.right, 0);
+		}
 	}
 	expect(container.querySelector('.fit')?.ariaPressed).toBe('true');
+
+	// La lecture a pu déplacer la vue depuis le dernier zoom manuel.
+	const tracks = container.querySelector<HTMLElement>('#timeline')!;
+	container.querySelector<HTMLButtonElement>('.zoom button:last-child')!.click();
+	await new Promise(requestAnimationFrame);
+	tracks.scrollLeft = 50;
+	tracks.dispatchEvent(new Event('scroll'));
+	const skipEnd = rail.querySelector<HTMLButtonElement>('[data-skip="0"][data-edge=end]')!;
+	vi.spyOn(rail, 'setPointerCapture').mockImplementation(() => {});
+	skipEnd.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 500 }));
+	rail.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 540 }));
+	await tick();
+	expect(opts.skipRanges[0].endTime).toBeGreaterThan(5000);
+	expect(tracks.scrollLeft).toBe(50);
+	rail.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	await new Promise(requestAnimationFrame);
+	expect(tracks.scrollLeft).toBe(50);
+
+	opts.skipRanges.unshift({ startTime: 1500, endTime: 2000 });
+	await tick();
+	const cut = rail.querySelectorAll('.cut:not(.outside)')[1].getBoundingClientRect();
+	const clientX = cut.left + cut.width / 2;
+	const clientY = cut.top + cut.height / 2;
+	document
+		.elementFromPoint(clientX, clientY)!
+		.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2, clientX, clientY }));
+	await tick();
+	const remove = document.querySelector<HTMLButtonElement>('[role="menuitem"]')!;
+	expect(remove.textContent).toContain('Remove skip');
+	remove.click();
+	expect(opts.skipRanges).toEqual([{ startTime: 1500, endTime: 2000 }]);
 });
 it('a 5 px drag moves a proportionally reduced divider by 5 px', async () => {
 	await page.viewport(1024, 800);

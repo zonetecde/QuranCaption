@@ -12,7 +12,8 @@ and listen to both joins. A saved project remains editable; the rendered file is
    phrase. For example, start at Basmala and end at Amin to include both. With **By time**, enter
    start and end or use the cursor controls. **Reset** clears the range choice.
 2. In **By time**, use **Add skip range** to omit a section inside the selection. Compare the marked
-   time with **Output**. If nothing remains, remove or shorten a skip.
+   time with **Output**. To restore a section, right-click its hatched area and choose **Remove
+   skip**.
 3. Choose **Play selection**. Check starts, ends and every join. **Fit all** changes the timeline
    view. It does not change the video dimensions.
 
@@ -34,7 +35,7 @@ For a talk with speech subtitles, choose **By meaning → Suggest excerpts** to 
 assistant**. Choose an AI connection method, set **Maximum excerpt duration (seconds)** and
 optionally describe the subject you want. The assistant looks for excerpts with enough context to
 stand alone. Read the suggestions and choose **Use these suggestions** to add them to the range
-list.
+list. Leave **File Name** empty to use each speech excerpt's title as its filename.
 
 Select a range to preview it. With a single recitation range selected, use the verse slider below
 the cards to adjust the first or last verse. Use Ctrl/Cmd-click or tap the cards on a compact screen

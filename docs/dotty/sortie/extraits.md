@@ -20,6 +20,10 @@ distort the message. If the transcript has changed, generate new suggestions.
 
 ## Check Before the Render Queue
 
+Select a card and drag the blue timeline handles to adjust its start and end. Use **Add skip range**
+below the cards to omit a section. Cuts share the same timeline positions as **By time** and apply
+to every overlapping excerpt. With several cards selected, the handles adjust the last one selected.
+
 Review the start and end of each card. Select multiple cards with Ctrl or Cmd and click, or by touch
 in the compact layout. Check the number of files, names, and boundaries. Export the selected
 excerpts, then inspect one short and one long output in the monitor.

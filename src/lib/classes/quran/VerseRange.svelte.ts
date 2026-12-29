@@ -74,7 +74,7 @@ export class VerseRange extends SerializableBase {
 	 * @returns {VerseRange} Plages disjointes sans doublons de sous-titres.
 	 */
 	static forVideo(clips: SubtitleClip[], state: VideoVerseSelection): VerseRange {
-		const skips = (state.exportRangeMode ?? 'time') === 'time' ? state.skipRanges : [];
+		const skips = state.exportRangeMode !== 'verse' ? state.skipRanges : [];
 		// Sans sélection enregistrée, l'export par lot couvre le projet entier.
 		const end = state.videoEndTime || Infinity;
 		const parts: VersePart[] = [];

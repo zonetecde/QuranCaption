@@ -129,8 +129,10 @@
 			? []
 			: opts.meaningRanges.map((range) => {
 					const adjustment = opts.meaningAdjustments[range.id];
-					if (!adjustment || !('startKey' in range)) return range;
+					if (!adjustment) return range;
 					const { startTime, endTime } = adjustment;
+					if ('title' in range)
+						return { ...range, startTime, endTime, durationMs: endTime - startTime };
 					const { start, end } = getVerseRangeSliderIndexes(exportVerses, startTime, endTime);
 					return {
 						...range,
@@ -146,6 +148,11 @@
 	let selectedMeaningRangeIds = $derived(opts.selectedMeaningRangeIds ?? []);
 	const selectedRanges = $derived(
 		meaningRanges.filter((range) => selectedMeaningRangeIds.includes(range.id))
+	);
+	const activeMeaning = $derived(
+		opts.exportRangeMode === 'meaning'
+			? selectedRanges.find((range) => range.id === selectedMeaningRangeIds.at(-1))
+			: undefined
 	);
 	let meaningSkippedRangeCount = $state(0);
 	let meaningMissingVerseCount = $state(0);
@@ -438,8 +445,8 @@
 
 	/** Mémorise le réglage de la carte sans modifier la proposition générée. @returns {void} */
 	function saveMeaningAdjustment(): void {
-		if (opts.exportRangeMode !== 'meaning' || selectedRanges.length !== 1) return;
-		opts.meaningAdjustments[selectedRanges[0].id] = {
+		if (!activeMeaning) return;
+		opts.meaningAdjustments[activeMeaning.id] = {
 			startTime: opts.videoStartTime,
 			endTime: opts.videoEndTime
 		};
@@ -633,8 +640,8 @@
 				opts.videoEndTime = duration;
 			});
 		}
-		if (opts.exportRangeMode === 'meaning' && selectedRanges.length === 1) {
-			const [range] = selectedRanges;
+		if (activeMeaning) {
+			const range = activeMeaning;
 			ProjectHistoryManager.ignore(() => {
 				opts.videoStartTime = range.startTime;
 				opts.videoEndTime = range.endTime;
@@ -855,7 +862,7 @@
 			groups.every((g) => g.length) &&
 			selection.every((r) => validVideoRange(r.startTime, r.endTime, duration)) &&
 			!invalid &&
-			(opts.exportRangeMode !== 'time' ||
+			(opts.exportRangeMode === 'verse' ||
 				opts.skipRanges.every((r) => r.endTime > r.startTime && r.startTime >= 0))
 	);
 	let advancedPanel: HTMLDetailsElement;
@@ -1105,7 +1112,7 @@
 			</div>
 		{/if}
 	</section>
-	{#if opts.exportRangeMode === 'time'}<section>
+	{#if opts.exportRangeMode === 'time' || activeMeaning}<section>
 			<strong class="flex items-center gap-2"
 				><Icon name="Scissors" />{d.skip()}<small class="ms-auto">{opts.skipRanges.length}</small
 				></strong
@@ -1195,7 +1202,13 @@
 	</section>
 </aside>
 {#if project.content.videoStyle}
-	<ExportPreview ranges={kept} {fileStarts} verses={exportVerses} />
+	<ExportPreview
+		ranges={kept}
+		{fileStarts}
+		verses={exportVerses}
+		{removeSkipRange}
+		onTrim={activeMeaning ? saveMeaningAdjustment : undefined}
+	/>
 {/if}
 <div class="contents output-stack">
 	<aside class="right">
@@ -1204,7 +1217,9 @@
 			<label
 				>{$LL.export.exportFileName()}<span class="relative"
 					><input
-						placeholder={globalState.generateExportFileName()}
+						placeholder={speech && activeMeaning
+							? project.detail.generateExportFileName(opts, [])
+							: globalState.generateExportFileName()}
 						bind:value={opts.customFileName}
 						onchange={() =>
 							(opts.customFileName = opts.customFileName.replace(/\.(mp4|mov|webm)$/i, ''))}

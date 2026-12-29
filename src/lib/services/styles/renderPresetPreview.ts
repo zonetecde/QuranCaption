@@ -33,7 +33,7 @@ export async function renderPresetPreview(
 	const [caption] = nativeCaptions(project, fps, [timeMs, timeMs + 0.001], {
 		startTime: settings.videoStartTime,
 		endTime: settings.videoEndTime,
-		skipRanges: settings.exportRangeMode === 'time' ? settings.skipRanges : undefined
+		skipRanges: settings.exportRangeMode !== 'verse' ? settings.skipRanges : undefined
 	});
 	await resolveWordGuides([caption]);
 	caption.rows = caption.rows.filter(

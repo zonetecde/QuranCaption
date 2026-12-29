@@ -43,7 +43,8 @@ type Geometry = {
  */
 export function createTimelineView(read: () => Geometry, sync: () => void) {
 	const geometry = $derived(read());
-	const exporting = $derived(!!geometry.range);
+	const duration = $derived(geometry.range?.duration);
+	const exporting = $derived(duration !== undefined);
 	const memory = $derived(timelineMemory(geometry.project, exporting));
 	const output = $state({ zoom: 1, scrollX: 0, minimum: 0.0001, onZoom: remember });
 	const view = $derived(exporting ? output : geometry.project.projectEditorState.timeline);
@@ -117,6 +118,8 @@ export function createTimelineView(read: () => Geometry, sync: () => void) {
 	$effect(() => {
 		// Seule la géométrie déclenche le cadrage, jamais le défilement ou la lecture.
 		void geometry;
+		// Une poignée modifie la sélection sans changer la durée du montage.
+		void duration;
 		untrack(fit);
 	});
 	return {

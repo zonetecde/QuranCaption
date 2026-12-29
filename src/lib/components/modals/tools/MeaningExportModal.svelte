@@ -106,6 +106,7 @@
 				project.projectEditorState.export.exportRangeMode = 'meaning';
 				project.projectEditorState.export.meaningSource = meaningSource(project);
 				project.projectEditorState.export.selectedMeaningRangeIds = [];
+				project.projectEditorState.export.meaningAdjustments = {};
 				project.projectEditorState.export.meaningRanges = result!.ranges.map((range) => ({
 					...range,
 					durationMs: range.endTime - range.startTime,

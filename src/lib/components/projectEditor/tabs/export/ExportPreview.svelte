@@ -7,6 +7,8 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { clock } from '../subtitlesEditor/desk';
 	import { excludeTimeRanges, type TimeRange } from '$lib/services/export/exportRanges';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import MenuItem from '$lib/components/shared/MenuItem.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { timelineSnapPoints } from '$lib/editor/timeline/timelineEdits';
@@ -24,6 +26,8 @@
 	import { onDestroy } from 'svelte';
 	let {
 		ranges,
+		removeSkipRange,
+		onTrim,
 		fileStarts = [],
 		verses: suppliedVerses,
 		imageUnits,
@@ -31,6 +35,8 @@
 		imageEnd = $bindable(0)
 	}: {
 		ranges: TimeRange[];
+		removeSkipRange?: (index: number) => void;
+		onTrim?: () => void;
 		fileStarts?: number[];
 		verses?: VerseRangeSliderOption[];
 		imageUnits?: VerseRangeSliderOption[];
@@ -45,7 +51,7 @@
 
 	const verses = $derived(suppliedVerses ?? exportVerseOptions(globalState.getSubtitleTrack.clips));
 	const units = $derived(imageUnits ?? (opts.exportRangeMode === 'verse' ? verses : undefined));
-	const byTime = $derived(!imageUnits && opts.exportRangeMode === 'time');
+	const byTime = $derived(!imageUnits && (opts.exportRangeMode === 'time' || !!onTrim));
 	const disabled = $derived(!byTime && (!units?.length || (imageUnits && !ranges.length)));
 	const rangeStart = $derived(imageUnits ? ranges[0]?.start : opts.videoStartTime);
 	const rangeEnd = $derived(imageUnits ? ranges[0]?.end : opts.videoEndTime);
@@ -63,6 +69,25 @@
 		);
 	});
 	let rail: HTMLDivElement;
+	let skipMenu = $state<ReturnType<typeof ContextMenu>>();
+	let selectedSkip: ExportSkipRange | undefined;
+
+	/**
+	 * Les hachures laissent passer les gestes vers les pistes situées en dessous.
+	 * @param {MouseEvent} event Clic droit dans la timeline.
+	 * @returns {void}
+	 */
+	function openSkipMenu(event: MouseEvent): void {
+		if (!byTime || !removeSkipRange || !opts.skipRanges.length) return;
+		const { left, top, bottom } = rail.parentElement!.getBoundingClientRect();
+		if (event.clientX < left || event.clientY < top || event.clientY > bottom) return;
+		const rect = rail.getBoundingClientRect();
+		const ms = ((event.clientX - rect.left) * duration) / rect.width;
+		if (ms < rangeStart || ms > rangeEnd) return;
+		selectedSkip = opts.skipRanges.find((r) => r.startTime <= ms && ms < r.endTime);
+		if (selectedSkip) skipMenu?.show(event);
+	}
+
 	let playing = $state(false);
 	let index = 0;
 	let started = false;
@@ -93,6 +118,7 @@
 		} else
 			ProjectHistoryManager.track('trim export', () => {
 				opts[start ? 'videoStartTime' : 'videoEndTime'] = value;
+				onTrim?.();
 			});
 	}
 	let moving = $state.raw<{
@@ -183,7 +209,10 @@
 		// Au-delà du montage, le dernier clip ne doit pas absorber la marge ajoutée.
 		const value = snapTime(ms, ms > duration && !skip && !start ? [] : points, tolerance, min, max);
 		if (skip) skip[start ? 'startTime' : 'endTime'] = value;
-		else opts[start ? 'videoStartTime' : 'videoEndTime'] = value;
+		else {
+			opts[start ? 'videoStartTime' : 'videoEndTime'] = value;
+			onTrim?.();
+		}
 	}
 	/** @param {PointerEvent} event Début d'un déplacement. @returns {void} */
 	function begin(event: PointerEvent) {
@@ -322,6 +351,7 @@
 			skip ? undefined : keys?.[edge === 'start' ? 'EXPORT_START' : 'EXPORT_END']?.keys
 		)}
 		style:left={pct(ms)}
+		style:max-width={skip && pct((skip.endTime - skip.startTime) / 2)}
 		onkeydown={(ev) => {
 			if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
 			ev.preventDefault();
@@ -330,8 +360,8 @@
 			ProjectHistoryManager.track('trim export', () =>
 				units ? moveUnitEdge(edge, ms, step) : setEdge(edge, ms + step * 10, skip)
 			);
-		}}>Ⅱ</button
-	>
+		}}
+	></button>
 {/snippet}
 
 <div class="center stage workspace-viewer"><VideoPreview showControls /></div>
@@ -400,6 +430,7 @@
 {/snippet}
 <div
 	class="export-timeline layout-contents"
+	oncontextmenu={openSkipMenu}
 	ontouchstartcapture={(event) => {
 		if (event.touches.length > 1) cancel();
 	}}
@@ -419,6 +450,17 @@
 		/>
 	</TimelineRow>
 </div>
+
+{#if byTime && removeSkipRange}
+	<ContextMenu bind:this={skipMenu}>
+		<MenuItem
+			onclick={() => {
+				const index = opts.skipRanges.findIndex((range) => range === selectedSkip);
+				if (index >= 0) removeSkipRange(index);
+			}}><Icon name="Trash2" size={16} />{$LL.export.removeSkip()}</MenuItem
+		>
+	</ContextMenu>
+{/if}
 
 <style>
 	.stage {
@@ -502,16 +544,52 @@
 		cursor: ew-resize;
 		touch-action: none;
 		padding: 0;
-		background: var(--grip);
-		color: #10243a;
-		font-size: 10px;
-		border-radius: 0 4px 4px 0;
+		/* La moitié extérieure reste saisissable sans masquer les pistes. */
+		border-right: 8px solid transparent;
+		background: var(--grip) padding-box;
+		display: grid;
+		place-items: center;
+		/* Le rayon horizontal inclut les 8 px transparents et les 4 px visibles. */
+		border-radius: 0 12px 12px 0 / 0 4px 4px 0;
+	}
+	.rail button::after {
+		content: '';
+		width: 2px;
+		height: 16px;
+		border-radius: 1px;
+		background: #10243a;
 	}
 	.rail button[data-edge='start'] {
 		transform: translateX(-100%);
-		border-radius: 4px 0 0 4px;
+		border-right: 0;
+		border-left: 8px solid transparent;
+		border-radius: 12px 0 0 12px / 4px 0 0 4px;
 	}
 	.rail button[data-skip] {
 		--grip: #ffbf66;
+		inset-block: 6px;
+		width: 8px;
+		border: 0;
+		border-radius: 0 4px 4px 0;
+		transform: none;
+	}
+	.rail button[data-skip][data-edge='end'] {
+		border-radius: 4px 0 0 4px;
+		transform: translateX(-100%);
+	}
+	/* Étendre la saisie vers l'extérieur sans recouvrir l'autre borne des exclusions courtes. */
+	.rail button[data-skip]::before {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		right: 100%;
+		width: 8px;
+	}
+	.rail button[data-skip][data-edge='end']::before {
+		left: 100%;
+		right: auto;
+	}
+	.rail button[data-skip]::after {
+		width: min(2px, 40%);
 	}
 </style>

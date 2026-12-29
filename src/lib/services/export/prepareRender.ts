@@ -157,7 +157,7 @@ export async function prepareRender(
 		startTime: exportStart,
 		endTime: imageJob ? timelineSecondsToMs(media.duration) : exportEnd,
 		cameraRanges: imageJob ? undefined : exportRanges,
-		skipRanges: !imageJob && state.exportRangeMode === 'time' ? state.skipRanges : undefined
+		skipRanges: !imageJob && state.exportRangeMode !== 'verse' ? state.skipRanges : undefined
 	});
 	await Promise.all([resolveWordGuides(captions), resolveVisualizer(media)]);
 	// À la dernière milliseconde, le fondu de sortie masquerait le sous-titre du PNG.

@@ -228,7 +228,7 @@
 			startTime,
 			endTime,
 			cameraRanges: retainedRanges(globalState.currentProject!, startTime, endTime || Infinity),
-			skipRanges: selection.exportRangeMode === 'time' ? selection.skipRanges : undefined
+			skipRanges: selection.exportRangeMode !== 'verse' ? selection.skipRanges : undefined
 		};
 	});
 	const captionScene = $derived.by(() => {

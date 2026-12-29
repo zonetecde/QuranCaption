@@ -731,10 +731,52 @@ test('rejects fractional keyframe intervals before a native u32 is required', as
 	expect(submit.disabled || Number.isInteger(globalState.getExportState.keyframes)).toBe(true);
 });
 
+test('keeps the verse selector and applies timeline cuts to a selected recitation card', async () => {
+	const { meaningSource } = await import('$lib/services/export/SpeechMeaningExportService');
+	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(0, 10000, 1, 1, 0, 1, 'Verse', [], true, true)
+	];
+	const opts = globalState.getExportState;
+	opts.exportRangeMode = 'meaning';
+	opts.meaningRanges = [
+		{
+			id: 'one',
+			startKey: '1:1',
+			endKey: '1:1',
+			startTime: 0,
+			endTime: 10000,
+			durationMs: 10000,
+			exceedsMaxDuration: false
+		}
+	];
+	opts.meaningSource = meaningSource(globalState.currentProject!);
+	const view = render(ExportVideo);
+	expect(view.container.querySelector('.rail [data-edge]')).toBeNull();
+	view.container.querySelector<HTMLButtonElement>('.left button[aria-pressed=false] bdi')!.click();
+	await tick();
+	const start = view.container.querySelector<HTMLButtonElement>('.rail [data-edge=start]')!;
+	start.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+	await tick();
+	expect(opts.meaningAdjustments.one).toEqual({ startTime: 10, endTime: 10000 });
+	await view.getByRole('button', { name: 'Add skip range' }).click();
+	expect(view.container.querySelector('.pair.danger-color')?.textContent).toContain('−00:01.00');
+});
+
 test('exports the remaining Speech excerpt when the last active one is deselected after remount', async () => {
 	const { meaningSource } = await import('$lib/services/export/SpeechMeaningExportService');
 	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
 	Object.assign(globalState.currentProject!, { kind: 'speech' });
+	const { ProjectDetail } = await import('$lib/classes/project/ProjectDetail.svelte');
+	globalState.currentProject!.detail = new ProjectDetail(
+		'Talk',
+		'',
+		undefined,
+		undefined,
+		null,
+		null,
+		'speech'
+	);
 	const { SpeechTrack } = await import('$lib/classes/timeline/tracks/SpeechTrack.svelte');
 	globalState.currentProject!.content.timeline.tracks[0] = new SpeechTrack();
 	globalState.getSubtitleTrack.clips = [
@@ -761,14 +803,43 @@ test('exports the remaining Speech excerpt when the last active one is deselecte
 		await Promise.resolve();
 	};
 	const component = render(ExportVideo);
+	const name = component.container.querySelector<HTMLInputElement>(
+		'aside.right input[placeholder]'
+	)!;
 	await toggle(component.container, 'Excerpt 0');
+	expect(name.placeholder).toBe('Excerpt 0');
+	expect(name.value).toBe('');
+	const rail = component.container.querySelector<HTMLElement>('.rail')!;
+	vi.spyOn(rail, 'setPointerCapture').mockImplementation(() => {});
+	rail.style.width = '500px';
+	rail
+		.querySelector('[data-edge=end]')!
+		.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200 }));
+	rail.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 160 }));
+	rail.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	await tick();
+	expect(opts.videoEndTime).toBe(1600);
+	expect(name.placeholder).toBe('Excerpt 0');
+	await component.getByRole('button', { name: 'Add skip range' }).click();
+	expect(opts.skipRanges).toEqual([{ startTime: 400, endTime: 1200 }]);
+	expect(rail.querySelectorAll('[data-skip]')).toHaveLength(2);
+	expect(component.container.querySelector('.pair.danger-color')?.textContent).toContain(
+		'−00:00.80'
+	);
 	await toggle(component.container, 'Excerpt 1');
+	expect(name.placeholder).toBe('Excerpt 1');
+	opts.customFileName = 'My talk';
 	expect(opts.selectedMeaningRangeIds).toEqual(['0', '1']);
 	cleanup();
 	const view = render(ExportVideo);
 	await toggle(view.container, 'Excerpt 1');
+	const field = view.container.querySelector<HTMLInputElement>('aside.right input[placeholder]')!;
+	expect(field.value).toBe('My talk');
+	await userEvent.clear(field);
+	expect(field.placeholder).toBe('Excerpt 0');
 	expect(opts.selectedMeaningRangeIds).toEqual(['0']);
-	expect([opts.videoStartTime, opts.videoEndTime]).toEqual([0, 2000]);
+	expect([opts.videoStartTime, opts.videoEndTime]).toEqual([0, 1600]);
+	expect(opts.skipRanges).toEqual([{ startTime: 400, endTime: 1200 }]);
 });
 
 test('routes I and O to the exact cursor or the complete verse only while Export is active', async () => {

@@ -176,10 +176,10 @@ export function retainedRanges(
 			: [{ start, end }];
 	return excludeTimeRanges(
 		segments,
-		(state.exportRangeMode === 'time' || !state.exportRangeMode
-			? (state.skipRanges ?? [])
-			: []
-		).map((r) => ({ start: r.startTime, end: r.endTime }))
+		(state.exportRangeMode === 'verse' ? [] : (state.skipRanges ?? [])).map((r) => ({
+			start: r.startTime,
+			end: r.endTime
+		}))
 	);
 }
 /**

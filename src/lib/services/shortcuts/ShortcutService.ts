@@ -15,6 +15,20 @@ interface Shortcut {
 	modal?: boolean;
 }
 
+/** @param {string} selector Surfaces susceptibles de capter les raccourcis.
+ * @returns {boolean} Au moins une surface est visible et interactive. */
+function hasActiveSurface(selector: string): boolean {
+	return Array.from(document.querySelectorAll(selector)).some((surface) => {
+		if (surface.closest('[hidden],[inert],[aria-hidden="true"],dialog:not([open])')) return false;
+		if (getComputedStyle(surface).visibility !== 'visible') return false;
+		// Une modale en display: contents peut ne pas avoir de rectangle propre.
+		for (let node: Element | null = surface; node; node = node.parentElement) {
+			if (getComputedStyle(node).display === 'none') return false;
+		}
+		return true;
+	});
+}
+
 /** Routage des commandes montées. Chaque inscription garde sa propre durée de vie. */
 class ShortcutService {
 	private static bindings = new Set<Shortcut>();
@@ -70,11 +84,11 @@ class ShortcutService {
 			node?.closest(
 				'[data-shortcut-capture], [role="menu"], [role="listbox"]:not([data-shortcut-surface])'
 			) ||
-			document.querySelector('[role="menu"]:not([hidden]),[data-shortcut-capture]')
+			hasActiveSurface('[role="menu"],[data-shortcut-capture]')
 		)
 			return;
-		const modal = !!document.querySelector('.modal-wrapper,[role="dialog"],dialog[open]');
-		const overlay = !!document.querySelector('[data-shortcut-overlay]');
+		const modal = hasActiveSurface('.modal-wrapper,[role="dialog"],dialog[open]');
+		const overlay = hasActiveSurface('[data-shortcut-overlay]');
 		const input = !!node?.closest(
 			'input,textarea,select,[contenteditable]:not([contenteditable=false]),[role="textbox"],[role="combobox"]'
 		);
@@ -83,16 +97,23 @@ class ShortcutService {
 		let ambiguous = false;
 		for (const binding of this.bindings) {
 			if (!binding.key.keys.some((value) => value.toLowerCase() === key)) continue;
+			// Sur le fond d’une modale, Espace reste disponible si elle n’a pas sa propre commande.
+			const playInDialog =
+				modal &&
+				key === 'space' &&
+				binding.key.id === 'PLAY_PAUSE' &&
+				(!node || node.matches('body,dialog,.modal-wrapper,[role="dialog"]'));
 			if (
-				(binding.key.id !== 'FIND_FEATURE' && modal !== !!binding.modal) ||
+				(!playInDialog && binding.key.id !== 'FIND_FEATURE' && modal !== !!binding.modal) ||
 				(overlay && !binding.overlay && !modal) ||
 				(input && !binding.allowInInput) ||
 				(button && !binding.allowOnButton) ||
 				(binding.enabled && !binding.enabled(event))
 			)
 				continue;
-			const priority =
-				typeof binding.priority === 'function'
+			const priority = playInDialog
+				? Number.MIN_SAFE_INTEGER
+				: typeof binding.priority === 'function'
 					? binding.priority(event)
 					: (binding.priority ?? shortcutPriority(binding.key.id ?? ''));
 			// À priorité égale, l’identifiant stable prime sur l’ordre de montage des composants.

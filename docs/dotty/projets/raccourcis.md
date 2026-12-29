@@ -2,7 +2,9 @@
 
 Start in **Settings → Shortcuts**. Check the current binding, active panel, and selection. A text
 field may intercept the keyboard. For a remapped key, rely on the user’s configuration. The tables
-below are default references.
+below are default references. With the default binding, **Space** also toggles playback on a dialog
+background. Focused controls and dialog commands take priority. Minimized or hidden tools release
+their shortcuts immediately.
 
 ## Find a feature with F1
 

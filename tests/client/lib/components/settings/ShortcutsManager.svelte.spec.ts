@@ -321,6 +321,66 @@ test('routes only the highest active command and respects focus, menus, repeats 
 	}
 });
 
+test('keeps Space available on the dialog background without stealing it from controls or modal commands', () => {
+	const play = vi.fn(),
+		local = vi.fn();
+	const key = globalState.settings!.shortcuts.VIDEO_PREVIEW.PLAY_PAUSE;
+	const dispose = ShortcutService.registerShortcut({ key, onKeyDown: play, allowOnButton: true });
+	const dialog = document.body.appendChild(document.createElement('dialog'));
+	dialog.innerHTML = '<button>Accept</button><input>';
+	dialog.showModal();
+	let enabled = false;
+	const remove = ShortcutService.registerShortcut({
+		key: { keys: ['space'] },
+		modal: true,
+		onKeyDown: local,
+		enabled: () => enabled
+	});
+	try {
+		const press = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true });
+		for (const control of dialog.children) control.dispatchEvent(press);
+		expect(play).not.toHaveBeenCalled();
+		dialog.dispatchEvent(press);
+		expect(play).toHaveBeenCalledTimes(1);
+		enabled = true;
+		dialog.dispatchEvent(press);
+		expect(local).toHaveBeenCalledTimes(1);
+		expect(play).toHaveBeenCalledTimes(1);
+	} finally {
+		remove();
+		dispose();
+		dialog.remove();
+	}
+});
+
+test('ignores inactive dialogs, menus and overlays while respecting a second open dialog', () => {
+	const play = vi.fn();
+	const dispose = ShortcutService.registerShortcut({ key: { keys: ['k'] }, onKeyDown: play });
+	const host = document.body.appendChild(document.createElement('div'));
+	try {
+		host.innerHTML = `
+			<div inert><div class="modal-wrapper"></div></div>
+			<div hidden><div role="menu"></div></div>
+			<div aria-hidden="true"><div data-shortcut-overlay></div></div>
+			<div style="display:none"><div role="dialog"></div></div>
+			<div style="visibility:hidden" data-shortcut-capture></div>
+			<dialog role="dialog"></dialog>`;
+		const press = new KeyboardEvent('keydown', { key: 'k' });
+		window.dispatchEvent(press);
+		expect(play).toHaveBeenCalledTimes(1);
+		const dialog = host.querySelector('dialog')!;
+		dialog.show();
+		window.dispatchEvent(press);
+		expect(play).toHaveBeenCalledTimes(1);
+		dialog.close();
+		window.dispatchEvent(press);
+		expect(play).toHaveBeenCalledTimes(2);
+	} finally {
+		host.remove();
+		dispose();
+	}
+});
+
 test('releases a held action once after modifier changes, blur or unmount', () => {
 	const onKeyDown = vi.fn(),
 		onKeyUp = vi.fn(),

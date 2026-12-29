@@ -165,7 +165,10 @@ pub fn run(
         } else {
             250
         })) {
-            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                gpu.recycle(renderer);
+                return Ok(());
+            }
             Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty && !hovering => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Ok(r) => {

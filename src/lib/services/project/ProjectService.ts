@@ -171,6 +171,7 @@ export function parseProjectsBackup(payload: unknown): ParsedProjectsBackup {
  */
 export class ProjectService {
 	private static projectsFolder: string = 'projects/';
+	private static projectsPath?: string;
 	private static assetsFolder: string = 'assets/';
 	private static detailsLoadConcurrency = 16;
 	// La réservation native des médias précède l'entrée de la suppression dans ProjectStore.
@@ -227,7 +228,11 @@ export class ProjectService {
 	 * S'assure que le dossier des projets existe
 	 */
 	static async ensureFolder(folder: string): Promise<string> {
-		const folderPath = await v4Path(folder);
+		// Le chemin est stable, mais le répertoire peut être supprimé en cours de session.
+		const folderPath =
+			folder === this.projectsFolder
+				? (this.projectsPath ??= await v4Path(folder))
+				: await v4Path(folder);
 		if (!(await exists(folderPath))) {
 			await mkdir(folderPath, { recursive: true });
 		}
@@ -244,6 +249,10 @@ export class ProjectService {
 	 * @returns {Promise<Project>} Projet créé et sauvegardé.
 	 */
 	static async createEmptyProject(options: CreateEmptyProjectOptions): Promise<Project> {
+		const [content, projectsPath] = await Promise.all([
+			ProjectContent.getDefaultProjectContent(options.kind),
+			this.getProjectsFolderPath()
+		]);
 		const project = new Project(
 			new ProjectDetail(
 				options.name.trim(),
@@ -254,14 +263,13 @@ export class ProjectService {
 				options.batchOrder ?? null,
 				options.kind
 			),
-			await ProjectContent.getDefaultProjectContent(options.kind)
+			content
 		);
 		applyProjectCreationPreset(
 			project.content,
 			options.videoDimensions ?? { width: 1920, height: 1080 },
 			project.kind
 		);
-		const projectsPath = await this.ensureFolder(this.projectsFolder);
 		while (await exists(await join(projectsPath, `${project.detail.id}.json`))) {
 			project.detail.id = Utilities.randomId();
 		}

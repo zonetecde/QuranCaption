@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadingPreviews } from '$lib/services/project/projectThumbnail';
 
 const tauriMocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('$lib/services/project/projectThumbnail', () => ({ loadingPreviews: new Set() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: tauriMocks.invoke }));
 
 import {
@@ -44,6 +46,30 @@ describe('timeline video thumbnails', () => {
 
 		expect(slot.timestampMs).toBe(10_000);
 		expect(slot.leftPx).toBe(0);
+	});
+
+	it('defers uncached thumbnails until the preview is ready or the wait expires', async () => {
+		vi.useFakeTimers();
+		tauriMocks.invoke.mockResolvedValue([]);
+		try {
+			loadingPreviews.add({});
+			const first = loadTimelineVideoThumbnailPaths('pending.mp4', [0], 0);
+			await vi.advanceTimersByTimeAsync(80);
+			expect(tauriMocks.invoke).not.toHaveBeenCalled();
+			loadingPreviews.clear();
+			await vi.advanceTimersByTimeAsync(40);
+			await first;
+			expect(tauriMocks.invoke).toHaveBeenCalledTimes(1);
+
+			loadingPreviews.add({});
+			const slow = loadTimelineVideoThumbnailPaths('slow.mp4', [0], 0);
+			await vi.advanceTimersByTimeAsync(2000);
+			await slow;
+			expect(tauriMocks.invoke).toHaveBeenCalledTimes(2);
+		} finally {
+			loadingPreviews.clear();
+			vi.useRealTimers();
+		}
 	});
 
 	it('reuses the in-memory path cache for identical frames', async () => {

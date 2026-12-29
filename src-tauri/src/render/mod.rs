@@ -289,6 +289,10 @@ pub async fn native_preview(
     if let Some(view) = &request.view {
         log::info!("preview {label}: {view:?}");
     }
+    if request.action == "warm" {
+        tauri::async_runtime::spawn_blocking(move || gpu::Gpu::warm(request.renderer));
+        return Ok(Status::default());
+    }
     if request.action == "stop" {
         // La libération du périphérique peut attendre le thread graphique Windows.
         tauri::async_runtime::spawn_blocking(move || stop(&label))

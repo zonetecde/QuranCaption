@@ -1,3 +1,5 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { isIOS } from '$lib/platform/capabilities';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { retained } from './taskLocks';
 import type { Project } from '$lib/classes/project/Project';
@@ -51,6 +53,11 @@ export async function loadEditorProject(source: number | Promise<Project>): Prom
  */
 export async function openProject(source: number | Promise<Project>): Promise<boolean> {
 	const current = beginProjectOpening(true);
+	// Préparer les programmes sans créer de surface ni attendre la lecture du fichier.
+	if (!globalState.currentProject && !isIOS && typeof window !== 'undefined' && isTauri()) {
+		const renderer = globalState.settings?.exportSettings?.renderer ?? 'auto';
+		void invoke('native_preview', { request: { action: 'warm', renderer } }).catch(console.warn);
+	}
 	try {
 		let project = await loadEditorProject(source);
 		if (!current()) return false;

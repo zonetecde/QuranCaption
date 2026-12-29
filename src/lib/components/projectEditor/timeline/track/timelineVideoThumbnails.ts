@@ -1,4 +1,5 @@
 import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
+import { loadingPreviews } from '$lib/services/project/projectThumbnail';
 import { invoke } from '@tauri-apps/api/core';
 
 const TIMELINE_THUMBNAIL_WIDTH_PX = 120;
@@ -120,6 +121,16 @@ export async function loadTimelineVideoThumbnailPaths(
 	mediaReloadToken: number
 ): Promise<Map<number, string>> {
 	const uniqueTimestamps = [...new Set(timestampsMs)].slice(0, MAX_VISIBLE_TIMELINE_THUMBNAILS);
+	// Priorité à la première image, avec une limite si le lecteur reste en attente.
+	if (
+		loadingPreviews.size &&
+		uniqueTimestamps.some(
+			(ms) => !thumbnailPathCache.has(getThumbnailMemoryKey(filePath, mediaReloadToken, ms))
+		)
+	) {
+		for (let waited = 0; loadingPreviews.size && waited < 2000; waited += 40)
+			await new Promise((resolve) => setTimeout(resolve, 40));
+	}
 	const missingTimestamps = uniqueTimestamps.filter((timestampMs) => {
 		const key = getThumbnailMemoryKey(filePath, mediaReloadToken, timestampMs);
 		return !thumbnailPathCache.has(key) && !pendingThumbnailPaths.has(key);

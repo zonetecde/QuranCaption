@@ -7,8 +7,17 @@
 	const measurements = [];
 	try {
 		const rect = [0, 0, 640, 360];
+		await preview('warm');
 		await preview('view', { viewRevision: 1, view: { rect, clip: rect, size: [640, 360] } });
 		for (const count of [2, 8, 24]) {
+			if (count === 8) {
+				await preview('stop');
+				const reopened = await preview('view', {
+					viewRevision: 1,
+					view: { rect, clip: rect, size: [640, 360] }
+				});
+				if (reopened.presentation || reopened.geometry) throw Error('stale preview');
+			}
 			const rows = Array.from({ length: count }, (_, i) => ({
 				id: 'custom:' + i,
 				styles: {

@@ -93,10 +93,25 @@ struct Text {
     vertices: Buffer,
     cache: std::cell::RefCell<text::Cache>,
 }
-pub struct Gpu {
-    #[cfg(target_os = "android")]
+// Un seul jeu de programmes en attente. Aucun média, atlas, tampon ou fenêtre du projet.
+struct Programs {
     instance: Instance,
-    #[cfg(target_os = "android")]
+    adapter: Adapter,
+    device: Device,
+    queue: Queue,
+    lost: Arc<std::sync::atomic::AtomicBool>,
+    format: TextureFormat,
+    pipeline: RenderPipeline,
+    text: (RenderPipeline, RenderPipeline),
+    media: Option<(RenderPipeline, BindGroupLayout)>,
+    overlay: Option<(RenderPipeline, BindGroupLayout)>,
+}
+
+type Idle = Option<(std::time::Instant, Renderer, Programs)>;
+static IDLE: std::sync::Mutex<Idle> = std::sync::Mutex::new(None);
+
+pub struct Gpu {
+    instance: Instance,
     adapter: Adapter,
     #[cfg(target_os = "linux")]
     pub frame: Vec<u8>,
@@ -136,13 +151,85 @@ impl Gpu {
         Self::with_renderer(window, view, Renderer::Auto)
     }
 
-    /// Choisit un adaptateur capable de présenter sur la vraie surface, ou de rendre hors écran.
+    /// Expire le périphérique inutilisé, y compris après une ouverture annulée.
+    fn keep(slot: &mut Idle, renderer: Renderer, programs: Programs) {
+        let since = std::time::Instant::now();
+        *slot = Some((since, renderer, programs));
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(45)).await;
+            let expired = IDLE.lock().unwrap().take_if(|p| p.0 == since);
+            drop(expired);
+        });
+    }
+
+    /// Compile sans fenêtre pendant la lecture du projet. Une erreur laisse la voie normale disponible.
+    pub(super) fn warm(renderer: Renderer) {
+        let mut idle = IDLE.lock().unwrap();
+        if idle.as_ref().is_some_and(|p| p.1 == renderer) {
+            return;
+        }
+        if let Ok((programs, _, _)) = super::catch_render(|| {
+            diagnostics::begin(renderer);
+            Self::compile(None, [1, 1], renderer, true)
+        }) {
+            Self::keep(&mut idle, renderer, programs);
+        }
+    }
+
+    /// Ne réutilise que les programmes d'un lecteur arrêté sans erreur.
+    pub(super) fn recycle(self, renderer: Renderer) {
+        if self.check_device().is_err() {
+            return;
+        }
+        let programs = Programs {
+            instance: self.instance,
+            adapter: self.adapter,
+            device: self.device,
+            queue: self.queue,
+            lost: self.lost,
+            format: self.format,
+            pipeline: self.pipeline,
+            text: (self.text.pipeline, self.text.back.0),
+            media: self.media_pipeline,
+            overlay: self.overlay_pipeline,
+        };
+        Self::keep(&mut IDLE.lock().unwrap(), renderer, programs);
+    }
+
+    /// Chaque fenêtre garde sa surface et ses ressources de dessin propres.
     pub(super) fn with_renderer(
         window: Option<super::Window>,
         view: &View,
         renderer: Renderer,
     ) -> Result<Self, String> {
         diagnostics::begin(renderer);
+        if let Some(_window) = window.as_ref() {
+            let cached = IDLE.lock().unwrap().take();
+            if let Some((_, mode, programs)) = cached {
+                if mode == renderer && !programs.lost.load(std::sync::atomic::Ordering::Acquire) {
+                    diagnostics::selected(&programs.device, &programs.adapter.get_info());
+                    let gpu = Self::assemble(programs, Target::default(), None, true);
+                    #[cfg(not(target_os = "linux"))]
+                    if gpu.reattach(_window.clone(), view.size).is_ok() {
+                        return Ok(gpu);
+                    }
+                    #[cfg(target_os = "linux")]
+                    return Ok(gpu);
+                }
+            }
+        }
+        let preview = window.is_some();
+        let (programs, target, blur) = Self::compile(window, view.size, renderer, preview)?;
+        Ok(Self::assemble(programs, target, blur, preview))
+    }
+
+    /// Choisit un adaptateur compatible et compile les passes communes une seule fois.
+    fn compile(
+        window: Option<super::Window>,
+        size: [u32; 2],
+        renderer: Renderer,
+        preview: bool,
+    ) -> Result<(Programs, Target, Option<RenderPipeline>), String> {
         let mut errors = Vec::new();
         let hardware = [
             #[cfg(windows)]
@@ -223,19 +310,24 @@ impl Gpu {
             let name = format!("{} · {:?}", info.name, info.backend);
             #[cfg(desktop)]
             eprintln!("wgpu: {name}, type={:?}", info.device_type);
-            if window.is_some() && info.device_type == DeviceType::Cpu {
+            if preview && info.device_type == DeviceType::Cpu {
                 log::warn!(target: "native_preview", "Software rendering: {name}");
             }
             log::info!(
                 "GPU {name}, type={:?}, driver={}, output={:?}, preview={}",
                 info.device_type,
                 info.driver_info,
-                view.size,
-                window.is_some()
+                size,
+                preview
             );
-            let mut format = TextureFormat::Rgba8Unorm;
+            // Sans surface, anticiper le format courant et le vérifier au rattachement.
+            let mut format = if preview && cfg!(any(windows, target_os = "macos")) {
+                TextureFormat::Bgra8Unorm
+            } else {
+                TextureFormat::Rgba8Unorm
+            };
             let target = if let Some(s) = surface {
-                let Some(mut config) = s.get_default_config(&adapter, view.size[0], view.size[1])
+                let Some(mut config) = s.get_default_config(&adapter, size[0], size[1])
                 else {
                     errors.push("Surface".to_string());
                     continue;
@@ -280,71 +372,96 @@ impl Gpu {
                 cache: None,
             };
             let pipeline = device.create_render_pipeline(&scene);
-            let blur = (cfg!(target_os = "android") && window.is_none()).then(|| {
+            let blur = (cfg!(target_os = "android") && !preview).then(|| {
                 scene.fragment.as_mut().unwrap().entry_point = Some("blur_single");
                 device.create_render_pipeline(&scene)
             });
-            let params = device.create_buffer(&BufferDescriptor {
-                label: None,
-                size: 48 + 25 * 16 + std::mem::size_of::<text::Uniforms>() as u64,
-                usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            let text = Self::text(&device, format);
-            let picture = Self::render_texture(&device, [1, 1]);
-            let filter = device.create_sampler(&SamplerDescriptor {
-                mag_filter: FilterMode::Linear,
-                min_filter: FilterMode::Linear,
-                mipmap_filter: FilterMode::Linear,
-                ..Default::default()
-            });
-            let media_params = Self::media_params(&device, 256);
-            let (group, blur_group) = Self::bindings(
-                &device,
-                &pipeline,
-                blur.as_ref(),
-                &params,
-                &picture,
-                &filter,
-            );
-            let atlas = Arc::new(text::Atlas::default());
-            return Ok(Self {
-                #[cfg(target_os = "linux")]
-                frame: Vec::new(),
-                software: info.device_type == DeviceType::Cpu,
-                lost,
-                #[cfg(target_os = "linux")]
-                readback: None,
-                atlas,
-                text,
+            let programs = Programs {
+                instance,
+                adapter,
+                text: Self::text_pipelines(&device, format),
                 device,
                 queue,
-                target: std::sync::Arc::new(std::sync::Mutex::new(target)),
-                pipeline,
-                blur,
-                blur_group,
-                params,
-                picture,
-                #[cfg(target_os = "android")]
-                instance,
-                #[cfg(target_os = "android")]
-                adapter,
+                lost,
                 format,
-                effects: Default::default(),
-                filter,
-                media_pipeline: None,
-                overlay_pipeline: None,
-                media_params,
-                group,
-                srgb: format.is_srgb(),
-                alpha: false,
-                preview: window.is_some(),
-                preview_scale: 1.,
-                backdrop: 0.,
-                name,
-            });
+                pipeline,
+                media: None,
+                overlay: None,
+            };
+            return Ok((programs, Arc::new(std::sync::Mutex::new(target)), blur));
         }
         Err(format!("Renderer {renderer:?}: {}", errors.join(" / ")))
+    }
+
+    /// Crée les tampons et textures indépendants des programmes réutilisables.
+    fn assemble(
+        programs: Programs,
+        target: Target,
+        blur: Option<RenderPipeline>,
+        preview: bool,
+    ) -> Self {
+        let Programs {
+            instance, adapter, device, queue, lost, format, pipeline, text, media, overlay,
+        } = programs;
+        let info = adapter.get_info();
+        let name = format!("{} · {:?}", info.name, info.backend);
+        let params = device.create_buffer(&BufferDescriptor {
+            label: None,
+            size: 48 + 25 * 16 + std::mem::size_of::<text::Uniforms>() as u64,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let text = Self::text(&device, text);
+        let picture = Self::render_texture(&device, [1, 1]);
+        let filter = device.create_sampler(&SamplerDescriptor {
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        let media_params = Self::media_params(&device, 256);
+        let (group, blur_group) = Self::bindings(
+            &device,
+            &pipeline,
+            blur.as_ref(),
+            &params,
+            &picture,
+            &filter,
+        );
+        let atlas = Arc::new(text::Atlas::default());
+        Self {
+            #[cfg(target_os = "linux")]
+            frame: Vec::new(),
+            software: info.device_type == DeviceType::Cpu,
+            lost,
+            #[cfg(target_os = "linux")]
+            readback: None,
+            atlas,
+            text,
+            device,
+            queue,
+            target,
+            pipeline,
+            blur,
+            blur_group,
+            params,
+            picture,
+            instance,
+            adapter,
+            format,
+            effects: Default::default(),
+            filter,
+            media_pipeline: media,
+            overlay_pipeline: overlay,
+            media_params,
+            group,
+            srgb: format.is_srgb(),
+            alpha: false,
+            preview,
+            preview_scale: 1.,
+            backdrop: 0.,
+            name,
+        }
     }
 
     /// Une perte asynchrone peut précéder la présentation ou la lecture d’une trame.
@@ -355,8 +472,8 @@ impl Gpu {
         Ok(())
     }
 
-    /// Un seul atlas par périphérique et un tampon réutilisé pour tous les rectangles visibles.
-    fn text(d: &Device, format: TextureFormat) -> Text {
+    /// Partage les programmes de texte lorsque les formats coïncident.
+    fn text_pipelines(d: &Device, format: TextureFormat) -> (RenderPipeline, RenderPipeline) {
         let shader = d.create_shader_module(include_wgsl!("shaders/text.wgsl"));
         let text_pipeline = |format| {
             d.create_render_pipeline(&RenderPipelineDescriptor{
@@ -370,6 +487,17 @@ impl Gpu {
             depth_stencil:None,multisample:Default::default(),multiview:None,cache:None
         })
         };
+        let pipeline = text_pipeline(format);
+        let back = if format == TextureFormat::Rgba8Unorm {
+            pipeline.clone()
+        } else {
+            text_pipeline(TextureFormat::Rgba8Unorm)
+        };
+        (pipeline, back)
+    }
+
+    /// Un atlas par lecteur et un tampon réutilisé pour tous les rectangles visibles.
+    fn text(d: &Device, (pipeline, back): (RenderPipeline, RenderPipeline)) -> Text {
         let mask = d.create_texture(&TextureDescriptor {
             label: Some("Caption glyphs"),
             size: Extent3d {
@@ -424,13 +552,7 @@ impl Gpu {
             });
             (pipeline, view, group)
         };
-        let (pipeline, view, group) = bindings(text_pipeline(format));
-        // Les deux passes gardent leurs propres uniformes, mais peuvent partager le programme.
-        let back = if format == TextureFormat::Rgba8Unorm {
-            pipeline.clone()
-        } else {
-            text_pipeline(TextureFormat::Rgba8Unorm)
-        };
+        let (pipeline, view, group) = bindings(pipeline);
         Text {
             back: bindings(back),
             pipeline,
@@ -782,7 +904,7 @@ impl Gpu {
     }
 
     /// Rattache le nouveau holder aux pipelines et textures du lecteur existant.
-    #[cfg(target_os = "android")]
+    #[cfg(not(target_os = "linux"))]
     pub(super) fn reattach(&self, window: super::Window, [w, h]: [u32; 2]) -> Result<(), String> {
         self.check_device()?;
         let surface = super::surface(&self.instance, &window)?;

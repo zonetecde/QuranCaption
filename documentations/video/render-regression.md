@@ -54,6 +54,9 @@ and suffixes in reading order with reordered, linked, shared, partially mapped, 
 untimed text. The server test also checks hidden numbers and split verse boundaries. The portrait
 translations compare wrapping and single-line shrinking at the center and both edges.
 
+`verse-3d` compares Al-Fatiha 6 and 7 with text fitting off and on. The medallion must stay beside
+the last word and retain its height as the verse grows from three to nine words.
+
 Orbit samples 19 successive vertical positions across two lines of translation. With collision
 avoidance off, both the active word and its neighbor must move with the requested offset. With it
 on, the settled text must clear the translation. The native preview test checks the live drag,

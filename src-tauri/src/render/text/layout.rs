@@ -626,7 +626,9 @@ impl Cache {
             "justify" => edges[1] + max_width * 0.5,
             _ => 2. * edges[0].min(edges[1]),
         };
-        // Chaque plan est recentré séparément par la caméra, y compris les groupes liés.
+        // Sans ajustement, conserver les lignes communes aux décors et aux soulignements.
+        // La caméra recadre toujours le numéro avec son mot, même dans ce cas.
+        let planes = planes.filter(|_| fit || max_lines > 0);
         let starts_plane = |i: usize| {
             planes.is_some_and(|cam| {
                 i > 0 && i < parts.len() && cam.group(parts[i - 1].0) != cam.group(parts[i].0)

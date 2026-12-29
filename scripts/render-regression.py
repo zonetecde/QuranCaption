@@ -114,6 +114,25 @@ def projects(c):
         shots.append(scene(start, row, duration=300, size=(608, 1080), output=(1080, 1920)))
     yield 'verse-portrait', shots, {}
 
+    # Al-Fatiha 6 and 7. The medallion has the same height in both verses.
+    shots = []
+    for fit in (False, True):
+        for number, text in [('٦', 'ٱهْدِنَا ٱلصِّرَاطَ ٱلْمُسْتَقِيمَ'),
+                             ('٧', 'صِرَاطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّالِّينَ')]:
+            t = len(shots) * 2000
+            words = text.split()
+            row = subtitle(t, groups=words, **{
+                'font-size': 200, 'line-height': 1.6, 'width': 100, 'max-height': 311,
+                'fit-text-to-box': fit, 'verse-number-keep-with-word': True,
+                'animation-13': '{"variant":2,"camera":{"rhythm":2,"drift":0,"neighbors":0}}'})
+            row['runs'][-1].pop('madds')
+            row['runs'].append(dict(font='Hafs', text=' ' + number, words=[len(words) - 1],
+                                    verse=True, color='#ff3333'))
+            marks = [t + i * 1600 // (len(words) - 1) for i in range(len(words))] + [t + 2000]
+            row.update(ranges=[[t, t + 2000]], ayah=[t, t + 2000], times=list(zip(marks, marks[1:])))
+            shots.append(scene(t, row, duration=2000, size=(1920, 1080), output=(640, 360)))
+    yield 'verse-3d', shots, {}
+
     for position in ('before', 'after'):
         shots = []
         for example in c['numbers']:
@@ -621,6 +640,17 @@ def validate(name, project, check):
                 raise ValueError(f'frame {i}: expected a blue-to-orange cross dissolve')
         if name == 'verse-portrait':
             verse_check(frame, i)
+        if name == 'verse-3d' and i % 20 == 18:
+            red, green = frame[:, :, 0], frame[:, :, 1]
+            ny, nx = np.nonzero((red > 150) & (green < 115))
+            ty, tx = np.nonzero(green > 160)
+            if not len(nx) or not len(tx) or nx.max() >= tx.min() or not ty.min() < ny.mean() < ty.max():
+                raise ValueError(f'frame {i}: verse number missing or detached from the final word')
+            height = ny.max() - ny.min() + 1
+            if (i // 20) % 2 == 0:
+                short_height = height
+            elif abs(height - short_height) > 3:
+                raise ValueError(f'frame {i}: verse length changed numeral height from {short_height} to {height}')
         if name.startswith('numbers-'):
             shots = project['captions']
             check_translation(frame, i, name, shots[i * len(shots) // count])

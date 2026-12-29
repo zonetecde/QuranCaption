@@ -229,7 +229,7 @@
 {/snippet}
 <aside class="catalogue" class:toolbarOnly>
 	<header>
-		<div class="flex items-stretch gap-2">
+		<div class="flex items-stretch gap-2" class:compact>
 			<InspectorSearch
 				library
 				bind:query={searchMemory.query}
@@ -385,13 +385,13 @@
 		padding-inline-end: 6px;
 		text-overflow: ellipsis;
 	}
+	header > .compact {
+		margin-inline: calc(8px - var(--pad));
+	}
 	@container (width < 500px) {
-		.presets {
+		.compact .presets {
 			max-width: 40%;
 			padding-inline: 5px;
-		}
-		.presets span {
-			display: none;
 		}
 	}
 	.presets {

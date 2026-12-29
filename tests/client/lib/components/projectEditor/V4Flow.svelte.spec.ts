@@ -663,9 +663,8 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 	const env = project.content.environment;
 	expect(env.kind).toBe('staticScene');
 	const mode = root.querySelector<HTMLButtonElement>('.library section .panel-select')!;
-	expect(mode.textContent?.trim()).toBe('Use Video as Background');
+	expect(mode.textContent?.trim()).toBe('Replace Background');
 	expect(root.querySelector('.library section input[type=checkbox]')).toBeNull();
-	await chooseOption(mode, 0);
 	expect(env.mode).toBe(0);
 	const none = root.querySelector('.library [title="None"]')!;
 	expect(none.querySelector('.strip')?.textContent).toBe('block');
@@ -732,7 +731,7 @@ it('filters environments and removes the active scene from its checkmark on mobi
 	const card = container.querySelector<HTMLButtonElement>('.library [title="Aurora Borealis"]')!;
 
 	const mode = container.querySelector<HTMLButtonElement>('.library section .panel-select')!;
-	expect(mode.value).toBe('2');
+	expect(mode.value).toBe('0');
 	await chooseOption(mode, 1);
 	card.click();
 	await tick();

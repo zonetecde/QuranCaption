@@ -1420,14 +1420,39 @@ it('captures inherited word colors only for full personal looks', () => {
 	expect(getAnimation(destination, 11)?.appearance?.color).toBe('#553322');
 });
 
-it('defaults to video parallax and keeps the background mode independent of 3D text Parallax', () => {
+it('keeps new and previously implicit video backgrounds still in preview and export', () => {
+	const { project } = target();
+	const file = encodeProject(project);
+	const implicit = { ...environmentDefaults('staticScene'), mode: 2 };
+	file.content.environment = implicit;
+	const restored = decodeProject(file);
+	for (const source of [project, restored, decodeProject(encodeProject(restored))]) {
+		expect(source.content.environment.mode).toBe(0);
+		for (const range of [undefined, [0, 4000] as [number, number]]) {
+			expect(nativeCaptions(source, 30, range)[0]).not.toHaveProperty('environment');
+		}
+	}
+	expect(implicit.mode).toBe(2);
+	file.content.environment = { ...implicit, ambientSpeed: 40 };
+	expect(decodeProject(file).content.environment).toEqual(file.content.environment);
+	project.content.environment = implicit;
+	const explicit = decodeProject(encodeProject(project));
+	expect(explicit.content.environment).toEqual(implicit);
+	expect(nativeCaptions(explicit, 30)[0].environment).toMatchObject({
+		kind: 0,
+		mode: 2,
+		parallax: 0.6
+	});
+});
+
+it('keeps the background mode independent of 3D text Parallax', () => {
 	const scope = target();
 	const c = scope.project.content;
 	expect(c.cameraMotion).toEqual([]);
-	expect(c.environment).toMatchObject({ kind: 'staticScene', mode: 2 });
+	expect(c.environment).toMatchObject({ kind: 'staticScene', mode: 0 });
 	const frame = nativeCaptions(scope.project, 30)[0];
 	expect(frame).not.toHaveProperty('camera_motion');
-	expect(frame.environment).toMatchObject({ kind: 0, mode: 2, parallax: 0.6 });
+	expect(frame).not.toHaveProperty('environment');
 	for (const mode of [0, 1]) {
 		c.environment.mode = mode;
 		const restored = decodeProject(encodeProject(scope.project));
@@ -1708,6 +1733,7 @@ it('skips unused camera paths but keeps local and hovered reading effects', () =
 	const scope = target();
 	const project = scope.project;
 	const { environment, timeline } = project.content;
+	environment.mode = 2;
 	const id = timeline.getSubtitleTrack().clips[1].id;
 	expect(nativePilot(project)).toBeUndefined();
 	const hovered = nativePilot(project, (style, clip) =>
@@ -1716,6 +1742,9 @@ it('skips unused camera paths but keeps local and hovered reading effects', () =
 	expect(hovered?.map((row) => row.sequence)).toEqual([1]);
 	applyAnimation({ ...scope, clips: [id] }, 13, { variant: 2 });
 	expect(nativePilot(project)).toEqual(hovered);
+	const file = encodeProject(project);
+	delete file.content.videoBackgroundSelected;
+	expect(decodeProject(file).content.environment.mode).toBe(2);
 	environment.follow = 0;
 	expect(nativePilot(project)).toBeUndefined();
 	expect(nativeCaptions(project, 30, [1000, 1100])[0].camera_path).toBeUndefined();

@@ -1,5 +1,5 @@
 import { resourceInfo } from '$lib/services/translations/translationCatalog.svelte';
-import { readCamera, readEnvironment } from '$lib/core/cameraMotion';
+import { environmentDefaults, readCamera, readEnvironment } from '$lib/core/cameraMotion';
 import { readText, readStyles, saveStyles, saveText } from '$lib/classes/styles/styleDocument';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { durationBetweenMs } from '$lib/core/time';
@@ -79,6 +79,9 @@ function toProjectFile(project: Project): ProjectFile {
 		])
 	) as ProjectFile['content'];
 	content.videoStyle = saveStyles(project.content.videoStyle.styles);
+	// Distinguer une activation volontaire des anciens fichiers au réglage identique.
+	const env = project.content.environment;
+	if (env.kind === 'staticScene' && env.mode === 2) content.videoBackgroundSelected = true;
 	for (const [i, track] of content.timeline.tracks.entries()) {
 		if (!track.transitions?.length) delete track.transitions;
 		for (const [j, clip] of track.clips.entries()) {
@@ -128,9 +131,26 @@ function prepareData(value: unknown): void {
 function hydrateProject(value: ProjectFile): Project {
 	const file = structuredClone(value);
 	prepareData(file);
-	file.content.environment = readEnvironment(file.content.environment);
-	file.content.cameraMotion = readCamera(file.content.cameraMotion);
+	const env = readEnvironment(file.content.environment);
 	const styles = readStyles(file.content.videoStyle);
+	// Les anciens projets activaient la parallaxe même sans décor ni texte 3D.
+	if (env.kind === 'staticScene' && env.mode === 2 && !file.content.videoBackgroundSelected) {
+		const pilot = styles.find((style) => style.target === env.pilot);
+		const motion = pilot?.findStyle('animation-13');
+		if (
+			!motion?.value &&
+			!motion?.keyframes.length &&
+			!Object.values(pilot?.overrides ?? {}).some((local) => local['animation-13']) &&
+			!Object.values(pilot?.overrideKeyframes ?? {}).some(
+				(local) => local['animation-13']?.length
+			) &&
+			JSON.stringify(env) === JSON.stringify({ ...environmentDefaults('staticScene'), mode: 2 })
+		)
+			env.mode = 0;
+	}
+	delete file.content.videoBackgroundSelected;
+	file.content.environment = env;
+	file.content.cameraMotion = readCamera(file.content.cameraMotion);
 	file.content.videoStyle = { styles: [] };
 	for (const track of file.content.timeline.tracks) {
 		Object.assign(track, {

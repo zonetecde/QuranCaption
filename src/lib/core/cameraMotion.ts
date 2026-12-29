@@ -345,7 +345,7 @@ export function sceneCapabilities(kind: EnvironmentKind) {
 export function environmentDefaults(kind: EnvironmentKind) {
 	return {
 		kind,
-		mode: kind === 'staticScene' ? 2 : 0,
+		mode: 0,
 		blend: 0,
 		opacity: 85,
 		parallax: 60,

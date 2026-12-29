@@ -12,6 +12,7 @@ export default {
 	restoreWordTimings: 'Rétablir les anciens timings mot à mot',
 	localTimingReplace: 'Remplacer les timings corrigés manuellement ?',
 	wordTimingWorkspace: {
+		setManually: 'Caler les mots manuellement',
 		timeline: 'Timings mot à mot',
 		mark: 'Marquer la fin du mot',
 		save: 'Enregistrer les timings',

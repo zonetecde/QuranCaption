@@ -12,6 +12,7 @@ export default {
 	restoreWordTimings: 'Restore old word-by-word timestamps',
 	localTimingReplace: 'Replace the timings you corrected manually?',
 	wordTimingWorkspace: {
+		setManually: 'Set word timings manually',
 		timeline: 'Word timings',
 		mark: 'Mark word end',
 		save: 'Save timings',

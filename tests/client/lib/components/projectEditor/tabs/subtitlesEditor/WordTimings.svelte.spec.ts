@@ -129,10 +129,26 @@ it.each([
 		const duration = clip.endTime - clip.startTime;
 		const session = getProjectSession(project);
 		const history = session.history;
-		expect(await enterManualWordByWordEdit(clip)).toBe(true);
+		if (touch) {
+			project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+			const menu = render(SubtitleClipMenu, {
+				track,
+				clip,
+				layer: 'arabic',
+				joined: false,
+				editStyle: vi.fn(),
+				editSubtitle: vi.fn()
+			});
+			await menu.getByText('Set word timings manually').click();
+			await vi.waitFor(() => expect(globalState.shared.wbwEdit.clipId).toBe(clip.id));
+			expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
+			await menu.unmount();
+		} else expect(await enterManualWordByWordEdit(clip)).toBe(true);
 		const view = render(WordTimings);
 		view.container.style.height = '100vh';
 		await expect.element(view.getByRole('button', { name: /Mark word end/ })).toBeDisabled();
+		const save = view.getByRole('button', { name: 'Save timings', exact: true });
+		if (touch) await expect.element(save).toBeDisabled();
 		for (let i = 1; i < length - 1; i++) {
 			project.projectEditorState.timeline.cursorPosition = Math.round(
 				clip.startTime + (duration * i) / length
@@ -172,7 +188,10 @@ it.each([
 		}
 		expect(globalState.shared.wbwEdit.active).toBe(true);
 		expect(clip.alignmentMetadata).toBeNull();
-		project.projectEditorState.timeline.cursorPosition = clip.endTime;
+		if (touch) {
+			await expect.element(save).toBeEnabled();
+			await save.click();
+		} else project.projectEditorState.timeline.cursorPosition = clip.endTime;
 		await vi.waitFor(() => expect(clip.wbwTimestampsManuallyEdited).toBe(true));
 		expect((clip.alignmentMetadata as SubtitleClip['alignmentMetadata'])?.words).toHaveLength(
 			length

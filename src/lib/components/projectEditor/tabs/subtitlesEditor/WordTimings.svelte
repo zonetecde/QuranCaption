@@ -473,16 +473,20 @@
 				>{relative.toFixed(2)} <small>/ {duration.toFixed(2)} s</small></span
 			>
 		</div>
-		<button
-			class="primary"
-			type="button"
-			disabled={locked || (!reviewing && !canStamp)}
-			onclick={reviewing ? save : stamp}
-		>
-			<Icon name={reviewing ? 'Check' : 'AudioLines'} />
-			{reviewing ? $wordTimingLabels.save() : $wordTimingLabels.mark()}
-			{#if !reviewing && !display.compact && stampKey}<kbd>{stampKey}</kbd>{/if}
-		</button>
+		<div class="timing-buttons">
+			{#if !reviewing}
+				<button class="primary" type="button" disabled={!canStamp} onclick={stamp}>
+					<Icon name="AudioLines" />
+					{$wordTimingLabels.mark()}
+					{#if !display.compact && stampKey}<kbd>{stampKey}</kbd>{/if}
+				</button>
+			{/if}
+			{#if display.compact || reviewing}
+				<button class="primary" type="button" disabled={locked || !complete} onclick={save}>
+					<Icon name="Check" />{$wordTimingLabels.save()}
+				</button>
+			{/if}
+		</div>
 		<div class="actions">
 			<button
 				class="chip quiet"
@@ -1012,6 +1016,12 @@
 		white-space: nowrap;
 	}
 
+	.timing-buttons {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
 	.primary {
 		min-height: 40px;
 		padding-inline: 8px;

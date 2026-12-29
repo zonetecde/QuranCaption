@@ -5,6 +5,7 @@ import { SubtitleClip, type PredefinedSubtitleClip } from '$lib/classes/timeline
 import RiwayahProvider, { isNonHafsRiwayah } from '../quran/RiwayahProvider';
 import { projectReading } from '../segmentation/riwayah';
 import { Quran } from '$lib/classes/quran/Quran';
+import { ProjectEditorTabs } from '$lib/classes/enums';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { type SegmentationWordTimestamp } from '$lib/services/segmentation/types';
 import toast from 'svelte-5-french-toast';
@@ -309,6 +310,7 @@ export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip)
 	globalState.getVideoPreviewState.scrollTimelineToCursor();
 
 	globalState.getSubtitlesEditorState.editSubtitle = clip;
+	project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
 	globalState.shared.wbwEdit.active = true;
 	globalState.shared.wbwEdit.clipId = clip.id;
 	globalState.shared.wbwEdit.currentWordIndex = 0;

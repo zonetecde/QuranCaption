@@ -32,13 +32,16 @@ calculations. Saved timings are preserved.
 
 ### Set the end of each Arabic word by hand
 
-1. Open **Edit word timings** for a passage. Play from the first word. Choose **Mark word end**
-   after each word or use the displayed key. Mark the final end or let playback finish. Lower the
-   playback speed if several words pass before you can mark them.
+1. Open **Edit word timings** for a passage. On mobile, select the Arabic subtitle and choose
+   **Actions → Set word timings manually**. Play from the first word. Choose **Mark word end** after
+   each word or use the displayed key. Mark the final end or let playback finish. Lower the playback
+   speed if several words pass before you can mark them.
 2. Use **Undo mark** for an early tap or **Start over** for a new pass. Click the waveform to seek,
    drag boundaries and use **Play word** to hear a single interval.
-3. Choose **Save timings**. Recheck the end of long vowels and the silence before the next phrase.
-   Read the confirmation if restoring or recalculating would replace your manual timing.
+3. On mobile, **Save timings** becomes available once every word has a timing. You can accept the
+   proposed end of the last word without waiting for playback to finish. Recheck the end of long
+   vowels and the silence before the next phrase. Read the confirmation if restoring or
+   recalculating would replace your manual timing.
 
 ### Highlight the current word with Moving Capsule
 

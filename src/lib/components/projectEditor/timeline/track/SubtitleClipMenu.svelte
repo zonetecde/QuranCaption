@@ -16,6 +16,8 @@
 	import { tick } from 'svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { wordTimingLabels } from '$lib/i18n/wordTiming';
+	import { openManualWordByWordEdit } from '$lib/services/translations/WbwHelper';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import type { Track, SubtitleTrack } from '$lib/classes/timeline/tracks';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
@@ -205,6 +207,16 @@
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm mr-1">auto_awesome</span
 			>{$LL.settings.shortcutAction.REFETCH_WBW_TIMESTAMPS()}
+		</div></Item
+	>
+{/if}
+{#if !openTranslation && clip instanceof SubtitleClip}
+	<Item
+		disabled={track.isLocked() || timingRequests.has(clip)}
+		onclick={() => clip instanceof SubtitleClip && openManualWordByWordEdit(clip)}
+		><div class="btn-icon">
+			<span class="material-icons-outlined text-sm mr-1">touch_app</span>
+			{$wordTimingLabels.setManually()}
 		</div></Item
 	>
 {/if}

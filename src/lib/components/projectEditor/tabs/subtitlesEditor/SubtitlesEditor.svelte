@@ -214,7 +214,7 @@
 	/>
 {/snippet}
 {#snippet mobileActions()}
-	<button class="launcher" onclick={() => (panel = 'list')}
+	<button class="launcher" class:android-list={isAndroid} onclick={() => (panel = 'list')}
 		><Icon name={isAndroid ? 'List' : 'Subtitles'} size={16} />
 		{isAndroid ? $desk.list() : $LL.editor.subtitles()}{#if count}<b>{count}</b>{/if}</button
 	>
@@ -445,7 +445,11 @@
 		border-radius: 6px;
 		white-space: nowrap;
 	}
-	.launcher:first-child {
+	.launcher.android-list {
+		color: var(--text-secondary);
+		background: var(--bg-accent);
+	}
+	.launcher:first-child:not(.android-list) {
 		color: var(--accent-primary);
 		background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-secondary));
 	}

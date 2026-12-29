@@ -3921,6 +3921,10 @@ type RootTranslation = {
 		localTimingReplace: string;
 		wordTimingWorkspace: {
 			/**
+			 * S​e​t​ ​w​o​r​d​ ​t​i​m​i​n​g​s​ ​m​a​n​u​a​l​l​y
+			 */
+			setManually: string;
+			/**
 			 * W​o​r​d​ ​t​i​m​i​n​g​s
 			 */
 			timeline: string;
@@ -25735,6 +25739,10 @@ export type TranslationFunctions = {
 		 */
 		localTimingReplace: () => LocalizedString;
 		wordTimingWorkspace: {
+			/**
+			 * Set word timings manually
+			 */
+			setManually: () => LocalizedString;
 			/**
 			 * Word timings
 			 */

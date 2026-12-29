@@ -12,6 +12,7 @@ export default {
 	restoreWordTimings: 'Pulihkan waktu per kata sebelumnya',
 	localTimingReplace: 'Ganti pengaturan waktu yang telah dikoreksi secara manual?',
 	wordTimingWorkspace: {
+		setManually: 'Atur waktu kata secara manual',
 		timeline: 'Waktu per kata',
 		mark: 'Tandai akhir kata',
 		save: 'Simpan waktu',

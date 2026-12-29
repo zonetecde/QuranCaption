@@ -11,6 +11,7 @@ export default {
 	restoreWordTimings: 'استعادة توقيت الكلمات السابق',
 	localTimingReplace: 'هل تريد استبدال التوقيت الذي صححته يدويًا؟',
 	wordTimingWorkspace: {
+		setManually: 'ضبط توقيت الكلمات يدويًا',
 		timeline: 'توقيت الكلمات',
 		mark: 'تحديد نهاية الكلمة',
 		save: 'حفظ التوقيت',

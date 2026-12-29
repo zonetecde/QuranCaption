@@ -107,6 +107,14 @@ regroupées avant la première tentative d’envoi. Le quota et la déduplicatio
 cet envoi. Le volume du tableau compte les événements reçus.
 
 Pour une erreur de rendu, filtrer sur `operation` parmi `preview`, `video_export` et `image_export`.
+Sur Android, filtrer les diagnostics de `video_export` par `diagnostic_code`. À la fin de chaque
+tentative native (`attempt`), `encoder_stall` indique la plus longue attente continue d’écriture
+vers FFmpeg d’au moins cinq secondes (`duration_ms`). `encoder_fallback` signale la décision de
+réessayer en logiciel. `export_retry` donne la cause (`reason` parmi `timeout`, `broken_pipe`,
+`codec` et `gpu`) et la progression avant remise à zéro (`progress_permille` divisé par dix pour
+obtenir le pourcentage). Une reprise en logiciel produit ces deux derniers diagnostics. Les relier
+au résultat final par `workflow_id`. La déduplication et les quotas des diagnostics s’appliquent.
+
 Pour les paniques Rust interceptées, regrouper par `diagnostic_code` (`rust_panic` ou
 `index_out_of_bounds`), `source_module`, `source_line` et `source_column`. Selon les informations
 disponibles, `timeline_ms` situe la trame dans le projet, `array_length` et `array_index` précisent

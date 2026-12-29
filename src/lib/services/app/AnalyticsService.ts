@@ -1148,6 +1148,7 @@ export class AnalyticsService {
 				fields.technical_summary,
 				fields.call_sites?.split(' > ', 1)[0],
 				fields.diagnostic_code,
+				context.exportIncident && context.attempt,
 				fields.http_status,
 				fields.os_code,
 				context.resourcePack,
@@ -1175,7 +1176,13 @@ export class AnalyticsService {
 			if (!this.diagnosticTimes.has(key)) this.diagnosticTimes.set(key, now);
 			if (error instanceof Error) this.diagnosed.add(error);
 			const { model, build, ...diagnostic } = fields;
-			const details = { operation, diagnostic_step: step, editor_tab, ...diagnostic };
+			const details = {
+				operation,
+				diagnostic_step: step,
+				editor_tab,
+				...diagnostic,
+				...context.exportIncident
+			};
 			if (render) recordRenderFailure({ ...details, model, build });
 			this.track('error_diagnostic', {
 				...details,
@@ -1186,7 +1193,7 @@ export class AnalyticsService {
 				workflow_id: context.workflowId,
 				attempt: context.attempt,
 				outcome: context.outcome,
-				duration_ms: context.startedAt === undefined ? undefined : now - context.startedAt
+				duration_ms: context.startedAt === undefined ? details.duration_ms : now - context.startedAt
 			});
 		} catch {
 			// A rejection can itself be an object with throwing getters.

@@ -545,12 +545,38 @@ export default class ExportService {
 }
 
 /**
- * Transmet une ligne de log au tampon d'écriture des fichiers.
- * @param {TauriEvent<ExportLogPayload>} event Evenement de log recu depuis une fenetre d'export.
+ * Sépare les incidents natifs des lignes destinées au fichier de log.
+ * @param {TauriEvent<ExportLogPayload | ExportIncident>} event Journal reçu du moteur d'export.
  * @returns {void}
  */
-function exportLog(event: TauriEvent<ExportLogPayload>): void {
-	ExportService.bufferExportLog(event.payload);
+function exportLog({ payload }: TauriEvent<ExportLogPayload | ExportIncident>): void {
+	if (!('incident' in payload)) return ExportService.bufferExportLog(payload);
+	const job = ExportService.findExportById(Number(payload.exportId));
+	if (!job || job.exportKind !== ExportKind.Video) return;
+	const { incident, reason, attempt, progressPermille, stallMs } = payload;
+	const context = { workflowId: job.analyticsWorkflowId, attempt };
+	const codec = job.outputCodec;
+	if (incident === 'encoder_stall' && Number.isInteger(stallMs) && stallMs >= 5000) {
+		AnalyticsService.diagnose('video_export', 'encode', null, {
+			...context,
+			code: incident,
+			exportIncident: { codec, duration_ms: stallMs }
+		});
+	} else if (incident === 'export_retry' && reason) {
+		const exportIncident = { codec, reason, progress_permille: progressPermille };
+		if (reason !== 'gpu') {
+			AnalyticsService.diagnose('video_export', 'encode', null, {
+				...context,
+				code: 'encoder_fallback',
+				exportIncident: { ...exportIncident, encoder: 'software' }
+			});
+		}
+		AnalyticsService.diagnose('video_export', reason === 'gpu' ? 'render' : 'encode', null, {
+			...context,
+			code: incident,
+			exportIncident
+		});
+	}
 }
 
 function exportProgress(event: TauriEvent<ExportProgress>): void {
@@ -694,3 +720,12 @@ export interface ExportProgress {
 export interface ExportLogPayload extends ExportLogEntry {
 	exportId: number | string;
 }
+
+type ExportIncident = {
+	exportId: string;
+	incident: 'encoder_stall' | 'export_retry';
+	attempt: number;
+	reason: 'timeout' | 'broken_pipe' | 'codec' | 'gpu' | null;
+	progressPermille: number;
+	stallMs: number;
+};

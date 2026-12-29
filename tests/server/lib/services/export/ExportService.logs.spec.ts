@@ -21,7 +21,11 @@ vi.mock('$lib/services/project/ProjectService', () => ({
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { listen } from '@tauri-apps/api/event';
-import { ExportState } from '$lib/classes/export/Exportation.svelte';
+import Exportation, { ExportState } from '$lib/classes/export/Exportation.svelte';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+import { allowed } from '$lib/services/app/analyticsCatalogue';
+import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
+import { get } from 'svelte/store';
 import ExportService, { type ExportLogPayload } from '$lib/services/export/ExportService';
 
 /**
@@ -56,6 +60,65 @@ afterEach(async () => {
 });
 
 describe('export log files', () => {
+	it('reports stalls and retries without failing or duplicating a successful Android export', async () => {
+		const job = new Exportation(
+			123,
+			'private.mp4',
+			'/private.mp4',
+			{ width: 1280, height: 720 },
+			0,
+			10000,
+			'',
+			ExportState.CreatingVideo,
+			30
+		);
+		job.outputCodec = 'H.264';
+		vi.spyOn(ExportService, 'findExportById').mockReturnValue(job);
+		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
+		job.startAnalytics({});
+		await ExportService.setupListener();
+		const listener = vi
+			.mocked(listen)
+			.mock.calls.find(([event]) => event === 'export-log-main')![1];
+		for (const payload of [
+			{ incident: 'encoder_stall', attempt: 1, stallMs: 4999 },
+			{ incident: 'encoder_stall', attempt: 1, stallMs: 60012 },
+			{ incident: 'export_retry', attempt: 1, reason: 'timeout', progressPermille: 732 },
+			{ incident: 'export_retry', attempt: 2, reason: 'gpu', progressPermille: 105 },
+			{ incident: 'encoder_stall', attempt: 3, stallMs: 8200 }
+		]) {
+			listener({
+				event: 'export-log-main',
+				id: 1,
+				payload: { exportId: '123', ...payload, message: 'private' }
+			});
+		}
+		expect(job.trackAnalyticsTerminal(ExportState.Exported)).toBe(true);
+		const diagnostics = track.mock.calls
+			.filter(([name]) => name === 'error_diagnostic')
+			.map(([, props]) => allowed('error_diagnostic', props!));
+		expect(diagnostics).toMatchObject([
+			{ diagnostic_code: 'encoder_stall', duration_ms: 60012, attempt: 1 },
+			{ diagnostic_code: 'encoder_fallback', reason: 'timeout', encoder: 'software' },
+			{ diagnostic_code: 'export_retry', progress_permille: 732, diagnostic_step: 'encode' },
+			{ diagnostic_code: 'export_retry', reason: 'gpu', diagnostic_step: 'render', attempt: 2 },
+			{ diagnostic_code: 'encoder_stall', duration_ms: 8200, attempt: 3 }
+		]);
+		for (const diagnostic of diagnostics) {
+			expect(diagnostic).toMatchObject({
+				operation: 'video_export',
+				codec: 'H.264',
+				workflow_id: job.analyticsWorkflowId
+			});
+		}
+		expect(get(renderDiagnostics)).toContain('export_retry timeout 73.2%');
+		expect(JSON.stringify(track.mock.calls)).not.toContain('private');
+		expect(
+			track.mock.calls.filter(([name]) => name !== 'error_diagnostic').map(([name]) => name)
+		).toEqual(['video_export_started', 'video_exported']);
+		expect(writeTextFile).not.toHaveBeenCalled();
+	});
+
 	it('groups a large multi-worker burst into one append per export without losing lines', async () => {
 		for (let index = 0; index < 10_000; index++) {
 			ExportService.bufferExportLog({

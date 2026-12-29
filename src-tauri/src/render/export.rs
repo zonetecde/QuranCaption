@@ -26,6 +26,8 @@ use std::sync::{atomic::AtomicU32, LazyLock};
 
 #[derive(Default)]
 struct Job {
+    #[cfg(target_os = "android")]
+    export_id: String,
     cancel: Arc<AtomicBool>,
     done: AtomicU32,
     pause: Arc<reservations::ExportPause>,
@@ -34,6 +36,19 @@ struct Job {
 static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(Default::default);
 
 impl Job {
+    /// Transmet uniquement des codes et compteurs, après la fermeture du flux vidéo.
+    #[cfg(target_os = "android")]
+    fn report_incident(&self, attempt: u32, incident: &str, reason: Option<&str>, stall_ms: u32) {
+        use tauri::Emitter;
+        if let Some(app) = crate::android::media::ANDROID_APP_HANDLE.get() {
+            let _ = app.emit("export-log-main", serde_json::json!({
+                "exportId": self.export_id, "incident": incident, "attempt": attempt,
+                "reason": reason, "stallMs": stall_ms,
+                "progressPermille": self.done.load(Ordering::Acquire)
+            }));
+        }
+    }
+
     /// Arbitre la dernière annulation avant la publication, sans verrou pendant la copie.
     fn begin_publication(&self) -> Result<(), String> {
         let mut publishing = self.publishing.lock().unwrap();
@@ -187,6 +202,8 @@ pub async fn render_project(
             return Err("duplicate export".into());
         }
         let job = Arc::new(Job {
+            #[cfg(target_os = "android")]
+            export_id: export_id.clone(),
             pause: reservations::start(&export_id)?,
             ..Job::default()
         });
@@ -283,8 +300,18 @@ fn run(
     job: &Job,
     phase: &VideoPhase,
 ) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    let mut number = 1;
     loop {
-        let error = match super::catch_render(|| attempt(&media, atlas.clone(), &out, job, phase)) {
+        let result = super::catch_render(|| attempt(&media, atlas.clone(), &out, job, phase));
+        #[cfg(target_os = "android")]
+        {
+            let stall_ms = platform::ENCODER_STALL_MS.take();
+            if stall_ms > 0 {
+                job.report_incident(number, "encoder_stall", None, stall_ms);
+            }
+        }
+        let error = match result {
             Ok(path) => return Ok(path),
             Err(error) => error,
         };
@@ -313,6 +340,20 @@ fn run(
                 }
             }
             _ => return Err(error),
+        }
+        #[cfg(target_os = "android")]
+        {
+            let reason = if phase.stage.get() == Some("render") {
+                "gpu"
+            } else if error.eq_ignore_ascii_case("FFmpegKit FIFO write timeout") {
+                "timeout"
+            } else if error.to_ascii_lowercase().contains("broken pipe") {
+                "broken_pipe"
+            } else {
+                "codec"
+            };
+            job.report_incident(number, "export_retry", Some(reason), 0);
+            number += 1;
         }
         // FFmpeg ne peut pas reprendre une vidéo partielle. Le premier temporaire est déjà fermé.
         job.done.store(0, Ordering::Release);

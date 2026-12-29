@@ -458,6 +458,11 @@ impl Read for Fifo {
         Ok(0)
     }
 }
+thread_local! {
+    // L'écriture et le bilan de la tentative restent sur le même thread d'export.
+    pub(super) static ENCODER_STALL_MS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 impl Write for Fifo {
     /// Chaque écriture partielle relance le délai. Une pause du codec ne perd aucun octet.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
@@ -465,7 +470,12 @@ impl Write for Fifo {
         while !self.stop.load(Ordering::Acquire) {
             match self.file.write(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    if blocked.get_or_insert_with(Instant::now).elapsed() >= Duration::from_secs(60) {
+                    let elapsed = blocked.get_or_insert_with(Instant::now).elapsed();
+                    if elapsed >= Duration::from_secs(5) {
+                        let ms = elapsed.as_millis().min(u32::MAX as u128) as u32;
+                        ENCODER_STALL_MS.set(ENCODER_STALL_MS.get().max(ms));
+                    }
+                    if elapsed >= Duration::from_secs(60) {
                         return Err(io::Error::new(io::ErrorKind::TimedOut, "FFmpegKit FIFO write timeout"));
                     }
                     self.wait(libc::POLLOUT);
@@ -503,6 +513,8 @@ fn fifo_backpressure() {
         bytes
     });
     fifo.write_all(&frame).unwrap();
+    assert!(ENCODER_STALL_MS.take() >= 5_000);
+    assert_eq!(ENCODER_STALL_MS.get(), 0);
     fifo.stop.store(true, Ordering::Release);
     assert_eq!(fifo.write_all(&frame).unwrap_err().to_string(), "EXPORT_CANCELLED");
     drop(fifo);

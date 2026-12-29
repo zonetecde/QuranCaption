@@ -33,6 +33,9 @@ function renderLine(entry: UnknownRecord): string {
 		safe.operation,
 		safe.diagnostic_step,
 		String(safe.diagnostic_code) + site,
+		safe.reason,
+		safe.diagnostic_code === 'encoder_stall' && safe.duration_ms + 'ms',
+		safe.progress_permille !== undefined && Number(safe.progress_permille) / 10 + '%',
 		safe.os_code !== undefined && '(OS ' + safe.os_code + ')',
 		safe.array_length !== undefined && 'length=' + safe.array_length + ' index=' + safe.array_index,
 		safe.timeline_ms !== undefined && 't=' + safe.timeline_ms + 'ms',
@@ -84,6 +87,13 @@ export function recordRenderFailure(details: UnknownRecord): void {
 
 /** Bounded technical fields. Never include a request payload or a user-supplied identifier. */
 export type DiagnosticContext = {
+	exportIncident?: {
+		reason?: string;
+		progress_permille?: number;
+		duration_ms?: number;
+		codec: string;
+		encoder?: 'software';
+	};
 	resourcePack?: string;
 	resourceStep?: string;
 	mode?: string;

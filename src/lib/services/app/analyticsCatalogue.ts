@@ -79,7 +79,7 @@ export const catalogue = {
 	error: 'error_count',
 	error_diagnostic:
 		project +
-		' editor_tab exception_type technical_summary call_sites burst_count ' +
+		' editor_tab exception_type technical_summary call_sites burst_count reason progress_permille codec encoder ' +
 		result +
 		' operation resource_pack resource_step diagnostic_step diagnostic_code http_status os_code mode provider attempt source_module source_line source_column timeline_ms gpu_backend gpu_vendor gpu_device array_length array_index ' +
 		graphicsFields
@@ -92,7 +92,7 @@ const choices: Record<string, string> = {
 	diagnostic_step:
 		'exception rejection initialize read write open save index import request wait response validate apply finish prepare download install repair update detect decode render encode publish refresh upload connect disconnect authorization manifest store restart',
 	diagnostic_code:
-		'rust_panic index_out_of_bounds unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http service_unavailable storage_full permission missing busy conflict invalid_input invalid_response model_refused trim_request_id trim_disconnected trim_extra_words trim_gap trim_duplicate_range trim_overlap trim_not_object trim_missing_verses trim_invalid_verse trim_invalid_key trim_duplicate_verse trim_no_segments trim_unexpected_verse trim_missing_verse trim_invalid_segments trim_segment_count trim_unexpected_index trim_duplicate_index trim_empty_text trim_missing_segments empty_response segment_error invalid_segment_timing invalid_segment_reference invalid_word_reference invalid_word_timing no_usable_clips invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit video_memory_limit stream_limit broken_pipe codec decode integrity write_failed window_closed',
+		'rust_panic index_out_of_bounds unknown type_error syntax_error reference_error range_error unsafe_mutation network timeout rate_limit unauthorized forbidden http service_unavailable storage_full permission missing busy conflict invalid_input invalid_response model_refused trim_request_id trim_disconnected trim_extra_words trim_gap trim_duplicate_range trim_overlap trim_not_object trim_missing_verses trim_invalid_verse trim_invalid_key trim_duplicate_verse trim_no_segments trim_unexpected_verse trim_missing_verse trim_invalid_segments trim_segment_count trim_unexpected_index trim_duplicate_index trim_empty_text trim_missing_segments empty_response segment_error invalid_segment_timing invalid_segment_reference invalid_word_reference invalid_word_timing no_usable_clips invalid_timing invalid_audio audio_size no_speech source_changed expired process_exit engine_unavailable engine_timeout gpu resource_limit video_memory_limit stream_limit broken_pipe codec encoder_stall encoder_fallback export_retry decode integrity write_failed window_closed',
 	gpu_backend: 'Dx12 Vulkan Metal Gl BrowserWebGpu Noop',
 	renderer_mode: 'Auto Gpu Integrated Cpu',
 	gpu_type: 'Other IntegratedGpu DiscreteGpu VirtualGpu Cpu',
@@ -120,7 +120,7 @@ const choices: Record<string, string> = {
 	failure_stage:
 		'pending recording adding_audio processing_background adding_subtitles exported error canceled creating_video merging_files capturing_frames initializing startup download catalog install prepare render encode publish',
 	cancel_source: 'export_monitor app_close interrupted',
-	reason: 'network integrity size storage canceled unknown',
+	reason: 'network integrity size storage canceled unknown timeout broken_pipe codec gpu',
 	error_category: 'authorization manifest download install store restart',
 	stage:
 		'media_import segmentation translation_add translation_fetch ai_trim ai_split style_apply video_export youtube_chapters_export subtitle_json_export',
@@ -230,6 +230,7 @@ export function allowed(event: EventName, input: UnknownRecord): UnknownRecord {
 			if (k === 'http_status' && (v < 400 || v > 599)) continue;
 			if (k === 'os_code' && v > 65535) continue;
 			if (k === 'attempt' && (v < 1 || v > 100)) continue;
+			if (k === 'progress_permille' && v > 1000) continue;
 		}
 		const pattern = k.endsWith('_version') ? versionPattern : ranges[k];
 		if (pattern) {

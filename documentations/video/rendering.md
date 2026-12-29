@@ -418,14 +418,22 @@ cibles avant toute extrapolation à un montage vidéo long ou à un téléphone.
 - **Android** — `src-tauri/plugins/android-media/` relie `src/mobile.rs` à
   `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`. Les callbacks
   `SurfaceHolder` transmettent la `SurfaceView` à `render/android.rs` par JNI. `ANativeWindow` porte
-  la surface Vulkan. Attendre la fin du travail GPU avant de relâcher la fenêtre. La disparition du
-  holder suspend la présentation tout en conservant le périphérique et les textures. Le rectangle
-  est recalé sur la partie visible. `android/media.rs` pilote une session ExoPlayer par clip audio
-  actif dans `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première
-  source de lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position
-  après leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un
-  exécuteur distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour
-  l'application. Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
+  la surface Vulkan ou OpenGL ES en mode de compatibilité. Seul le mode maximal applique le dessin
+  logiciel à la WebView. Les modes de l’aperçu ne modifient pas l’export. `PreviewMode.initial`
+  cible les couples modèle et version Android signalés à plusieurs reprises dans les rapports V4.
+  Vérifier les identifiants dans le
+  [catalogue Google Play](https://storage.googleapis.com/play_public/supported_devices.csv) avant
+  d’ajouter une règle. Sur Android 11+, `recoverPreview` vérifie le processus et l’heure de l’arrêt
+  avant de passer au niveau suivant pour un crash natif de signal 6, 7 ou 11. Le lecteur détache la
+  surface avant de recycler ses programmes et attend la fin du travail GPU avant de relâcher la
+  fenêtre. La disparition du holder suspend la présentation tout en conservant le périphérique et
+  les textures. Le rectangle est recalé sur la partie visible. `android/media.rs` pilote une session
+  ExoPlayer par clip audio actif dans
+  `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première source de
+  lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position après
+  leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un exécuteur
+  distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour l'application.
+  Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
 
 Le lecteur partage la pagination par tranches de 10 s et attend la révision `presented` avant
 d'actualiser le curseur. Le registre conserve une entrée par fenêtre desktop et une seule pour

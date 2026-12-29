@@ -8039,6 +8039,34 @@ type RootTranslation = {
 	settings: {
 		preferences: {
 			/**
+			 * P​r​e​v​i​e​w​ ​c​o​m​p​a​t​i​b​i​l​i​t​y​ ​m​o​d​e
+			 */
+			previewCompatibility: string;
+			/**
+			 * L​i​g​h​t​ ​(​O​p​e​n​G​L​ ​E​S​)
+			 */
+			previewLight: string;
+			/**
+			 * M​a​x​i​m​u​m​ ​(​O​p​e​n​G​L​ ​E​S​)
+			 */
+			previewFull: string;
+			/**
+			 * L​i​g​h​t​ ​u​s​e​s​ ​O​p​e​n​G​L​ ​E​S​ ​f​o​r​ ​t​h​e​ ​n​e​x​t​ ​p​r​e​v​i​e​w​.​ ​M​a​x​i​m​u​m​ ​a​l​s​o​ ​u​s​e​s​ ​s​o​f​t​w​a​r​e​ ​r​e​n​d​e​r​i​n​g​ ​f​o​r​ ​t​h​e​ ​i​n​t​e​r​f​a​c​e​,​ ​w​h​i​c​h​ ​m​a​y​ ​s​l​o​w​ ​i​t​ ​d​o​w​n​.​ ​E​x​p​o​r​t​s​ ​a​r​e​ ​u​n​c​h​a​n​g​e​d​.
+			 */
+			previewCompatibilityHelp: string;
+			/**
+			 * A​f​t​e​r​ ​a​ ​c​r​a​s​h​ ​d​u​r​i​n​g​ ​p​r​e​v​i​e​w​,​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​s​w​i​t​c​h​e​d​ ​t​o​ ​l​i​g​h​t​ ​c​o​m​p​a​t​i​b​i​l​i​t​y​ ​m​o​d​e​ ​(​O​p​e​n​G​L​ ​E​S​)​.​ ​Y​o​u​ ​c​a​n​ ​c​h​a​n​g​e​ ​i​t​ ​i​n​ ​S​e​t​t​i​n​g​s​.
+			 */
+			previewLightNotice: string;
+			/**
+			 * A​f​t​e​r​ ​a​ ​c​r​a​s​h​ ​d​u​r​i​n​g​ ​p​r​e​v​i​e​w​,​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​s​w​i​t​c​h​e​d​ ​t​o​ ​m​a​x​i​m​u​m​ ​c​o​m​p​a​t​i​b​i​l​i​t​y​ ​m​o​d​e​.​ ​T​h​e​ ​i​n​t​e​r​f​a​c​e​ ​m​a​y​ ​b​e​ ​s​l​o​w​e​r​.​ ​Y​o​u​ ​c​a​n​ ​c​h​a​n​g​e​ ​t​h​i​s​ ​i​n​ ​S​e​t​t​i​n​g​s​.
+			 */
+			previewFullNotice: string;
+			/**
+			 * C​o​u​l​d​n​’​t​ ​c​h​a​n​g​e​ ​t​h​e​ ​p​r​e​v​i​e​w​ ​m​o​d​e​.​ ​P​l​e​a​s​e​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			previewModeError: string;
+			/**
 			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​c​l​o​s​e​d​ ​u​n​e​x​p​e​c​t​e​d​l​y
 			 */
 			crashTitle: string;
@@ -29841,6 +29869,34 @@ export type TranslationFunctions = {
 	};
 	settings: {
 		preferences: {
+			/**
+			 * Preview compatibility mode
+			 */
+			previewCompatibility: () => LocalizedString;
+			/**
+			 * Light (OpenGL ES)
+			 */
+			previewLight: () => LocalizedString;
+			/**
+			 * Maximum (OpenGL ES)
+			 */
+			previewFull: () => LocalizedString;
+			/**
+			 * Light uses OpenGL ES for the next preview. Maximum also uses software rendering for the interface, which may slow it down. Exports are unchanged.
+			 */
+			previewCompatibilityHelp: () => LocalizedString;
+			/**
+			 * After a crash during preview, Quran Caption switched to light compatibility mode (OpenGL ES). You can change it in Settings.
+			 */
+			previewLightNotice: () => LocalizedString;
+			/**
+			 * After a crash during preview, Quran Caption switched to maximum compatibility mode. The interface may be slower. You can change this in Settings.
+			 */
+			previewFullNotice: () => LocalizedString;
+			/**
+			 * Couldn’t change the preview mode. Please try again.
+			 */
+			previewModeError: () => LocalizedString;
 			/**
 			 * Quran Caption closed unexpectedly
 			 */

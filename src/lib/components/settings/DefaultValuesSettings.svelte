@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import Select from '$lib/components/shared/Select.svelte';
-	import { isIOS } from '$lib/platform/capabilities';
+	import { isAndroid, isIOS } from '$lib/platform/capabilities';
 	import { invoke } from '@tauri-apps/api/core';
 	import { onMount } from 'svelte';
 	import {
@@ -38,11 +38,25 @@
 	let selected = $state<'speech' | 'recitation'>();
 	let cpuAvailable = $state<boolean>();
 	let intelName = $state<string | null>(null);
+	let compatibility = $state<number>();
+	let modeError = $state(false);
+
+	/** @param {number} [mode] Choix local du téléphone. @returns {Promise<void>} Lit ou enregistre le mode de l’aperçu. */
+	async function previewMode(mode?: number): Promise<void> {
+		modeError = false;
+		try {
+			compatibility = await invoke<number>('android_preview_mode', { mode });
+		} catch {
+			modeError = true;
+		}
+	}
+
 	onMount(() => {
 		if (import.meta.env.TAURI_ENV_PLATFORM === 'macos')
 			void invoke<string | null>('intel_renderer_name')
 				.then((name) => (intelName = name))
 				.catch(() => (intelName = null));
+		if (isAndroid) void previewMode();
 		if (!isIOS)
 			void invoke<boolean>('cpu_renderer_available')
 				.then((available) => (cpuAvailable = available))
@@ -124,6 +138,27 @@
 			<p class="text-xs text-thirdly">
 				{cpuAvailable === false ? $preferences.rendererUnavailable() : $preferences.rendererHelp()}
 			</p>
+		</div>
+	{/if}
+
+	{#if isAndroid}
+		<div data-setting="preview-compatibility" class="space-y-2 border-b border-color pb-4">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<span class="text-sm font-medium text-primary">{$preferences.previewCompatibility()}</span>
+				<Select
+					label={$preferences.previewCompatibility()}
+					value={compatibility}
+					disabled={compatibility === undefined}
+					options={[
+						{ value: 0, label: 'Vulkan' },
+						{ value: 1, label: $preferences.previewLight() },
+						{ value: 2, label: $preferences.previewFull() }
+					]}
+					onChange={previewMode}
+				/>
+			</div>
+			<p class="text-xs text-thirdly">{$preferences.previewCompatibilityHelp()}</p>
+			{#if modeError}<p role="alert">{$preferences.previewModeError()}</p>{/if}
 		</div>
 	{/if}
 

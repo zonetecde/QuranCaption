@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -40,7 +41,73 @@ import org.json.JSONObject
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
+internal object PreviewMode {
+    const val NORMAL = 0
+    const val LIGHT = 1
+    const val FULL = 2
+
+    /** Limite la prévention aux couples modèle/Android récurrents dans les rapports V4. */
+    fun initial(model: String, sdk: Int): Int {
+        val affected = when (sdk) {
+            29 -> model == "CPH2239"
+            30 -> model in setOf("SM-A205F", "SM-A205FN", "SM-A205G", "SM-A205GN",
+                "SM-A205W", "SM-A205YN", "SM-A205U", "SM-A205U1", "SM-S205DL")
+            31 -> model in setOf("M2101K7BL", "M2101K7BNY", "M2101K7BG", "M2101K7BI")
+            33 -> model in setOf("M2103K19G", "M2103K19PG", "M2103K19Y")
+            34 -> model in setOf("22101316UG", "22101316UP", "22101316UCP", "itel A6610L")
+            else -> false
+        }
+        return if (affected) LIGHT else NORMAL
+    }
+
+    /** Avance d'un niveau après un crash natif de l'aperçu, jamais après une fermeture système. */
+    fun afterExit(mode: Int, native: Boolean, signal: Int): Int =
+        if (native && signal in setOf(6, 7, 11)) minOf(mode + 1, FULL) else mode
+}
+
 class MainActivity : TauriActivity() {
+    private var mainWebView: WebView? = null
+    private val initialMode by lazy { PreviewMode.initial(Build.MODEL, Build.VERSION.SDK_INT) }
+
+    /** Lit ou modifie le mode local sans toucher aux projets ni aux exports. */
+    @Keep
+    fun nativePreviewMode(change: Int): Int {
+        val prefs = getSharedPreferences("crash-reports", MODE_PRIVATE)
+        if (change == -2) {
+            val notice = prefs.getInt("previewNotice", 0)
+            if (notice != 0) prefs.edit().remove("previewNotice").apply()
+            return notice
+        }
+        if (change in PreviewMode.NORMAL..PreviewMode.FULL) {
+            prefs.edit().putInt("previewMode", change).remove("previewNotice").apply()
+            runOnUiThread {
+                mainWebView?.setLayerType(if (change == PreviewMode.FULL) View.LAYER_TYPE_SOFTWARE else View.LAYER_TYPE_NONE, null)
+            }
+        }
+        return prefs.getInt("previewMode", initialMode)
+    }
+
+    /** Applique la récupération avant la création de la WebView, sans attendre l'envoi du rapport. */
+    private fun recoverPreview() {
+        if (Build.VERSION.SDK_INT < 30) return
+        val prefs = getSharedPreferences("crash-reports", MODE_PRIVATE)
+        val pid = prefs.getInt("previewPid", 0)
+        if (pid == 0 || pid == android.os.Process.myPid()) return
+        val started = prefs.getLong("previewStarted", Long.MAX_VALUE)
+        val edit = prefs.edit().remove("previewPid").remove("previewStarted")
+        val exit = runCatching {
+            getSystemService(android.app.ActivityManager::class.java)
+                .getHistoricalProcessExitReasons(packageName, pid, 1).firstOrNull()
+        }.getOrNull()
+        if (exit != null && exit.processName == packageName && exit.pid == pid && exit.timestamp >= started) {
+            val mode = nativePreviewMode(-1)
+            val next = PreviewMode.afterExit(mode,
+                exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, exit.status)
+            if (next != mode) edit.putInt("previewMode", next).putInt("previewNotice", next)
+        }
+        edit.apply()
+    }
+
     /** Relève uniquement les crashs confirmés de notre processus depuis le dernier lancement. */
     @Keep
     @Synchronized
@@ -105,6 +172,7 @@ class MainActivity : TauriActivity() {
      * @param savedInstanceState État Android restauré.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
+        recoverPreview()
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         NativeAudioPlayer.initialize(this)
@@ -113,7 +181,14 @@ class MainActivity : TauriActivity() {
     /** Installe le flux natif des médias locaux sur la WebView créée par Tauri. */
     override fun onWebViewCreate(webView: WebView) {
         super.onWebViewCreate(webView)
-        webView.webViewClient = LocalMediaWebViewClient(WebViewCompat.getWebViewClient(webView))
+        mainWebView = webView
+        if (nativePreviewMode(-1) == PreviewMode.FULL) webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        // Wry installe son client après onWebViewCreate, dans le même tour de la boucle Android.
+        webView.post {
+            if (isDestroyed || mainWebView !== webView) return@post
+            val client = WebViewCompat.getWebViewClient(webView)
+            if (client !is LocalMediaWebViewClient) webView.webViewClient = LocalMediaWebViewClient(client)
+        }
     }
 
     /** Retourne le code de version du paquet installé. */
@@ -280,8 +355,8 @@ private class LocalMediaWebViewClient(private val delegate: WebViewClient) : Web
         view: WebView,
         request: WebResourceRequest
     ): WebResourceResponse? {
-        return streamLocalMedia(request) ?: try {
-            delegate.shouldInterceptRequest(view, request)
+        return try {
+            streamLocalMedia(request) ?: delegate.shouldInterceptRequest(view, request)
         } catch (_: OutOfMemoryError) {
             Logger.error("Unable to intercept WebView request: insufficient memory")
             null
@@ -296,6 +371,11 @@ private class LocalMediaWebViewClient(private val delegate: WebViewClient) : Web
     /** Délègue le début du chargement au client Tauri. */
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         delegate.onPageStarted(view, url, favicon)
+    }
+
+    /** Préserve l’URL utilisée par Wry pour les commandes lors des navigations internes. */
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        delegate.doUpdateVisitedHistory(view, url, isReload)
     }
 
     /** Délègue la fin du chargement au client Tauri. */
@@ -313,22 +393,26 @@ private class LocalMediaWebViewClient(private val delegate: WebViewClient) : Web
     }
 
     /**
-     * Sert un fichier audio ou vidéo local avec une réponse bornée compatible avec les seeks.
+     * Sert un média ou une police locale par flux, avec prise en charge des plages HTTP.
      *
      * @param request Requête WebView ciblant une URL asset locale.
      * @return Réponse de streaming, ou null si la requête ne cible pas un média local.
      */
     private fun streamLocalMedia(request: WebResourceRequest): WebResourceResponse? {
-        if (
-            request.url.host != "asset.localhost" ||
-            (request.method != "GET" && request.method != "HEAD")
-        ) {
-            return null
-        }
+        if (request.isForMainFrame || request.url.host != "asset.localhost") return null
 
         val path = Uri.decode(request.url.encodedPath?.removePrefix("/") ?: return null)
         val file = File(path)
         val mimeType = MEDIA_MIME_TYPES[file.extension.lowercase()] ?: return null
+        // Une plage suffixe (bytes=-N) déclenche une requête CORS préalable dans Chromium.
+        if (request.method == "OPTIONS") {
+            return WebResourceResponse("text/plain", "UTF-8", 204, "No Content", mapOf(
+                "Access-Control-Allow-Origin" to APP_ORIGIN,
+                "Access-Control-Allow-Methods" to "GET, HEAD",
+                "Access-Control-Allow-Headers" to "Range"
+            ), ByteArrayInputStream(ByteArray(0)))
+        }
+        if (request.method != "GET" && request.method != "HEAD") return null
         if (!file.isFile) return null
 
         return try {
@@ -363,23 +447,29 @@ private class LocalMediaWebViewClient(private val delegate: WebViewClient) : Web
                 reasonPhrase = "Partial Content"
             }
 
-            val contentLength = end - start + 1
+            // WebView calcule Content-Length à partir du flux et de la plage.
             val headers = mutableMapOf(
+                "Cache-Control" to "no-store",
                 "Accept-Ranges" to "bytes",
-                "Content-Length" to contentLength.toString(),
-                "Access-Control-Allow-Origin" to "*"
+                "Access-Control-Allow-Origin" to APP_ORIGIN
             )
-            if (statusCode == 206) headers["Content-Range"] = "bytes $start-$end/$fileLength"
+            if (statusCode == 206) {
+                headers["Content-Range"] = "bytes $start-$end/$fileLength"
+                headers["Access-Control-Expose-Headers"] = "Content-Range"
+            }
 
             val stream = if (request.method == "HEAD") {
                 ByteArrayInputStream(ByteArray(0))
             } else {
                 val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                AssetFileDescriptor(descriptor, start, contentLength).createInputStream()
+                // Chromium avance lui-même jusqu'au premier octet demandé par Range.
+                AssetFileDescriptor(descriptor, 0, end + 1).createInputStream()
             }
             WebResourceResponse(mimeType, null, statusCode, reasonPhrase, headers, stream)
         } catch (_: Exception) {
-            null
+            // Ne pas retenter la lecture du fichier entier par le pont JNI.
+            WebResourceResponse("text/plain", "UTF-8", 500, "Read Error",
+                mapOf("Access-Control-Allow-Origin" to APP_ORIGIN), ByteArrayInputStream(ByteArray(0)))
         }
     }
 
@@ -390,13 +480,25 @@ private class LocalMediaWebViewClient(private val delegate: WebViewClient) : Web
             "UTF-8",
             416,
             "Range Not Satisfiable",
-            mapOf("Content-Range" to "bytes */$fileLength"),
+            mapOf("Content-Range" to "bytes */$fileLength", "Access-Control-Allow-Origin" to APP_ORIGIN),
             ByteArrayInputStream(ByteArray(0))
         )
     }
 
     private companion object {
+        private const val APP_ORIGIN = "http://tauri.localhost"
         private val MEDIA_MIME_TYPES = mapOf(
+            "jpg" to "image/jpeg",
+            "jpeg" to "image/jpeg",
+            "png" to "image/png",
+            "webp" to "image/webp",
+            "gif" to "image/gif",
+            "avif" to "image/avif",
+            "bmp" to "image/bmp",
+            "ttf" to "font/ttf",
+            "otf" to "font/otf",
+            "woff" to "font/woff",
+            "woff2" to "font/woff2",
             "aac" to "audio/aac",
             "avi" to "video/x-msvideo",
             "flac" to "audio/flac",

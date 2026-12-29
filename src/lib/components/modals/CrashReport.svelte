@@ -28,8 +28,9 @@
 	import { onMount, tick } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { preferences as t } from '$lib/i18n/preferences';
-	import { locale } from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
+	import { isAndroid } from '$lib/platform/capabilities';
 
 	type Report = { id: string; version: string; time: number; size: number };
 	let reports = $state<Report[]>([]);
@@ -39,6 +40,9 @@
 	let busy = $state(false);
 	let failed = $state(false);
 	let report = $derived(reports[0]);
+	let recovery = $state(0);
+	let background = $state(false);
+	let notice = $derived(recovery === 2 ? $t.previewFullNotice() : $t.previewLightNotice());
 
 	/** @param {boolean} send Accord pour le rapport affiché. @returns {Promise<void>} Traite le rapport sans bloquer le démarrage. */
 	async function resolve(send: boolean): Promise<void> {
@@ -74,17 +78,20 @@
 		} finally {
 			busy = false;
 		}
-		if (!reports.length) dialog?.close();
+		if (!background && !reports.length) dialog?.close();
 	}
 
 	onMount(async () => {
 		reports = await invoke<Report[]>('pending_crashes').catch(() => []);
-		if ($automaticReports) {
-			while (reports.length && $automaticReports && !failed) await resolve(true);
-			return;
-		}
+		if (isAndroid)
+			recovery = await invoke<number>('android_preview_mode', { notice: true }).catch(() => 0);
+		// Montrer la récupération sans attendre l'envoi automatique du diagnostic.
+		background = $automaticReports;
 		await tick();
-		if (report && dialog?.isConnected) dialog.showModal();
+		if (((report && !background) || recovery) && dialog?.isConnected) dialog.showModal();
+		if (background) {
+			while (reports.length && $automaticReports && !failed) await resolve(true);
+		}
 	});
 </script>
 
@@ -94,10 +101,11 @@
 	aria-describedby="crash-help"
 	oncancel={(event) => {
 		event.preventDefault();
-		void resolve(false);
+		if (report && !background) void resolve(false);
+		else dialog.close();
 	}}
 >
-	{#if report}
+	{#if report && !background}
 		<div class="heading">
 			<svg
 				width="26"
@@ -116,6 +124,9 @@
 			</svg>
 		</div>
 		<h2 id="crash-title">{$t.crashTitle()}</h2>
+		{#if recovery}
+			<p class="recovery">{notice}</p>
+		{/if}
 		<p id="crash-help">{$t.crashHelp()}</p>
 		<section>
 			<div class="file">
@@ -175,6 +186,10 @@
 			{busy ? $t.crashSending() : $t.crashSend()}
 		</button>
 		<button class="skip" disabled={busy} onclick={() => resolve(false)}>{$t.crashSkip()}</button>
+	{:else if recovery}
+		<h2 id="crash-title">{$t.previewCompatibility()}</h2>
+		<p id="crash-help">{notice}</p>
+		<button class="send" onclick={() => dialog.close()}>{$LL.common.ok()}</button>
 	{/if}
 </dialog>
 
@@ -221,6 +236,13 @@
 	p {
 		color: #bfcada;
 		margin: 0;
+	}
+	.recovery {
+		padding: 10px 12px;
+		margin: 12px 0;
+		border-radius: 8px;
+		background: #233951;
+		color: #d3eaff;
 	}
 	section {
 		background: #10151d;

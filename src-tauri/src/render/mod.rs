@@ -21,6 +21,25 @@ mod text;
 mod time;
 use time::FrameRate;
 
+#[cfg(target_os = "android")]
+/// Partage le mode de compatibilité entre la WebView et le prochain lecteur natif.
+#[tauri::command]
+pub fn android_preview_mode(mode: Option<u8>, notice: Option<bool>) -> Result<i32, String> {
+    let context = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) }.map_err(err)?;
+    let mut env = vm.attach_current_thread().map_err(err)?;
+    // -1 lit le mode courant, -2 consomme uniquement le message de récupération.
+    let change = if notice == Some(true) { -2 } else { mode.map_or(-1, i32::from) };
+    crate::android::media::call_activity(
+        &mut env,
+        "nativePreviewMode",
+        "(I)I",
+        &[jni::objects::JValue::Int(change)],
+    )?
+    .i()
+    .map_err(err)
+}
+
 /// Convertit les diagnostics des bibliothèques en erreur IPC.
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()

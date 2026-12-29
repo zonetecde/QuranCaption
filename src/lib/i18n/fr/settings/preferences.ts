@@ -1,5 +1,15 @@
 export default {
 	preferences: {
+		previewCompatibility: 'Mode de compatibilité de l’aperçu',
+		previewLight: 'Léger (OpenGL ES)',
+		previewFull: 'Maximal (OpenGL ES)',
+		previewCompatibilityHelp:
+			'Le mode léger utilise OpenGL ES au prochain aperçu. Le mode maximal utilise aussi le rendu logiciel pour l’interface, ce qui peut la ralentir. Les exports restent inchangés.',
+		previewLightNotice:
+			'Après un plantage pendant l’aperçu, Quran Caption a activé le mode de compatibilité léger (OpenGL ES). Vous pouvez le modifier dans les paramètres.',
+		previewFullNotice:
+			'Après un plantage pendant l’aperçu, Quran Caption a activé le mode de compatibilité maximal. L’interface peut être plus lente. Vous pouvez changer ce mode dans les paramètres.',
+		previewModeError: 'Impossible de modifier le mode de l’aperçu. Réessayez.',
 		crashTitle: 'Quran Caption s’est arrêté de façon inattendue',
 		crashHelp:
 			'Votre rapport nous aide à trouver la cause du problème et à améliorer Quran Caption.',

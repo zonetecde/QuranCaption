@@ -309,6 +309,9 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     private val callbacks = object : SurfaceHolder.Callback {
         /** Transmet la référence uniquement pendant la durée de vie du holder. */
         override fun surfaceCreated(holder: SurfaceHolder) {
+            hostActivity.getSharedPreferences("crash-reports", android.content.Context.MODE_PRIVATE)
+                .edit().putInt("previewPid", android.os.Process.myPid())
+                .putLong("previewStarted", System.currentTimeMillis()).apply()
             nativeSurface(holder.surface)
         }
 
@@ -320,6 +323,8 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         /** Attend la libération synchrone de la swapchain avant de rendre la main. */
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             nativeSurface(null)
+            hostActivity.getSharedPreferences("crash-reports", android.content.Context.MODE_PRIVATE)
+                .edit().remove("previewPid").remove("previewStarted").apply()
         }
     }
 

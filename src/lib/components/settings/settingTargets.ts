@@ -26,6 +26,16 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 			: []),
 		['default-values', ll.settings.showTimelineVideoThumbnails(), 'thumbnail', 'timeline'],
 		...(!isIOS ? [['default-values', t.renderer(), 'renderer', 'GPU CPU WARP Vulkan']] : []),
+		...(isAndroid
+			? [
+					[
+						'default-values',
+						t.previewCompatibility(),
+						'preview-compatibility',
+						'OpenGL ES Vulkan Mali'
+					]
+				]
+			: []),
 		['default-values', t.duration(), 'transition', 'transition fade fondu'],
 		['default-values', ll.settings.defaultExportFileName(), 'filename', 'variables'],
 		['default-values', ll.settings.defaultYouTubeMetadata(), 'youtube'],

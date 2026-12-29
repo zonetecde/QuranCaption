@@ -1,5 +1,15 @@
 export default {
 	preferences: {
+		previewCompatibility: 'Preview compatibility mode',
+		previewLight: 'Light (OpenGL ES)',
+		previewFull: 'Maximum (OpenGL ES)',
+		previewCompatibilityHelp:
+			'Light uses OpenGL ES for the next preview. Maximum also uses software rendering for the interface, which may slow it down. Exports are unchanged.',
+		previewLightNotice:
+			'After a crash during preview, Quran Caption switched to light compatibility mode (OpenGL ES). You can change it in Settings.',
+		previewFullNotice:
+			'After a crash during preview, Quran Caption switched to maximum compatibility mode. The interface may be slower. You can change this in Settings.',
+		previewModeError: 'Couldn’t change the preview mode. Please try again.',
 		crashTitle: 'Quran Caption closed unexpectedly',
 		crashHelp: 'Sending a report helps us find the cause and improve Quran Caption.',
 		crashReport: 'Crash report',

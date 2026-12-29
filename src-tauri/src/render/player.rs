@@ -131,6 +131,8 @@ pub fn run(
     let mut gpu = gpu::Gpu::with_renderer(Some(window), &view, renderer)?;
     #[cfg(target_os = "android")]
     let mut gpu = platform::display(window, &view, renderer)?;
+    #[cfg(target_os = "android")]
+    let surface = platform::PreviewGuard(gpu.target.clone());
     status.lock().unwrap().software = gpu.software;
     log::info!("preview ready: {} in {:?}", gpu.name, opened.elapsed());
     #[cfg(target_os = "macos")]
@@ -168,6 +170,8 @@ pub fn run(
             250
         })) {
             Err(mpsc::RecvTimeoutError::Disconnected) => {
+                #[cfg(target_os = "android")]
+                drop(surface);
                 gpu.recycle(renderer);
                 return Ok(());
             }
@@ -192,7 +196,7 @@ pub fn run(
                 }
                 if let Some(v) = r.view {
                     if v.size != view.size {
-                        gpu.resize(v.size)
+                        gpu.resize(v.size)?;
                     }
                     #[cfg(target_os = "android")]
                     platform::bind(&gpu, v.size)?;

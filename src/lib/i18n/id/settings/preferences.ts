@@ -1,5 +1,15 @@
 export default {
 	preferences: {
+		previewCompatibility: 'Mode kompatibilitas pratinjau',
+		previewLight: 'Ringan (OpenGL ES)',
+		previewFull: 'Maksimal (OpenGL ES)',
+		previewCompatibilityHelp:
+			'Mode ringan menggunakan OpenGL ES untuk pratinjau berikutnya. Mode maksimal juga menggunakan perenderan perangkat lunak untuk antarmuka sehingga bisa lebih lambat. Ekspor tidak berubah.',
+		previewLightNotice:
+			'Setelah aplikasi terhenti saat pratinjau, Quran Caption mengaktifkan mode kompatibilitas ringan (OpenGL ES). Anda bisa mengubahnya di Pengaturan.',
+		previewFullNotice:
+			'Setelah aplikasi terhenti saat pratinjau, Quran Caption mengaktifkan mode kompatibilitas maksimal. Antarmuka mungkin lebih lambat. Anda bisa mengubah mode ini di Pengaturan.',
+		previewModeError: 'Mode pratinjau tidak dapat diubah. Silakan coba lagi.',
 		crashTitle: 'Quran Caption berhenti tiba-tiba',
 		crashHelp: 'Laporan Anda membantu kami menemukan penyebabnya dan meningkatkan Quran Caption.',
 		crashReport: 'Laporan kerusakan',

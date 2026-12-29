@@ -181,7 +181,7 @@ pub struct Gpu {
     #[cfg(target_os = "linux")]
     pub frame: Vec<u8>,
     pub software: bool,
-    lost: Arc<std::sync::atomic::AtomicBool>,
+    pub(super) lost: Arc<std::sync::atomic::AtomicBool>,
     #[cfg(target_os = "linux")]
     pub readback: Option<(Texture, Buffer)>,
     pub device: Device,
@@ -210,6 +210,12 @@ pub struct Gpu {
 }
 
 impl Gpu {
+    /// Le mode de compatibilité concerne uniquement l'aperçu, jamais l'encodeur.
+    #[cfg(target_os = "android")]
+    fn compatible_preview(renderer: Renderer) -> bool {
+        renderer != Renderer::Cpu && matches!(super::android_preview_mode(None, None), Ok(1 | 2))
+    }
+
     /// Les tests de composition sans préférence utilisent la sélection automatique.
     #[cfg(test)]
     pub fn new(window: Option<super::Window>, view: &View) -> Result<Self, String> {
@@ -229,6 +235,11 @@ impl Gpu {
 
     /// Compile sans fenêtre pendant la lecture du projet. Une erreur laisse la voie normale disponible.
     pub(super) fn warm(renderer: Renderer) {
+        #[cfg(target_os = "android")]
+        if Self::compatible_preview(renderer) {
+            // EGL choisit sa configuration à partir de la fenêtre Android réelle.
+            return;
+        }
         let mut idle = IDLE.lock().unwrap();
         if idle.as_ref().is_some_and(|p| p.1 == renderer) {
             return;
@@ -270,6 +281,11 @@ impl Gpu {
         diagnostics::begin(renderer);
         if let Some(_window) = window.as_ref() {
             let cached = IDLE.lock().unwrap().take();
+            #[cfg(target_os = "android")]
+            let cached = cached.filter(|(_, _, programs)| {
+                (programs.adapter.get_info().backend == Backend::Gl)
+                    == Self::compatible_preview(renderer)
+            });
             if let Some((_, mode, programs)) = cached {
                 if mode == renderer && !programs.lost.load(std::sync::atomic::Ordering::Acquire) {
                     diagnostics::selected(&programs.device, &programs.adapter.get_info());
@@ -301,8 +317,14 @@ impl Gpu {
             Backends::DX12,
             #[cfg(target_os = "macos")]
             Backends::METAL,
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "android")))]
             Backends::VULKAN,
+            #[cfg(target_os = "android")]
+            if preview && Self::compatible_preview(renderer) {
+                Backends::GL
+            } else {
+                Backends::VULKAN
+            },
         ];
         let candidates = hardware
             .into_iter()
@@ -352,6 +374,15 @@ impl Gpu {
                 continue;
             }
             let mut required_limits = Limits::downlevel_defaults().using_resolution(adapter.limits());
+            #[cfg(target_os = "android")]
+            if info.backend == Backend::Gl {
+                // L'aperçu n'utilise pas les tampons de stockage de l'export YUV.
+                // Le shader de texte transmet 49 composantes, au-delà du profil WebGL2.
+                required_limits.max_storage_textures_per_shader_stage = 0;
+                required_limits.max_storage_buffers_per_shader_stage = 0;
+                required_limits.max_inter_stage_shader_components = 49;
+                required_limits = required_limits.using_alignment(adapter.limits());
+            }
             if force_fallback_adapter {
                 // WARP récent annonce un niveau de liaison que wgpu 26 traite comme minimal.
                 // Aucune texture de stockage, un seul tampon pour la conversion YUV.
@@ -411,6 +442,10 @@ impl Gpu {
                     .find(|f| !f.is_srgb())
                     .unwrap_or(config.format);
                 config.format = format;
+                #[cfg(target_os = "android")]
+                {
+                    config.desired_maximum_frame_latency = 1;
+                }
                 log::info!(
                     "surface {format:?}, mode={:?}, alpha={:?}",
                     config.present_mode,
@@ -991,18 +1026,31 @@ impl Gpu {
             return Err("GPU_SURFACE_ERROR".into());
         }
         config.format = self.format;
+        #[cfg(target_os = "android")]
+        {
+            config.desired_maximum_frame_latency = 1;
+        }
         surface.configure(&self.device, &config);
         *self.target.lock().unwrap() = Some((surface, config));
         Ok(())
     }
 
     /// Adapte la swapchain sans recréer les textures des vidéos.
-    pub fn resize(&mut self, [width, height]: [u32; 2]) {
+    pub fn resize(&mut self, [width, height]: [u32; 2]) -> Result<(), String> {
         if let Some((s, c)) = self.target.lock().unwrap().as_mut() {
+            #[cfg(target_os = "android")]
+            {
+                if width == 0 || height == 0 || (width == c.width && height == c.height) {
+                    return Ok(());
+                }
+                self.check_device()?;
+                self.device.poll(PollType::Wait).map_err(super::err)?;
+            }
             c.width = width;
             c.height = height;
             s.configure(&self.device, c);
         }
+        Ok(())
     }
 
     /// Enregistre exactement la même passe WGSL pour la fenêtre et pour le MP4.
@@ -1338,6 +1386,8 @@ impl Gpu {
         let frame = match frame {
             Ok(frame) => frame,
             Err(SurfaceError::Lost | SurfaceError::Outdated) => {
+                #[cfg(target_os = "android")]
+                self.device.poll(PollType::Wait).map_err(super::err)?;
                 surface.0.configure(&self.device, &surface.1);
                 return Ok(None);
             }
@@ -1369,6 +1419,8 @@ impl Gpu {
             log::info!("Metal first frame: present");
         }
         frame.present();
+        #[cfg(target_os = "android")]
+        self.device.poll(PollType::Poll).map_err(super::err)?;
         Ok(Some(geometry))
     }
 }

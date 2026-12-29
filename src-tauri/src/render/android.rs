@@ -8,8 +8,46 @@ use tauri_plugin_android_media::AndroidMediaExt;
 
 struct Native {
     ptr: usize,
-    target: Option<(gpu::Target, wgpu::Device)>,
+    target: Option<(gpu::Target, wgpu::Device, Arc<AtomicBool>)>,
 }
+
+impl Native {
+    /// Vide la file avant de libérer la surface ou de remplacer son lecteur.
+    fn detach(&mut self) {
+        if let Some((target, device, lost)) = self.target.take() {
+            let mut guard = target.lock().unwrap_or_else(|e| e.into_inner());
+            // Une panique de wgpu à la destruction ne doit jamais traverser le callback JNI.
+            let surface = guard.take();
+            if let Err(error) = catch_render(move || {
+                let result = device.poll(wgpu::PollType::Wait);
+                drop(surface);
+                result.map(|_| ()).map_err(err)
+            }) {
+                lost.store(true, Ordering::Release);
+                log::error!("preview detach: {error}");
+            }
+        }
+    }
+}
+
+/// Détache aussi le lecteur en cas d'erreur, même si le holder Android survit.
+pub struct PreviewGuard(pub gpu::Target);
+
+impl Drop for PreviewGuard {
+    fn drop(&mut self) {
+        let mut slot = SURFACE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(native) = slot.as_mut() {
+            if native
+                .target
+                .as_ref()
+                .is_some_and(|(t, ..)| Arc::ptr_eq(t, &self.0))
+            {
+                native.detach();
+            }
+        }
+    }
+}
+
 static SURFACE: Mutex<Option<Native>> = Mutex::new(None);
 
 /// Échange la référence uniquement pendant les callbacks SurfaceHolder. Aucun JNIEnv n'est mémorisé.
@@ -20,13 +58,8 @@ pub unsafe extern "system" fn Java_com_qurancaption_androidmedia_AndroidMediaPlu
     surface: jni::sys::jobject,
 ) {
     let mut slot = SURFACE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(old) = slot.take() {
-        if let Some((target, device)) = old.target {
-            // Même verrou que present, y compris pendant l'acquisition de l'image.
-            let mut guard = target.lock().unwrap_or_else(|e| e.into_inner());
-            let _ = device.poll(wgpu::PollType::Wait);
-            drop(guard.take());
-        }
+    if let Some(mut old) = slot.take() {
+        old.detach();
         ndk_sys::ANativeWindow_release(old.ptr as *mut _);
     }
     if !surface.is_null() {
@@ -40,13 +73,14 @@ pub unsafe extern "system" fn Java_com_qurancaption_androidmedia_AndroidMediaPlu
     }
 }
 
-/// Configure Vulkan sous la protection de la référence du holder.
+/// Configure le moteur sous la protection de la référence du holder.
 pub fn display(_: Window, view: &View, renderer: gpu::Renderer) -> Result<gpu::Gpu, String> {
     for _ in 0..150 {
         let mut slot = SURFACE.lock().map_err(err)?;
         if let Some(native) = slot.as_mut() {
+            native.detach();
             let gpu = gpu::Gpu::with_renderer(Some(native.ptr), view, renderer)?;
-            native.target = Some((gpu.target.clone(), gpu.device.clone()));
+            native.target = Some((gpu.target.clone(), gpu.device.clone(), gpu.lost.clone()));
             return Ok(gpu);
         }
         drop(slot);
@@ -60,7 +94,7 @@ pub fn bind(gpu: &gpu::Gpu, size: [u32; 2]) -> Result<(), String> {
     let mut slot = SURFACE.lock().map_err(err)?;
     if let Some(native) = slot.as_mut().filter(|n| n.target.is_none()) {
         gpu.reattach(native.ptr, size)?;
-        native.target = Some((gpu.target.clone(), gpu.device.clone()));
+        native.target = Some((gpu.target.clone(), gpu.device.clone(), gpu.lost.clone()));
     }
     Ok(())
 }
@@ -95,6 +129,9 @@ pub fn position(view: Option<&mut View>) -> Result<(), String> {
         let [x, y, right, bottom] = v.clip;
         let width = (right - x) as i32;
         let height = (bottom - y) as i32;
+        if width <= 0 || height <= 0 {
+            return Err("viewport".into());
+        }
         plugin()
             .position_preview(x as i32, y as i32, width, height)
             .map_err(err)?;

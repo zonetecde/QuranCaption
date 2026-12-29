@@ -1,5 +1,15 @@
 export default {
 	preferences: {
+		previewCompatibility: 'وضع توافق المعاينة',
+		previewLight: 'خفيف (OpenGL ES)',
+		previewFull: 'أقصى (OpenGL ES)',
+		previewCompatibilityHelp:
+			'يستخدم الوضع الخفيف OpenGL ES عند فتح المعاينة مجددًا. ويستخدم الوضع الأقصى أيضًا الرسم البرمجي للواجهة، مما قد يبطئها. لا تتأثر عمليات التصدير.',
+		previewLightNotice:
+			'بعد تعطل التطبيق أثناء المعاينة، فعّل Quran Caption وضع التوافق الخفيف (OpenGL ES). يمكنك تغييره في الإعدادات.',
+		previewFullNotice:
+			'بعد تعطل التطبيق أثناء المعاينة، فعّل Quran Caption وضع التوافق الأقصى. قد تصبح الواجهة أبطأ. يمكنك تغيير الوضع في الإعدادات.',
+		previewModeError: 'تعذر تغيير وضع المعاينة. حاول مرة أخرى.',
 		crashTitle: 'توقف Quran Caption بشكل غير متوقع',
 		crashHelp: 'يساعدنا تقريرك على معرفة السبب وتحسين Quran Caption.',
 		crashReport: 'تقرير التعطل',

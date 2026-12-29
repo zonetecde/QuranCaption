@@ -12,7 +12,72 @@ pub(super) enum Renderer {
     #[default]
     Auto,
     Gpu,
+    Integrated,
     Cpu,
+}
+
+/// Metal ne renseigne ni le fabricant ni le modèle PCI dans wgpu 26.
+#[cfg(any(test, target_os = "macos"))]
+fn intel_gpu(info: &AdapterInfo) -> bool {
+    info.device_type == DeviceType::IntegratedGpu && info.name.starts_with("Intel")
+}
+
+/// Évite la Radeon Pro 560 dès le préchauffage, avant la création des pipelines.
+#[cfg(any(test, all(target_os = "macos", target_arch = "x86_64")))]
+fn prefer_intel(renderer: Renderer, devices: &[AdapterInfo]) -> bool {
+    renderer == Renderer::Integrated
+        || devices.iter().any(|info| {
+            let name = info.name.strip_prefix("AMD ").unwrap_or(&info.name);
+            name == "Radeon Pro 560" || name.starts_with("Radeon Pro 560 ")
+        })
+}
+
+/// Ne confie pas la première image à la Radeon si l’écran refuse la puce intégrée.
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+fn metal_adapter(
+    instance: &Instance,
+    surface: Option<&Surface<'_>>,
+    renderer: Renderer,
+) -> Result<Option<Adapter>, String> {
+    let adapters = instance.enumerate_adapters(Backends::METAL);
+    let devices: Vec<_> = adapters.iter().map(Adapter::get_info).collect();
+    for info in &devices {
+        log::info!("Metal candidate: {} ({:?}), mode={renderer:?}", info.name, info.device_type);
+    }
+    if !prefer_intel(renderer, &devices) {
+        return Ok(None);
+    }
+    if let Some(index) = devices.iter().position(intel_gpu) {
+        let adapter = &adapters[index];
+        if surface.is_none_or(|s| adapter.is_surface_supported(s)) {
+            log::info!("Metal selected Intel: {}, mode={renderer:?}", devices[index].name);
+            return Ok(Some(adapter.clone()));
+        }
+    } else if renderer != Renderer::Integrated {
+        // Les Mac de bureau dépourvus de seconde puce conservent leur sélection normale.
+        let model = std::process::Command::new("/usr/sbin/sysctl")
+            .args(["-n", "hw.model"])
+            .output();
+        if model.is_ok_and(|m| m.status.success() && !m.stdout.starts_with(b"MacBookPro")) {
+            return Ok(None);
+        }
+    }
+    log::error!("Metal: Intel GPU unavailable for this surface, mode={renderer:?}");
+    Err("Metal: Intel GPU unavailable".into())
+}
+
+/// Renvoie le nom réel du GPU intégré que l’utilisateur peut sélectionner sur ce Mac.
+#[cfg(target_os = "macos")]
+pub(super) fn intel_name() -> Option<String> {
+    if !cfg!(target_arch = "x86_64") {
+        return None;
+    }
+    instance(Backends::METAL)
+        .enumerate_adapters(Backends::METAL)
+        .iter()
+        .map(Adapter::get_info)
+        .find(intel_gpu)
+        .map(|info| info.name)
 }
 
 /// Ne proposer le mode logiciel que si le système fournit un adaptateur compatible.
@@ -262,7 +327,13 @@ impl Gpu {
                     continue;
                 }
             };
-            let adapter =
+            #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+            let preferred = metal_adapter(&instance, surface.as_ref(), renderer)?;
+            #[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
+            let preferred: Option<Adapter> = None;
+            let adapter = if let Some(adapter) = preferred {
+                adapter
+            } else {
                 match pollster::block_on(instance.request_adapter(&RequestAdapterOptions {
                     power_preference: PowerPreference::HighPerformance,
                     compatible_surface: surface.as_ref(),
@@ -273,7 +344,8 @@ impl Gpu {
                         errors.push(e.to_string());
                         continue;
                     }
-                };
+                }
+            };
             let info = adapter.get_info();
             if (info.device_type == DeviceType::Cpu) != force_fallback_adapter {
                 errors.push(format!("Incompatible adapter: {:?}", info.device_type));
@@ -1241,6 +1313,7 @@ impl Gpu {
         view: &View,
         layers: &media::Layers,
         time_ms: f64,
+        #[cfg(target_os = "macos")] trace: bool,
     ) -> Result<Option<text::FrameGeometry>, String> {
         let target = self.target.clone();
         self.check_device()?;
@@ -1250,7 +1323,19 @@ impl Gpu {
             return Ok(None);
         }
         let surface = target.as_ref().ok_or("surfaceDestroyed")?;
-        let frame = match surface.0.get_current_texture() {
+        #[cfg(target_os = "macos")]
+        if trace {
+            log::info!("Metal first frame: acquire {}x{} at {time_ms:.0}ms, effects={}",
+                surface.1.width, surface.1.height, layers.screen.len());
+        }
+        let frame = surface.0.get_current_texture();
+        #[cfg(target_os = "macos")]
+        if trace {
+            if let Err(e) = &frame {
+                log::warn!("Metal first frame: acquisition failed: {e:?}");
+            }
+        }
+        let frame = match frame {
             Ok(frame) => frame,
             Err(SurfaceError::Lost | SurfaceError::Outdated) => {
                 surface.0.configure(&self.device, &surface.1);
@@ -1260,6 +1345,10 @@ impl Gpu {
             Err(SurfaceError::Other) => return Err("GPU_SURFACE_ERROR".into()),
             Err(e) => return Err(e.to_string()),
         };
+        #[cfg(target_os = "macos")]
+        if trace {
+            log::info!("Metal first frame: encode");
+        }
         let mut geometry = text::FrameGeometry::default();
         let encoder = self.encode(
             &frame.texture.create_view(&Default::default()),
@@ -1269,10 +1358,44 @@ impl Gpu {
             0.,
             Some(&mut geometry),
         )?;
-        self.queue.submit([encoder.finish()]);
+        let commands = encoder.finish();
+        #[cfg(target_os = "macos")]
+        if trace {
+            log::info!("Metal first frame: submit");
+        }
+        self.queue.submit([commands]);
+        #[cfg(target_os = "macos")]
+        if trace {
+            log::info!("Metal first frame: present");
+        }
         frame.present();
         Ok(Some(geometry))
     }
+}
+
+/// Reproduit les noms Metal sans identifiants PCI, y compris les modèles voisins.
+#[cfg(test)]
+#[test]
+fn metal_intel_selection() {
+    let mut device = AdapterInfo {
+        name: "Intel(R) HD Graphics 630".into(),
+        vendor: 0,
+        device: 0,
+        device_type: DeviceType::IntegratedGpu,
+        driver: String::new(),
+        driver_info: String::new(),
+        backend: Backend::Metal,
+    };
+    assert!(intel_gpu(&device));
+    let intel = device.clone();
+    device.device_type = DeviceType::DiscreteGpu;
+    device.name = "AMD Radeon Pro 560".into();
+    assert!(!intel_gpu(&device));
+    assert!(prefer_intel(Renderer::Auto, &[device.clone(), intel.clone()]));
+    assert!(prefer_intel(Renderer::Gpu, &[intel.clone(), device.clone()]));
+    device.name = "Radeon Pro 560X".into();
+    assert!(!prefer_intel(Renderer::Auto, &[device.clone(), intel.clone()]));
+    assert!(prefer_intel(Renderer::Integrated, &[device, intel]));
 }
 
 /// N’engage pas une seconde composition pour une erreur de texte, de fichier ou d’encodage.

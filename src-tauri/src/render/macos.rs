@@ -151,7 +151,9 @@ pub(crate) fn check_bundle(view: &tauri::Webview) {
 fn translate_shaders_to_metal() {
     for (source, expected) in [
         (include_str!("shaders/scene.wgsl"), &["vs", "fs", "blur_single"][..]),
-        (include_str!("shaders/media.wgsl"), &["vs", "fs"][..]),
+        (include_str!("shaders/media.wgsl"), &["vs", "fs", "overlay"][..]),
+        (include_str!("shaders/screen.wgsl"), &["vs", "glyph", "halo", "fxArchive"][..]),
+        (include_str!("shaders/yuv.wgsl"), &["convert"][..]),
         (include_str!("shaders/text.wgsl"), &["vertex", "fragment"][..]),
     ] {
         let shader = naga::front::wgsl::parse_str(source).unwrap();
@@ -161,15 +163,18 @@ fn translate_shaders_to_metal() {
         )
         .validate(&shader)
         .unwrap();
-        let (_, translated) =
-            naga::back::msl::write_string(&shader, &info, &Default::default(), &Default::default())
-                .unwrap();
-        assert_eq!(translated.entry_point_names.len(), expected.len());
+        // wgpu-hal cible Metal 3.0 sous Ventura. Garder aussi la vérification de base.
+        for lang_version in [(1, 0), (3, 0)] {
+            let options = naga::back::msl::Options { lang_version, ..Default::default() };
+            let (_, translated) =
+                naga::back::msl::write_string(&shader, &info, &options, &Default::default()).unwrap();
+            assert_eq!(translated.entry_point_names.len(), shader.entry_points.len());
+            for function in translated.entry_point_names {
+                function.unwrap();
+            }
+        }
         for name in expected {
             assert!(shader.entry_points.iter().any(|entry| entry.name == *name));
-        }
-        for function in translated.entry_point_names {
-            function.unwrap();
         }
     }
 }

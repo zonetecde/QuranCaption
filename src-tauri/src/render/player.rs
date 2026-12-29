@@ -133,6 +133,8 @@ pub fn run(
     let mut gpu = platform::display(window, &view, renderer)?;
     status.lock().unwrap().software = gpu.software;
     log::info!("preview ready: {} in {:?}", gpu.name, opened.elapsed());
+    #[cfg(target_os = "macos")]
+    let mut trace_first_frame = true;
     let mut preparing = None;
     let mut pending_scrub = None;
     let mut quality = 0;
@@ -427,6 +429,8 @@ pub fn run(
                     sample_us as f64 / 1000.,
                     #[cfg(target_os = "linux")]
                     reduced,
+                    #[cfg(target_os = "macos")]
+                    std::mem::take(&mut trace_first_frame),
                 )?;
                 // Trois dépassements consécutifs évitent de réagir à la seule initialisation.
                 // Garder ensuite la définition réduite jusqu'à la pause évite les oscillations.

@@ -268,6 +268,13 @@ pub fn stop(label: &str) {
     }
 }
 
+/// Recherche la puce Intel sans initialiser de moteur de rendu.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn intel_renderer_name() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(gpu::intel_name).await.ok().flatten()
+}
+
 /// Sonde le pilote logiciel hors du thread d’interface à l’ouverture des réglages.
 #[tauri::command]
 pub async fn cpu_renderer_available() -> bool {

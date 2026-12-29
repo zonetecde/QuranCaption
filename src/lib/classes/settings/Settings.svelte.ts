@@ -110,7 +110,7 @@ export type ExportSettings = {
 	parallelCaptureWorkers: number;
 	videoCodec: 'h264' | 'h265';
 	performanceProfile: PerformanceProfile;
-	renderer?: 'auto' | 'gpu' | 'cpu';
+	renderer?: 'auto' | 'gpu' | 'integrated' | 'cpu';
 	randomBackgroundFolder: string;
 	includeQuranCaptionPromotion: boolean;
 	quranCaptionPromotionPosition: 'start' | 'end';
@@ -696,7 +696,11 @@ export default class Settings extends SerializableBase {
 			shouldSave = true;
 		}
 
-		if (!['auto', 'gpu', 'cpu'].includes(settings.exportSettings.renderer ?? '')) {
+		if (
+			!['auto', 'gpu', 'integrated', 'cpu'].includes(settings.exportSettings.renderer ?? '') ||
+			(settings.exportSettings.renderer === 'integrated' &&
+				import.meta.env.TAURI_ENV_PLATFORM !== 'macos')
+		) {
 			settings.exportSettings.renderer = 'auto';
 		}
 		const performanceProfile = settings.exportSettings.performanceProfile as string;

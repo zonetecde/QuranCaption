@@ -37,7 +37,12 @@
 
 	let selected = $state<'speech' | 'recitation'>();
 	let cpuAvailable = $state<boolean>();
+	let intelName = $state<string | null>(null);
 	onMount(() => {
+		if (import.meta.env.TAURI_ENV_PLATFORM === 'macos')
+			void invoke<string | null>('intel_renderer_name')
+				.then((name) => (intelName = name))
+				.catch(() => (intelName = null));
 		if (!isIOS)
 			void invoke<boolean>('cpu_renderer_available')
 				.then((available) => (cpuAvailable = available))
@@ -107,6 +112,7 @@
 					options={[
 						{ value: 'auto', label: $preferences.rendererAuto() },
 						{ value: 'gpu', label: 'GPU' },
+						...(intelName ? [{ value: 'integrated' as const, label: intelName }] : []),
 						{ value: 'cpu', label: $preferences.rendererCpu(), disabled: !cpuAvailable }
 					] as const}
 					onChange={(renderer) => {

@@ -146,6 +146,9 @@ pub fn run() {
                         .level(log::LevelFilter::Info)
                         .filter(|m| {
                             m.target().contains("native_preview")
+                                || m.target().ends_with("::render::gpu")
+                                || m.target().ends_with("::render::player")
+                                || (m.target().ends_with("::render") && m.level() <= log::Level::Warn)
                                 || (m.target().starts_with("wgpu") && m.level() <= log::Level::Warn)
                         })
                         .format(move |out, message, record| {

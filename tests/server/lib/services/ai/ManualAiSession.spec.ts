@@ -12,6 +12,9 @@ vi.mock('$lib/i18n/i18n-svelte', () => ({
 				editor: {
 					manualAi: {
 						invalidJson: () => 'Invalid JSON',
+						partialTrims: () => 'Partial trims',
+						trimRefused: () => 'Refused',
+						invalid: () => 'Invalid',
 						wrongPrompt: () => 'Wrong prompt',
 						sourceChanged: () => 'Source changed'
 					}
@@ -62,6 +65,44 @@ describe('manual AI response validation', () => {
 			expect(validate).toHaveBeenCalledTimes(3);
 			expect(session.steps).toHaveLength(2);
 			session.finish();
+		} finally {
+			call.mockRestore();
+			session.cancel();
+		}
+	});
+
+	it('keeps good trims when a batch is refused and only reports a safe validation reason', async () => {
+		vi.stubGlobal('localStorage', { getItem: () => '1' });
+		const session = new ManualAiSession('community');
+		const finish = vi.fn();
+		const call = vi
+			.spyOn(access, 'community')
+			.mockImplementation(async (input, _s, _p, _b, receipt) => {
+				if (input.message.startsWith('refused'))
+					return access.communityResponse(
+						'tool',
+						Response.json({ error: 'refused' }, { status: 422 })
+					);
+				receipt!.finish = finish;
+				return { requestId: input.message.match(/"requestId":"([^"]+)"/)![1], result: 'ok' };
+			});
+		try {
+			session.start();
+			const valid = {
+				request: {},
+				prompt: 'keep',
+				validate: (_data: unknown, issue?: (code: string) => void) => {
+					issue?.('trim_missing_verse');
+					return 49;
+				}
+			};
+			const refused = { ...valid, prompt: 'refused' };
+			expect(await session.requestAll('translation_trim', [refused, valid])).toEqual([49]);
+			expect(call).toHaveBeenCalledTimes(2);
+			expect(finish).toHaveBeenCalledWith(false, new Set(['trim_missing_verse']));
+			expect(session.trimWarning).toBe('trimRefused');
+			session.start();
+			await expect(session.requestAll('translation_trim', [refused])).rejects.toThrow('Refused');
 		} finally {
 			call.mockRestore();
 			session.cancel();

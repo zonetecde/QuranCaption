@@ -4931,6 +4931,14 @@ type RootTranslation = {
 		};
 		manualAi: {
 			/**
+			 * T​h​e​ ​A​I​ ​d​e​c​l​i​n​e​d​ ​t​o​ ​s​p​l​i​t​ ​t​h​i​s​ ​p​a​s​s​a​g​e​.​ ​T​r​y​ ​f​e​w​e​r​ ​v​e​r​s​e​s​ ​o​r​ ​s​p​l​i​t​ ​i​t​ ​m​a​n​u​a​l​l​y​.
+			 */
+			trimRefused: string;
+			/**
+			 * O​n​l​y​ ​v​a​l​i​d​a​t​e​d​ ​v​e​r​s​e​s​ ​a​r​e​ ​s​h​o​w​n​.​ ​T​h​e​ ​o​t​h​e​r​s​ ​w​i​l​l​ ​s​t​a​y​ ​u​n​c​h​a​n​g​e​d​.
+			 */
+			partialTrims: string;
+			/**
 			 * O​n​l​y​ ​c​o​m​p​l​e​t​e​d​ ​b​a​t​c​h​e​s​ ​a​r​e​ ​a​v​a​i​l​a​b​l​e​.​ ​T​h​e​ ​r​e​s​t​ ​w​i​l​l​ ​s​t​a​y​ ​u​n​c​h​a​n​g​e​d​.
 			 */
 			partialResults: string;
@@ -26625,6 +26633,14 @@ export type TranslationFunctions = {
 			};
 		};
 		manualAi: {
+			/**
+			 * The AI declined to split this passage. Try fewer verses or split it manually.
+			 */
+			trimRefused: () => LocalizedString;
+			/**
+			 * Only validated verses are shown. The others will stay unchanged.
+			 */
+			partialTrims: () => LocalizedString;
 			/**
 			 * Only completed batches are available. The rest will stay unchanged.
 			 */

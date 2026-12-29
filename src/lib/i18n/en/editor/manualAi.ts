@@ -1,5 +1,7 @@
 export default {
 	manualAi: {
+		trimRefused: 'The AI declined to split this passage. Try fewer verses or split it manually.',
+		partialTrims: 'Only validated verses are shown. The others will stay unchanged.',
 		partialResults: 'Only completed batches are available. The rest will stay unchanged.',
 		budget: {
 			day: 'today',

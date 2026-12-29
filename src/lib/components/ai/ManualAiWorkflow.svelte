@@ -86,6 +86,9 @@
 </script>
 
 <div class="space-y-5 p-5">
+	{#if session.trimWarning && (session.ready || session.review.length)}
+		<p role="status" class="text-sm text-secondary">{copy[session.trimWarning]()}</p>
+	{/if}
 	{#if session.partial && (session.ready || session.review.length)}
 		<p role="status" class="text-sm text-secondary">{copy.partialResults()}</p>
 	{/if}

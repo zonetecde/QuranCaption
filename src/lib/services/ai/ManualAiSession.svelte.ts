@@ -2,6 +2,7 @@ import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import {
 	community,
 	CommunityLimit,
+	CommunityRefusal,
 	consentKey,
 	type AccessMethod,
 	type CommunityProgress,
@@ -22,7 +23,7 @@ export type ManualAiStep = {
 };
 type ManualAiRequest<T> = {
 	request: Record<string, unknown>;
-	validate: (response: unknown) => T;
+	validate: (response: unknown, onIssue?: (code: string) => void) => T;
 	prompt?: string;
 	trims?: object[];
 };
@@ -82,6 +83,7 @@ export class ManualAiSession {
 	batchId?: string;
 	private thread = '';
 	partial = $state(false);
+	trimWarning = $state<'trimRefused' | 'partialTrims' | ''>('');
 	background = false;
 	/** @returns {AbortSignal} Signal de la demande communautaire en cours. */
 	get signal() {
@@ -141,6 +143,7 @@ export class ManualAiSession {
 	start(): void {
 		this.cancel();
 		this.partial = false;
+		this.trimWarning = '';
 		this.steps = [];
 		this.totalSteps = 0;
 		this.ready = false;
@@ -290,12 +293,13 @@ export class ManualAiSession {
 		if (this.method === 'community') {
 			const signal = this.controller!.signal;
 			const results: T[] = [];
+			this.trimWarning = '';
 
-			for (const [index, { requestId, step }] of prepared.entries()) {
+			batches: for (const [index, { requestId, step }] of prepared.entries()) {
 				const previous = this.completed.get(requestId);
 				if (previous) {
 					const value = structuredClone(previous.result);
-					results.push(requests[index].validate(value));
+					results.push(requests[index].validate(value, () => {}));
 					this.steps[offset + index].response = reviewText(value);
 					this.steps[offset + index].status = 'valid';
 
@@ -322,18 +326,31 @@ export class ManualAiSession {
 						receipt
 					).catch((error) => {
 						signal.throwIfAborted();
+						if (kind === 'translation_trim' && error instanceof CommunityRefusal) return error;
 						if (!(error instanceof CommunityLimit) || (!hasResults && !results.length)) throw error;
 						this.partial = true;
 						return null;
-					})) as { requestId?: string; result?: unknown } | null;
+					})) as { requestId?: string; result?: unknown } | CommunityRefusal | null;
 					if (this.partial) return results;
+					if (raw instanceof CommunityRefusal) {
+						this.trimWarning = 'trimRefused';
+						continue batches;
+					}
+					const issues = new Set<string>();
 					try {
 						signal.throwIfAborted();
-						if (!raw || raw.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
-						const result = requests[index].validate(raw.result);
-						receipt.finish?.(true);
+						if (!raw || raw.requestId !== requestId) {
+							if (kind === 'translation_trim') issues.add('trim_request_id');
+							throw new Error(getManualAiCopy().invalid());
+						}
+						const result = requests[index].validate(raw.result, (code) => {
+							issues.add(code);
+						});
+						if (issues.size) this.trimWarning ||= 'partialTrims';
+						receipt.finish?.(!issues.size, issues);
 						this.steps[offset + index].response = reviewText(raw.result);
-						this.completed.set(requestId, { result: structuredClone(raw.result) });
+						if (!issues.size)
+							this.completed.set(requestId, { result: structuredClone(raw.result) });
 
 						results.push(result);
 						break;
@@ -346,7 +363,11 @@ export class ManualAiSession {
 							receipt.finish?.();
 							throw error;
 						}
-						receipt.finish?.(false);
+						receipt.finish?.(false, issues);
+						if (attempt && issues.size) {
+							this.trimWarning ||= 'partialTrims';
+							continue batches;
+						}
 						retryOf = id;
 						if (attempt) throw new Error(getManualAiCopy().invalid());
 						feedback =
@@ -357,6 +378,12 @@ export class ManualAiSession {
 				}
 				this.steps[offset + index].status = 'valid';
 			}
+			if (this.trimWarning && !hasResults && !results.length)
+				throw new Error(
+					this.trimWarning === 'trimRefused'
+						? getManualAiCopy().trimRefused()
+						: getManualAiCopy().invalid()
+				);
 			return results;
 		}
 		return Promise.all(

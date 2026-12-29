@@ -74,6 +74,63 @@ beforeEach(() => {
 });
 
 describe('AdvancedAITrimming batches', () => {
+	it('keeps 49 complete verses when one of 50 has a coverage gap, without editing the project', () => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const candidates = Array.from({ length: 50 }, (_, index) => {
+			const candidate = createCandidate(index, 3);
+			candidate.sourceTranslation = 'one two three';
+			candidate.subtitles = [0, 1].map(
+				(i) =>
+					new SubtitleClip(i * 1000, (i + 1) * 1000, 1, index + 1, i, i, 'نص', [], false, i === 1, {
+						[edition.name]: new VerseTranslation(candidate.sourceTranslation, 'to review')
+					})
+			);
+			candidate.segments = candidate.subtitles.map((subtitle, i) => ({
+				i,
+				subtitle,
+				arabic: subtitle.text,
+				wordByWordEnglish: [],
+				needsAi: true,
+				lockedRange: null,
+				existingText: candidate.sourceTranslation
+			}));
+			return candidate;
+		});
+		const [batch] = buildAdvancedTrimBatches(candidates, '', 'none', 0, Infinity, 500);
+		const verses = candidates.map(({ verseKey }, i) => ({
+			verseKey,
+			segments: [
+				{ i: 0, text: i === 9 ? 'one' : 'one two' },
+				{ i: 1, text: 'three' }
+			]
+		}));
+		const issue = vi.fn();
+		const check = validateAdvancedTrimBatchResult(batch, { verses }, edition, issue);
+		expect(check.validVerses).toHaveLength(49);
+		expect(check.validVerses.some((v) => v.candidate.index === 9)).toBe(false);
+		expect(issue).toHaveBeenCalledWith('trim_gap');
+		for (const v of candidates)
+			for (const clip of v.subtitles)
+				expect(clip.translations[edition.name]).toMatchObject({
+					text: 'one two three',
+					status: 'to review'
+				});
+		verses[9].segments[0].text = 'one two three';
+		expect(
+			validateAdvancedTrimBatchResult(batch, { verses }, edition, issue).validVerses
+		).toHaveLength(49);
+		expect(issue).toHaveBeenCalledWith('trim_duplicate_range');
+		expect(
+			validateAdvancedTrimBatchResult(
+				batch,
+				{ verses: [...verses.slice(0, 9), ...verses.slice(10)] },
+				edition,
+				issue
+			).validVerses
+		).toHaveLength(49);
+		expect(issue).toHaveBeenCalledWith('trim_missing_verse');
+	});
+
 	it('links only exact server results, persists the reference and reports no project content', async () => {
 		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 		const source = 'one two three';

@@ -181,7 +181,8 @@ function collectAdvancedTrimRuleErrors(
 	candidate: AdvancedTrimVerseCandidate,
 	verseTranslations: Array<VerseTranslation | null>,
 	checkedIndexes: Set<number>,
-	errorStatusLabel: string | null = get(LL).common.error()
+	errorStatusLabel: string | null = get(LL).common.error(),
+	onIssue?: (code: string) => void
 ): {
 	erroredIndexes: Set<number>;
 	remapFailedIndexes: Set<number>;
@@ -207,6 +208,7 @@ function collectAdvancedTrimRuleErrors(
 			new Set(segmentTokens.filter((token) => !sourceTokenSet.has(token)))
 		);
 		if (inventedTokens.length > 0) {
+			onIssue?.('trim_extra_words');
 			erroredIndexes.add(index);
 			verseErrors.push(
 				get(LL).translations.aiResponseErrors.extraWords({
@@ -239,6 +241,13 @@ function collectAdvancedTrimRuleErrors(
 	for (const issue of rangeProblems(candidate.subtitles, comparable, candidate.wordCount)) {
 		const affected = issue.indices.filter((i) => checkedIndexes.has(i));
 		if (!affected.length) continue;
+		onIssue?.(
+			issue.kind === 'gap'
+				? 'trim_gap'
+				: issue.kind === 'duplicate'
+					? 'trim_duplicate_range'
+					: 'trim_overlap'
+		);
 		for (const i of affected) erroredIndexes.add(i);
 		if (issue.kind === 'gap') {
 			for (const index of affected)
@@ -511,14 +520,25 @@ export function estimateAdvancedTrimCost(
 	};
 }
 
+/**
+ * Vérifie chaque verset indépendamment et, en mode communautaire, simule son application.
+ * @param {AdvancedTrimBatch} batch Lot demandé.
+ * @param {unknown} parsed Réponse décodée.
+ * @param {Edition} [edition] Édition de la simulation.
+ * @param {(code: string) => void} [onIssue] Motif technique sans texte du projet.
+ * @returns {AdvancedTrimValidationReport} Versets exploitables et problèmes rencontrés.
+ */
 export function validateAdvancedTrimBatchResult(
 	batch: AdvancedTrimBatch,
-	parsed: unknown
+	parsed: unknown,
+	edition?: Edition,
+	onIssue?: (code: string) => void
 ): AdvancedTrimValidationReport {
 	const errors: string[] = [];
 	const validVerses: AdvancedTrimValidationSuccess[] = [];
 
 	if (!parsed || typeof parsed !== 'object') {
+		onIssue?.('trim_not_object');
 		return {
 			validVerses,
 			errors: [get(LL).translations.aiResponseErrors.notObject()]
@@ -527,15 +547,18 @@ export function validateAdvancedTrimBatchResult(
 
 	const versesValue = (parsed as Record<string, unknown>).verses;
 	if (!Array.isArray(versesValue)) {
+		onIssue?.('trim_missing_verses');
 		return {
 			validVerses,
 			errors: [get(LL).translations.aiResponseErrors.missingArray({ field: 'verses' })]
 		};
 	}
 
+	const duplicates = new Set<string>();
 	const responseMap = new Map<string, AdvancedTrimVerseResult>();
 	for (const verseValue of versesValue) {
 		if (!verseValue || typeof verseValue !== 'object') {
+			onIssue?.('trim_invalid_verse');
 			errors.push(get(LL).translations.aiResponseErrors.invalidVerse());
 			continue;
 		}
@@ -543,14 +566,18 @@ export function validateAdvancedTrimBatchResult(
 		const verseKey = (verseValue as Record<string, unknown>).verseKey;
 		const segments = (verseValue as Record<string, unknown>).segments;
 		if (typeof verseKey !== 'string') {
+			onIssue?.('trim_invalid_key');
 			errors.push(get(LL).translations.aiResponseErrors.invalidVerseKey());
 			continue;
 		}
 		if (responseMap.has(verseKey)) {
+			duplicates.add(verseKey);
+			onIssue?.('trim_duplicate_verse');
 			errors.push(get(LL).translations.aiResponseErrors.duplicateVerse({ verse: verseKey }));
 			continue;
 		}
 		if (!Array.isArray(segments)) {
+			onIssue?.('trim_no_segments');
 			errors.push(get(LL).translations.aiResponseErrors.noSegments({ verse: verseKey }));
 			continue;
 		}
@@ -563,13 +590,16 @@ export function validateAdvancedTrimBatchResult(
 
 	for (const verseKey of responseMap.keys()) {
 		if (!batch.verses.some((candidate) => candidate.verseKey === verseKey)) {
+			onIssue?.('trim_unexpected_verse');
 			errors.push(get(LL).translations.aiResponseErrors.unexpectedVerse({ verse: verseKey }));
 		}
 	}
 
 	for (const candidate of batch.verses) {
+		if (duplicates.has(candidate.verseKey)) continue;
 		const result = responseMap.get(candidate.verseKey);
 		if (!result) {
+			onIssue?.('trim_missing_verse');
 			errors.push(
 				get(LL).translations.aiResponseErrors.missingVerse({ verse: candidate.verseKey })
 			);
@@ -577,6 +607,7 @@ export function validateAdvancedTrimBatchResult(
 		}
 
 		if (!Array.isArray(result.segments)) {
+			onIssue?.('trim_invalid_segments');
 			errors.push(
 				get(LL).translations.aiResponseErrors.invalidSegments({ verse: candidate.verseKey })
 			);
@@ -586,6 +617,7 @@ export function validateAdvancedTrimBatchResult(
 		const aiSegments = candidate.segments.filter((segment) => segment.needsAi);
 		const aiSegmentIndexes = new Set(aiSegments.map((segment) => segment.i));
 		if (result.segments.length !== aiSegments.length) {
+			onIssue?.('trim_segment_count');
 			errors.push(
 				get(LL).translations.aiResponseErrors.segmentCount({
 					verse: candidate.verseKey,
@@ -597,6 +629,7 @@ export function validateAdvancedTrimBatchResult(
 		}
 
 		if (result.segments.some((segment) => !segment || typeof segment !== 'object')) {
+			onIssue?.('trim_invalid_segments');
 			errors.push(
 				get(LL).translations.aiResponseErrors.invalidSegments({ verse: candidate.verseKey })
 			);
@@ -617,6 +650,7 @@ export function validateAdvancedTrimBatchResult(
 			const decodedSegment = getAiSegment(segment, candidate.sourceTranslation);
 
 			if (!Number.isInteger(returnedIndex) || !aiSegmentIndexes.has(returnedIndex)) {
+				onIssue?.('trim_unexpected_index');
 				errors.push(
 					get(LL).translations.aiResponseErrors.unexpectedIndex({
 						verse: candidate.verseKey,
@@ -628,6 +662,7 @@ export function validateAdvancedTrimBatchResult(
 			}
 
 			if (seenIndexes.has(returnedIndex)) {
+				onIssue?.('trim_duplicate_index');
 				errors.push(
 					get(LL).translations.aiResponseErrors.duplicateIndex({
 						verse: candidate.verseKey,
@@ -641,6 +676,7 @@ export function validateAdvancedTrimBatchResult(
 
 			decoded.push({ i: returnedIndex, ...decodedSegment });
 			if (decodedSegment.text.length === 0) {
+				onIssue?.('trim_empty_text');
 				errors.push(
 					get(LL).translations.aiResponseErrors.emptyText({
 						verse: candidate.verseKey,
@@ -653,6 +689,7 @@ export function validateAdvancedTrimBatchResult(
 		}
 
 		if (isValid && seenIndexes.size !== aiSegmentIndexes.size) {
+			onIssue?.('trim_missing_segments');
 			errors.push(
 				get(LL).translations.aiResponseErrors.missingSegments({ verse: candidate.verseKey })
 			);
@@ -661,13 +698,33 @@ export function validateAdvancedTrimBatchResult(
 
 		if (!isValid) continue;
 
-		validVerses.push({
+		const success = {
 			candidate,
 			result: {
 				verseKey: result.verseKey,
 				segments: decoded
 			}
-		});
+		};
+		// Vérifier le verset entier sur des copies avant d’accepter la réponse communautaire.
+		if (edition && onIssue) {
+			const check = applyAdvancedTrimValidationSuccessInternal(
+				edition,
+				[success],
+				undefined,
+				onIssue
+			);
+			if (check.errors.length || check.appliedSegments !== aiSegments.length) {
+				if (!check.errors.length) {
+					onIssue('trim_missing_segments');
+					errors.push(
+						get(LL).translations.aiResponseErrors.missingSegments({ verse: candidate.verseKey })
+					);
+				}
+				errors.push(...check.errors);
+				continue;
+			}
+		}
+		validVerses.push(success);
 	}
 
 	return {
@@ -749,13 +806,15 @@ export function applyAdvancedTrimValidationSuccess(
  *
  * @param {Edition} edition Edition de traduction a modifier.
  * @param {AdvancedTrimValidationSuccess[]} validVerses Versets valides renvoyes par la validation.
+ * @param {(code: string) => void} [preview] Simuler sur des copies et signaler les incohérences.
  * @param {(clip: SubtitleClip) => SubtitleClip | undefined} [live] Cibles encore présentes.
  * @returns {AdvancedTrimApplyReport} Rapport d'application des trims.
  */
 function applyAdvancedTrimValidationSuccessInternal(
 	edition: Edition,
 	validVerses: AdvancedTrimValidationSuccess[],
-	live?: (clip: SubtitleClip) => SubtitleClip | undefined
+	live?: (clip: SubtitleClip) => SubtitleClip | undefined,
+	preview?: (code: string) => void
 ): AdvancedTrimApplyReport {
 	let appliedSegments = 0;
 	let alignedSegments = 0;
@@ -766,7 +825,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 
 	for (const success of validVerses) {
 		// Les candidats peuvent avoir été préparés bien avant le lancement du traitement.
-		if (!live)
+		if (!live && !preview)
 			for (const segment of success.candidate.segments) {
 				const subtitle = success.candidate.subtitles[segment.i];
 				if (
@@ -791,7 +850,12 @@ function applyAdvancedTrimValidationSuccessInternal(
 				verseTranslations[index] = null;
 				continue;
 			}
-			const verseTranslation = subtitle.translations[edition.name] as VerseTranslation;
+			let verseTranslation = subtitle.translations[edition.name] as VerseTranslation;
+			if (preview && verseTranslation) {
+				const copy = new VerseTranslation(verseTranslation.text, verseTranslation.status);
+				copy.copySelectionFrom(verseTranslation);
+				verseTranslation = copy;
+			}
 			verseTranslations[index] = verseTranslation ?? null;
 			if (!aiSegmentIndexes.has(index)) continue;
 
@@ -837,6 +901,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 				!original ||
 				original.replace(/\s+/gu, ' ') !== nextText.replace(/\s+/gu, ' ')
 			) {
+				preview?.('trim_disconnected');
 				verseTranslation.status = 'ai error';
 				rejected++;
 				verseTranslations[index] = null;
@@ -871,7 +936,8 @@ function applyAdvancedTrimValidationSuccessInternal(
 			success.candidate,
 			verseTranslations,
 			aiSegmentIndexes,
-			'AI Error'
+			'AI Error',
+			preview
 		);
 		const { erroredIndexes, remapFailedIndexes } = ruleReport;
 

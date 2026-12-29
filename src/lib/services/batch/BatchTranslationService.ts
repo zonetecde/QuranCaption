@@ -89,15 +89,22 @@ async function requestCommunityBatch<
 	session: ManualAiSession,
 	kind: string,
 	batch: B,
-	validate: (batch: B, parsed: unknown) => T,
+	validate: (batch: B, parsed: unknown, onIssue?: (code: string) => void) => T,
 	trims?: object[]
 ): Promise<T> {
 	const [report] = await session.requestAll(kind, [
 		{
 			request: { batch: batch.request },
 			trims,
-			validate: (parsed) => {
-				const result = validate(batch, parsed);
+			validate: (parsed, onIssue) => {
+				const result = validate(batch, parsed, onIssue);
+				if (
+					kind === 'translation_trim' &&
+					'validVerses' in result &&
+					Array.isArray(result.validVerses) &&
+					result.validVerses.length
+				)
+					return result;
 				if (result.errors.length) throw new Error(result.errors.join('\n'));
 				return result;
 			}
@@ -748,9 +755,14 @@ export class BatchTranslationService {
 								session,
 								'translation_trim',
 								trimBatch,
-								validateAdvancedTrimBatchResult,
+								(batch, parsed, onIssue) =>
+									validateAdvancedTrimBatchResult(batch, parsed, edition, onIssue),
 								trimBatch.verses.map((v) => trimIdentity(edition, v)).filter((v) => v !== null)
-							)
+							).catch((error) => {
+								if (!session.trimWarning || session.signal.aborted) throw error;
+								session.trimWarning = '';
+								return { validVerses: [], errors: [error.message] };
+							})
 						: validateAdvancedTrimBatchResult(
 								trimBatch,
 								(

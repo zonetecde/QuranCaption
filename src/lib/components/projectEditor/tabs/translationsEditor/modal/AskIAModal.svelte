@@ -177,11 +177,13 @@
 						/**
 						 * Vérifie la réponse avant d'autoriser son application au projet.
 						 * @param {unknown} parsed Résultat extrait de la réponse.
+						 * @param {(code: string) => void} [onIssue] Motif de rejet communautaire.
 						 * @returns {AdvancedTrimValidationSuccess[]} Traductions validées pour le lot.
 						 */
-						validate: (parsed: unknown) => {
+						validate: (parsed: unknown, onIssue?: (code: string) => void) => {
 							assertCanApply(batch.verses);
-							const validation = validateAdvancedTrimBatchResult(batch, parsed);
+							const validation = validateAdvancedTrimBatchResult(batch, parsed, edition, onIssue);
+							if (community && validation.validVerses.length) return validation.validVerses;
 							if (
 								validation.errors.length ||
 								validation.validVerses.length !== batch.verses.length

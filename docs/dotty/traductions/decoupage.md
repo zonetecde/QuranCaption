@@ -34,7 +34,8 @@ reviewed** unchecked to preserve your verified work.
 1. For **Community AI**, read the data notice and select **Accept and continue** if prompted. Check
    the available allowance and choose **Send**. Read the proposed portions in order, then choose
    **Apply**. If a limit interrupts the run, check which completed batches are available before
-   applying.
+   applying. If a verse fails validation, you can still apply the other valid verses. The skipped
+   verse stays unchanged. If the AI declines a passage, try fewer verses or split it manually.
 2. For **Personal key**, configure your text AI endpoint, model, and API key in Settings. Check
    **Current model**, **Endpoint**, and the batch preview. Choose **Run Advanced AI Trimming**. The
    app applies validated batches as they finish. Check **Recent activity** for rejected or

@@ -1,5 +1,9 @@
 export default {
 	manualAi: {
+		trimRefused:
+			'AI menolak membagi bagian ini. Coba pilih lebih sedikit ayat atau bagi secara manual.',
+		partialTrims:
+			'Hanya ayat yang lolos validasi yang ditampilkan. Ayat lainnya tidak akan diubah.',
 		partialResults: 'Hanya kelompok yang selesai yang tersedia. Sisanya tetap sama.',
 		budget: {
 			day: 'hari ini',

@@ -61,6 +61,7 @@ export class CommunityDenied extends Error {
 }
 /** Permet de proposer les lots précédents uniquement en cas de plafond atteint. */
 export class CommunityLimit extends CommunityDenied {}
+export class CommunityRefusal extends Error {}
 export const usageRevision = writable(0);
 
 /** @param {'chat'|'tool'} task Interface active. @param {Response} response Réponse HTTP. @param {boolean} [background] Erreur à afficher dans la tâche.
@@ -89,6 +90,8 @@ export async function communityResponse(
 		}
 	}
 	if (!response.ok) {
+		if (response.status === 422 && data?.error === 'refused')
+			throw new CommunityRefusal(copy.trimRefused());
 		const limited = response.status === 429;
 		const messages: Record<string, string> = {
 			provider: copy.providerLimit(),
@@ -171,7 +174,9 @@ export async function communityResponse(
 
 export type AccessMethod = 'personal' | 'manual' | 'community';
 export const batchPositions = writable(new Map<string, number>());
-export type CommunityReceipt = { finish?: (valid?: boolean) => void };
+export type CommunityReceipt = {
+	finish?: (valid?: boolean, reasons?: ReadonlySet<string>) => void;
+};
 export type CommunityProgress = {
 	position?: number;
 	summary?: string;
@@ -439,16 +444,17 @@ export async function community(
 				throw new Error(copy.invalid());
 			signal.throwIfAborted();
 			if (receipt) {
-				receipt.finish = (valid) => {
+				receipt.finish = (valid, reasons) => {
 					delete receipt.finish;
 					if (valid === undefined) return stop();
 					if (!valid && !signal.aborted)
-						AnalyticsService.diagnose(operation, 'validate', undefined, {
-							mode: 'community',
-							startedAt,
-							code: 'invalid_response',
-							attempt: input.context.retryOf ? 2 : 1
-						});
+						for (const code of reasons?.size ? reasons : ['invalid_response'])
+							AnalyticsService.diagnose(operation, 'validate', undefined, {
+								mode: 'community',
+								startedAt,
+								code,
+								attempt: input.context.retryOf ? 2 : 1
+							});
 					void fetch(url + '?validation=' + (valid ? 'valid' : 'invalid'), {
 						method: 'DELETE',
 						headers
@@ -462,7 +468,7 @@ export async function community(
 			AnalyticsService.diagnose(operation, step, error, {
 				mode: 'community',
 				startedAt,
-				code,
+				code: error instanceof CommunityRefusal ? 'model_refused' : code,
 				httpStatus,
 				attempt: input.context.retryOf ? 2 : 1
 			});

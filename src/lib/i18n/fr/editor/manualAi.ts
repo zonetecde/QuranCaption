@@ -1,5 +1,8 @@
 export default {
 	manualAi: {
+		trimRefused:
+			'L’IA a refusé de découper ce passage. Essaie avec moins de versets ou découpe-le manuellement.',
+		partialTrims: 'Seuls les versets validés sont proposés. Les autres resteront inchangés.',
 		partialResults: 'Seuls les lots terminés sont disponibles. Le reste restera inchangé.',
 		budget: {
 			day: 'aujourd’hui',

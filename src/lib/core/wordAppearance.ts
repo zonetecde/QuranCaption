@@ -21,7 +21,12 @@ export const wordLimits = {
 export type WordAppearance = Partial<
 	Record<keyof typeof wordLimits, number> &
 		Record<
-			'outlineColor' | 'backgroundColor' | 'shadowColor' | 'underlineColor' | 'color',
+			| 'outlineColor'
+			| 'backgroundColor'
+			| 'shadowColor'
+			| 'underlineColor'
+			| 'color'
+			| 'unreadColor',
 			string
 		> &
 		Record<'keep' | 'instant' | 'verse' | 'applyToVerseNumber' | 'tint' | 'tail', boolean> & {
@@ -42,7 +47,14 @@ export function validWordAppearance(value: unknown): boolean {
 			return typeof v === 'boolean';
 		if (key === 'css') return typeof v === 'string';
 		return (
-			['outlineColor', 'backgroundColor', 'shadowColor', 'underlineColor', 'color'].includes(key) &&
+			[
+				'outlineColor',
+				'backgroundColor',
+				'shadowColor',
+				'underlineColor',
+				'color',
+				'unreadColor'
+			].includes(key) &&
 			typeof v === 'string' &&
 			/^#[a-f0-9]{6}$/i.test(v)
 		);

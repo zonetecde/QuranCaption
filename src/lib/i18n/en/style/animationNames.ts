@@ -197,6 +197,7 @@ export default {
 		f10v7: 'Desaturate',
 		f11v0: 'Lit Word',
 		f11v1: 'Cumulative Reading',
+		f11v21: 'Progressive Reading',
 		f11v2: 'Progressive Underline',
 		f11v3: 'Moving Capsule',
 		f11v4: 'Lift',

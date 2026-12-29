@@ -267,6 +267,29 @@ export function activeMadd(value: unknown): Animation | undefined {
 	);
 }
 
+export const progressiveReading = { variant: 21, unreadColor: '#808080', color: '#ffffff' };
+
+/** @param {Animation} effect Word effect. @returns {boolean} Whether it overrides the text color. */
+export function activeReading(effect: Animation): boolean {
+	return effect.variant === progressiveReading.variant && effect.enabled !== false;
+}
+
+/** @param {unknown} value Serialized word effects. @returns {object | undefined} Temporary native colors for the caption or its thumbnail. */
+export function readingStyles(value: unknown) {
+	const items = animationList(parseAnimation(value));
+	const reading = items.find(activeReading);
+	if (!reading) return;
+	const {
+		unreadColor = progressiveReading.unreadColor,
+		color = progressiveReading.color,
+		...appearance
+	} = reading.appearance ?? {};
+	// Reuse the cumulative pass without overwriting the project's base color.
+	reading.variant = 1;
+	reading.appearance = { ...appearance, color };
+	return { 'text-color': unreadColor, 'animation-11': JSON.stringify(animationStack(items)) };
+}
+
 export const animationVariantCounts = [
 	32,
 	32,
@@ -279,7 +302,7 @@ export const animationVariantCounts = [
 	14,
 	14,
 	14,
-	21,
+	22,
 	subtitleEchoes.length,
 	cameraLayouts.length
 ] as const;

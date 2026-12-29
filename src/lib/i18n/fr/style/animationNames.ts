@@ -197,6 +197,7 @@ export default {
 		f10v7: 'Désaturation',
 		f11v0: 'Mot éclairé',
 		f11v1: 'Lecture cumulative',
+		f11v21: 'Lecture progressive',
 		f11v2: 'Soulignement glissé',
 		f11v3: 'Capsule mobile',
 		f11v4: 'Élévation',

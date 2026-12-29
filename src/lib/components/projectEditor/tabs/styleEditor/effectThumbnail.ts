@@ -1,4 +1,5 @@
 import type { Layer } from '$lib/render/nativeCaptions';
+import { readingStyles } from '$lib/classes/styles/definitions/animations';
 import { subtitleEchoLayers } from '$lib/render/subtitleEcho';
 import { invoke } from '@tauri-apps/api/core';
 import type { SavedEffect } from '$lib/editor/styles/styleEffects';
@@ -11,6 +12,7 @@ export function thumbnailSource(
 	saved?: SavedEffect['thumbnail']
 ): string {
 	const arabic = layer === 'arabic';
+	if (path === '/styles/animations/11-21') path = '/styles/animations/cumulative-reading';
 	return saved ? saved[arabic ? 'arabic' : 'latin'] : path + (arabic ? '-ar' : '') + '.jpg';
 }
 
@@ -84,7 +86,8 @@ export async function renderThumbnail(
 						'vertical-position': 0,
 						width: words ? 96 : 84,
 						'fit-text-to-box': false,
-						...values
+						...values,
+						...readingStyles(values['animation-11'])
 					},
 					runs: words
 						? (arabic ? ['واحد ', 'اثنان ', 'ثلاثة'] : ['One ', 'Two ', 'Go']).map((text, i) => ({

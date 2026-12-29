@@ -31,6 +31,14 @@
 	} from '$lib/services/quran/RiwayahProvider';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { lineConstraint, styleLabelId } from './styleDependencies';
+	import SettingLock from './SettingLock.svelte';
+	import {
+		activeReading,
+		animationList,
+		parseAnimation,
+		progressiveReading
+	} from '$lib/classes/styles/definitions/animations';
+	import { animationName } from '$lib/editor/styles/animations';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -371,7 +379,27 @@
 			selectedClipIds.some((id) => styles?.getEffectiveValue('font-family', id) === 'Lifta Black')
 		);
 	});
-	const disabled = $derived(disabledByParent || !!conflict || guidesUnavailable || mushafLocked);
+	const lock = $derived.by(() => {
+		if (conflict) return conflict;
+		if (mushafLocked) return 'font-family';
+		if (guidesUnavailable) return 'riwayah';
+		if (style.id !== 'text-color') return;
+		const styles = getManagedStylesData();
+		if (
+			styles &&
+			(selectedClipIds.length ? selectedClipIds : [undefined]).some((id) =>
+				animationList(parseAnimation(styles.getEffectiveValue('animation-11', id))).some(
+					activeReading
+				)
+			)
+		)
+			return {
+				family: 11,
+				variant: progressiveReading.variant,
+				name: animationName(11, progressiveReading.variant)
+			};
+	});
+	const disabled = $derived(disabledByParent || !!lock);
 	const groupedName = $derived(
 		showControl &&
 			(style.valueType === 'reciter' ||
@@ -932,20 +960,20 @@
 				{/if}
 			</div>
 			{#if fontSizeLimit}
-				<p role="status" class="order-2 col-span-full text-xs leading-relaxed text-red-400! pt-1">
-					{fontSizeLimit === 'box'
-						? $LL.style.fontSizeBoxLimit()
-						: $LL.style.fontSizeLineLimit({ count: fontSizeLimit.lines })}
-				</p>
+				<div class="order-2 col-span-full">
+					<SettingLock
+						capped
+						source={fontSizeLimit === 'box' ? 'fit-text-to-box' : 'max-line'}
+						reason={fontSizeLimit === 'box'
+							? $LL.style.fontSizeBoxLimit()
+							: $LL.style.fontSizeLineLimit({ count: fontSizeLimit.lines })}
+					/>
+				</div>
 			{/if}
 		{/if}
 	</div>
-	{#if conflict}
-		<p role="status" class="text-xs leading-relaxed text-red-400!">
-			{$LL.style.incompatibleWith({ setting: getStyleName(conflict, $LL) })}
-		</p>
-	{/if}
 {/if}
+{#if lock}<SettingLock source={lock} />{/if}
 
 <style>
 	.style-heading.grouped-name {

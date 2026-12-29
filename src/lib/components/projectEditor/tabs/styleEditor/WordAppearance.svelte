@@ -10,6 +10,7 @@
 	import type { TranslationInlineStyleFlags as Flags } from '$lib/classes/translations/Translation.svelte';
 	import NumberControl from './controls/NumberControl.svelte';
 	import { wordLabels as copy } from './wordLabels';
+	import { progressiveReading } from '$lib/classes/styles/definitions/animations';
 
 	let {
 		look = {},
@@ -130,9 +131,18 @@
 	>
 {/snippet}
 {#snippet swatch(
-	key: 'outlineColor' | 'backgroundColor' | 'shadowColor' | 'underlineColor' | 'color' | 'glow',
+	key:
+		| 'outlineColor'
+		| 'backgroundColor'
+		| 'shadowColor'
+		| 'underlineColor'
+		| 'color'
+		| 'glow'
+		| 'unreadColor',
 	fallback: string
 )}
+	{@const label =
+		key === 'color' && variant === progressiveReading.variant ? $copy.readColor() : $copy[key]()}
 	{@const direct = flags && (key === 'color' || key === 'glow')}
 	{@const value = direct ? flags?.[key as 'color' | 'glow'] : look[key as keyof WordAppearance]}
 	<div class="field">
@@ -149,10 +159,10 @@
 						else change({ [key]: next });
 					}}
 				/>{/if}
-			{$copy[key]()}</label
+			{label}</label
 		>
 		<input
-			aria-label={$copy[key]()}
+			aria-label={label}
 			type="color"
 			use:pickColor={(color) => {
 				if (brush) return;
@@ -223,7 +233,10 @@
 			{@render number('shadowY', 3)}
 		{/if}
 	{:else if variant !== undefined}
-		{#if [0, 1, 2, 3, 7, 8, 9].includes(variant)}
+		{#if variant === progressiveReading.variant}
+			{@render swatch('unreadColor', progressiveReading.unreadColor)}
+			{@render swatch('color', progressiveReading.color)}
+		{:else if [0, 1, 2, 3, 7, 8, 9].includes(variant)}
 			{@render swatch('color', String(effective('wbw-color') ?? '#facc15'))}
 		{/if}
 		{#if [0, 1, 2, 3, 8, 9, 10, 13].includes(variant) || (variant === 7 && look.tint)}
@@ -286,7 +299,7 @@
 		{/if}
 		{#if variant !== 6 && variant !== 13}{@render toggle('applyToVerseNumber')}{/if}
 		{#if [2, 7, 8, 9, 10, 11, 12].includes(variant)}{@render toggle('keep', variant === 11)}{/if}
-		{#if ![1, 3, 6, 7, 13].includes(variant) && !(look.keep ?? variant === 11)}{@render toggle(
+		{#if ![1, 3, 6, 7, 13, progressiveReading.variant].includes(variant) && !(look.keep ?? variant === 11)}{@render toggle(
 				'tail'
 			)}{/if}
 	{/if}

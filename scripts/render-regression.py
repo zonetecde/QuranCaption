@@ -269,6 +269,15 @@ def projects(c):
     yield 'compositions', shots, {}
 
     shots = []
+    for t, english in [(0, False), (2000, True)]:
+        row = subtitle(t, english, ['Lord', 'of', 'all', 'worlds'] if english else None,
+                       **{'font-size': 54, 'width': 96, **c['reading']})
+        row.update(ranges=[[t, t + 2000]], ayah=[t, t + 2000],
+                   times=[[t + i * 500, t + (i + 1) * 500] for i in range(4)])
+        shots.append(scene(t, row, duration=2000, size=(420, 252), output=(420, 252)))
+    yield 'cumulative-reading', shots, {}
+
+    shots = []
     for i, font in enumerate(('Hafs', 'IndoPak', 'Scheherazade New', 'Zain')):
         t = i * 1000
         row = subtitle(t, **{'vertical-position': -54})

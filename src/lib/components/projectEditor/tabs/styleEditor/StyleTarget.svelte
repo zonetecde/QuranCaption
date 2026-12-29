@@ -126,7 +126,7 @@
 	});
 </script>
 
-<div class="targets" class:animations>
+<div class="targets">
 	<div class="switcher" role="group" aria-label={$LL.editor.chooseTarget()} use:choiceKeys>
 		{#each ['arabic', 'translation', 'global'] as id (id)}
 			{@const translation = id === 'translation'}
@@ -216,13 +216,6 @@
 </div>
 
 <style>
-	@media (width >= 64rem) {
-		.targets.animations {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto minmax(40px, auto);
-		}
-	}
 	.switcher {
 		display: grid;
 		grid-template-columns: 1fr 1.45fr 1fr;

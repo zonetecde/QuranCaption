@@ -1,4 +1,12 @@
-# The Fourteen Text and Screen Combinations
+# Animation presets
+
+Choose **Cumulative Reading** with **Apply Full Look** to start with grey text. Each word turns
+white as it is recited and stays white until the subtitle ends. This preset uses word timings in the
+Arabic track and in each [linked translation](../traductions/lier-les-mots.md). Translated subtitles
+without word links keep their original colors. The preset adds **Progressive Reading** without
+overwriting Text color. **Apply Animation Only** keeps the original text color.
+
+## The Fourteen Text and Screen Combinations
 
 In **Animations → Presets**, check the target, scope, and appearance to apply. The values describe
 the intended screen accent for the full look. The animation-only version preserves the existing

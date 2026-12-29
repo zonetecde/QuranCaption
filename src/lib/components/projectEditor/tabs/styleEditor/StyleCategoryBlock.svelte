@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InspectorHeading from '../../InspectorHeading.svelte';
+	import SettingLock from './SettingLock.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
@@ -21,8 +22,7 @@
 		headerStyle,
 		target,
 		searchActive,
-		mushafFontLocked,
-		openMushaf,
+		fontLock,
 		quran = false,
 		isStyleDisabled,
 		getStyleUiCopy
@@ -35,8 +35,7 @@
 		headerStyle?: Style;
 		target: string;
 		searchActive: boolean;
-		mushafFontLocked: boolean;
-		openMushaf: () => void;
+		fontLock?: 'riwayah' | 'mushaf-style';
 		quran?: boolean;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
@@ -198,18 +197,13 @@
 									disabled={isStyleDisabled(category, style)}
 									applyValueSimple={(value) => (style.value = value as typeof style.value)}
 								/>
-								{#if category.id === 'text' && style.id === 'font-family' && mushafFontLocked}
-									<div class="style-inline-hint">
-										<span class="material-icons-outlined text-sm" aria-hidden="true">lock</span>
-										<p>
-											{getStyleUiCopy('fontControlledByMushaf')}
-											<button
-												type="button"
-												class="block text-start text-accent-primary underline underline-offset-2"
-												onclick={openMushaf}>{$LL.style.changeMushaf()}</button
-											>
-										</p>
-									</div>
+								{#if category.id === 'text' && style.id === 'font-family' && fontLock}
+									<SettingLock
+										source={fontLock}
+										reason={fontLock === 'mushaf-style'
+											? getStyleUiCopy('fontControlledByMushaf')
+											: undefined}
+									/>
 								{/if}
 							{/each}
 						</div>
@@ -321,18 +315,5 @@
 		height: 1px;
 		flex: 1;
 		background: color-mix(in srgb, var(--border-color) 45%, transparent);
-	}
-	.style-inline-hint {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		margin: 0 0 0.5rem;
-		padding: 0.45rem 0.5rem;
-		border: 1px solid rgb(56 189 248 / 30%);
-		border-radius: 0.5rem;
-		background: rgb(14 165 233 / 8%);
-		color: var(--text-secondary);
-		font-size: 0.7rem;
-		line-height: 1.35;
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingLock from '../styleEditor/SettingLock.svelte';
 	import { panelContext, rememberScroll } from '../../panelContext.svelte';
 	import InspectorSearch from '../InspectorSearch.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
@@ -300,9 +301,7 @@
 					{#if family === 13}
 						<CameraControls {scope} />
 					{:else if selected.paused}
-						<button class="py-2 text-accent" type="button" onclick={() => browseAnimation(13)}
-							>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
-						>
+						<SettingLock source={{ family: 13, name: $labels.cameraTab() }} />
 					{:else if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
 					{#if animation && !animationDesign(family, animation.variant)}
 						{#if family === 11 && !isMadd(family, animation.variant)}

@@ -197,6 +197,7 @@ export default {
 		f10v7: 'Desaturasi',
 		f11v0: 'Kata Bercahaya',
 		f11v1: 'Bacaan Kumulatif',
+		f11v21: 'Bacaan Progresif',
 		f11v2: 'Garis Bawah Bertahap',
 		f11v3: 'Kapsul Bergerak',
 		f11v4: 'Angkat Kata',

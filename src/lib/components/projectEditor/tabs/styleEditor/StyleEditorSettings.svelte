@@ -28,9 +28,7 @@
 		inspector,
 		textClipIds,
 		textStyle,
-		isSubtitleLayer,
-		textSelection,
-		usesTimelineSelection
+		isSubtitleLayer
 	} from '$lib/editor/selection/textSelection.svelte';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
@@ -433,15 +431,6 @@
 		stylesContainer?.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
-	/** Ouvre les réglages globaux du Mushaf, indisponibles par clip. @returns {void} */
-	function openMushaf(): void {
-		if (activeClipIds.length) {
-			if (usesTimelineSelection(project)) textSelection(project).local = false;
-			else globalState.getStylesState.selectedSubtitles = [];
-		}
-		selectPanel('quran');
-	}
-
 	/**
 	 * Efface la recherche de styles.
 	 * @returns {void}
@@ -697,20 +686,19 @@
 		return false;
 	}
 
-	/**
-	 * Indique si le mushaf sélectionné impose la police arabe.
-	 * @returns {boolean} `true` si la police ne peut pas être modifiée manuellement.
-	 */
-	function isMushafFontLocked(): boolean {
+	/** @returns {'riwayah' | 'mushaf-style' | undefined} Réglage qui impose la police arabe. */
+	function fontLockSource(): 'riwayah' | 'mushaf-style' | undefined {
 		if (globalState.currentProject?.kind === 'speech' && currentStyleTarget() !== 'arabic-quran')
-			return false;
-		return (
-			globalState.getStylesState.currentSelection === 'arabic' &&
-			(getEffectiveStyleValues('riwayah').some((value) => String(value ?? 'Hafs') !== 'Hafs') ||
-				getEffectiveStyleValues('mushaf-style').some(
-					(value) => !['Uthmani', 'Minimal Quran'].includes(String(value))
-				))
-		);
+			return;
+		if (globalState.getStylesState.currentSelection !== 'arabic') return;
+		if (getEffectiveStyleValues('riwayah').some((value) => String(value ?? 'Hafs') !== 'Hafs'))
+			return 'riwayah';
+		if (
+			getEffectiveStyleValues('mushaf-style').some(
+				(value) => !['Uthmani', 'Minimal Quran'].includes(String(value))
+			)
+		)
+			return 'mushaf-style';
 	}
 
 	/**
@@ -878,7 +866,7 @@
 				!isFeatureEnabled(category.ui.headerStyle, category)) ||
 			!!layerFlags(project.content, id).locked ||
 			!!layerFlags(project.content, layer ?? currentStyleTarget()).locked ||
-			(style.id === 'font-family' && isMushafFontLocked()) ||
+			(style.id === 'font-family' && !!fontLockSource()) ||
 			(styleSearchQuery() !== '' && isStyleInactiveByDependency(category, style))
 		);
 	}
@@ -1208,8 +1196,7 @@
 												{headerStyle}
 												target={custom ? layer! : currentStyleTarget()}
 												searchActive={styleSearchQuery() !== ''}
-												mushafFontLocked={isMushafFontLocked()}
-												{openMushaf}
+												fontLock={fontLockSource()}
 												{isStyleDisabled}
 												{getStyleUiCopy}
 											/>

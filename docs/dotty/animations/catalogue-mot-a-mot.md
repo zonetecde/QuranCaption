@@ -9,10 +9,16 @@ intervals. Use a word highlight for the spoken word as a whole.
 
 ## Word by Word
 
+Choose **Progressive Reading** on the Arabic track or a linked translation. Set **Unread color**
+(grey) and **Read color** (white). Each word keeps the read color after it is spoken. In Style,
+click the lock under Text color to open the two colors. Disabling or removing the animation restores
+the original color. **Cumulative Reading** still uses the original color for unread words.
+
 | French Name                | English Name          |
 | -------------------------- | --------------------- |
 | Mot éclairé                | Lit Word              |
 | Lecture cumulative         | Cumulative Reading    |
+| Lecture progressive        | Progressive Reading   |
 | Soulignement glissé        | Progressive Underline |
 | Capsule mobile             | Moving Capsule        |
 | Élévation                  | Lift                  |

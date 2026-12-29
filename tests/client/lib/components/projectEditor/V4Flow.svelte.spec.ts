@@ -916,6 +916,85 @@ it('previews Orbit without writing, applies it and undoes the scene', async () =
 	expect(crossing.checked).toBe(true);
 });
 
+it.each(['mushaf-style', 'riwayah', 'fit-text-to-box', 'max-line'] as const)(
+	'opens the setting responsible for the typography lock %s',
+	async (key) => {
+		await page.viewport(1600, 1000);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+		selectPreviewLayer(project, 'arabic', 1410);
+		const styles = animationScope(project, 'arabic').styles!;
+		if (key === 'mushaf-style') styles.setStyle(key, 'Indopak');
+		if (key === 'riwayah') styles.setStyle(key, 'Warsh');
+		if (key === 'max-line') styles.setStyle(key, '2');
+		if (key === 'fit-text-to-box') {
+			styles.setStyle('max-height', 160);
+			styles.setStyle(key, true);
+		}
+		const { container } = render(ProjectEditor);
+		container.style.height = '100dvh';
+		await tick();
+		if (key === 'fit-text-to-box') textSelection(project).fontSizeLimit = 'box';
+		if (key === 'max-line') textSelection(project).fontSizeLimit = { lines: 2 };
+		await tick();
+		const lock = container.querySelector<HTMLButtonElement>('.dock [data-lock="' + key + '"]')!;
+		const capped = key === 'fit-text-to-box' || key === 'max-line';
+		expect(lock.textContent).toContain(capped ? 'Capped by ' : 'Locked by ');
+		expect(lock.querySelector('span')?.textContent).toBe(capped ? 'vertical_align_top' : 'lock');
+		if (key !== 'riwayah') expect(lock.title).toBeTruthy();
+		lock.click();
+		await expect
+			.poll(() =>
+				container.querySelector('[data-style="' + key + '"], [data-property="' + key + '"]')
+			)
+			.toBeTruthy();
+	}
+);
+it('opens Progressive Reading from its color lock without changing the saved color', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const scope = animationScope(project, 'arabic');
+	scope.styles!.setStyle('text-color', '#f7c960');
+	applyAnimation(scope, 11, defaultAnimation(11, 21));
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	const lock = container.querySelector<HTMLButtonElement>('.dock [data-lock="animation-11"]')!;
+	expect(lock.textContent).toContain('Locked by Progressive Reading');
+	expect(container.querySelector('.dock [data-style="text-color"][inert]')).toBeTruthy();
+
+	lock.click();
+	await expect
+		.poll(() => container.querySelector('[data-slot="11"][data-variant="21"]'))
+		.toBeTruthy();
+	const colors = container.querySelectorAll<HTMLInputElement>(
+		'[data-slot="11"] input[type="color"]'
+	);
+	expect(Array.from(colors, (input) => input.value)).toEqual(['#808080', '#ffffff']);
+	expect(scope.styles!.getEffectiveValue('text-color')).toBe('#f7c960');
+
+	await pressPanel(container, '[data-slot="11"] [data-gallery]');
+	await tick();
+	const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.library .sample'));
+	const index = cards.findIndex((b) => b.textContent?.includes('Cumulative Reading'));
+	expect(index).toBeGreaterThanOrEqual(0);
+	expect(cards[index + 1].textContent).toContain('Progressive Reading');
+	await expect.poll(() => cards[index + 1].querySelector('img')?.naturalWidth).toBeGreaterThan(0);
+
+	await pressPanel(container, '.library [data-animation="11-1"]');
+	expect(getAnimation(scope, 11)).toMatchObject({ variant: 1 });
+	expect(getAnimation(scope, 11)?.additional).toBeUndefined();
+});
+
 it('previews without edits, adjusts timing and keeps the selected layer across Style and Animations', async () => {
 	await page.viewport(1100, 700);
 	await prepareEditor();
@@ -941,7 +1020,10 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(menu.querySelector('[data-studio="0"]')?.ariaPressed).toBe('true');
 	await pressPanel(editor.container, '.catalogue footer [data-studio="-1"]');
 
-	const combos = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	const [reading, ...combos] =
+		editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	expect(reading.textContent).toContain('Cumulative Reading');
+	expect(reading.querySelector('img')?.src).toContain('cumulative-reading-ar.jpg');
 	expect(combos.length).toBeGreaterThanOrEqual(combinations.length);
 	const rainfall = combinations[0];
 	const presetColor = rainfall.look['line-background-color'];

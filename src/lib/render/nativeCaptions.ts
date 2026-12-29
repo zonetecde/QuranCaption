@@ -44,6 +44,7 @@ import { subtitleEchoLayers } from './subtitleEcho';
 import {
 	animationKeys,
 	activeMadd,
+	readingStyles,
 	parseAnimation
 } from '$lib/classes/styles/definitions/animations';
 import { normalizeTimedOverlayRanges, screenRanges } from '$lib/services/styles/TimedOverlayRanges';
@@ -753,6 +754,11 @@ function layers(
 			for (const key of Object.keys(row.styles)) delete row.curves[key];
 			row.styles = Object.assign(base, row.styles);
 		} else applyNativeCss(row, size);
+		const reading = row.times?.length && readingStyles(row.styles['animation-11']);
+		if (reading) {
+			Object.assign(row.styles, reading);
+			if (row.curves) delete row.curves['text-color'];
+		}
 		if (row.id === 'arabic' && row.styles['verse-number-use-text-color']) {
 			row.styles['verse-number-color'] = row.styles['text-color'];
 			if (row.curves?.['text-color']) row.curves['verse-number-color'] = row.curves['text-color'];

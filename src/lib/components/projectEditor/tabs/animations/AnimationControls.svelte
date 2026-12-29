@@ -296,7 +296,7 @@
 		{#if fields.fadeIn}
 			{@const timing = wordEffectTiming(a)}
 			{@render number('fadeIn', timing.fadeIn, 0, 3600000, 1000)}
-			{@render number('fadeOut', timing.fadeOut, 0, 3600000, 1000)}
+			{#if fields.fadeOut}{@render number('fadeOut', timing.fadeOut, 0, 3600000, 1000)}{/if}
 			{#if timing.moveDuration !== undefined}
 				{@render number('moveDuration', timing.moveDuration, 0, 3600000, 1000)}
 			{/if}

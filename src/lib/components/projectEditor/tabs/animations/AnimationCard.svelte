@@ -20,7 +20,11 @@
 	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
 	import SceneDiagram from './SceneDiagram.svelte';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
-	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
+	import {
+		animationList,
+		animationStack,
+		progressiveReading
+	} from '$lib/classes/styles/definitions/animations';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
@@ -137,7 +141,16 @@
 			const next = defaultAnimation(family, variant);
 			if (family === 13) return cameraScene(items[0], next.variant);
 			if (family < 2) return applied ? items[0] : next;
-			return animationStack(matches[i] ? items : [...items, next]);
+			if (matches[i]) return animationStack(items);
+			// Both reading modes use the same cumulative color pass.
+			if (family === 11 && (variant === 1 || variant === progressiveReading.variant))
+				return animationStack([
+					...items.filter(
+						(item) => item.variant !== 1 && item.variant !== progressiveReading.variant
+					),
+					next
+				]);
+			return animationStack([...items, next]);
 		})
 	);
 

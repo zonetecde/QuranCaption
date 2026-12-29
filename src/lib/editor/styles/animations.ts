@@ -16,10 +16,14 @@ import {
 	applyCameraPreset
 } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { needsWordTiming } from '$lib/services/segmentation/review';
 import { fromStore } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 import {
 	animationDesign,
+	progressiveReading,
 	animationKeys,
 	isMadd,
 	maddStretch,
@@ -152,6 +156,11 @@ export function defaultAnimation(family: number, variant: number | 'cut'): Anima
 		const { intensity, echoSize, echoOpacity, echoX, echoY } = subtitleEchoes[variant];
 		return { variant, intensity, echoSize, echoOpacity, echoX, echoY };
 	}
+	if (family === 11 && variant === progressiveReading.variant)
+		animation.appearance = {
+			color: progressiveReading.color,
+			unreadColor: progressiveReading.unreadColor
+		};
 	if (family === 11 && [1, 2, 7].includes(variant)) {
 		animation.appearance =
 			variant === 7
@@ -684,6 +693,8 @@ export const cameraCombinations = {
 	)
 };
 
+export const cumulativeReading = mix({ 11: progressiveReading.variant }, {});
+
 export const combinations: Combination[] = [
 	// Rainfall — a silver stroke beneath the recitation.
 	scene(
@@ -1032,7 +1043,7 @@ export function animationFields(
 		maddEnd: madd,
 		maddReturn: madd && (a.maddEnd === 'shrink' || a.maddEnd === 'next'),
 		fadeIn: family === 11 && !design && !madd,
-		fadeOut: family === 11 && !design && !madd,
+		fadeOut: family === 11 && !design && !madd && a.variant !== progressiveReading.variant,
 		moveDuration: family === 11 && a.variant === 3,
 		duration: sync === 'fixed' || (!edge && sync !== 'word' && a.repeat === 0),
 		delay: sync !== 'word',
@@ -1059,7 +1070,13 @@ export function animationFields(
 export function wordEffectTiming(a: Animation) {
 	return {
 		fadeIn: a.fadeIn ?? 250,
-		fadeOut: a.fadeOut ?? (a.variant === 7 ? 650 : [1, 6, 11].includes(a.variant) ? 0 : 250),
+		fadeOut:
+			a.fadeOut ??
+			(a.variant === 7
+				? 650
+				: [1, 6, 11, progressiveReading.variant].includes(a.variant)
+					? 0
+					: 250),
 		moveDuration: a.variant === 3 ? (a.moveDuration ?? 160) : undefined
 	};
 }
@@ -1140,6 +1157,32 @@ export function combinationTargets(
 	combo: Combination
 ): { scope: EffectScope; combo: Combination }[] {
 	const { project, clips } = scope;
+	if (combo === cumulativeReading && scope.styles && project.kind === 'recitation') {
+		const { timeline, projectTranslation } = project.content;
+		const selected = clips.length ? new Set(clips) : undefined;
+		const subtitles = timeline
+			.getSubtitleTrack()
+			.clips.filter((c) => !selected || selected.has(c.id));
+		const layers = ['arabic', ...projectTranslation.addedTranslationEditions.map((e) => e.name)];
+		return layers.flatMap((layer) => {
+			if (layerFlags(project.content, layer).locked) return [];
+			let ids = clips;
+			if (layer !== 'arabic') {
+				const linked = subtitles.filter((clip) => {
+					if (!(clip instanceof SubtitleClip) || needsWordTiming(project, clip)) return false;
+					const translation = clip.translations[layer];
+					return (
+						translation instanceof VerseTranslation &&
+						translation.getNormalizedWbwRanges(clip.alignmentMetadata!.words.length).length > 0
+					);
+				});
+				if (!linked.length) return [];
+				// A global color would also grey out subtitles with no links.
+				if (selected || linked.length !== subtitles.length) ids = linked.map((c) => c.id);
+			}
+			return [{ scope: { ...animationScope(project, layer), clips: ids }, combo }];
+		});
+	}
 	if (scope.peers) {
 		return effectTargets(scope).map((target) => {
 			const motion = target.layer === 'arabic' || !combo.translation ? combo : combo.translation;
@@ -1270,12 +1313,14 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 		if (family === 11) {
 			const current = animationList(getAnimation(scope, family));
 			const color = combo.look['wbw-color'];
+
 			resolved = animationStack(
 				animationList(animation).map((item) => {
 					if (full)
 						return typeof color === 'string'
 							? { ...item, appearance: { ...item.appearance, color } }
 							: item;
+					if (combo === cumulativeReading) item = defaultAnimation(11, 1);
 					const existing = current.find((other) => other.variant === item.variant);
 					return {
 						...item,

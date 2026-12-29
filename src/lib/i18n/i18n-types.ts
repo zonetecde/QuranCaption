@@ -16643,6 +16643,10 @@ type RootTranslation = {
 			 */
 			f11v1: string;
 			/**
+			 * P​r​o​g​r​e​s​s​i​v​e​ ​R​e​a​d​i​n​g
+			 */
+			f11v21: string;
+			/**
 			 * P​r​o​g​r​e​s​s​i​v​e​ ​U​n​d​e​r​l​i​n​e
 			 */
 			f11v2: string;
@@ -18906,6 +18910,24 @@ type RootTranslation = {
 			 * U​n​d​e​r​l​i​n​e​ ​c​o​l​o​r
 			 */
 			underlineColor: string;
+			/**
+			 * U​n​r​e​a​d​ ​c​o​l​o​r
+			 */
+			unreadColor: string;
+			/**
+			 * R​e​a​d​ ​c​o​l​o​r
+			 */
+			readColor: string;
+			/**
+			 * L​o​c​k​e​d​ ​b​y​ ​{​s​e​t​t​i​n​g​}
+			 * @param {string} setting
+			 */
+			lockedBy: RequiredParams<'setting'>;
+			/**
+			 * C​a​p​p​e​d​ ​b​y​ ​{​s​e​t​t​i​n​g​}
+			 * @param {string} setting
+			 */
+			cappedBy: RequiredParams<'setting'>;
 			/**
 			 * T​h​i​c​k​n​e​s​s
 			 */
@@ -38242,6 +38264,10 @@ export type TranslationFunctions = {
 			 */
 			f11v1: () => LocalizedString;
 			/**
+			 * Progressive Reading
+			 */
+			f11v21: () => LocalizedString;
+			/**
 			 * Progressive Underline
 			 */
 			f11v2: () => LocalizedString;
@@ -40505,6 +40531,22 @@ export type TranslationFunctions = {
 			 * Underline color
 			 */
 			underlineColor: () => LocalizedString;
+			/**
+			 * Unread color
+			 */
+			unreadColor: () => LocalizedString;
+			/**
+			 * Read color
+			 */
+			readColor: () => LocalizedString;
+			/**
+			 * Locked by {setting}
+			 */
+			lockedBy: (arg: { setting: string }) => LocalizedString;
+			/**
+			 * Capped by {setting}
+			 */
+			cappedBy: (arg: { setting: string }) => LocalizedString;
 			/**
 			 * Thickness
 			 */

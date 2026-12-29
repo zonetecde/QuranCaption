@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingLock from '../styleEditor/SettingLock.svelte';
 	import Select from '$lib/components/shared/Select.svelte';
 	import EmptySearch from '../EmptySearch.svelte';
 	import { rememberScroll } from '../../panelContext.svelte';
@@ -22,6 +23,7 @@
 		animationVariant,
 		applyCombination,
 		combinationName,
+		cumulativeReading,
 		orientCombination,
 		combinationPatch,
 		combinationTargets,
@@ -35,6 +37,7 @@
 	} from '$lib/editor/styles/animations';
 	import {
 		animationDesign,
+		progressiveReading,
 		animationKeys,
 		animationList
 	} from '$lib/classes/styles/definitions/animations';
@@ -114,6 +117,17 @@
 			!!scope.styles?.getEffectiveValue('text-direction', scope.clips[0])
 	);
 	const mixes = $derived([
+		...(supportsAnimation(scope, 11) && supportsVariant(scope, 11, 1)
+			? [
+					{
+						id: 'cumulative-reading',
+						name: animationName(11, 1),
+						combo: cumulativeReading,
+						variant: 1,
+						thumbnail: undefined
+					}
+				]
+			: []),
 		...combinations.map((combo, variant) => ({
 			id: 'scene-' + variant,
 			name: combinationName(variant),
@@ -131,7 +145,11 @@
 	]);
 	const filtered = $derived(
 		mixes
-			.toSorted((a, b) => favoriteRank(a.id) - favoriteRank(b.id))
+			.toSorted(
+				(a, b) =>
+					Number(b.id === 'cumulative-reading') - Number(a.id === 'cumulative-reading') ||
+					favoriteRank(a.id) - favoriteRank(b.id)
+			)
 			.filter(
 				(item) =>
 					item.name.toLocaleLowerCase().includes(query) &&
@@ -173,7 +191,9 @@
 								.join(' + ');
 			});
 			return (
-				(chosen?.combo.translation && scope.styles && scope.project.kind === 'recitation'
+				((chosen?.combo.translation || chosen?.combo === cumulativeReading) &&
+				scope.styles &&
+				scope.project.kind === 'recitation'
 					? label + ' · '
 					: '') + names.join(', ')
 			);
@@ -199,7 +219,14 @@
 				Array.from({ length: f < 2 ? 4 : 1 }, (_, i) => {
 					const title = f < 2 ? categories[i] : $familyNames[f];
 					const variants = Array.from({ length: f < 2 ? 8 : variantCount(f) }, (_, j) => 8 * i + j)
-						.sort((a, b) => Number(!!animationDesign(f, b)) - Number(!!animationDesign(f, a)))
+						.sort(
+							(a, b) =>
+								Number(!!animationDesign(f, b)) - Number(!!animationDesign(f, a)) ||
+								(f === 11
+									? (a === progressiveReading.variant ? 1.5 : a) -
+										(b === progressiveReading.variant ? 1.5 : b)
+									: 0)
+						)
 						.filter(
 							(v) =>
 								supportsVariant(scope, f, v) &&
@@ -311,9 +338,7 @@
 	{:else if available}
 		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>
 			{#if ((family >= 0 && family < 3) || family === 12) && motion && motion.enabled !== false}
-				<button type="button" class="text-accent mx-2 mt-2 py-2" onclick={() => browseAnimation(13)}
-					>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
-				>
+				<SettingLock source={{ family: 13, name: $labels.cameraTab() }} />
 			{/if}
 			{#if family === -1 || (family < 3 && !display.compact)}<p
 					class="mx-3 mt-2 text-secondary leading-relaxed"

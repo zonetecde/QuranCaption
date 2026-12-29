@@ -23,6 +23,7 @@ import {
 	animationScope,
 	applyCombination,
 	combinations,
+	cumulativeReading,
 	defaultAnimation
 } from '$lib/editor/styles/animations';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
@@ -35,7 +36,7 @@ it('covers every native animation family and exports the editor catalogue for vi
 		Array.from({ length: count }, (_, variant) => defaultAnimation(family, variant))
 	);
 	expect(animations.map((variants) => variants.length)).toEqual([
-		32, 32, 16, 14, 14, 14, 14, 14, 14, 14, 14, 21, 9, 27
+		32, 32, 16, 14, 14, 14, 14, 14, 14, 14, 14, 22, 9, 27
 	]);
 	initializeClassRegistry();
 	const project = decodeProject(tutorial);
@@ -153,6 +154,12 @@ it('covers every native animation family and exports the editor catalogue for vi
 			new SpeechClip(0, 1000, [textPart('A short lesson')], {}),
 			new SpeechClip(1000, 2000, [textPart('Peace be upon you ﷺ')], {})
 		];
+		// Progressive Reading is projected onto the cumulative native pass and tested separately.
+		animations[11] = animations[11].filter((a) => a.variant !== 21);
+		applyCombination(animationScope(project, 'arabic'), cumulativeReading, true);
+		const reading = nativeCaptions(project, 10, [1000, 1100])[0].rows.find(
+			(r) => r.id === 'arabic'
+		)!.styles;
 		const scenes = nativeCaptions(decodeProject(encodeProject(speech)), 10);
 		expect(scenes.length).toBeGreaterThanOrEqual(2);
 		writeFileSync(
@@ -165,6 +172,11 @@ it('covers every native animation family and exports the editor catalogue for vi
 				camera,
 				screen,
 				presets,
+				reading: {
+					'animation-11': reading['animation-11'],
+					'text-color': reading['text-color'],
+					'wbw-enable': true
+				},
 				speech: scenes,
 				transitions: Object.entries(transitionCatalog)
 					.filter(([, t]) => t.kind === 'video')

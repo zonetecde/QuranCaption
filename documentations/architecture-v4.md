@@ -281,7 +281,7 @@ processus.
 | Rendu                           | Partager `nativeProject`, `nativeCaptions` et les conversions CSS. Garder le contrat Rust et les coordinateurs adaptés à chaque plateforme.                                                                                                         |
 | Interface                       | Regrouper les sélecteurs partagés, les contrôles personnalisés et les modales par usage. Partager le calcul de disposition des clips. Distinguer espace disponible, présence du tactile, commandes tactiles et capacités natives.                   |
 | Lots                            | Rassembler services et lecture CSV dans `services/batch`. Sérialiser les modifications d'un même fichier pour éviter qu'un lot remplace la révision ouverte.                                                                                        |
-| Compatibilité                   | Seul le format V4 courant est pris en charge. Actualiser le tutoriel lors des changements de format. La migration V3 attend la stabilisation de la V4.                                                                                              |
+| Compatibilité                   | Préserver les données des versions V4 publiées. Isoler les imports V3 et Minbar Caption dans `services/project/migration/`. Voir [AGENTS.md](../AGENTS.md).                                                                                         |
 
 ## Temps, pistes et liens
 

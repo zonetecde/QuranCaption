@@ -23,14 +23,12 @@ to check that the boundaries still match.
 
 ### Update the local aligner
 
-Open **Local word timings** from the settings button in **Word timings**, or choose **On device** in
-**AI Segmentation**. If you have the classic version, select **Update local aligner** when you are
-ready. Windows and macOS may download a small program. The existing models are reused. If the update
-fails, the classic version stays available and you can retry.
+Choose **Update local aligner** in **AI Segmentation → On device** or open **Local word timings**
+from the settings button in **Word timings**. The update is optional and permanent. If it fails, you
+can keep using the classic version and retry later.
 
-After a successful update, **Local aligner up to date** replaces the button. There is no switch
-back. New installations already use this version. The update affects future full analyses and
-[Madd Stretch](../animations/madd-stretch.md) calculations. Saved timings are preserved.
+The update applies to future analyses and [Madd Stretch](../animations/madd-stretch.md)
+calculations. Saved timings are preserved.
 
 ### Set the end of each Arabic word by hand
 

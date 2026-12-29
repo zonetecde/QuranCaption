@@ -48,12 +48,10 @@ parts of each verse together. Repeated recitations get separate files. For **Bas
 individual parts of a verse, choose **Export one video per subtitle** instead. This option also
 works for speech. Each video includes its translations.
 
-Choosing one switch turns the other off. Turn both off to return to the usual export. Check the file
-count in **Export summary** before exporting. The selection limits each clip, skipped sections are
-removed and empty files are omitted. The queue numbers the files in playback order.
+Turn both options off to export a single video. Check the file count in **Export summary**. Only the
+selected range is exported. Skipped sections and empty files are omitted.
 
-On the timeline, each dashed blue line marks the start of the next file. Orange stripes show skipped
-time within the selection. Time outside the blue handles is dimmed.
+Dashed lines mark file boundaries and orange stripes mark skipped sections.
 
 ### Choose picture quality
 

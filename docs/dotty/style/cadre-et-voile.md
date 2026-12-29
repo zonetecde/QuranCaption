@@ -1,17 +1,13 @@
 # Format, Anti-Collision, Overlay and Video Frame
 
-Set the format under **Style → Composition**, then open **Style → Overlay**. Select a thumbnail to
-open its settings. Use **Add** to open the gallery again. Choose another zone or use the back arrow
-to return without changes. **Top & Bottom Fade** creates two independent cards. Drag a guide in the
-preview or adjust the height on its card. Set each color, opacity and gradient separately. Use the
-pencil to edit a custom curve and the eye to hide a zone without losing its settings. **Video
-Frame** has its own switch below the zones. The blue dot beside **Overlay** means that the overlay,
-the frame or both are on.
+Set the format in **Style → Composition**, then open **Style → Overlay**. Use **Add** to create a
+zone. **Top & Bottom Fade** creates two zones with independent heights, colors and gradients. Drag
+the preview guides to adjust coverage. Use the pencil to edit a curve or the eye to hide a zone
+without losing its settings. **Video Frame** works independently.
 
-**Guides** toggles the handles on the preview. **View original** temporarily hides the overlay in
-the preview. Open **First zone settings** for keyframes, the eyedropper and the advanced mask
-controls. Blur and custom CSS are separate sections. A V3 fade with a tinted center may have an
-extra **Uniform** card to keep the center opacity unchanged.
+Use **View original** to compare the preview without the overlay. Open **First zone settings** for
+keyframes, the eyedropper and advanced masks. In V3 projects, an extra **Uniform** zone can preserve
+the tint in the center.
 
 The labels below match the interface groups and controls. The controls shown depend on the project
 type, target, and whether parent options are enabled.

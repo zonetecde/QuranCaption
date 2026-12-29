@@ -2,9 +2,8 @@
 
 Start in **Settings → Shortcuts**. Check the current binding, active panel, and selection. A text
 field may intercept the keyboard. For a remapped key, rely on the user’s configuration. The tables
-below are default references. With the default binding, **Space** also toggles playback on a dialog
-background. Focused controls and dialog commands take priority. Minimized or hidden tools release
-their shortcuts immediately.
+below show the defaults. **Space** toggles playback unless a focused control or dialog command uses
+it.
 
 ## Find a feature with F1
 
@@ -15,8 +14,8 @@ panel and highlights the control. You still choose whether to apply it.
 
 For a missing command, close other dialogs and check the project type, selected clip and active
 layer. To find a setting for a particular animation, select its text layer and applied animation. On
-mobile, open a project, tap the magnifying glass in the title bar and choose a destination. On the
-home screen, the same button searches your library.
+mobile, tap the magnifying glass in a project to find a feature. On the home screen, it searches
+your library.
 
 **V4 references** —
 [FeatureSearch.svelte](../../../src/lib/components/shell/search/FeatureSearch.svelte),

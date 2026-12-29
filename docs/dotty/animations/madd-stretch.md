@@ -21,10 +21,9 @@ keep an existing highlight such as Reading Bar.
 
 ## Update the local aligner
 
-If **Update local aligner** appears, you can permanently update the engine used here and for
-[local segmentation](../coran/temps-des-mots.md). The new engine uses letter timing to choose where
-to stretch. If the letter is ambiguous, the editor uses the vowel sound and spelling. Updating
-preserves saved intervals. Choose **Calculate phoneme timings** to recalculate them.
+The optional [local aligner update](../coran/temps-des-mots.md) uses letter timings to place
+stretches. The update is permanent and preserves saved intervals. Choose **Calculate phoneme
+timings** to recalculate them.
 
 ## Correct one vowel without retiming the word
 

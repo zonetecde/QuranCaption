@@ -24,10 +24,9 @@ desktop, change **Export in parallel** in the monitor if you want to render one 
 Android keep Quran Caption open during **Capturing frames**. When the notification says the export
 can run in the background, you can leave the app.
 
-A single video takes priority over batch exports in the same window. On desktop, exporting a single
-video pauses the batch, even with **Export in parallel** enabled. The batch resumes from the same
-point when the individual videos finish, fail or are canceled. Any video you paused manually stays
-paused. On mobile, the current file finishes before the individual video starts.
+On desktop, a single export pauses the batch in the same window, even with **Export in parallel**
+enabled. The batch resumes automatically afterward. Manually paused videos stay paused. On mobile,
+the current file finishes first.
 
 If the Android hardware encoder stops during an H.264 export, Quran Caption may restart the same job
 once with a software encoder. Progress can return to zero and the second attempt can take longer.

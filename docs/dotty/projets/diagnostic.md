@@ -23,10 +23,6 @@ the same effects and can be slower. It requires a compatible software driver and
 on phones. **GPU** forces hardware rendering. This setting affects the preview and newly queued
 exports. It is independent of the video encoder.
 
-In **Settings → Report a bug → Recent preview and export errors**, check the rendering device,
-operation and cause. On Windows, the main display adapter can differ from the rendering device. The
-report may include a DirectX device removal code when the driver provides one.
-
 ### Missing text or unexpected position
 
 Check the target in Style, **Show Subtitles**, font coverage, and resource downloads. Check local
@@ -49,12 +45,11 @@ short sample before repeating a batch.
 
 ### Send a useful report
 
-Check [Settings → Report a bug](aide-et-retour.md) for recent preview and export diagnostics. If
-errors are listed, you can copy the entries without sending a project or using Terminal.
+Copy the relevant errors from [Settings → Report a bug](aide-et-retour.md). For graphics problems,
+check which device rendered the video. On Windows, it may differ from your display adapter.
 
 Give a short title, exact steps, what happened, and what you expected. Mention the platform,
-application version, and the smallest project that reproduces the issue. Copy export error details
-if relevant.
+application version, and the smallest project that reproduces the issue.
 
 If a project is open, a bug report includes its current JSON, which can contain text, translations,
 and editing settings. Use a project with sample material to reproduce a sensitive issue. Attach only

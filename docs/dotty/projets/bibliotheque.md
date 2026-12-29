@@ -12,8 +12,7 @@ Use **All projects**, **Recitations** or **Speech** to narrow the grid. Search b
 surah. Select a name under **Reciters** or **Speakers** to see that person’s work. A project without
 a person’s name appears under **Unassigned**.
 
-On mobile, tap the magnifying glass on the home screen to search your library. The field opens below
-the title bar. Tap **×** in the title bar to clear the filter and close the field.
+On mobile, tap the magnifying glass to search your library. Tap **×** to clear the filter.
 
 Star frequently used projects. Switch between grid and list views to compare durations and status.
 Use **Sort by** for edit date, creation date or duration, and **Filter by Status** to find work in

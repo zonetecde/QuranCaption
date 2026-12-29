@@ -12,10 +12,6 @@ Open a supported text task and choose **Community AI**. Read the data notice and
 range. A task sends its selected batches. Chat uses broader project context. Review sensitive
 material before continuing.
 
-The server chooses the model and reasoning effort for each community tool. Administrators can change
-either setting without requiring an app update. These choices do not affect personal API keys or
-copy and paste.
-
 Choose **Accept and continue** after reviewing the notice. In **Remaining**, check today’s and this
 week’s allowances and the **Resets** time. The app can show allowances for the current tool, chat,
 or the shared service. If capacity is busy, retry later. If an update is required, install the
@@ -23,22 +19,15 @@ offered version before retrying.
 
 ### Waiting, retries and limits
 
-You can ask Dotty a question while a batch is running. When the batch occupies your usual slots, the
-app can send one additional chat request. The server may still queue it if the service is full, the
-extra slot is disabled, or your individual quota requires sequential processing. QC reports whether
-its checks accepted a reply so the service can track corrections without sending the reply again. A
-missing token count does not discard a valid answer. If you have an individual token limit, QC
-allows up to three unmetered calls per quota period. They appear as a separate call limit and reset
-with your daily or weekly token allowance. The measured token total excludes those calls.
+You can ask Dotty questions while a batch runs. If **In queue** appears, wait for processing to
+start automatically. You can cancel before processing starts without using a model call.
 
-When the service is busy, **In queue** shows your current position in the chat, tool or batch. The
-number can change as interactive requests and older jobs gain priority. Processing starts
-automatically. Cancelling a queued request stops it before it uses a model call. Temporary
-congestion or rate limiting can trigger an automatic retry. Avoid repeatedly sending the same
-request while it waits. A 429 can indicate a concurrent request or a temporary service limit. Read
-the reason and any reset time displayed before assuming your personal allowance is exhausted. Check
-completed batches before starting again. A service interruption does not disable a personal API key
-or manual copy and paste on tools that offer them.
+For a 429 error, check the reason and reset time. The service may be busy or another request may
+still be running. Check completed batches before retrying. If available, you can switch to a
+personal key or manual copy and paste.
+
+If you have a token quota, replies without a token count have a separate limit of three calls per
+quota period. Both limits reset together.
 
 [Community request handling](../../../src/lib/services/ai/community.ts).
 

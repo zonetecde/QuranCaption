@@ -48,11 +48,8 @@ In **Style → Video → Elements**, enable **Audio Visualizer**. The bars follo
 tracks, including cuts, volume changes and fades. Muting the preview alone keeps the animation
 visible. The middle of the waveform represents the playhead.
 
-Drag the waveform in the preview and resize it with the handles. In **Circular** mode the ring
-scales proportionally. Use **Position X** and **Position Y** for precise placement. Adjust its
-width, height, rotation, bar count, spacing and roundness. Enable **Circular** for a ring or turn
-off **Symmetric bars** to grow in one direction. Choose matching colors for a solid fill or
-different colors for a gradient.
+Drag and resize the waveform in the preview. Choose **Circular** for a ring or disable **Symmetric
+bars** to grow in one direction. Use matching colors for a solid fill.
 
 Increase **Sensitivity** for quiet voices, increase **Smoothing** for a gentler response or shorten
 **Time span** to scroll faster. Set **Minimum height** to zero to hide bars in silence. These

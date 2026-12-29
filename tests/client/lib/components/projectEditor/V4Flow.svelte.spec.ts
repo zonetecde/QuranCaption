@@ -5019,6 +5019,56 @@ it('translations desk advances only after the current subtitle or whole verse is
 	expect(second.status).toBe('automatically trimmed');
 });
 
+it('scrolls through 779 translations without resize errors or blank passages', async () => {
+	await page.viewport(1536, 816);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	delete data.preferences.translationsEditor.filters;
+	const track = data.content.timeline.tracks[1];
+	track.clips = Array.from({ length: 779 }, (_, i) => {
+		const clip = structuredClone(track.clips[i % 8]);
+		const shift = Math.floor(i / 8) * 48000;
+		return {
+			...clip,
+			id: 10000 + i,
+			startTime: clip.startTime + shift,
+			endTime: clip.endTime + shift
+		};
+	});
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+	const errors: string[] = [];
+	/** @param {ErrorEvent} event Erreur de la WebView. @returns {void} */
+	function record(event: ErrorEvent): void {
+		errors.push(event.message);
+	}
+	window.addEventListener('error', record);
+	try {
+		const root = render(ProjectEditor).container;
+		root.style.height = '100dvh';
+		await tick();
+		const pane = root.querySelector<HTMLElement>('#translations-workspace .passages')!;
+		await expect.poll(() => pane.scrollHeight).toBeGreaterThan(100000);
+		for (const position of [0.12, 0.41, 0.55, 0.85, 0.98, 0.22, 0]) {
+			pane.scrollTop = pane.scrollHeight * position;
+			for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+			const top = pane.getBoundingClientRect().top;
+			const visible = [...pane.querySelectorAll('[data-translation-clip-id]')].some((card) => {
+				const rect = card.getBoundingClientRect();
+				return (
+					rect.top < top + (2 * pane.clientHeight) / 3 && rect.bottom > top + pane.clientHeight / 3
+				);
+			});
+			expect(visible).toBe(true);
+		}
+		expect(errors).toEqual([]);
+	} finally {
+		window.removeEventListener('error', record);
+	}
+});
+
 it('translations desk uses the same passages in continuous and focus', async () => {
 	await page.viewport(1440, 910);
 	await prepareEditor();

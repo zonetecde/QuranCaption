@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte';
+	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fly } from 'svelte/transition';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -68,24 +68,43 @@
 			end = Math.min(rows.length, last + keep, Math.max(end, last + 4));
 		});
 	});
-	// Mesurer ensemble les lignes modifiées et compenser une seule fois au-dessus du visible.
-	const observer = new ResizeObserver((entries) => {
+	const sizes = new Map<HTMLElement, number>();
+	let frame: number | undefined;
+	/** @returns {void} Applique les mesures après le cycle de notification et conserve la ligne visible. */
+	function applySizes(): void {
+		frame = undefined;
 		const first = locate(top);
 		let shift = 0;
-		for (const entry of entries) {
-			const index = Number((entry.target as HTMLElement).dataset.index);
+		for (const [node, size] of sizes) {
+			const index = Number(node.dataset.index);
 			const row = rows[index];
-			const size = entry.borderBoxSize[0].blockSize;
 			if (!row || !size || heights[row.clip.id] === size) continue;
 			if (index < first) shift += size - (heights[row.clip.id] ?? estimate);
 			heights[row.clip.id] = size;
 		}
+		sizes.clear();
 		if (shift) top = Math.max(0, top + shift);
+	}
+	// Modifier les hauteurs ici remonterait de nouvelles cartes pendant le même ResizeObserver.
+	const observer = new ResizeObserver((entries) => {
+		for (const entry of entries)
+			sizes.set(entry.target as HTMLElement, entry.borderBoxSize[0].blockSize);
+		frame ??= requestAnimationFrame(applySizes);
+	});
+	onDestroy(() => {
+		observer.disconnect();
+		if (frame !== undefined) cancelAnimationFrame(frame);
+		sizes.clear();
 	});
 	/** @param {HTMLElement} node Ligne visible. @returns {object} Suivi de la hauteur réelle. */
 	function measure(node: HTMLElement) {
 		observer.observe(node);
-		return { destroy: () => observer.unobserve(node) };
+		return {
+			destroy: () => {
+				observer.unobserve(node);
+				sizes.delete(node);
+			}
+		};
 	}
 	let lastTarget: object | null = null;
 	let lastId: number | undefined;

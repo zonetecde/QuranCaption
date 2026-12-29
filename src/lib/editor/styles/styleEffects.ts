@@ -220,6 +220,29 @@ export function effectDisabled(scope: EffectScope, group: EffectGroup): boolean 
 	});
 }
 
+/** @param {EffectScope} scope Current selection. @param {EffectGroup} group Active effect.
+ * @returns {void} Disable the effect at the playhead without replacing its appearance. */
+export function disableStyleEffect(scope: EffectScope, group: EffectGroup): void {
+	const { project } = scope;
+	if (layerFlags(project.content, scope.layer).locked) return;
+	const time = Math.max(0, normalizeTimeMs(project.projectEditorState.timeline.cursorPosition));
+	getProjectSession(project).history.track('disable style effect', () => {
+		for (const target of effectTargets(scope)) {
+			const style = property(target, group.toggle);
+			if (!style || !availableEffects(target).includes(group)) continue;
+			applyStyleMutation({
+				videoStyle: project.content.videoStyle,
+				style,
+				target: target.styles?.target,
+				clipIds: target.clips,
+				time,
+				value: false,
+				applyBaseValue: (value) => (style.value = value)
+			});
+		}
+	});
+}
+
 /** @param {EffectScope} scope Current selection. @param {EffectGroup} group Category. @returns {Values|undefined} Uniform values, or undefined for a mixed selection. */
 export function effectValues(scope: EffectScope, group: EffectGroup): Values | undefined {
 	const { styles, clips } = scope;

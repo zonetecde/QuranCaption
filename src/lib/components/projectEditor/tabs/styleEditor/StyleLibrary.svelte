@@ -7,7 +7,7 @@
 	import {
 		favoriteRank,
 		toggleAnimationFavorite,
-		focusLibraryItem
+		focusEffect
 	} from '../animations/animationUi.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { display } from '$lib/runes/display.svelte';
@@ -127,16 +127,6 @@
 	function clear(): void {
 		effectPreview.value = undefined;
 	}
-	/** @param {EffectGroup} group Chosen family. @returns {void} Show the selected style settings. */
-	function focusEffect(group: EffectGroup): void {
-		preferences.effectCategory = group.category;
-		preferences.currentPanel = 'effect';
-		preferences.searchQuery = '';
-		preferences.scrollPosition = 0;
-		inspector.effectKey = undefined;
-		focusLibraryItem(project);
-	}
-
 	/** @returns {void} Disable the current style without replacing its values. */
 	function disableEffect(): void {
 		clear();
@@ -232,7 +222,7 @@
 					{@const customSelected = !chosen.disabled && !active && !!current}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
 					{@const actions = {
-						inspect: () => focusEffect(group),
+						inspect: () => focusEffect(project, group),
 						remove: toggle ? disableEffect : undefined
 					}}
 					{@const target = scope.styles?.target}
@@ -270,7 +260,7 @@
 									title={chosen.title}
 									{layer}
 									name={active?.name ?? $LL.common.custom()}
-									back={chosen.disabled ? undefined : () => focusEffect(group)}
+									back={chosen.disabled ? undefined : () => focusEffect(project, group)}
 									>{@render enable()}</StudioHeading
 								>
 								<div class="studio-presets">
@@ -304,7 +294,7 @@
 															false,
 															!active && (!chosen.disabled || !!original) ? chosen.items : undefined
 														);
-														focusEffect(group);
+														focusEffect(project, group);
 													}
 												}}
 											>
@@ -377,7 +367,7 @@
 											apply: () => {
 												if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
 												else if (chosen.disabled) toggleControl?.applyValue(true);
-												focusEffect(group);
+												focusEffect(project, group);
 											}
 										}}
 										><span class="sample material-icons-outlined">tune</span><span

@@ -2,10 +2,17 @@
 	import AnimationTimeline from './AnimationTimeline.svelte';
 	import { studioLabels } from '../styleEditor/studioLabels';
 	import { tick } from 'svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { TrackType } from '$lib/classes/enums';
 	import { timelineAssetSelection } from '$lib/editor/selection/textSelection.svelte';
+	import {
+		availableEffects,
+		disableStyleEffect,
+		effectDisabled,
+		effectScope
+	} from '$lib/editor/styles/styleEffects';
 	import { animationScope, updateAnimation } from '$lib/editor/styles/animations';
 	import { deselectScreen } from '$lib/editor/styles/screenEffects';
 	import { editDocument } from '$lib/editor/session/projectSession';
@@ -17,29 +24,38 @@
 		studioSlots,
 		browseAnimation,
 		focusLibraryItem,
+		focusEffect,
 		inspectScreen,
 		screenLabels,
 		studioFamily
 	} from './animationUi.svelte';
 
-	let { layer }: { layer: string } = $props();
+	let { layer, animations }: { layer: string; animations: boolean } = $props();
 	const project = $derived(globalState.currentProject!);
-	const scope = $derived(animationScope(project, layer));
+	const scope = $derived(animations ? animationScope(project, layer) : effectScope(project, layer));
+	const effects = $derived(
+		animations
+			? []
+			: availableEffects(scope).filter(
+					(group) => group.category !== 'word-by-word-highlight' && !effectDisabled(scope, group)
+				)
+	);
 	const editor = $derived(project.projectEditorState.stylesEditor);
 	const content = $derived(project.content);
-	const current = $derived(studioFamily(project));
+	const current = $derived(animations ? studioFamily(project) : editor.effectCategory);
 	const video = $derived.by(() => {
+		if (!animations) return false;
 		const clip = timelineAssetSelection.current;
 		if (clip?.project === project && !clip.studioPanel && clip.ids?.length !== 0) {
 			if (clip.trackType === TrackType.Subtitle || clip.trackType === TrackType.CustomClip)
 				return false;
 			if (clip.trackType === TrackType.Video || clip.animation) return true;
 		}
-		return current < -1;
+		return studioFamily(project) < -1;
 	});
 	const stack = $derived(video ? content.cameraMotion : []);
 	let expanded = $state(false);
-	const slots = $derived(video ? [] : studioSlots(scope, $LL));
+	const slots = $derived(!animations || video ? [] : studioSlots(scope, $LL));
 	const selected = $derived(preferredAnimation(slots.filter((s) => s.family === current)));
 	const screens = $derived(
 		video ? globalState.overlayOrder.filter((id) => content.screenEffects[id]) : []
@@ -93,7 +109,7 @@
 		>
 	</div>
 {/snippet}
-{#if slots.some((s) => s.animation && !s.cut) || stack.length || screens.length}
+{#if effects.length || slots.some((s) => s.animation && !s.cut) || stack.length || screens.length}
 	<div class="applied">
 		<div
 			class="stack"
@@ -111,7 +127,7 @@
 				}
 			}}
 		>
-			{#if slots.some((s) => s.animation && !s.cut)}
+			{#if !isAndroid && slots.some((s) => s.animation && !s.cut)}
 				<button
 					type="button"
 					class="duration"
@@ -122,6 +138,21 @@
 					{expanded ? $studioLabels.hideTiming() : $studioLabels.showTiming()}
 				</button>
 			{/if}
+			{#each effects as group (group.category)}
+				{@render chip(
+					group.category === 'effects'
+						? $studioLabels.filters()
+						: $studioLabels[group.category as keyof typeof $studioLabels](),
+					group.icon,
+					editor.libraryTab === 'effects' &&
+						editor.currentPanel === 'effect' &&
+						current === group.category,
+					false,
+					!!layerFlags(content, layer).locked,
+					() => focusEffect(project, group),
+					() => disableStyleEffect(scope, group)
+				)}
+			{/each}
 			{#each slots as { family, animation, paused, cut, name } (family + ':' + animation?.variant)}
 				{#if animation && !cut}
 					{@const variant = animation.variant}

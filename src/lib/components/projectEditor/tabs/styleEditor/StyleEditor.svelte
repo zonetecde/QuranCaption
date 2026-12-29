@@ -361,16 +361,6 @@
 					max={grid.leftMax}
 					dataTestId="style-panel-resizer"
 				/>
-			{:else}
-				<DiviseurRedimensionnable
-					orientation={landscape ? 'vertical' : 'horizontal'}
-					bind:value={layout[splitKey]}
-					displayedValue={split}
-					min={28}
-					max={65}
-					unit="percent"
-					dataTestId="style-preview-resizer"
-				/>
 			{/if}
 		{:else}
 			<CollapsedPanel
@@ -418,8 +408,8 @@
 				{/if}
 				<VideoPreview showControls={!(compact && words && styles[listKey])} />
 			</div>
-			{#if project && animations && !timelineOpen}
-				<AnimationStack layer={target} />
+			{#if project && !timelineOpen && (animations || target !== 'global')}
+				<AnimationStack layer={target} {animations} />
 			{/if}
 		</section>
 		{#if !compact && project}
@@ -451,7 +441,19 @@
 			{/if}
 		{/if}
 	</div>
-	{#if !compact}{@render timeline()}{/if}
+	{#if compact}
+		<DiviseurRedimensionnable
+			orientation={landscape ? 'vertical' : 'horizontal'}
+			bind:value={layout[splitKey]}
+			displayedValue={split}
+			min={28}
+			max={65}
+			unit="percent"
+			dataTestId="style-preview-resizer"
+		/>
+	{:else}
+		{@render timeline()}
+	{/if}
 	{#snippet timeline()}
 		<TimelineRow>
 			<div

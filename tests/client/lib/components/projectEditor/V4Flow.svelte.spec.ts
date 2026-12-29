@@ -296,6 +296,49 @@ it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations, ProjectEditorTab
 		}
 	}
 );
+it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
+	'tracks a short mobile preview drag in %s without snapping to a limit',
+	async (tab) => {
+		const root = await openPanelFixture(tab);
+		const divider = root.querySelector<HTMLElement>('[data-testid="style-preview-resizer"]')!;
+		const start = divider.getBoundingClientRect().top;
+		const delta = Number(divider.ariaValueNow) > 46 ? -30 : 30;
+		for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+			divider.dispatchEvent(
+				new PointerEvent(type, {
+					bubbles: true,
+					pointerType: 'touch',
+					clientY: type === 'pointerdown' ? start : start + delta
+				})
+			);
+		}
+		await tick();
+		expect(divider.getBoundingClientRect().top - start).toBeCloseTo(delta, 0);
+	}
+);
+
+it.each([390, 1440])(
+	'opens and disables active style effects from the preview at %i px',
+	async (width) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Style, false, width);
+		const project = globalState.currentProject!;
+		const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+		styles.setStyle('text-glow-enable', true);
+		styles.setStyle('text-glow-blur', 37);
+		await tick();
+		const remove = '.applied .chip [aria-label="Remove Glow"]';
+		expect(root.querySelector('.applied .duration')).toBeNull();
+		await pressPanel(root, '.applied .chip:has([aria-label="Remove Glow"]) button:first-child');
+		expect(root.querySelector('[data-style="text-glow-blur"]')).toBeTruthy();
+		await pressPanel(root, remove);
+		expect(root.querySelector(remove)).toBeNull();
+		expect(styles.getEffectiveValue('text-glow-blur')).toBe(37);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		await tick();
+		expect(root.querySelector(remove)).toBeTruthy();
+	}
+);
+
 it('keeps desktop Glow controls aligned after a local change', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.Style, false, 1440);
 	globalState.settings!.persistentUiState.projectEditorLayout.inspectorWidth = 414;
@@ -309,7 +352,7 @@ it('keeps desktop Glow controls aligned after a local change', async () => {
 	await pressPanel(root, '[data-family="text-glow"]');
 	const blur = root.querySelector<HTMLElement>('[data-style="text-glow-blur"]')!;
 	const slider = blur.querySelector<HTMLElement>('input[type=range]')!;
-	const category = root.querySelector<HTMLElement>('[data-family="text-glow"]')!;
+	const category = root.querySelector<HTMLElement>('[data-family="text-glow"] .label')!;
 	const globalColor = getComputedStyle(category, '::after').backgroundColor;
 	const before = slider.getBoundingClientRect();
 	const height = blur.getBoundingClientRect().height;
@@ -323,7 +366,12 @@ it('keeps desktop Glow controls aligned after a local change', async () => {
 	expect(getComputedStyle(category, '::after').backgroundColor).not.toBe(globalColor);
 	expect(slider.getBoundingClientRect().left).toBeCloseTo(before.left, 0);
 	expect(slider.getBoundingClientRect().width).toBeCloseTo(before.width, 0);
+	const remove = '.applied .chip [aria-label="Remove Glow"]';
+	await pressPanel(root, remove);
+	expect(root.querySelector(remove)).toBeNull();
+	expect(styles.getEffectiveValue('text-glow-enable')).toBe(true);
 	await pressPanel(root, '.scope button');
+	expect(root.querySelector(remove)).toBeTruthy();
 	expect(getComputedStyle(category, '::after').backgroundColor).toBe(globalColor);
 });
 

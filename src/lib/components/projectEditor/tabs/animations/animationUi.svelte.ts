@@ -1,5 +1,5 @@
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
-import type { EffectScope } from '$lib/editor/styles/styleEffects';
+import type { EffectGroup, EffectScope } from '$lib/editor/styles/styleEffects';
 import { animationSlots, animationVariant, animationName } from '$lib/editor/styles/animations';
 import { panelContext } from '../../panelContext.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -130,6 +130,20 @@ export function studioFamily(project: Project): number {
 		default:
 			return state.animationTiming;
 	}
+}
+
+/** @param {Project} project Projet actif. @param {EffectGroup} group Effet à inspecter.
+ * @returns {void} Ouvre les réglages de l’effet depuis le catalogue ou la barre des effets actifs. */
+export function focusEffect(project: Project, group: EffectGroup): void {
+	showStudioPanel();
+	const preferences = project.projectEditorState.stylesEditor;
+	preferences.libraryTab = 'effects';
+	preferences.effectCategory = group.category;
+	preferences.currentPanel = 'effect';
+	preferences.searchQuery = '';
+	preferences.scrollPosition = 0;
+	inspector.effectKey = undefined;
+	focusLibraryItem(project);
 }
 
 export const screenLabels = derived(LL, ({ style }) => style.screens);

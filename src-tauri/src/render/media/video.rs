@@ -7,6 +7,7 @@ use std::time::SystemTime;
 
 #[derive(Clone, Copy)]
 struct Source {
+    original: [u32; 2],
     size: [u32; 2],
     start: f64,
     end: Option<f64>,
@@ -96,7 +97,22 @@ impl Source {
             .filter(|duration| *duration > 0.)
             .map(|duration| start + duration)
             .or_else(|| seconds(&data["format"]["duration"]).filter(|end| *end > start));
-        Ok(Self { size, start, end })
+        Ok(Self {
+            original: size,
+            size,
+            start,
+            end,
+        })
+    }
+
+    /// Réduit le flux RGBA avant le FIFO sans modifier le cadrage ni agrandir les petits médias.
+    fn scaled_size(&self, limit: u32) -> [u32; 2] {
+        let longest = self.original[0].max(self.original[1]);
+        if limit == 0 || longest <= limit {
+            return self.original;
+        }
+        self.original
+            .map(|n| ((n * limit + longest) / (2 * longest)).max(1) * 2)
     }
 
     /// Maps the timeline to a container-relative seek and an optional delayed-stream loop cycle.
@@ -173,8 +189,12 @@ impl Decoder {
             .to_vec();
         // Garder l'image dont la durée couvre la coupe. Le filtre élimine le préroulage
         // au temps zéro, sans avancer à l'image suivante entre deux PTS.
-        let filter =
+        let mut filter =
             format!("fps={fps}:start_time=0:round=up,tpad=stop_mode=clone:stop_duration=0.25");
+        if source.size != source.original {
+            let [w, h] = source.size;
+            filter.push_str(&format!(",scale={w}:{h}:flags=bilinear"));
+        }
         if !clip.image {
             if clip.repeat && cycle.is_none() {
                 args.extend(["-stream_loop", "-1"].map(String::from));
@@ -283,10 +303,33 @@ pub struct Layers {
     pub(in crate::render) screen: Vec<gpu::screen::Effect>,
     pub(in crate::render) seek: bool,
     current: HashMap<usize, Decoder>,
+    video_limit: u32,
     pub(in crate::render) has_background: bool,
     pub(in crate::render) picture: Vec<Layer>,
 }
 impl Layers {
+    /// Ne rouvre que les vidéos dont la résolution change au passage en plein écran.
+    pub(in crate::render) fn resize_video(&mut self, view: &View, quality: u8) -> bool {
+        let side = view.rect[2].max(view.rect[3]);
+        let limit = if quality == 100 || cfg!(desktop) && side > 1920. {
+            0
+        } else if side <= 960. {
+            960
+        } else if side <= 1280. {
+            1280
+        } else {
+            1920
+        };
+        if self.video_limit == limit {
+            return false;
+        }
+        self.video_limit = limit;
+        let count = self.current.len();
+        self.current
+            .retain(|_, d| d.still || d.source.size == d.source.scaled_size(limit));
+        self.current.len() != count
+    }
+
     /// Retire les pistes remplacées avant le décodage et la collecte des cibles de l'éditeur.
     fn restyle(&mut self, media: &ProjectMedia, time: f64, replace: bool) {
         if let Some(wave) = &media.visualizer {
@@ -324,9 +367,10 @@ impl Layers {
         (mask != [u32::MAX; 32]).then_some(mask)
     }
 
-    /// Conserve la même vue GPU tant que le décodeur réutilise sa texture.
-    pub(in crate::render) fn texture_view(&self, id: usize) -> &wgpu::TextureView {
-        self.current[&id].texture.as_ref().unwrap()
+    /// Conserve le rapport et la taille naturelle du fichier même sur une texture réduite.
+    pub(in crate::render) fn texture_view(&self, id: usize) -> (&wgpu::TextureView, [u32; 2]) {
+        let decoder = &self.current[&id];
+        (decoder.texture.as_ref().unwrap(), decoder.source.original)
     }
 
     /// Échantillonne les mêmes clips en lecture et en export. Seul l'aperçu peut rester en attente.
@@ -383,9 +427,13 @@ impl Layers {
                 }
             }
             if let std::collections::hash_map::Entry::Vacant(slot) = self.current.entry(id) {
-                let source = Source::open(clip)?;
+                let mut source = Source::open(clip)?;
+                if !clip.image {
+                    source.size = source.scaled_size(self.video_limit);
+                }
                 let [width, height] = source.size;
-                bytes += width as usize * height as usize * 4 * frame_slots(clip.image, QUEUE_DEPTH);
+                bytes +=
+                    width as usize * height as usize * 4 * frame_slots(clip.image, QUEUE_DEPTH);
                 if bytes > budget {
                     log::error!("Video compositor: {bytes} bytes required (limit {budget})");
                     return Err("MULTITRACK_RESOURCE_LIMIT:video_memory".into());
@@ -460,6 +508,41 @@ impl Layers {
         }
         Ok(ready)
     }
+}
+
+/// Vérifie les deux orientations, les proportions impaires et la sortie sans réduction.
+#[cfg(test)]
+#[test]
+fn preview_video_size() {
+    let source = Source {
+        original: [3840, 2160],
+        size: [3840, 2160],
+        start: 0.,
+        end: None,
+    };
+    assert_eq!(source.scaled_size(0), source.original);
+    assert_eq!(source.scaled_size(960), [960, 540]);
+    assert_eq!(source.scaled_size(1920), [1920, 1080]);
+    let portrait = Source {
+        original: [1079, 1920],
+        ..source
+    };
+    assert_eq!(portrait.scaled_size(1280), [720, 1280]);
+    assert_eq!(portrait.scaled_size(1920), portrait.original);
+
+    let mut layers = Layers::default();
+    let mut view = View {
+        size: [3840, 2160],
+        rect: [0., 0., 960., 540.],
+        clip: [0., 0., 960., 540.],
+    };
+    layers.resize_video(&view, 0);
+    assert_eq!(layers.video_limit, 960);
+    layers.resize_video(&view, 100);
+    assert_eq!(layers.video_limit, 0);
+    view.rect[2] = 3840.;
+    layers.resize_video(&view, 0);
+    assert_eq!(layers.video_limit, if cfg!(desktop) { 0 } else { 1920 });
 }
 
 /// Deux sources DCI 4K doivent tenir dans le budget Android sans réduire leur résolution.
@@ -708,7 +791,7 @@ fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
     };
     load(&mut layers, 3.9, 39);
     assert_eq!(layers.current[&0].cycle, Some(0.));
-    let texture = layers.texture_view(0).clone();
+    let texture = layers.texture_view(0).0.clone();
     load(&mut layers, 4., 40);
     assert_eq!(layers.current[&0].cycle, Some(1.));
     assert!(layers.upload(&gpu, &media, 4., 40, media.rate).unwrap());
@@ -717,7 +800,7 @@ fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
     assert!(layers.current[&0].samples[0][1] > 230);
     load(&mut layers, 0.1, 1);
     assert!(layers.current[&0].samples[0][0] > 230);
-    assert_eq!(layers.texture_view(0), &texture);
+    assert_eq!(layers.texture_view(0).0, &texture);
     assert!(!layers.current[&0].needs_seek(1., 10, media.rate, false));
     assert!(layers.current[&0].needs_seek(1., 10, media.rate, true));
 }

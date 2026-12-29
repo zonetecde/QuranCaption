@@ -395,8 +395,7 @@ impl Gpu {
             usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bindings = |format| {
-            let pipeline = text_pipeline(format);
+        let bindings = |pipeline: RenderPipeline| {
             let view = d.create_buffer(&BufferDescriptor {
                 label: None,
                 size: 48,
@@ -425,9 +424,15 @@ impl Gpu {
             });
             (pipeline, view, group)
         };
-        let (pipeline, view, group) = bindings(format);
+        let (pipeline, view, group) = bindings(text_pipeline(format));
+        // Les deux passes gardent leurs propres uniformes, mais peuvent partager le programme.
+        let back = if format == TextureFormat::Rgba8Unorm {
+            pipeline.clone()
+        } else {
+            text_pipeline(TextureFormat::Rgba8Unorm)
+        };
         Text {
-            back: bindings(TextureFormat::Rgba8Unorm),
+            back: bindings(back),
             pipeline,
             group,
             mask,
@@ -680,16 +685,15 @@ impl Gpu {
         let mut groups = Vec::with_capacity(count);
         let mut params = vec![0; total];
         for (i, layer) in layers.picture.iter().take(count).enumerate() {
-            let a = layers.texture_view(layer.main.id);
+            let (a, main) = layers.texture_view(layer.main.id);
             let next_clip = layer.incoming.as_ref().unwrap_or(&layer.main);
-            let b = layers.texture_view(next_clip.id);
-            let (main, next) = (a.texture(), b.texture());
+            let (b, next) = layers.texture_view(next_clip.id);
             let mut values = [[0.; 4]; 21];
             values[0] = [view.rect[2], view.rect[3], layer.weight, layer.effect];
             values[1] = layer.settings;
             values[2] = layer.color;
-            for (base, clip, texture) in [(3, &layer.main, main), (11, next_clip, next)] {
-                let (w, h) = (texture.width() as f32, texture.height() as f32);
+            for (base, clip, size) in [(3, &layer.main, main), (11, next_clip, next)] {
+                let [w, h] = size.map(|v| v as f32);
                 values[base..base + 8].copy_from_slice(&clip.values);
                 values[base + 3][0] = w / h;
                 if clip.natural_size {

@@ -105,6 +105,7 @@ export default {
 		screenEffects: 'Efek layar',
 		textMotion: 'Gerakan teks',
 		animatedEffects: 'Efek animasi',
+		wordAnimation: 'Animasi per kata',
 		scenes: 'Gerakan 3D',
 		positionSize: 'Posisi dan ukuran',
 		styleModels: 'Prasetel gaya',

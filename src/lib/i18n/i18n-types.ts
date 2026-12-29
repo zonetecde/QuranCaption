@@ -19139,6 +19139,10 @@ type RootTranslation = {
 			 */
 			animatedEffects: string;
 			/**
+			 * W​o​r​d​ ​b​y​ ​W​o​r​d​ ​A​n​i​m​a​t​i​o​n
+			 */
+			wordAnimation: string;
+			/**
 			 * 3​D​ ​M​o​t​i​o​n
 			 */
 			scenes: string;
@@ -40757,6 +40761,10 @@ export type TranslationFunctions = {
 			 * Animated effects
 			 */
 			animatedEffects: () => LocalizedString;
+			/**
+			 * Word by Word Animation
+			 */
+			wordAnimation: () => LocalizedString;
 			/**
 			 * 3D Motion
 			 */

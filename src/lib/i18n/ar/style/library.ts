@@ -102,6 +102,7 @@ export default {
 		screenEffects: 'مؤثرات الشاشة',
 		textMotion: 'حركة النص',
 		animatedEffects: 'مؤثرات متحركة',
+		wordAnimation: 'تحريك كلمة بكلمة',
 		scenes: 'حركة ثلاثية الأبعاد',
 		positionSize: 'الموضع والحجم',
 		styleModels: 'قوالب الأنماط',

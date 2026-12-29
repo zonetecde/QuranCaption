@@ -9,6 +9,9 @@ intervals. Use a word highlight for the spoken word as a whole.
 
 ## Word by Word
 
+Open **Animations** and select **Word by Word Animation** below **3D Motion**. On a phone, the
+button spans the full row below **Text echoes** and **3D Motion**.
+
 Choose **Progressive Reading** on the Arabic track or a linked translation. Set **Unread color**
 (grey) and **Read color** (white). Each word keeps the read color after it is spoken. In Style,
 click the lock under Text color to open the two colors. Disabling or removing the animation restores
@@ -65,7 +68,9 @@ the original color. **Cumulative Reading** still uses the original color for unr
 
 [Animation settings](reglages-animation.md) and [test on a passage](entree-boucle-sortie.md).
 
-**V4 reference** — [variant names](../../../src/lib/i18n/fr/style/animationNames.ts),
+**V4 reference** —
+[animation menu](../../../src/lib/components/projectEditor/tabs/styleEditor/LibraryHeader.svelte),
+[variant names](../../../src/lib/i18n/fr/style/animationNames.ts),
 [families](../../../src/lib/classes/styles/definitions/animations.ts),
 [AnimationInspector.svelte](../../../src/lib/components/projectEditor/tabs/animations/AnimationInspector.svelte).
 

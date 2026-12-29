@@ -106,6 +106,7 @@ export default {
 		screenEffects: 'Effets d’écran',
 		textMotion: 'Mouvement du texte',
 		animatedEffects: 'Effets animés',
+		wordAnimation: 'Animation mot à mot',
 		scenes: 'Mouvement 3D',
 		positionSize: 'Position et taille',
 		styleModels: 'Modèles de style',

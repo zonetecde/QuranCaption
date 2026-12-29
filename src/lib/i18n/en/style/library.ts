@@ -102,6 +102,7 @@ export default {
 		screenEffects: 'Screen effects',
 		textMotion: 'Text motion',
 		animatedEffects: 'Animated effects',
+		wordAnimation: 'Word by Word Animation',
 		scenes: '3D Motion',
 		positionSize: 'Position and size',
 		styleModels: 'Style presets',

@@ -1016,7 +1016,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	const menu = editor.container.querySelector('.catalogue')!;
 	expect(
 		Array.from(menu.querySelectorAll<HTMLElement>('[data-studio]'), (b) => b.dataset.studio)
-	).toEqual(['0', '2', '1', '11', '12', '13', '-4', '-2', '-3', '-1']);
+	).toEqual(['0', '2', '1', '12', '13', '11', '-4', '-2', '-3', '-1']);
 	expect(menu.querySelector('[data-studio="0"]')?.ariaPressed).toBe('true');
 	await pressPanel(editor.container, '.catalogue footer [data-studio="-1"]');
 
@@ -1345,7 +1345,7 @@ it.each([390, 1440])('keeps camera and word animations independent at %i px', as
 	await tick();
 	await pressPanel(container, '[data-studio="11"]');
 	const grid = container.querySelector<HTMLElement>('.library .cards')!;
-	expect(grid.querySelectorAll('.sample')).toHaveLength(21);
+	expect(grid.querySelectorAll('.sample')).toHaveLength(22);
 	expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).toHaveLength(3);
 	expect(grid.querySelector('.none')).toBeNull();
 	expect(container.querySelector('.library .limit')).toBeNull();
@@ -1381,7 +1381,8 @@ it.each([390, 1440])('keeps camera and word animations independent at %i px', as
 	expect(container.querySelector('.stack .chip:first-child button')?.ariaPressed).toBe('true');
 	if (width === 390) await pressPanel(container, '.studio-title .back');
 	const track = globalState.getSubtitleTrack;
-	const id = track.clips[0].id;
+	// The first clip is already selected, so another click on it would deselect it.
+	const id = track.clips[1].id;
 	if (width === 390) selectTimelineClip(track, id, false, false, edition);
 	else
 		await userEvent.click(
@@ -1656,7 +1657,7 @@ it('stacks word animations, toggles individual cards and clears only the current
 	const cards = Array.from(
 		container.querySelectorAll<HTMLButtonElement>('.library .cards .sample')
 	);
-	expect(cards).toHaveLength(21);
+	expect(cards).toHaveLength(22);
 	expect(cards[0].dataset.animation).toBe('11-14');
 	expect(container.querySelectorAll('.library .cards')).toHaveLength(1);
 	expect(container.querySelectorAll('.library .tile .style-info-trigger')).toHaveLength(1);
@@ -1681,7 +1682,9 @@ it('stacks word animations, toggles individual cards and clears only the current
 			card.getBoundingClientRect().top + card.clientTop
 		);
 		expect(strip.querySelector('img')?.src).toContain(
-			'/styles/animations/' + card.dataset.animation + '-ar.jpg'
+			'/styles/animations/' +
+				(card.dataset.animation === '11-21' ? 'cumulative-reading' : card.dataset.animation) +
+				'-ar.jpg'
 		);
 	}
 	const clip = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
@@ -2894,6 +2897,16 @@ it.each([390, 1440])(
 		project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
 		await tick();
 		const previous = textSelection(project).layer;
+		const buttons = root.querySelectorAll('.catalogue .motions button');
+		expect(buttons[5].textContent).toContain('Word by Word Animation');
+		const rows = Array.from(buttons, (button) => button.getBoundingClientRect());
+		if (width === 390) {
+			expect(rows[0].top).toBe(rows[2].top);
+			expect(rows[3].top).toBeGreaterThan(rows[2].top);
+			expect(rows[3].top).toBe(rows[4].top);
+			expect(rows[5].width).toBeCloseTo(rows[4].right - rows[3].left, 0);
+		}
+		expect(rows[5].top).toBeGreaterThan(rows[4].top);
 		await pressPanel(root, '[data-target="global"]');
 		await pressPanel(root, '[data-studio="11"]');
 		expect(textSelection(project).layer).toBe(previous);

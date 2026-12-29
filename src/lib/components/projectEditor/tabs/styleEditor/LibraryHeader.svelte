@@ -261,13 +261,13 @@
 		{:else}
 			{#if compact && video}{@render videoRows()}{/if}
 			<h3>{animations ? $copy.textMotion() : $copy.textTab()}</h3>
-			<div class="rows">
+			<div class="rows" class:motions={animations}>
 				{#if animations}
-					{#each [0, 2, 1, 11, 12, 13] as id, i (id)}
+					{#each [0, 2, 1, 12, 13, 11] as id, i (id)}
 						{@render row(
 							id,
-							id === 13 ? $copy.scenes() : $familyNames[id],
-							['login', 'all_inclusive', 'logout', 'graphic_eq', 'filter_none', 'view_in_ar'][i],
+							id === 11 ? $copy.wordAnimation() : id === 13 ? $copy.scenes() : $familyNames[id],
+							['login', 'all_inclusive', 'logout', 'filter_none', 'view_in_ar', 'graphic_eq'][i],
 							!supportsAnimation(scope, id),
 							id >= 2 && id !== 13 ? count(id) : count(id) > 0
 						)}
@@ -437,6 +437,17 @@
 	.arrow:dir(rtl) {
 		transform: rotate(180deg);
 	}
+	.entry[data-studio='11']:enabled {
+		font-weight: 600;
+	}
+	.entry[data-studio='11']:enabled[aria-pressed='false'] {
+		background-image: linear-gradient(
+			110deg,
+			color-mix(in srgb, var(--accent-secondary) 10%, transparent),
+			color-mix(in srgb, var(--accent-primary) 6%, transparent)
+		);
+	}
+	.entry[data-studio='11'] > span:first-child,
 	.entry[aria-pressed='true'],
 	.entry[aria-pressed='true'] > span {
 		color: var(--accent-primary);
@@ -498,6 +509,22 @@
 			background: var(--bg-accent);
 			border-color: var(--border-color);
 			padding: 6px;
+		}
+		.motions {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
+		.motions .entry {
+			grid-column: span 3;
+			justify-content: center;
+		}
+		.motions .entry:nth-child(-n + 3) {
+			grid-column: span 2;
+		}
+		.motions .entry[data-studio='11'] {
+			grid-column: 1 / -1;
+		}
+		.motions .grow {
+			flex-grow: 0;
 		}
 		.entry .arrow {
 			display: none;

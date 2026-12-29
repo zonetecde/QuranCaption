@@ -11,7 +11,6 @@
 	import LibraryHeader from './LibraryHeader.svelte';
 	import AnimationStack from '../animations/AnimationStack.svelte';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
-	import { animationLabels } from '../animations/animationLabels';
 
 	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
 	import { selectAllSubtitles } from '$lib/editor/selection/selection';
@@ -168,7 +167,7 @@
 			styles.compactStyleInspector = true;
 		}
 	});
-	const inlineModes = $derived(compact && (!controls || layers || timelineOpen));
+	let animationInspector = $state<ReturnType<typeof AnimationInspector>>();
 	const showingTimeline = $derived(compact && timelineOpen);
 	$effect(() => {
 		if (showingTimeline && project) project.projectEditorState.videoPreview.showLayers = false;
@@ -238,7 +237,7 @@
 			{/if}
 		{:else if animations && (videoMotion || mobile || !['overlay', 'video-frame', 'audio-visualizer'].includes(target))}
 			<div class="motion-detail">
-				<AnimationInspector layer={target}>
+				<AnimationInspector bind:this={animationInspector} layer={target}>
 					{#snippet children(hasResults, editing, hasChoice, name)}
 						{#if !editing}
 							{#key project && studioFamily(project)}
@@ -277,7 +276,7 @@
 	class:landscape
 	style:--preview-height={split + '%'}
 >
-	{#snippet returnButton()}
+	{#snippet returnButton(withLabel = false)}
 		<button
 			type="button"
 			class="mode"
@@ -287,10 +286,11 @@
 			use:androidBackButton={back}
 		>
 			<span class="material-icons-outlined rtl:rotate-180">arrow_back</span>
+			{#if withLabel}{$LL.common.back()}{/if}
 		</button>
 	{/snippet}
 	{#snippet modes()}
-		<div class="modes" class:inlineModes>
+		<div class="modes" class:inlineModes={compact}>
 			{#if compact && layers && !timelineOpen}
 				{@render returnButton()}
 			{:else}
@@ -307,11 +307,11 @@
 					aria-label={$LL.settings.shortcutAction.TOGGLE_LAYERS()}
 				>
 					<span class="material-icons-outlined">layers</span>
-					{#if !inlineModes}<span>{$LL.settings.shortcutAction.TOGGLE_LAYERS()}</span>{/if}
+					{#if !compact}<span>{$LL.settings.shortcutAction.TOGGLE_LAYERS()}</span>{/if}
 				</button>
 			{/if}
 			{#if showingTimeline}
-				{@render returnButton()}
+				{@render returnButton(true)}
 			{:else if compact}
 				<button
 					type="button"
@@ -323,7 +323,7 @@
 					onclick={() => (styles[timelineKey] = !timelineOpen)}
 				>
 					<span class="material-icons-outlined">view_timeline</span>
-					{#if !inlineModes}{$LL.editor.timeline()}{/if}
+					<span>{$LL.editor.timeline()}</span>
 				</button>
 			{/if}
 		</div>
@@ -334,21 +334,27 @@
 				class="panel-start settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col"
 				style:width={compact ? undefined : grid.left + 'px'}
 			>
-				{#if compact && !inlineModes && project}
-					{@render properties(true)}
-				{:else if project && animations}
-					<LibraryHeader layer={target} animations modes={inlineModes ? modes : undefined} />
+				{#if project && animations}
+					<LibraryHeader
+						layer={target}
+						animations
+						modes={compact ? modes : undefined}
+						openFirst={animationInspector?.openFirst}
+					/>
 				{:else if project}
 					<StyleEditorSettings
 						navigation
-						modes={inlineModes ? modes : undefined}
+						modes={compact ? modes : undefined}
 						layer={target}
 						presetLibraryOpen={false}
 						{openPresetLibrary}
 						{closePresetLibrary}
 					/>
 				{/if}
-				{#if compact && layers && !timelineOpen && project}{@render properties(true)}{/if}
+				{#if compact && (controls || layers) && !timelineOpen && project}
+					{#if !layers}<span use:androidBackButton={back}></span>{/if}
+					{@render properties(true)}
+				{/if}
 				{#if compact}{@render timeline()}{/if}
 			</section>
 			{#if !compact}
@@ -376,21 +382,13 @@
 		<section class="panel-center work-area relative flex-1 min-w-0 flex flex-col min-h-0">
 			<nav
 				class="style-tools text-primary"
-				class:inlineModes
+				class:inlineModes={compact}
 				aria-label={$touchTimeline.inspector()}
 			>
-				{#if compact && !inlineModes}
-					{@const title = animations ? $animationLabels.title() : $LL.editor.style()}
-					<strong class="px-2 text-sm">
-						{#if panelOpen || timelineOpen || layers}
-							<span use:androidBackButton={back}>{title}</span>
-						{:else}{title}{/if}
-					</strong>
-				{/if}
-				{#if (compact || !timelineOpen) && !videoMotion && (!layers || inlineModes) && project && usesTimelineSelection(project)}
+				{#if (compact || !timelineOpen) && !videoMotion && (!layers || compact) && project && usesTimelineSelection(project)}
 					<TextScope layer={target} selectionOnly={compact} />
 				{/if}
-				{#if !inlineModes}{@render modes()}{/if}
+				{#if !compact}{@render modes()}{/if}
 			</nav>
 			<div
 				class="preview-area workspace-viewer relative"
@@ -872,12 +870,7 @@
 		justify-content: center;
 	}
 	.compact .style-tools {
-		display: grid;
-		grid-template-columns: 1fr auto 1fr;
 		padding-inline: 4px;
-	}
-	.compact .style-tools .modes {
-		grid-column: 3;
 	}
 	.modes.inlineModes .mode {
 		width: 42px;
@@ -886,21 +879,16 @@
 		border: 1px solid var(--border-color);
 		border-radius: var(--ui-radius);
 	}
-	.compact .style-tools .mode {
-		min-height: 44px;
-	}
 	.compact .style-tools :global(.scope button) {
 		font-size: 11px;
 		padding-inline: 4px;
 		min-height: 32px;
 	}
-	@media (width < 560px) {
-		.compact .mode {
-			flex-direction: column;
-			font-size: 11px;
-			padding-inline: 4px;
-			gap: 1px;
-		}
+	/* Le retour garde la largeur du bouton Timeline pour ne pas déplacer la recherche. */
+	.modes.inlineModes .mode:last-child {
+		width: 86px;
+		padding-inline: 4px;
+		gap: 4px;
 	}
 	.style-editor {
 		--studio-pad: clamp(12px, 4.7cqw, 19px);

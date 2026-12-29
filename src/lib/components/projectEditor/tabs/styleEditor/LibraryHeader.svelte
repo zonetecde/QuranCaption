@@ -29,7 +29,11 @@
 	import StyleSearchResults from './StyleSearchResults.svelte';
 	import InspectorSearch from '../InspectorSearch.svelte';
 	import { animationLabels as labels, familyNames } from '../animations/animationLabels';
-	import { browseAnimation, studioFamily } from '../animations/animationUi.svelte';
+	import {
+		animationFilters,
+		browseAnimation,
+		studioFamily
+	} from '../animations/animationUi.svelte';
 	import { studioInspector } from '../../timeline/timelineAssetClipboard.svelte';
 	import StyleTarget, { select } from './StyleTarget.svelte';
 	import { studioLabels as copy } from './studioLabels';
@@ -41,12 +45,14 @@
 		layer,
 		animations = false,
 		modes,
+		openFirst,
 		panels = [],
 		getPanelLabel
 	}: {
 		layer: string;
 		animations?: boolean;
 		modes?: Snippet;
+		openFirst?: () => void;
 		panels?: StylePanel[];
 		getPanelLabel?: (p: StylePanel) => string;
 	} = $props();
@@ -55,11 +61,17 @@
 	const compact = $derived(display.compact);
 	const back = getContext<() => void>('studio-back');
 	const searchingLayers = $derived(!!modes && project.projectEditorState.videoPreview.showLayers);
-	const toolbarOnly = $derived(
-		!!modes &&
-			(project.projectEditorState.videoPreview.showLayers ||
-				(animations ? styles.compactAnimationTimeline : styles.compactStyleTimeline))
+	const timeline = $derived(
+		!!modes && (animations ? styles.compactAnimationTimeline : styles.compactStyleTimeline)
 	);
+	const inspecting = $derived(
+		!!modes &&
+			!timeline &&
+			!searchingLayers &&
+			(animations ? styles.compactAnimationInspector : styles.compactStyleInspector)
+	);
+	const toolbarOnly = $derived(searchingLayers || timeline || inspecting);
+	const styleFilter = $derived(inspecting && !animations && styles.libraryTab === 'effects');
 	const overlayActive = $derived.by(() => {
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
 		const clips = globalState.selectedStyleVideos;
@@ -83,7 +95,13 @@
 	const memory = $derived(
 		panelContext(project, animations ? 'animation-navigation' : 'style-navigation')
 	);
-	const searchMemory = $derived(searchingLayers ? panelContext(project, 'layers') : memory);
+	const searchMemory = $derived(
+		searchingLayers
+			? panelContext(project, 'layers')
+			: inspecting && animations
+				? animationFilters(project)
+				: memory
+	);
 	const query = $derived(memory.query.trim());
 	let matches: StyleSearchResults | undefined = $state();
 	const browsing = $derived(
@@ -232,17 +250,23 @@
 		<div class="flex items-stretch gap-2" class:compact>
 			<InspectorSearch
 				library
-				bind:query={searchMemory.query}
-				oninput={toolbarOnly && !searchingLayers ? back : undefined}
+				bind:query={
+					() => (styleFilter ? styles.searchQuery : searchMemory.query),
+					(value) => {
+						if (styleFilter) styles.searchQuery = value;
+						else searchMemory.query = value;
+					}
+				}
+				oninput={timeline || (inspecting && !animations && !styleFilter) ? back : undefined}
 				label={searchingLayers
 					? $LL.common.search()
 					: animations
 						? $labels.search()
 						: $LL.style.searchStyles()}
 				onkeydown={(e) => {
-					if (!toolbarOnly && e.key === 'Enter') {
-						matches?.openFirst();
-					}
+					if (e.key !== 'Enter') return;
+					if (inspecting && animations) openFirst?.();
+					else if (!toolbarOnly) matches?.openFirst();
 				}}
 			/>
 			{@render modes?.()}
@@ -265,6 +289,11 @@
 		</div>
 		{#if !toolbarOnly}<StyleTarget {layer} />{/if}
 	</header>
+	{#if !toolbarOnly}{@render items()}{/if}
+	{#if !compact}<footer>{@render presetRow()}</footer>{/if}
+</aside>
+
+{#snippet items()}
 	<div class="items" use:rememberScroll={memory}>
 		{#if query}
 			<StyleSearchResults
@@ -358,8 +387,7 @@
 			{@render presetRow()}
 		{/if}
 	</div>
-	{#if !compact}<footer>{@render presetRow()}</footer>{/if}
-</aside>
+{/snippet}
 
 <style>
 	.catalogue {
@@ -389,9 +417,13 @@
 		margin-inline: calc(8px - var(--pad));
 	}
 	@container (width < 500px) {
+		header > .compact {
+			gap: 4px;
+		}
 		.compact .presets {
-			max-width: 40%;
+			max-width: 32%;
 			padding-inline: 5px;
+			overflow-wrap: anywhere;
 		}
 	}
 	.presets {
@@ -403,9 +435,6 @@
 	.toolbarOnly {
 		height: auto;
 		flex: none;
-	}
-	.toolbarOnly .items {
-		display: none;
 	}
 	.items {
 		min-height: 0;

@@ -995,7 +995,7 @@
 		{:else if presetLibraryOpen}
 			{#key project}<PresetLibrary onBack={closePresetLibrary} />{/key}
 		{:else}
-			{#if layer}
+			{#if layer && !display.compact}
 				<div class="studio-search">
 					<InspectorSearch
 						library

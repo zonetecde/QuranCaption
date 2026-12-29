@@ -75,6 +75,7 @@ import tutorial from '../../../../fixtures/projects/1774428451900961.json?raw';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { panelContext } from '$lib/components/projectEditor/panelContext.svelte';
 import {
+	animationFilters,
 	animationUi,
 	screenPreview
 } from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
@@ -4553,6 +4554,61 @@ it.each([
 	}
 });
 
+it('returns to the mobile catalogue when switching between Style and Animations', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Style);
+	const state = globalState.currentProject!.projectEditorState;
+	state.stylesEditor.compactAnimationTimeline = true;
+	for (const tab of ['Animations', 'Style', 'Style']) {
+		await pressPanel(root, '[data-studio-timeline]');
+		expect(root.querySelector('.timeline-area.invisible')).toBeNull();
+		await pressPanel(root, '[data-tab][title="' + tab + '"]');
+		expect(root.querySelector('.timeline-area.invisible')).toBeTruthy();
+		expect(root.querySelector('.catalogue .items')).toBeTruthy();
+	}
+});
+
+it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
+	'keeps one toolbar below the mobile preview while browsing %s',
+	async (tab) => {
+		const root = await openPanelFixture(tab);
+		await new Promise(requestAnimationFrame);
+		await new Promise(requestAnimationFrame);
+		const style = tab === ProjectEditorTabs.Style;
+		const search = root.querySelector<HTMLInputElement>('.catalogue input[type=search]')!;
+		const top = search.getBoundingClientRect().top;
+		await pressPanel(root, style ? '[data-studio="essentials"]' : '[data-studio="0"]');
+		await new Promise(requestAnimationFrame);
+		expect(root.querySelector('.studio-title')).toBeTruthy();
+		expect(root.querySelectorAll('.panel-start input[type=search]')).toHaveLength(1);
+		expect(root.querySelector('.catalogue input')).toBe(search);
+		expect(search.getBoundingClientRect().top).toBeCloseTo(top);
+		expect(top).toBeGreaterThan(
+			root.querySelector('.preview-area')!.getBoundingClientRect().bottom
+		);
+		expect(root.querySelector('.style-tools .modes')).toBeNull();
+		const timeline = root.querySelector<HTMLButtonElement>('.catalogue [data-studio-timeline]')!;
+		expect(timeline.textContent).toContain('Timeline');
+		const [icon, label] = timeline.querySelectorAll('span');
+		expect(label.getBoundingClientRect().left).toBeGreaterThan(icon.getBoundingClientRect().right);
+		expect(root.querySelector('.catalogue .layers')).toBeTruthy();
+		const styles = globalState.getStylesState;
+		await userEvent.fill(search, 'fade');
+		expect(style ? styles.searchQuery : animationFilters(globalState.currentProject!).query).toBe(
+			'fade'
+		);
+		await userEvent.fill(search, '');
+		await pressPanel(root, '.catalogue .presets');
+		expect(root.querySelector('.catalogue .presets')?.ariaPressed).toBe('true');
+		await new Promise(requestAnimationFrame);
+		expect(search.getBoundingClientRect().top).toBeCloseTo(top);
+		await page.viewport(360, 780);
+		await new Promise(requestAnimationFrame);
+		const toolbar = root.querySelector('.catalogue header')!;
+		expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
+		expect(search.getBoundingClientRect().width).toBeGreaterThan(50);
+	}
+);
+
 it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 	'shows mobile scope only for selected clips in %s',
 	async (tab) => {
@@ -4561,23 +4617,18 @@ it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 		const track = project.content.timeline.getSubtitleTrack();
 		selectTimelineClip(track, null);
 		const bar = root.querySelector<HTMLElement>('.style-tools')!;
-		const label = bar.querySelector('strong')!.textContent;
-		expect(bar.querySelector('[data-studio-timeline]')?.textContent).toContain('Timeline');
-		expect(bar.querySelector('.layers')?.textContent).toContain('Layers');
-		expect(
-			bar.querySelector('[data-studio-timeline] span')!.getBoundingClientRect().width
-		).toBeGreaterThan(0);
+		const toolbar = root.querySelector<HTMLElement>('.catalogue header')!;
+		const width = toolbar.querySelector('input')!.getBoundingClientRect().width;
 		await pressPanel(
 			root,
 			tab === ProjectEditorTabs.Style ? '[data-studio="layout"]' : '[data-studio="11"]'
 		);
-		expect(bar.querySelector('strong')?.textContent).toBe(label);
-		expect(bar.querySelector('.back')).toBeNull();
-		await pressPanel(bar, '.layers');
-		expect(bar.querySelector('.layers')?.ariaPressed).toBe('true');
-		await pressPanel(bar, '[data-studio-timeline]');
-		expect(bar.querySelector('[data-studio-timeline]')?.ariaPressed).toBe('true');
-		expect(bar.querySelector('.layers')?.ariaPressed).toBe('false');
+		await pressPanel(toolbar, '.layers');
+		expect(project.projectEditorState.videoPreview.showLayers).toBe(true);
+		await pressPanel(toolbar, '[data-studio-timeline]');
+		expect(toolbar.querySelector('.mode[aria-label="Back"]')).toBeTruthy();
+		expect(toolbar.querySelector('.layers')?.ariaPressed).toBe('false');
+		expect(toolbar.querySelector('input')!.getBoundingClientRect().width).toBeCloseTo(width);
 		expect(project.projectEditorState.videoPreview.showLayers).toBe(false);
 		expect(bar.querySelector('.scope')).toBeNull();
 		selectTimelineClip(track, track.clips[0].id);
@@ -4592,22 +4643,21 @@ it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 		);
 		await pressPanel(bar, '.scope button');
 		expect(textClipIds(project, 'arabic')).toEqual([]);
-		await pressPanel(bar, '[data-studio-timeline]');
+		await pressPanel(toolbar, '.mode[aria-label="Back"]');
 		expect(root.querySelector('.style-selection-context')).toBeNull();
 		await pressPanel(bar, '.scope button:last-child');
 		expect(root.querySelector('.style-selection-context')).toBeNull();
 		expect(bar.querySelector('.scope button:last-child')?.ariaPressed).toBe('true');
 		expect(textClipIds(project, 'arabic')).toEqual([track.clips[0].id]);
-		await pressPanel(root, '.studio-title .back');
-		expect(root.querySelector('.catalogue')).toBeTruthy();
+		expect(root.querySelector('.catalogue .items')).toBeTruthy();
 		expect(root.querySelector('.catalogue [data-studio][aria-pressed=true]')).toBeNull();
 		await pressPanel(root, '[data-family="background"]');
-		expect(root.querySelector('.catalogue')).toBeNull();
+		expect(root.querySelector('.catalogue .items')).toBeNull();
 		await pressPanel(root, '[data-tab][aria-current=page]');
-		expect(root.querySelector('.catalogue')).toBeTruthy();
+		expect(root.querySelector('.catalogue .items')).toBeTruthy();
 		expect(root.querySelector('.catalogue [data-family][aria-pressed=true]')).toBeNull();
 		expect(textClipIds(project, 'arabic')).toEqual([track.clips[0].id]);
-		await pressPanel(bar, '[data-studio-timeline]');
+		await pressPanel(toolbar, '[data-studio-timeline]');
 		await pressPanel(root, 'nav.timeline-toolbar.mobile [aria-label="Clear selection" i]');
 		expect(bar.querySelector('.scope')).toBeNull();
 	}
@@ -4631,10 +4681,9 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	);
 	await pressPanel(container, '[data-studio="video"]');
 	expect(container.querySelector('[data-category="general"]')).toBeTruthy();
-	await pressPanel(container, '.style-tools .layers');
+	await pressPanel(container, '.catalogue .mode.layers');
 	expect(container.querySelector('.settings .layers')).toBeTruthy();
-	await pressPanel(container, '.style-tools .layers');
-	await pressPanel(container, '.studio-title .back');
+	await pressPanel(container, '.catalogue .mode[aria-label="Back"]');
 	await pressPanel(container, '[data-target="arabic"]');
 	for (const id of ['layout', 'quran', 'essentials']) {
 		await pressPanel(container, '[data-studio="' + id + '"]');
@@ -4678,8 +4727,7 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	await pressPanel(timelineNav, 'button[aria-label="Select all" i]');
 	expect(globalState.selectedStyleSubtitles.length).toBeGreaterThan(0);
 	expect(container.querySelector('.style-tools .scope')).toBeTruthy();
-	await pressPanel(container, '[data-studio-timeline]');
-	await pressPanel(container, '.studio-title .back');
+	await pressPanel(container, '.catalogue .mode[aria-label="Back"]');
 	await pressPanel(container, '[data-studio="elements"]');
 	await tick();
 	expect(container.querySelectorAll('.elements .pick')).toHaveLength(7);
@@ -6502,7 +6550,7 @@ it.each([1440, 390])(
 		expect(history.undo()).toBe(true);
 		await tick();
 		expect(project.content.screenEffects[id].end).toBeNull();
-		await pressPanel(root, '.style-tools .layers');
+		await pressPanel(root, '.modes .mode.layers');
 		await tick();
 		const fxRow = root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] .name');
 		expect(fxRow).toBeTruthy();

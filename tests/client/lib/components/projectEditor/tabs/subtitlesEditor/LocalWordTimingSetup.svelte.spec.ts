@@ -111,7 +111,7 @@ it('shows remaining model size in the mobile sheet and resumes an interrupted do
 		for (const listener of mock.listeners) listener({ payload: value });
 	}
 
-	mock.invoke.mockImplementation(async (command) => {
+	mock.invoke.mockImplementation(async (command, args) => {
 		switch (command) {
 			case 'recitation_engine_status':
 				return state;
@@ -126,7 +126,8 @@ it('shows remaining model size in the mobile sheet and resumes an interrupted do
 					publish({ state: 'downloading', progress: 25 });
 					return new Promise<void>((resolve) => (interrupted = resolve));
 				}
-				publish({ state: 'ready' });
+				if (attempts === 4) throw new Error('offline');
+				publish({ state: 'ready', letters: args.letters ?? true });
 				return undefined;
 			case 'cancel_segmentation_operation':
 				if (interrupted) {
@@ -182,6 +183,22 @@ it('shows remaining model size in the mobile sheet and resumes an interrupted do
 	await drawer.getByRole('button', { name: /retry|try again/i }).click();
 	await expect.element(drawer.getByText(/ready to use/i)).toBeVisible();
 	expect(attempts).toBe(2);
+	await drawer.getByRole('button', { name: 'Use classic' }).click();
+	const upgrade = drawer.getByRole('button', { name: 'Enable letter timing' });
+	await expect.element(upgrade).toBeVisible();
+	await upgrade.click();
+	await expect.element(drawer.getByText(/Could not switch/)).toBeVisible();
+	await expect.element(upgrade).toBeVisible();
+	await upgrade.click();
+	await expect.element(drawer.getByRole('button', { name: 'Use classic' })).toBeVisible();
+	expect(mock.invoke).toHaveBeenCalledWith('prepare_recitation_engine', {
+		operationId: 2,
+		letters: true
+	});
+	expect(mock.invoke).toHaveBeenCalledWith('prepare_recitation_engine', {
+		operationId: 2,
+		letters: false
+	});
 	expect(mock.invoke).toHaveBeenCalledWith('cancel_segmentation_operation', { operationId: 2 });
 	await drawer.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect.element(drawer).not.toBeInTheDocument();

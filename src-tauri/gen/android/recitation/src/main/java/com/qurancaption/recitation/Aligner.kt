@@ -29,17 +29,17 @@ interface Qrtt : Library {
 }
 
 object Aligner {
-    private val libraryPath by lazy {
-        val loader = Aligner::class.java.classLoader as dalvik.system.BaseDexClassLoader
-        checkNotNull(loader.findLibrary("qrtt_vad"))
-    }
+    private val loader get() = Aligner::class.java.classLoader as dalvik.system.BaseDexClassLoader
+    private val libraryPath by lazy { checkNotNull(loader.findLibrary("qrtt_vad")) }
+    private val api by lazy { load(libraryPath) }
+    private val letterApi by lazy { load(checkNotNull(loader.findLibrary("qrtt_letters"))) }
 
-    private val api by lazy {
-        val loader = Aligner::class.java.classLoader as dalvik.system.BaseDexClassLoader
+    /** Charge une seule fois la variante demandée avec le runtime commun. */
+    private fun load(path: String): Qrtt {
         val ort = checkNotNull(loader.findLibrary("onnxruntime"))
         android.system.Os.setenv("ORT_DYLIB_PATH", ort, true)
         System.load(ort)
-        Native.load(libraryPath, Qrtt::class.java).also { check(it.qrtt_abi_version() == 1) }
+        return Native.load(path, Qrtt::class.java).also { check(it.qrtt_abi_version() == 1) }
     }
 
     private var wordEngine: Pointer? = null
@@ -95,25 +95,27 @@ object Aligner {
     /** Renvoie uniquement les segments utiles au processus Tauri. */
     @JvmStatic
     @Synchronized
-    fun run(root: String, audio: String): String {
+    fun run(root: String, audio: String, letters: Boolean, madd: Boolean): String {
+        val selected = if (letters) letterApi else api
         cleanupTask?.cancel(false)
         releaseWords()
-        val engine = checkNotNull(api.qrtt_engine_new(root, "hafs", 4f, 1))
+        val engine = checkNotNull(selected.qrtt_engine_new(root, "hafs", 4f, 1))
         try {
+            if (letters) check(selected.qrtt_engine_set(engine, "letters", if (madd) "1" else "0") == 0)
             for ((key, file) in mapOf("model" to "vad.onnx", "zip_model" to "zip.onnx", "tokens" to "tokens.txt")) {
-                check(api.qrtt_engine_set(engine, key, "$root/$file") == 0)
+                check(selected.qrtt_engine_set(engine, key, "$root/$file") == 0)
             }
-            val result = checkNotNull(api.qrtt_run_file(engine, audio))
+            val result = checkNotNull(selected.qrtt_run_file(engine, audio))
             try {
                 val response = JSONObject(result.getString(0, "UTF-8"))
                 check(response.getBoolean("ok")) { response.optString("error") }
                 val artifacts = response.getJSONObject("artifacts")
                 return artifacts.getJSONObject("qurancaption_segments.json").toString()
             } finally {
-                api.qrtt_string_free(result)
+                selected.qrtt_string_free(result)
             }
         } finally {
-            api.qrtt_engine_free(engine)
+            selected.qrtt_engine_free(engine)
         }
     }
 }

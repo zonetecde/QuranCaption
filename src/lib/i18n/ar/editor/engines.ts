@@ -1,5 +1,10 @@
 export default {
 	recitationAI: {
+		classicEngine: 'المحاذي المحلي التقليدي',
+		letterEngine: 'المحاذي المحلي مع توقيت الحروف',
+		useClassic: 'العودة إلى المحاذي التقليدي',
+		useLetters: 'تفعيل توقيت الحروف',
+		switchFailed: 'تعذّر تبديل المحاذي. لا يزال المحاذي السابق متاحًا.',
 		config: 'الإعداد',
 		analysis: 'التحليل',
 		summary: 'النتيجة',

@@ -45,6 +45,18 @@ for (const [id, url, verse] of [
 		createHash('sha256').update(readFileSync('input.mp3')).digest('hex')
 	);
 	if (!published && id === 'f') testWordAlignment(dir);
+	if (!published) {
+		const next = resolve(windows ? 'qrtt_letters.exe' : 'qrtt_letters');
+		execFileSync(next, [
+			'--audio', 'input.mp3', '--export-dir', dir + '-letters', '--data-dir', '.',
+			'--model', 'vad.onnx', '--zip-model', 'zip.onnx', '--tokens', 'tokens.txt', '--threads', '1'
+		], { env: { ...process.env, ORT_DYLIB_PATH: resolve(windows ? 'onnxruntime.dll' : 'libonnxruntime.dylib') } });
+		const data = JSON.parse(readFileSync(dir + '-letters/qurancaption_segments.json'));
+		const timed = data.segments.flatMap((s) => s.words);
+		assert(timed.some((w) => w.location.startsWith(verse + ':') && w.letters?.length));
+		assert(timed.every((w) => w.start >= 0 && w.end >= w.start &&
+			w.letters.every(([i, a, b]) => i >= 0 && i < [...w.word].length && a <= b)));
+	}
 	const { segments } = JSON.parse(readFileSync(dir + '/qurancaption_segments.json'));
 	const words = segments.flatMap((s) => s.words.map((w) => [w.location, w.start, w.end]));
 	assert(words.some(([ref]) => ref.startsWith(verse + ':')));

@@ -7,6 +7,7 @@ extern int qrtt_engine_set(void *, const char *, const char *);
 extern char *qrtt_run_file(void *, const char *);
 extern void qrtt_string_free(char *);
 extern void qrtt_engine_free(void *);
+#ifndef LETTERS
 extern void *qrtt_words_new(const char *);
 extern char *qrtt_words_run(void *, const char *, const char *);
 extern void qrtt_words_free(void *);
@@ -28,10 +29,13 @@ static int test_words(const char *audio, const char *words) {
   qrtt_words_free(engine);
   return 0;
 }
+#endif
 /** Test the Android C ABI against a local public audio file. */
 int main(int argc, char **argv) {
+#ifndef LETTERS
   if (argc == 3)
     return test_words(argv[1], argv[2]);
+#endif
   if (argc != 2)
     return 1;
   struct timespec t, u;

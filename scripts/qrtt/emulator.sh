@@ -20,8 +20,9 @@ curl -fsSL --retry 2 "https://repo.maven.apache.org/maven2/$aar" -o ort.aar ||
   curl -fsSL --retry 2 "https://maven-central.storage-download.googleapis.com/maven2/$aar" -o ort.aar
 echo "82048d1f462218adae4ba76477089ab0ba76093d84f733540066db1a8ba6b827  ort.aar" | sha256sum -c -
 unzip -j ort.aar jni/x86_64/libonnxruntime.so -d engine
-cp jni/x86_64/libqrtt_vad.so "$bin/../sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" engine/
+cp jni/x86_64/libqrtt_letters.so jni/x86_64/libqrtt_vad.so "$bin/../sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" engine/
 "$bin/x86_64-linux-android24-clang" scripts/qrtt/probe.c -Lengine -lqrtt_vad -Wl,-z,max-page-size=16384 -o engine/probe
+"$bin/x86_64-linux-android24-clang" -DLETTERS scripts/qrtt/probe.c -Lengine -lqrtt_letters -Wl,-z,max-page-size=16384 -o engine/letters
 curl -fsSL --retry 3 https://server8.mp3quran.net/afs/001.mp3 -o engine/f.mp3
 ffmpeg -v error -ss 12.35 -i engine/f.mp3 -t 5.32 -ac 1 -ar 16000 engine/excerpt.wav
 timeout 240 adb wait-for-device
@@ -29,6 +30,9 @@ timeout 180 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 
 adb shell getconf PAGE_SIZE | grep 16384
 adb push engine /data/local/tmp/
 adb shell 'cd /data/local/tmp/engine && chmod +x probe && LD_LIBRARY_PATH=$PWD ORT_DYLIB_PATH=$PWD/libonnxruntime.so ./probe f.mp3 > output.json'
+adb shell 'cd /data/local/tmp/engine && chmod +x letters && LD_LIBRARY_PATH=$PWD ORT_DYLIB_PATH=$PWD/libonnxruntime.so ./letters f.mp3 > letters.json'
+adb pull /data/local/tmp/engine/letters.json
+node -e 'const s = require("./letters.json").artifacts["qurancaption_segments.json"].segments; require("node:assert")(s.at(-1).words.at(-1).letters.length && s.at(-1).ref_to === "1:7:9")'
 adb pull /data/local/tmp/engine/output.json
 node -e 'const s = require("./output.json").artifacts["qurancaption_segments.json"].segments; require("node:assert")(s.at(-1).ref_to === "1:7:9"); console.log(s.length, "segments")'
 

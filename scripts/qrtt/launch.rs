@@ -5,7 +5,7 @@ mod desktop;
 fn main() {
     let root = std::env::current_dir().unwrap();
     let output = root.join(std::env::args().nth(1).unwrap());
-    assert!(desktop::command(&root, &root.join("input.mp3"), &output)
+    assert!(desktop::command(&root, &root.join("input.mp3"), &output, false, false)
         .status()
         .unwrap()
         .success());

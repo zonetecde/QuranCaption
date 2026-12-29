@@ -9,7 +9,7 @@ use tokio::{
 };
 
 #[derive(Clone, Copy, serde::Serialize, PartialEq, Debug)]
-#[serde(tag = "state", content = "progress", rename_all = "camelCase")]
+#[serde(tag = "state", rename_all = "camelCase")]
 pub enum Status {
     Platform,
     Architecture,
@@ -19,11 +19,11 @@ pub enum Status {
     #[cfg(target_os = "android")]
     Installing,
     Missing,
-    Downloading(u64),
+    Downloading { progress: u64 },
     Retry,
     Storage,
     Invalid,
-    Ready,
+    Ready { letters: bool },
 }
 
 /// Détermine le support du binaire avant toute requête.
@@ -227,6 +227,11 @@ async fn sync_files(
             total += file.size;
         }
     }
+    // zip.onnx signale une installation existante. Le recevoir en dernier pour qu'une
+    // interruption pendant le téléchargement du moteur ne sélectionne pas le classique.
+    if pending.iter().any(|file| file.name.starts_with("qrtt_letters")) {
+        pending.sort_by_key(|file| file.name == "zip.onnx");
+    }
     let mut done = 0;
     for file in pending {
         progress(done * 100 / total);
@@ -242,10 +247,10 @@ async fn sync_files(
         done += file.size;
     }
     #[cfg(target_os = "macos")]
-    if files.iter().any(|f| f.name == super::desktop::ENGINE) {
+    for file in files.iter().filter(|f| matches!(f.name.as_str(), super::desktop::ENGINE | super::desktop::LETTERS)) {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(
-            root.join(super::desktop::ENGINE),
+            root.join(&file.name),
             std::fs::Permissions::from_mode(0o700),
         )
         .await?;
@@ -254,7 +259,10 @@ async fn sync_files(
     let mut entries = fs::read_dir(root).await?;
     while let Some(entry) = entries.next_entry().await? {
         let name = entry.file_name();
-        if entry.file_type().await?.is_file() && !files.iter().any(|f| name == f.name.as_str()) {
+        // Le retour au moteur classique conserve le moteur vérifiable pour une réactivation hors ligne.
+        if entry.file_type().await?.is_file()
+            && name != "qrtt_letters.exe" && name != "qrtt_letters"
+            && !files.iter().any(|f| name == f.name.as_str()) {
             fs::remove_file(entry.path()).await?;
         }
     }
@@ -262,12 +270,12 @@ async fn sync_files(
 }
 
 /// Vérifie les fichiers avant chaque exécution, sans démarrer d'installation en cours d'analyse.
-pub(super) async fn installed(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(super) async fn installed(app: &tauri::AppHandle) -> Result<(PathBuf, bool), String> {
     let _lock = INSTALL.lock().await;
-    if recitation_engine_status() != Status::Ready {
+    let Status::Ready { letters } = recitation_engine_status() else {
         return Err("QRTT unavailable".into());
-    }
-    let (root, files) = manifest(app).map_err(|e| format!("{e:?}"))?;
+    };
+    let (root, files, _) = manifest(app, Some(letters)).map_err(|e| format!("{e:?}"))?;
     for file in files {
         let status = match valid(&root.join(&file.name), &file).await {
             Ok(true) => continue,
@@ -277,11 +285,32 @@ pub(super) async fn installed(app: &tauri::AppHandle) -> Result<PathBuf, String>
         publish(app, status);
         return Err("QRTT resources".into());
     }
-    Ok(root)
+    Ok((root, letters))
+}
+
+/// Une installation existante sans préférence conserve le moteur qu'elle utilisait.
+fn use_letters(root: &Path) -> bool {
+    root.with_file_name("letters").is_file() || !root.join("zip.onnx").is_file()
+}
+
+/// Valide le choix seulement après vérification complète du moteur demandé.
+fn save_choice(root: &Path, letters: bool) -> Result<(), Status> {
+    let path = root.with_file_name("letters");
+    if letters {
+        std::fs::write(path, b"1")?;
+    } else if path.exists() {
+        std::fs::remove_file(path)?;
+    }
+    Ok(())
 }
 
 /// Sépare les bibliothèques livrées par Play des données téléchargeables.
-fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
+fn manifest(app: &tauri::AppHandle, requested: Option<bool>) -> Result<(PathBuf, Vec<File>, bool), Status> {
+    let root = crate::storage::v4_dir(app)
+        .map_err(|_| Status::Storage)?
+        .join("qrtt")
+        .join("runtime");
+    let letters = requested.unwrap_or_else(|| use_letters(&root));
     let manifest = include_str!("qrtt.json");
     let mut groups: std::collections::HashMap<String, Vec<File>> =
         serde_json::from_str(manifest).map_err(|_| Status::Invalid)?;
@@ -292,7 +321,8 @@ fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
         let bin = app.path().resource_dir()
             .map_err(|_| Status::Storage)?
             .join("binaries/qrtt");
-        if !bin.join(super::desktop::ENGINE).is_file() || !bin.join("libonnxruntime.so").is_file() {
+        if !bin.join(super::desktop::ENGINE).is_file() || !bin.join("libonnxruntime.so").is_file()
+            || (letters && !bin.join(super::desktop::LETTERS).is_file()) {
             return Err(Status::Platform);
         }
         let _ = super::desktop::LINUX_BIN.set(bin);
@@ -305,19 +335,28 @@ fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
         } else {
             "osx-x64"
         };
-        files.extend(groups.remove(platform).ok_or(Status::Invalid)?);
+        let mut native = groups.remove(platform).ok_or(Status::Invalid)?;
+        // Les versions antérieures au recalage ciblé restent utilisables. La taille
+        // choisit la référence du manifeste, puis valid() contrôle toujours son empreinte.
+        if !letters {
+            if let Some(legacy) = groups.remove(&format!("{platform}-legacy")).and_then(|mut v| v.pop()) {
+                if root.join(&legacy.name).metadata().is_ok_and(|m| m.len() == legacy.size) {
+                    native[0] = legacy;
+                }
+            }
+        }
+        files.extend(native);
+        if letters {
+            files.extend(groups.remove(&format!("{platform}-letters")).ok_or(Status::Invalid)?);
+        }
     }
-    let root = crate::storage::v4_dir(app)
-        .map_err(|_| Status::Storage)?
-        .join("qrtt")
-        .join("runtime");
-    Ok((root, files))
+    Ok((root, files, letters))
 }
 
 /// Compte les données encore à transférer, y compris les reprises partielles.
 #[tauri::command]
 pub async fn recitation_engine_download_size(app: tauri::AppHandle) -> Result<u64, String> {
-    let (root, files) = manifest(&app).map_err(|status| format!("{status:?}"))?;
+    let (root, files, _) = manifest(&app, None).map_err(|status| format!("{status:?}"))?;
     let mut remaining = 0;
     for file in files {
         if valid(&root.join(&file.name), &file).await.map_err(|error| error.to_string())? {
@@ -340,14 +379,14 @@ pub(crate) async fn initialize_recitation_engine(app: tauri::AppHandle) {
         }
         #[cfg(target_os = "android")]
         prepare_android_module(&app, true).await?;
-        let (root, files) = manifest(&app)?;
+        let (root, files, letters) = manifest(&app, None)?;
         for file in files {
             if !valid(&root.join(&file.name), &file).await? {
                 return Err(Status::Missing);
             }
         }
-        Ok(())
-    }.await.err().unwrap_or(Status::Ready);
+        Ok(Status::Ready { letters })
+    }.await.unwrap_or_else(|status| status);
     // L'utilisateur a pu ouvrir la configuration pendant la vérification.
     if recitation_engine_status() == Status::Checking {
         publish(&app, status);
@@ -375,7 +414,7 @@ async fn prepare_android_module(app: &tauri::AppHandle, check_only: bool) -> Res
 }
 
 /// Installe uniquement les modules et données de la distribution en cours.
-async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
+async fn install(app: &tauri::AppHandle, requested: Option<bool>) -> Result<Status, Status> {
     if platform() != Status::Checking {
         return Err(platform());
     }
@@ -386,7 +425,7 @@ async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
         prepare_android_module(app, false).await?;
         publish(app, Status::Checking);
     }
-    let (root, files) = manifest(app)?;
+    let (root, files, letters) = manifest(app, requested)?;
     let client = Client::builder()
         .https_only(true)
         .connect_timeout(std::time::Duration::from_secs(15))
@@ -398,10 +437,12 @@ async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
         &root,
         &files,
         |percent| {
-            publish(app, Status::Downloading(percent));
+            publish(app, Status::Downloading { progress: percent });
         },
     )
-    .await
+    .await?;
+    save_choice(&root, letters)?;
+    Ok(Status::Ready { letters })
 }
 
 /// Sérialise le démarrage et les reprises, sans mettre en file plusieurs installations.
@@ -409,16 +450,25 @@ async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
 pub async fn prepare_recitation_engine(
     app: tauri::AppHandle,
     operation_id: Option<u32>,
+    letters: Option<bool>,
 ) -> Result<(), String> {
     let Ok(_lock) = INSTALL.try_lock() else {
         return Ok(());
     };
     let op = super::operation::Operation::get(operation_id)?;
-    let result = op.until_cancelled(async {
-        Ok(install(&app).await.err().unwrap_or(Status::Ready))
-    }).await;
-    publish(&app, result.as_ref().copied().unwrap_or(Status::Retry));
-    result.map(|_| ())
+    let previous = recitation_engine_status();
+    let result = op.until_cancelled(async { Ok(install(&app, letters).await) }).await;
+    let status = match result {
+        Ok(Ok(ready)) => ready,
+        _ if matches!(previous, Status::Ready { .. }) => previous,
+        Ok(Err(status)) => status,
+        Err(_) => Status::Retry,
+    };
+    publish(&app, status);
+    match result? {
+        Err(error) if matches!(previous, Status::Ready { .. }) => Err(format!("{error:?}")),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -473,7 +523,105 @@ pub(crate) mod tests {
         (url, task)
     }
 
-    /// Change uniquement le programme puis vérifie la relance sans serveur.
+    /// Contrôle le téléchargement publié dans un dossier vide, le choix après
+    /// redémarrage, la mise à jour et l'exécution des deux moteurs hors ligne.
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "Requires quran-resources and a 16 kHz Al-Fatiha WAV in QC_QRTT_AUDIO"]
+    async fn published_windows_install_and_madd() {
+        let wav = PathBuf::from(std::env::var_os("QC_QRTT_AUDIO").unwrap());
+        let client = Client::builder().https_only(true).build().unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("runtime");
+        let mut groups: std::collections::HashMap<String, Vec<File>> =
+            serde_json::from_str(include_str!("qrtt.json")).unwrap();
+        let mut files = groups.remove("shared").unwrap();
+        files.extend(groups.remove("win-x64").unwrap());
+        let count = files.len();
+        files.extend(groups.remove("win-x64-letters").unwrap());
+        assert!(use_letters(&root));
+        sync_files(&client, crate::quran_resources::RELEASE, &root, &files, |_| {}).await.unwrap();
+        save_choice(&root, true).unwrap();
+        assert!(use_letters(&root));
+        let model = root.join("zip.onnx");
+        let modified = model.metadata().unwrap().modified().unwrap();
+        for (letters, madd) in [(true, true), (false, true), (true, false)] {
+            if !letters {
+                save_choice(&root, false).unwrap();
+                fs::remove_file(root.join(super::super::desktop::LETTERS)).await.unwrap();
+            } else if !madd {
+                assert!(!use_letters(&root));
+                sync_files(&client, crate::quran_resources::RELEASE, &root, &files, |_| {}).await.unwrap();
+                save_choice(&root, true).unwrap();
+            }
+            assert_eq!(use_letters(&root), letters);
+            let required = if letters { &files[..] } else { &files[..count] };
+            sync_files(&client, "http://127.0.0.1:0", &root, required, |_| panic!("offline")).await.unwrap();
+            assert_eq!(model.metadata().unwrap().modified().unwrap(), modified);
+            let output = tempfile::tempdir().unwrap();
+            let status = super::super::desktop::command(&root, &wav, output.path(), letters, madd)
+                .status().unwrap();
+            assert!(status.success());
+            let data = fs::read(output.path().join("qurancaption_segments.json")).await.unwrap();
+            let reduced = super::super::local::reduce(
+                serde_json::from_slice(&data).unwrap(), &wav, madd, &Default::default()
+            ).unwrap();
+            let words: Vec<_> = reduced["segments"].as_array().unwrap().iter()
+                .flat_map(|s| s["words"].as_array().unwrap()).collect();
+            assert!(words.iter().all(|w| w.get("phonemes").is_none() && w.get("letters").is_none()));
+            let last = words.iter().find(|w| w["location"] == "1:7:9").unwrap();
+            if madd {
+                let vowels = last["vowels"].as_array().unwrap();
+                assert_eq!(vowels.len(), 2);
+                for (vowel, index) in vowels.iter().zip([5, 10]) {
+                    assert!(vowel[1].as_f64().unwrap() < vowel[2].as_f64().unwrap());
+                    assert_eq!(vowel[3].as_u64(), letters.then_some(index));
+                }
+            } else {
+                assert!(last.get("vowels").is_none());
+            }
+        }
+        assert!(super::super::word_worker::word_alignment_available(&root));
+    }
+
+    /// Simule une installation propre, un échec de mise à jour et les deux changements hors ligne.
+    #[tokio::test]
+    async fn optional_letters_keep_installed_models_and_allow_rollback() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("runtime");
+        let client = Client::builder().no_proxy().build().unwrap();
+        let mut files = vec![resource("zip.onnx", b"model"), resource("qrtt_vad.exe", b"classic")];
+        assert!(use_letters(&root));
+        let (url, requests) = server(vec![("200 OK", b"model".to_vec()), ("200 OK", b"classic".to_vec())]).await;
+        sync_files(&client, &url, &root, &files, |_| {}).await.unwrap();
+        assert_eq!(requests.await.unwrap().len(), 2);
+        assert!(!use_letters(&root));
+        files.push(resource("qrtt_letters.exe", b"new"));
+        let fresh = temp.path().join("fresh");
+        let (url, requests) = server(vec![("200 OK", b"classic".to_vec()), ("200 OK", b"bad".to_vec())]).await;
+        assert_eq!(sync_files(&client, &url, &fresh, &files, |_| {}).await, Err(Status::Invalid));
+        assert_eq!(requests.await.unwrap().len(), 2);
+        assert!(use_letters(&fresh));
+        let (bad, requests) = server(vec![("200 OK", b"bad".to_vec())]).await;
+        assert_eq!(sync_files(&client, &bad, &root, &files, |_| {}).await, Err(Status::Invalid));
+        requests.await.unwrap();
+        assert!(!use_letters(&root));
+        assert!(valid(&root.join("qrtt_vad.exe"), &files[1]).await.unwrap());
+        let (url, requests) = server(vec![("200 OK", b"new".to_vec())]).await;
+        sync_files(&client, &url, &root, &files, |_| {}).await.unwrap();
+        assert_eq!(requests.await.unwrap().len(), 1);
+        save_choice(&root, true).unwrap();
+        assert!(use_letters(&root));
+        sync_files(&client, &url, &root, &files[..2], |_| panic!("offline")).await.unwrap();
+        save_choice(&root, false).unwrap();
+        assert!(!use_letters(&root));
+        sync_files(&client, &url, &root, &files, |_| panic!("offline")).await.unwrap();
+        save_choice(&root, true).unwrap();
+        assert!(use_letters(&root));
+        assert_eq!(serde_json::to_value(Status::Ready { letters: true }).unwrap(),
+            serde_json::json!({"state":"ready","letters":true}));
+    }
+
     /// Une référence remplacée dans la même session doit repasser la validation.
     #[tokio::test]
     async fn rechecks_changed_model_data() {
@@ -645,6 +793,12 @@ pub(crate) mod tests {
                     "zip.onnx",
                 ][..],
             ),
+            ("win-x64-legacy", &["qrtt_vad.exe"]),
+            ("osx-x64-legacy", &["qrtt_vad"]),
+            ("osx-arm64-legacy", &["qrtt_vad"]),
+            ("win-x64-letters", &["qrtt_letters.exe"]),
+            ("osx-x64-letters", &["qrtt_letters"]),
+            ("osx-arm64-letters", &["qrtt_letters"]),
             ("win-x64", &["qrtt_vad.exe", "onnxruntime.dll"]),
             ("osx-x64", &["qrtt_vad", "libonnxruntime.dylib"]),
             ("osx-arm64", &["qrtt_vad", "libonnxruntime.dylib"]),

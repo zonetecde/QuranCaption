@@ -12,7 +12,7 @@ type Word = {
 	word: string;
 	start: number;
 	end: number;
-	vowels?: [string, number, number][];
+	vowels?: [string, number, number, number?][];
 };
 
 /** Associe chaque voyelle longue à une jonction dans l’orthographe Hafs, sans modifier le texte.
@@ -24,17 +24,34 @@ type Word = {
  */
 export function maddIntervals(source: Word, word: number, from: number, to: number): Madd[] {
 	const result: Madd[] = [];
-	const letters = source.word?.replaceAll('ـ', '').match(/[ء-غف-يٱ][\p{M}ۥۦ]*/gu) ?? [];
+	const text = source.word?.replaceAll('ـ', '') ?? '';
+	const groups = [...text.matchAll(/[ء-غف-يٱ][\p{M}ۥۦ]*/gu)];
+	const letters = groups.map((group) => group[0]);
 	let cursor = 0;
-	for (const [vowel, a, b] of source.vowels ?? []) {
+	for (const [vowel, a, b, index] of source.vowels ?? []) {
 		const match = vowel === 'ا' ? /^[اىآ]|ٰ/u : vowel === 'ۦ' ? /^ي|ۦ/u : /^و|ۥ/u;
-		const i = letters.findIndex(
-			(l, n) =>
+		// QRTT compte les signes et le tatwîl. Le rendu compte les jonctions entre lettres.
+		const offset =
+			index == null ? -1 : [...source.word].slice(0, index).join('').replaceAll('ـ', '').length;
+		const timed = groups.findIndex(
+			(group, n) =>
 				n >= cursor &&
-				match.test(l) &&
-				(!/[َُِّْۡ۟]/u.test(l) || /[ٰۥۦ]/u.test(l)) &&
-				(n > 0 || /[ٰۥۦ]/u.test(l))
+				group.index <= offset &&
+				offset < group.index + group[0].length &&
+				match.test(group[0])
 		);
+		// Un yā ou wāw avec sukūn peut aussi représenter une semi-voyelle brève.
+		if (timed >= 0 && /[ْۡ]/u.test(letters[timed]) && !/ٓ/u.test(letters[timed])) continue;
+		const i =
+			timed >= 0
+				? timed
+				: letters.findIndex(
+						(l, n) =>
+							n >= cursor &&
+							match.test(l) &&
+							(!/[َُِّْۡ۟]/u.test(l) || /[ٰۥۦ]/u.test(l)) &&
+							(n > 0 || /[ٰۥۦ]/u.test(l))
+					);
 		if (i < 0) continue;
 		cursor = i + 1;
 		// Le yā se lie à la consonne suivante. L’alif et le wāw s’étirent par la droite.
@@ -104,13 +121,18 @@ async function detectOccurrences(plan: ReturnType<typeof recitationPlan>, signal
 
 /** @param {Project} project Document réservé par la pastille.
  * @param {AbortSignal} signal Annulation native.
+ * @param {boolean} letters Utiliser un cache distinct pour le moteur avec minutage des lettres.
  * @returns {Promise<number>} Nombre de prolongations associées, ou -1 si la cible a changé.
  */
-export async function calculateMadd(project: Project, signal: AbortSignal): Promise<number> {
+export async function calculateMadd(
+	project: Project,
+	signal: AbortSignal,
+	letters = false
+): Promise<number> {
 	const track = project.content.timeline.getRecitationTrack();
 	const valid = projectTask(project, true);
 	const plan = recitationPlan(project);
-	const digest = await mixDigest(plan.audios);
+	const digest = (letters ? 'letters:' : '') + (await mixDigest(plan.audios));
 	if (signal.aborted || !valid() || track.isLocked()) return -1;
 	const clips = track.clips.filter((c): c is SubtitleClip => c instanceof SubtitleClip);
 	const changes = new Map<SubtitleClip, NonNullable<SubtitleClip['madd']>>();

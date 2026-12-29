@@ -1,5 +1,10 @@
 export default {
 	recitationAI: {
+		classicEngine: 'Aligneur local classique',
+		letterEngine: 'Aligneur local avec minutage des lettres',
+		useClassic: 'Revenir au classique',
+		useLetters: 'Activer le minutage des lettres',
+		switchFailed: 'Changement impossible. L’aligneur précédent reste disponible.',
 		config: 'Configuration',
 		analysis: 'Analyse',
 		summary: 'Bilan',

@@ -117,9 +117,9 @@ export type LocalSegmentationStatus =
 				| 'missing'
 				| 'retry'
 				| 'storage'
-				| 'invalid'
-				| 'ready';
+				| 'invalid';
 	  }
+	| { state: 'ready'; letters?: boolean }
 	| { state: 'downloading'; progress: number };
 export type SegmentationDraft = {
 	clips: (

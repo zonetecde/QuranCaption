@@ -7091,6 +7091,10 @@ it.each([
 				String(speech)
 			);
 			await userEvent.keyboard('{Escape}');
+			if (!speech) {
+				await ask('local aligner update', 'editor.localTimingTitle');
+				await userEvent.keyboard('{Escape}');
+			}
 			await ask('chroma key', 'editor.nativePreview.key');
 			expect(document.querySelector('#feature-0')?.getAttribute('aria-disabled')).toBe('true');
 			await userEvent.keyboard('{Escape}');

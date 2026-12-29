@@ -5,6 +5,7 @@ permissions:
   contents: read
 env:
   RUSTUP_TOOLCHAIN: 1.94.0
+  LETTERS_REV: 6e1d2186f58a39ba60324d2027f706375e977ecb
   QRTT_REV: 4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8
 jobs:
   engine:
@@ -34,14 +35,24 @@ jobs:
           ref: ${{ env.QRTT_REV }}
           path: qrtt
           persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: hussein12347/qrtt-rust
+          ref: ${{ env.LETTERS_REV }}
+          path: letters
+          persist-credentials: false
       - run: |
+          git -C letters apply --ignore-space-change ../scripts/qrtt/letters.patch
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           git -C qrtt apply --ignore-space-change ../scripts/qrtt/offline.patch
           git -C qrtt apply --ignore-space-change ../scripts/qrtt/word-alignment.patch
           cp scripts/qrtt/word_alignment.rs qrtt/src/
       - if: matrix.platform == 'android'
         working-directory: qrtt
-        run: bash ../scripts/qrtt/android.sh
+        run: |
+          bash ../scripts/qrtt/android.sh
+          cd ../letters
+          bash ../scripts/qrtt/android.sh libqrtt_letters.so
       - if: matrix.platform == 'android'
         name: Android x86_64 inference on 16 KiB pages
         run: |
@@ -54,6 +65,7 @@ jobs:
       - if: matrix.platform != 'android'
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then export CFLAGS="/O2 /fp:fast"; fi
+          cargo build --locked --manifest-path letters/Cargo.toml --release --bin qrtt_vad
           cargo build --locked --manifest-path qrtt/Cargo.toml --release --bin qrtt_vad
           curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.23.2/microsoft.ml.onnxruntime.1.23.2.nupkg -o ort.zip
           if [[ "$RUNNER_OS" == macOS ]]; then hash=(shasum -a 256); else hash=(sha256sum); fi
@@ -69,13 +81,15 @@ jobs:
           cp ort/LICENSE ort/ThirdPartyNotices.txt engine/
           if [[ "$RUNNER_OS" == macOS ]]; then
             cp qrtt/target/release/qrtt_vad ort/runtimes/*/native/libonnxruntime.dylib engine/
-            for file in engine/qrtt_vad engine/libonnxruntime.dylib; do
+            cp letters/target/release/qrtt_vad engine/qrtt_letters
+            for file in engine/qrtt_vad engine/qrtt_letters engine/libonnxruntime.dylib; do
               lipo "$file" -verify_arch "$(uname -m)"
               otool -L "$file"
               codesign -s - --force "$file"
               codesign --verify --strict "$file"
             done
           else
+            cp letters/target/release/qrtt_vad.exe engine/qrtt_letters.exe
             cp qrtt/target/release/qrtt_vad.exe ort/runtimes/win-x64/native/onnxruntime.dll engine/
           fi
           mkdir package

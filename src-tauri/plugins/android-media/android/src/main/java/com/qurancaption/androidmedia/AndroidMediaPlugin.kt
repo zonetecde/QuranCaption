@@ -79,6 +79,8 @@ class WordAlignmentArgs {
 
 @InvokeArg
 class RecitationArgs {
+    var letters: Boolean = false
+    var madd: Boolean = false
     lateinit var root: String
     lateinit var audio: String
 }
@@ -255,8 +257,9 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         streamingExecutor.execute {
             try {
                 val aligner = hostActivity.classLoader.loadClass("com.qurancaption.recitation.Aligner")
-                val result = aligner.getMethod("run", String::class.java, String::class.java)
-                    .invoke(null, args.root, args.audio) as String
+                val result = aligner.getMethod("run", String::class.java, String::class.java,
+                    Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
+                    .invoke(null, args.root, args.audio, args.letters, args.madd) as String
                 invoke.resolve(JSObject().apply { put("segmentsJson", result) })
             } catch (error: Throwable) {
                 invoke.reject((error.cause ?: error).toString())

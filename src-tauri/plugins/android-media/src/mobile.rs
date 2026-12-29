@@ -53,12 +53,12 @@ impl<R: Runtime> AndroidMedia<R> {
     }
 
     /// Aligne le mixage sans exposer de commande réseau au module.
-    pub fn align_recitation(&self, root: &str, audio: &str) -> Result<String> {
+    pub fn align_recitation(&self, root: &str, audio: &str, letters: bool, madd: bool) -> Result<String> {
         #[derive(serde::Serialize)]
-        struct Input<'a> { root: &'a str, audio: &'a str }
+        struct Input<'a> { root: &'a str, audio: &'a str, letters: bool, madd: bool }
         #[derive(serde::Deserialize)]
         struct Output { #[serde(rename="segmentsJson")] segments: String }
-        self.0.run_mobile_plugin::<Output>("alignRecitation", Input{root,audio})
+        self.0.run_mobile_plugin::<Output>("alignRecitation", Input{root,audio,letters,madd})
             .map(|r| r.segments).map_err(Into::into)
     }
 

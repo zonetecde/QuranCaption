@@ -116,8 +116,18 @@ garder le signalement. Aucun repli vers `/timestamps` avec audio.
 
 ### Local
 
-Le moteur Hafs est compilé depuis la révision Rust fixée dans
-[le workflow QRTT](../.github/workflows/qrtt.yml). Le correctif
+Deux moteurs Hafs partagent les six mêmes fichiers de données. Le moteur classique (4bd4ac33) reste
+actif sur les installations existantes. Le nouveau moteur (6e1d2186) est choisi à la première
+installation. Le panneau des timings locaux permet de basculer dans les deux sens. Le choix est
+enregistré dans `qrtt/letters` après validation. Les projets déjà alignés restent inchangés tant que
+l’utilisateur ne relance pas le calcul.
+
+[letters.patch](../scripts/qrtt/letters.patch) limite la sortie au JSON de sous-titres. Pour Madd
+Stretch, les intervalles des lettres sont en secondes absolues et les indices en points de code du
+texte uthmani. Sans correspondance unique, le calcul conserve la méthode phonétique. La segmentation
+ordinaire désactive le calcul des lettres. Le recalage ciblé utilise toujours le moteur classique.
+
+Les révisions Rust sont fixées dans [le workflow QRTT](../.github/workflows/qrtt.yml). Le correctif
 [offline.patch](../scripts/qrtt/offline.patch) retire le serveur HTTP inutilisé, adapte la liaison
 MSVC, limite le JSON de l’ABI C et permet l’arrêt entre deux appels d’inférence. Aucun environnement
 Rust ou Python n’est requis chez l’utilisateur.
@@ -177,8 +187,10 @@ sous-dossiers ARM64 et x86_64 de l’artefact Android.
    une inférence après vérification des empreintes et des signatures macOS.
 3. Réunir les six données et les licences actualisées dans un répertoire de travail. Utiliser
    `node scripts/qrtt/stage.mjs dist donnees sortie` depuis la racine pour créer les fichiers nommés
-   par empreinte et le manifeste. Pour Gradle, archiver les deux libqrtt_vad.so dans leurs dossiers
-   arm64-v8a et x86_64 avec les licences, puis mettre à jour qrttHash dans le projet Android.
+   par empreinte et le manifeste. Ajouter `--letters-only` pour conserver les entrées classiques et
+   les données communes si elles sont inchangées. Pour Gradle, archiver `libqrtt_vad.so` et
+   `libqrtt_letters.so` dans chaque dossier arm64-v8a et x86_64 avec les licences, puis mettre à
+   jour qrttHash dans le projet Android.
 4. Ajouter uniquement les nouveaux fichiers à la release quran-resources, sans écrasement. Vérifier
    chaque digest distant avant de distribuer le nouveau manifeste. Les exécutables Android de
    l’archive sont réservés au build. Aucun projet ne peut fournir son URL de code.

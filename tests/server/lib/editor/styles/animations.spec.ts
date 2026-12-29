@@ -210,6 +210,29 @@ it.each(['QPC1', 'QPC2'])('keeps %s except on words with an active madd', (font)
 	}
 });
 
+it('uses the timed alif after a silent candidate and preserves the phoneme fallback', () => {
+	const source = { word: 'بَاـبَاب', location: '1:1:1', start: 0, end: 3 };
+	expect(maddIntervals({ ...source, vowels: [['ا', 1, 2, 6]] }, 0, 0, 3000)).toEqual([
+		{ word: 0, letter: 3, start: 1000, end: 2000 }
+	]);
+	expect(maddIntervals({ ...source, vowels: [['ا', 1, 2, 50]] }, 0, 0, 3000)[0].letter).toBe(1);
+});
+
+it('distinguishes a timed long ya from a glide with sukun', () => {
+	const source = { location: '67:27:4', word: 'سِيٓـَٔتْ', start: 0, end: 2 };
+	expect(maddIntervals({ ...source, vowels: [['ۦ', 0.1, 1.8, 2]] }, 0, 0, 2000)).toEqual([
+		{ word: 0, letter: 2, start: 100, end: 1800 }
+	]);
+	expect(
+		maddIntervals(
+			{ ...source, location: '66:11:14', word: 'بَيْتًۭا', vowels: [['ۦ', 0.1, 0.34, 2]] },
+			0,
+			0,
+			2000
+		)
+	).toEqual([]);
+});
+
 it('matches both vowels of 1:7:9 and clips them to the subtitle', () => {
 	expect(
 		maddIntervals(
@@ -299,6 +322,13 @@ it('reuses Madd analysis after local edits, keeps manual timings and detects cha
 		expect(await calculateMadd(copy, signal)).toBe(1);
 		expect(invoke).toHaveBeenCalledTimes(2);
 		expect(saved.madd!.intervals[0].start).toBe(corrected - 10);
+		expect(await calculateMadd(copy, signal, true)).toBe(1);
+		expect(await calculateMadd(copy, signal, true)).toBe(1);
+		expect(invoke).toHaveBeenCalledTimes(3);
+		expect(saved.madd!.intervals[0].start).toBe(corrected - 10);
+		expect(await calculateMadd(copy, signal, false)).toBe(1);
+		expect(invoke).toHaveBeenCalledTimes(4);
+		expect(saved.madd!.intervals[0].manual).toBe(true);
 	} finally {
 		invoke.mockRestore();
 	}

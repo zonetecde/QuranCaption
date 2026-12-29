@@ -96,6 +96,7 @@ export class VideoStyleFactory {
 			);
 			if (original) styles.setStyle('line-height', 1.6);
 			if (suffix === '-quran') {
+				if (!original) styles.setStyle('show-decorative-brackets', true);
 				styles.setStyle('text-glow-enable', true);
 				styles.setStyle('text-glow-color', '#ffffff');
 				styles.setStyle('text-glow-blur', 50);

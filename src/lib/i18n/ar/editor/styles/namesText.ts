@@ -6,6 +6,7 @@ export default {
 		'verse-number-style': 'نمط رقم الآية',
 		'show-verse-number': 'إظهار رقم الآية',
 		'verse-number-use-text-color': 'استخدام لون النص القرآني',
+		'verse-number-use-translation-color': 'استخدام لون نص الترجمة',
 		'verse-number-new-line': 'رقم الآية على السطر الجديد',
 		'verse-number-keep-with-word': 'إبقاء رقم الآية بجانب الكلمة الأخيرة',
 		'text-direction': 'من اليمين إلى اليسار',

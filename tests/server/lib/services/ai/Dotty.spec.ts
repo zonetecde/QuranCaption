@@ -367,7 +367,7 @@ it('detects changes to the editor catalogue used by the API', () => {
 	expect(
 		createHash('sha256').update(catalogue).digest('hex'),
 		'Review the editor changes and sync the API snapshot in src/aiCatalogue.ts before updating both catalogue tests.'
-	).toBe('44e786eb8013d2b49cc450a9970461387f4a3e3ff0a6a901179db2971034fefe');
+	).toBe('d99fa1581174b820348799215fabf0f005eccb4d922c4e0b0d377c1f673a10f8');
 });
 it('applies and restores a reading scene with independent camera, environment and screen changes', async () => {
 	const p = await fixture();

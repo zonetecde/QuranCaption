@@ -603,6 +603,7 @@
 		if (
 			selection === 'arabic' &&
 			[
+				'verse-number-use-translation-color',
 				'verse-number-format',
 				'verse-number-position',
 				'verse-number-numeral-system',
@@ -611,8 +612,7 @@
 		)
 			return true;
 
-		if (style.id === 'show-decorative-brackets' && selection !== 'arabic') return true;
-		if (style.id === 'decorative-brackets-font-family' && selection !== 'arabic') return true;
+		if (style.id.includes('decorative-brackets') && selection !== 'arabic' && !speech) return true;
 		if (style.id === 'riwayah' && selection !== 'arabic') return true;
 		if (['basmala-style', 'basmala-scale', 'istiadha-style', 'istiadha-scale'].includes(style.id)) {
 			if (selection !== 'arabic') return true;

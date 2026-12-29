@@ -6,6 +6,7 @@ export default {
 		'verse-number-style': 'Style du numéro de verset',
 		'show-verse-number': 'Afficher le numéro de verset',
 		'verse-number-use-text-color': 'Utiliser la couleur du texte coranique',
+		'verse-number-use-translation-color': 'Utiliser la couleur de la traduction',
 		'verse-number-new-line': 'Numéro de verset sur une nouvelle ligne',
 		'verse-number-keep-with-word': 'Garder le numéro de verset avec le dernier mot',
 		'text-direction': 'De droite à gauche',

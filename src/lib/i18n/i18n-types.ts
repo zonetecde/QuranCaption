@@ -6085,6 +6085,10 @@ type RootTranslation = {
 			 */
 			'verse-number-use-text-color': string;
 			/**
+			 * U​s​e​ ​T​r​a​n​s​l​a​t​i​o​n​ ​T​e​x​t​ ​C​o​l​o​r
+			 */
+			'verse-number-use-translation-color': string;
+			/**
 			 * V​e​r​s​e​ ​N​u​m​b​e​r​ ​o​n​ ​N​e​w​ ​L​i​n​e
 			 */
 			'verse-number-new-line': string;
@@ -7135,6 +7139,10 @@ type RootTranslation = {
 			 */
 			'verse-number-use-text-color': string;
 			/**
+			 * M​a​t​c​h​ ​t​h​e​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​t​o​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​t​e​x​t​ ​c​o​l​o​r​.​ ​T​u​r​n​ ​o​f​f​ ​t​o​ ​c​h​o​o​s​e​ ​a​ ​s​e​p​a​r​a​t​e​ ​c​o​l​o​r​.
+			 */
+			'verse-number-use-translation-color': string;
+			/**
 			 * A​l​w​a​y​s​ ​p​l​a​c​e​ ​t​h​e​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​o​n​ ​a​ ​n​e​w​ ​l​i​n​e
 			 */
 			'verse-number-new-line': string;
@@ -7147,7 +7155,7 @@ type RootTranslation = {
 			 */
 			'text-direction': string;
 			/**
-			 * W​r​a​p​ ​A​r​a​b​i​c​ ​s​u​b​t​i​t​l​e​ ​t​e​x​t​ ​w​i​t​h​ ​d​e​c​o​r​a​t​i​v​e​ ​b​r​a​c​k​e​t​s
+			 * W​r​a​p​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e​s​ ​i​n​ ​d​e​c​o​r​a​t​i​v​e​ ​b​r​a​c​k​e​t​s
 			 */
 			'show-decorative-brackets': string;
 			/**
@@ -27916,6 +27924,10 @@ export type TranslationFunctions = {
 			 */
 			'verse-number-use-text-color': () => LocalizedString;
 			/**
+			 * Use Translation Text Color
+			 */
+			'verse-number-use-translation-color': () => LocalizedString;
+			/**
 			 * Verse Number on New Line
 			 */
 			'verse-number-new-line': () => LocalizedString;
@@ -28966,6 +28978,10 @@ export type TranslationFunctions = {
 			 */
 			'verse-number-use-text-color': () => LocalizedString;
 			/**
+			 * Match the verse number to the translation text color. Turn off to choose a separate color.
+			 */
+			'verse-number-use-translation-color': () => LocalizedString;
+			/**
 			 * Always place the verse number on a new line
 			 */
 			'verse-number-new-line': () => LocalizedString;
@@ -28978,7 +28994,7 @@ export type TranslationFunctions = {
 			 */
 			'text-direction': () => LocalizedString;
 			/**
-			 * Wrap Arabic subtitle text with decorative brackets
+			 * Wrap Quran passages in decorative brackets
 			 */
 			'show-decorative-brackets': () => LocalizedString;
 			/**

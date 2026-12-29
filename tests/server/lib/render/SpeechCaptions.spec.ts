@@ -248,7 +248,7 @@ it.each([
 		styles.setStyle('verse-number-format', format);
 		const [preview] = nativeCaptions(project, 60, [100, 101]);
 		const row = preview.rows.find((row) => row.id === language)!;
-		expect(row.runs.map((run) => run.text).join('')).toBe(prefix + text);
+		expect(row.runs.map((run) => run.text).join('')).toBe('L' + prefix + text + 'M');
 		expect(nativeCaptions(project, 60)[0].rows).toEqual(preview.rows);
 	}
 });
@@ -325,7 +325,10 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 		flags
 	);
 	video.getStylesOfTarget('arabic-quran').setStyle('show-decorative-brackets', true);
-	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', false);
+	const translationStyle = video.getStylesOfTarget('English-quran');
+	expect(translationStyle.getEffectiveValue('show-decorative-brackets')).toBe(true);
+	translationStyle.setStyle('show-decorative-brackets', false);
+	translationStyle.setStyle('show-verse-number', false);
 	expect(
 		video.getStylesOfTarget('global').getEffectiveValue('reciter-name-vertical-position')
 	).toBe(-425);
@@ -377,7 +380,40 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	expect(json.parts).toEqual(clip.parts);
 	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', true);
 	video.getStylesOfTarget('English-quran').setStyle('verse-number-format', '<number>. ');
+	const quran = video.getStylesOfTarget('English-quran');
+	quran.setStyle('text-color', '#00ff55');
+	quran.setStyle('verse-number-color', '#deac45');
 	const numbered = nativeCaptions(project, 30)[0].rows.find((row) => row.id === 'English')!;
+	const color = clip.id + ':quran:verse-number-color';
+	expect(numbered.styles[color]).toBe('#00ff55');
+	const legacy = JSON.stringify(encodeProject(project), (key, value) =>
+		key === 'verse-number-use-translation-color' ? undefined : value
+	);
+	const migrated = decodeProject(JSON.parse(legacy));
+	const saved = decodeProject(encodeProject(migrated));
+	const restored = nativeCaptions(saved, 30)[0].rows.find((row) => row.id === 'English')!;
+	expect(restored.styles[color]).toBe('#deac45');
+	quran.setStyle('verse-number-use-translation-color', false);
+	const separate = nativeCaptions(project, 30)[0].rows.find((row) => row.id === 'English')!;
+	expect(separate.styles[color]).toBe('#deac45');
+	expect(separate.runs.some((run) => run.font === 'QPC2BSML')).toBe(false);
+	quran.setStyle('show-decorative-brackets', true);
+	quran.setStyle('decorative-brackets-font-family', 'NO');
+	quran.setStyle('verse-number-format', '<surah>:<number>');
+	for (const position of ['before', 'after', 'hidden']) {
+		quran.setStyle('show-verse-number', position !== 'hidden');
+		if (position !== 'hidden') quran.setStyle('verse-number-position', position);
+		const copy = decodeProject(encodeProject(project));
+		const row = nativeCaptions(copy, 30)[0].rows.find((r) => r.id === 'English')!;
+		expect(row.runs.filter((r) => r.font === 'QPC2BSML').map((r) => r.text)).toEqual(['N', 'O']);
+		expect(row.runs.map((r) => r.text).join('')).toBe(
+			'Begin quoted N' +
+				(position === 'before' ? '1:1 ' : '') +
+				'second third' +
+				(position === 'after' ? ' 1:1' : '') +
+				'O end'
+		);
+	}
 	expect(numbered.runs.map((run) => run.text).join('')).toMatch(
 		/^Begin quoted \S+\. second third end$/u
 	);

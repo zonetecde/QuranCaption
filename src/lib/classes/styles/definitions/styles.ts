@@ -49,6 +49,7 @@ export default [
 						'show-verse-number',
 						'verse-number-style',
 						'verse-number-use-text-color',
+						'verse-number-use-translation-color',
 						'verse-number-color',
 						'verse-number-new-line',
 						'verse-number-keep-with-word',
@@ -99,6 +100,15 @@ export default [
 				icon: 'link'
 			},
 			{
+				id: 'verse-number-use-translation-color',
+				name: 'Use Translation Text Color',
+				description:
+					'Match the verse number to the translation text color. Turn off to choose a separate color.',
+				value: true,
+				valueType: 'boolean',
+				icon: 'link'
+			},
+			{
 				id: 'verse-number-new-line',
 				name: 'Verse Number on New Line',
 				description: 'Always place the verse number on a new line',
@@ -144,7 +154,7 @@ export default [
 			{
 				id: 'show-decorative-brackets',
 				name: 'Decorative Brackets',
-				description: 'Wrap Arabic subtitle text with decorative brackets',
+				description: 'Wrap Quran passages in decorative brackets',
 				value: false,
 				valueType: 'boolean',
 				icon: 'format_quote'

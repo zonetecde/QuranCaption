@@ -136,6 +136,7 @@ export function isStyleInactive(
 		[
 			'verse-number-style',
 			'verse-number-use-text-color',
+			'verse-number-use-translation-color',
 			'verse-number-color',
 			'verse-number-new-line',
 			'verse-number-keep-with-word',
@@ -149,8 +150,12 @@ export function isStyleInactive(
 
 	if (id === 'verse-number-keep-with-word') return values('verse-number-new-line').every(Boolean);
 
-	if (id === 'verse-number-color' && (target === 'arabic' || target === 'arabic-quran'))
-		return values('verse-number-use-text-color').every(Boolean);
+	if (id === 'verse-number-color')
+		return values(
+			target === 'arabic' || target === 'arabic-quran'
+				? 'verse-number-use-text-color'
+				: 'verse-number-use-translation-color'
+		).every(Boolean);
 
 	if (id.startsWith('word-translation-')) return !isFeatureEnabled('word-translation');
 	if (id.startsWith('word-phonetics-')) return !isFeatureEnabled('word-phonetics');

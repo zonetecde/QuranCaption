@@ -143,7 +143,7 @@ impl Line {
 }
 
 /// Résout les niveaux sur le paragraphe entier. Les glyphes QPC privés ont la direction de l'arabe.
-fn speech_levels(runs: &[Run], rtl: bool) -> (Vec<usize>, Vec<Level>) {
+fn speech_levels(runs: &[Run], rtl: bool, translation: bool) -> (Vec<usize>, Vec<Level>) {
     let mut text = String::new();
     let mut offsets = Vec::new();
     let mut byte_map = Vec::new();
@@ -157,7 +157,10 @@ fn speech_levels(runs: &[Run], rtl: bool) -> (Vec<usize>, Vec<Level>) {
             .is_some_and(|name| name.starts_with("QPC"));
         for c in run.text.chars() {
             byte_map.extend(std::iter::repeat_n(text.len(), c.len_utf8()));
-            if (qpc && !c.is_whitespace()) || matches!(c, '\u{e000}'..='\u{f8ff}') {
+            // Un crochet de traduction suit la direction du paragraphe, y compris devant un numéro.
+            if translation && !rtl && run.font.as_deref() == Some("QPC2BSML") {
+                text.push('a');
+            } else if (qpc && !c.is_whitespace()) || matches!(c, '\u{e000}'..='\u{f8ff}') {
                 text.push('ا');
             } else {
                 text.push(c);
@@ -376,7 +379,7 @@ impl Cache {
         let density = density.min(density_limit);
         *peak_density = peak_density.max(density);
         let rtl = s.rtl();
-        let levels = speech.then(|| speech_levels(&s.r.runs, rtl));
+        let levels = speech.then(|| speech_levels(&s.r.runs, rtl, s.r.id != "arabic"));
         let base_level = if rtl { Level::rtl() } else { Level::ltr() };
         let mut gap_level = base_level;
         let font_size = s.num("font-size", 60.).clamp(1., 1200.);
@@ -387,7 +390,6 @@ impl Cache {
         let mut previous = ' ';
         let cjk = s.r.runs.iter().any(|r| r.text.chars().any(is_cjk));
         let speech_brackets = speech
-            && s.r.id == "arabic"
             && s.r
                 .runs
                 .iter()
@@ -1168,9 +1170,16 @@ fn speech_bidi_levels_and_order() {
         text: v.into(),
         ..Run::default()
     });
-    let (offsets, levels) = speech_levels(&runs, false);
+    let (offsets, levels) = speech_levels(&runs, false, false);
     assert_eq!(
         BidiInfo::reorder_visual(&offsets.iter().map(|&i| levels[i]).collect::<Vec<_>>()),
         vec![0, 2, 1, 3]
     );
+    let translated = ["L", "102:1 ", "Text", "M"].map(|v| Run {
+        text: v.into(),
+        font: (v.len() == 1).then(|| "QPC2BSML".into()),
+        ..Run::default()
+    });
+    let (_, levels) = speech_levels(&translated, false, true);
+    assert!(levels.iter().all(Level::is_ltr));
 }

@@ -759,7 +759,11 @@ function layers(
 			Object.assign(row.styles, reading);
 			if (row.curves) delete row.curves['text-color'];
 		}
-		if (row.id === 'arabic' && row.styles['verse-number-use-text-color']) {
+		if (
+			row.styles[
+				row.id === 'arabic' ? 'verse-number-use-text-color' : 'verse-number-use-translation-color'
+			]
+		) {
 			row.styles['verse-number-color'] = row.styles['text-color'];
 			if (row.curves?.['text-color']) row.curves['verse-number-color'] = row.curves['text-color'];
 			else if (row.curves) delete row.curves['verse-number-color'];

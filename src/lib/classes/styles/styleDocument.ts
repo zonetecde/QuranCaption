@@ -152,6 +152,15 @@ export function readStyles(data: Data, preset = false): StylesData[] {
 				}));
 			}
 		}
+		// Les anciennes traductions avaient une couleur indépendante, même si elle restait blanche.
+		const link = 'verse-number-use-translation-color';
+		if (
+			row.values[link] === undefined &&
+			!['global', 'arabic', 'arabic-quran', 'arabic-citation'].includes(row.target)
+		) {
+			const style = target.findStyle(link);
+			if (style) style.value = false;
+		}
 		if (preset) return target;
 		if (row.quickPresets) target.quickPresets = row.quickPresets;
 		for (const [clip, props] of Object.entries(row.overrides ?? {})) {

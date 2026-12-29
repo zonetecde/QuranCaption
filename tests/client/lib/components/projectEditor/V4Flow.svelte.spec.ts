@@ -1533,6 +1533,56 @@ it('keeps conditional Quran controls reachable from text search on Video', async
 	expect(result.disabled).toBe(false);
 	result.click();
 	await expect.poll(() => container.querySelector('[data-style="riwayah"]')).toBeTruthy();
+	const link = '[data-style="verse-number-use-translation-color"]';
+	expect(container.querySelector(link)).toBeNull();
+	await pressPanel(container, '[data-target="translation"]');
+	await pressPanel(container, '[data-studio="quran"]');
+	expect(container.querySelector(link)).toBeTruthy();
+});
+
+it('labels the source tab from speech without counting quotations or changing the content tabs', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Style, true, 1440);
+	const source = root.querySelector('[data-target="arabic"]')!;
+	expect(source.textContent?.trim()).toBe('Source text');
+	globalState.getSpeechTrack.clips = [new SpeechClip(0, 2000, 'السلام عليكم ورحمة الله وبركاته')];
+	await tick();
+	expect(source.textContent?.trim()).toBe('Arabic');
+	globalState.getSpeechTrack.clips = [
+		new SpeechClip(0, 2000, [
+			citationPart('السلام عليكم ورحمة الله وبركاته'.repeat(10)),
+			quranPart({ surah: 1, verse: 1, startWord: null, endWord: null }),
+			textPart('Bonjour tout le monde, nous allons parler de la prière')
+		])
+	];
+	await tick();
+	expect(source.textContent?.trim()).toBe('French');
+	expect(root.querySelector('.style-panel-tab')?.textContent).toContain('Normal text');
+	globalState.currentProject!.detail.audioLanguage = 'en';
+	await tick();
+	expect(source.textContent?.trim()).toBe('English');
+});
+
+it('offers independent decorative brackets on Speech Quran translations', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Style, true, 1440);
+	const content = globalState.currentProject!.content;
+	const edition = new Edition('fr', 'French', 'Test', 'French', 'ltr', '', '', '', '');
+	content.videoStyle.styles.push(
+		...(await content.videoStyle.prepareSpeechStylesForEdition(edition))
+	);
+	content.projectTranslation.addedTranslationEditions = [edition];
+	await tick();
+	await pressPanel(root, '[data-target="translation"]');
+	await pressPanel(root, '.style-panel-tab:nth-child(2)');
+	await pressPanel(root, '[data-studio="quran"]');
+	await pressPanel(root, '.style-control-groups details:last-child summary');
+	await expect
+		.poll(() => root.querySelector('[data-style="show-decorative-brackets"]'))
+		.toBeTruthy();
+	const style = '[data-style="decorative-brackets-font-family"]';
+	expect(root.querySelector(style)).toBeTruthy();
+	content.videoStyle.getStylesOfTarget('French-quran').setStyle('show-decorative-brackets', false);
+	await tick();
+	expect(root.querySelector(style)).toBeNull();
 });
 
 it('links each style to its animations without a reverse shortcut', async () => {
@@ -4843,6 +4893,46 @@ it('saves, reorders and deletes global word presets across projects', async () =
 	expect(first.isConnected).toBe(false);
 	await userEvent.click(second);
 	expect(wordEditor(other).brush).toEqual(editor.brush);
+});
+
+it('opens Word styles from Speech Quran and citation tabs and edits source and translated words', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Style, true, 1440);
+	const project = globalState.currentProject!;
+	const { videoStyle, projectTranslation } = project.content;
+	const edition = new Edition('fr', 'French', 'Test', 'French', 'ltr', '', '', '', '');
+	videoStyle.styles.push(...(await videoStyle.prepareSpeechStylesForEdition(edition)));
+	projectTranslation.addedTranslationEditions = [edition];
+	projectTranslation.versesTranslations.French = { '1:1': 'Au nom de Dieu' };
+	const verse = quranPart({ surah: 1, verse: 1, startWord: null, endWord: null });
+	const quote = citationPart('Example');
+	const parts = [textPart('Intro'), verse, quote];
+	const tr = new SpeechTranslation(parts, 'reviewed');
+	tr.textPart(quote.id).text = 'Exemple';
+	const clip = new SpeechClip(0, 4000, parts, { French: tr });
+	globalState.getSpeechTrack.clips = [clip];
+	await tick();
+	for (const [layer, part, tab] of [
+		['arabic', verse.id, 2],
+		['French', quote.id, 3]
+	] as const) {
+		await pressPanel(
+			root,
+			layer === 'arabic' ? '[data-target="arabic"]' : '[data-target="translation"]'
+		);
+		await pressPanel(root, '[data-studio="essentials"]');
+		await pressPanel(root, '.style-panel-tab:nth-child(' + tab + ')');
+		await pressPanel(root, '[data-studio="word-by-word-highlight"]');
+		expect(root.querySelector('[data-word-inspector]')).toBeTruthy();
+		await pressPanel(root, '[data-word-tools] button[aria-label="List"]');
+		const key = JSON.stringify([clip.id, layer, part, 0]);
+		const selector = '[data-word="' + CSS.escape(key) + '"]';
+		await expect.poll(() => root.querySelector(selector)).toBeTruthy();
+		await pressPanel(root, selector);
+		expect(readWord(project, key)?.color).toBe('#ff5252');
+		expect(readWord(decodeProject(encodeProject(project)), key)?.color).toBe('#ff5252');
+		getProjectSession(project).history.undo();
+		expect(readWord(project, key)?.color).toBeFalsy();
+	}
 });
 
 it('paints across subtitle rows without seeking and erases only the selected word', async () => {

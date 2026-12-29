@@ -6,11 +6,13 @@ export default {
 		'show-verse-number': 'Toggle the visibility of verse numbers',
 		'verse-number-use-text-color':
 			'Match the verse number to the Quran text color. Turn off to choose a separate color.',
+		'verse-number-use-translation-color':
+			'Match the verse number to the translation text color. Turn off to choose a separate color.',
 		'verse-number-new-line': 'Always place the verse number on a new line',
 		'verse-number-keep-with-word':
 			'Keep the number beside the last Arabic word. Fit text to box shrinks the text to keep both inside. Otherwise, the number wraps if it would leave the video.',
 		'text-direction': 'Set the text direction to Right-to-Left',
-		'show-decorative-brackets': 'Wrap Arabic subtitle text with decorative brackets',
+		'show-decorative-brackets': 'Wrap Quran passages in decorative brackets',
 		'decorative-brackets-font-family':
 			'Choose the glyph pair used for decorative brackets (opening first, closing second). Uses QPC2BSML font.',
 		riwayah: 'Choose the Quran recitation used for Arabic subtitles.',

@@ -1308,6 +1308,26 @@ it('links Arabic verse numbers to the text color by default and preserves a sepa
 	}
 });
 
+it('links new translation numbers and keeps legacy number colors independent after saving', async () => {
+	const { project } = target();
+	const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+	const translation = project.content.videoStyle.getStylesOfTarget(edition);
+	const link = 'verse-number-use-translation-color';
+	expect((await VideoStyleFactory.createTranslationStyles(edition)).getEffectiveValue(link)).toBe(
+		true
+	);
+	expect(translation.getEffectiveValue(link)).toBe(false);
+	translation.setStyle('text-color', '#7558ef');
+	translation.setStyle('verse-number-color', '#deac45');
+	for (const linked of [false, true, false]) {
+		translation.setStyle(link, linked);
+		const copy = decodeProject(encodeProject(project));
+		const frame = nativeCaptions(copy, 30, [1000, 1100])[0];
+		const row = frame.rows.find((row) => row.id === edition)!;
+		expect(row.styles['verse-number-color']).toBe(linked ? '#7558ef' : '#deac45');
+	}
+});
+
 it('keeps the Arabic verse number with the last word by default and allows normal wrapping', () => {
 	const { project } = target();
 	const arabic = project.content.videoStyle.getStylesOfTarget('arabic');

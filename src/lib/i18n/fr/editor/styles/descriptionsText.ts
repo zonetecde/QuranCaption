@@ -6,12 +6,13 @@ export default {
 		'show-verse-number': 'Activer ou désactiver la visibilité des numéros de versets',
 		'verse-number-use-text-color':
 			'Le numéro de verset reprend la couleur du texte coranique. Désactivez cette option pour choisir une autre couleur.',
+		'verse-number-use-translation-color':
+			'Le numéro de verset reprend la couleur de la traduction. Désactivez cette option pour choisir une autre couleur.',
 		'verse-number-new-line': 'Toujours placer le numéro de verset sur une nouvelle ligne',
 		'verse-number-keep-with-word':
 			'Garder le numéro à côté du dernier mot arabe. L’ajustement à la boîte réduit le texte pour les garder ensemble. Sinon, le numéro passe à la ligne s’il dépasse le cadre vidéo.',
 		'text-direction': 'Définir la direction du texte de droite à gauche',
-		'show-decorative-brackets':
-			'Encadrer le texte arabe des sous-titres avec des parenthèses décoratives',
+		'show-decorative-brackets': 'Encadrer les passages coraniques avec des parenthèses décoratives',
 		'decorative-brackets-font-family':
 			'Choisir la paire de glyphes utilisée pour les parenthèses décoratives (ouvrante en premier, fermante en second). Utilise la police QPC2BSML.',
 		riwayah: 'Choisir la lecture du Coran utilisée pour les sous-titres arabes.',

@@ -6,7 +6,11 @@ import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
+import {
+	SpeechTranslation,
+	type VerseTranslation
+} from '$lib/classes/translations/Translation.svelte';
 import { animationVariantCounts } from '$lib/classes/styles/definitions/animations';
 import { quranPart, textPart } from '$lib/core/speechParts';
 import { loadReferencedVerse } from '$lib/services/speech/TranscriptReferenceService';
@@ -174,7 +178,7 @@ it('covers every native animation family and exports the editor catalogue for vi
 		const arabic = content.videoStyle.getStylesOfTarget('arabic');
 		arabic.setStyle('width', 42);
 		arabic.setStyle('max-height', 760);
-		arabic.setStyle('vertical-position', 0);
+		arabic.setStyle('vertical-position', -210);
 		arabic.setStyle('line-height', 1.3);
 		const first = { surah: 102, verse: 1, startWord: null, endWord: null };
 		const second = { ...first, verse: 2 };
@@ -202,7 +206,53 @@ it('covers every native animation family and exports the editor catalogue for vi
 		];
 		const examples = content.timeline.getSubtitleTrack().clips;
 		quran.setStyleForClips([examples[5].id, examples[6].id], 'show-verse-number', false);
-		arabic.setStyleForClips([examples[6].id], 'width', 24);
+		arabic.setStyleForClips([examples[6].id], 'width', 31);
+		const french = new Edition('fr', 'French', 'Test', 'French', 'ltr', '', '', '', '');
+		content.projectTranslation.addedTranslationEditions = [french];
+		content.videoStyle.styles.push(
+			...(await content.videoStyle.prepareSpeechStylesForEdition(french))
+		);
+		const translation = content.videoStyle.getStylesOfTarget(french.name);
+		translation.setStyle('vertical-position', 390);
+		translation.setStyle('width', 72);
+		translation.setStyle('max-height', 340);
+		const translatedQuran = content.videoStyle.getStylesOfTarget('French-quran');
+		translatedQuran.setStyle('verse-number-format', '<surah>:<number>');
+		translatedQuran.setStyle('text-color', '#ffdf91');
+		translatedQuran.setStyleForClips([examples[5].id, examples[6].id], 'show-verse-number', false);
+		const phrases: Record<string, string> = {
+			'ربنا يقول': 'Notre Seigneur dit',
+			قال: 'Il dit',
+			'ثم قال': 'puis il dit',
+			انتهى: 'Fin',
+			'قال الله تعالى': 'Allah le Très-Haut dit'
+		};
+		for (const clip of examples) {
+			if (!(clip instanceof SpeechClip)) continue;
+			const tr = new SpeechTranslation(clip.parts, 'reviewed');
+			clip.translations.French = tr;
+			for (const part of clip.parts) {
+				if (part.type !== 'quran') {
+					tr.textPart(part.id).text = phrases[part.text] ?? '';
+					continue;
+				}
+				const { verse, startWord, endWord } = part.reference;
+				const manualText =
+					verse === 1
+						? 'La rivalité pour accumuler vous distrait'
+						: endWord === 1
+							? 'jusqu’à ce que'
+							: startWord === 2
+								? 'vous visitiez les tombes'
+								: 'jusqu’à ce que vous visitiez les tombes';
+				tr.quranPart(part.id).selection = {
+					startUnitIndex: 0,
+					endUnitIndex: 0,
+					isBruteForce: true,
+					manualText
+				};
+			}
+		}
 		const brackets = nativeCaptions(decodeProject(encodeProject(speech)), 10);
 		writeFileSync(
 			destination,

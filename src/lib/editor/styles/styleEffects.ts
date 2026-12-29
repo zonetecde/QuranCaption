@@ -352,7 +352,7 @@ export function matchesEffect(scope: EffectScope, group: EffectGroup, values: Va
 export function availableEffects(scope: EffectScope) {
 	return effectGroups.filter((g) =>
 		scope.styles && scope.styles.target !== scope.layer
-			? ['text-neon', 'text-glow', 'effects'].includes(g.category)
+			? ['text-neon', 'text-glow', 'effects', 'word-by-word-highlight'].includes(g.category)
 			: g.keys.every((k) => property(scope, k))
 	);
 }

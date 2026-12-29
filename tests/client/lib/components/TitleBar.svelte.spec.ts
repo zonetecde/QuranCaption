@@ -53,6 +53,7 @@ const featureQueries = {
 		'export one video per subtitle': 'export.oneVideoPerSubtitle',
 		'remove green screen': 'editor.nativePreview.key',
 		'make text bigger': 'style:font-size',
+		'use translation text color': 'style:verse-number-use-translation-color',
 		'old projects': 'home.migration.entry',
 		'split verses automatically': 'editor.autoSegment',
 		'rain effect': 'screen:rain'

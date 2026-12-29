@@ -119,8 +119,12 @@ function inlineStyles(
 		}
 		const id =
 			key === 'verse-number-color' &&
-			target.target === 'arabic-quran' &&
-			target.getEffectiveValue('verse-number-use-text-color', clipId, time)
+			category === 'quran' &&
+			target.getEffectiveValue(
+				row.id === 'arabic' ? 'verse-number-use-text-color' : 'verse-number-use-translation-color',
+				clipId,
+				time
+			)
 				? 'text-color'
 				: key;
 		const style = target.findStyle(id);
@@ -247,9 +251,10 @@ export function speechContent(
 			};
 
 			const brackets =
-				original && part.isQuran && q['show-decorative-brackets']
+				part.isQuran && q['show-decorative-brackets']
 					? getDecorativeBracketGlyphs(String(q['decorative-brackets-font-family']))
 					: null;
+			const rtl = original || styles['text-direction'];
 			const number =
 				!original && part.quranReference
 					? translatedNumber(part.quranReference, part.id, q, refs)
@@ -289,7 +294,12 @@ export function speechContent(
 			if (((number && before) || brackets) && fragment[0] && !fragment[0].text.trim())
 				runs.push(fragment.shift()!);
 			if (brackets && !refs.continuations.has(part.id + ':start'))
-				runs.push({ ...base, text: brackets.closing, font: 'QPC2BSML', words: first });
+				runs.push({
+					...base,
+					text: rtl ? brackets.closing : brackets.opening,
+					font: 'QPC2BSML',
+					words: first
+				});
 			const verse =
 				number || part.suffix ? verseNumberRun(clip, id, part.id, source.editWords) : undefined;
 			const finalWord = last?.slice(-1);
@@ -320,7 +330,13 @@ export function speechContent(
 				const tail = runs.at(-1)!;
 				const lineBreak = tail.lineBreak;
 				if (lineBreak) delete tail.lineBreak;
-				runs.push({ ...base, text: brackets.opening, font: 'QPC2BSML', words: last, lineBreak });
+				runs.push({
+					...base,
+					text: rtl ? brackets.opening : brackets.closing,
+					font: 'QPC2BSML',
+					words: last,
+					lineBreak
+				});
 			}
 		}
 	}

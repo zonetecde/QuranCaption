@@ -329,6 +329,8 @@ async function style(d: Destination): Promise<string> {
 			editions.find((e) => e.name === styles.currentSelectionTranslation) ??
 			editions[0];
 		highlightCategory(project, 'translation', edition.name);
+		if (field === 'verse-number-use-translation-color' || field?.includes('decorative-brackets'))
+			styles.currentSelectionTranslationContent = project.kind === 'speech' ? 'quran' : 'normal';
 	} else {
 		if (!global) styles.currentSelectionArabic = 'arabic';
 		highlightCategory(project, global ? 'global' : 'arabic', item ?? 'general');

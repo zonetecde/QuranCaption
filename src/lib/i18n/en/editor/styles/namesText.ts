@@ -6,6 +6,7 @@ export default {
 		'verse-number-style': 'Verse Number Style',
 		'show-verse-number': 'Show Verse Number',
 		'verse-number-use-text-color': 'Use Quran Text Color',
+		'verse-number-use-translation-color': 'Use Translation Text Color',
 		'verse-number-new-line': 'Verse Number on New Line',
 		'verse-number-keep-with-word': 'Keep Verse Number with Last Word',
 		'text-direction': 'Right-to-Left',

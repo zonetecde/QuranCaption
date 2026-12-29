@@ -467,23 +467,27 @@ export function catalogue(
 					/^(riwayah|mushaf-style|word-(translation|phonetics)|basmala|istiadha|show-decorative|decorative-brackets|show-verse|verse-number)/.test(
 						id
 					);
+				const speechBrackets = speech && id.includes('decorative-brackets');
 				const translated =
-					group === 'arabic' &&
-					[
-						'text-direction',
-						'verse-number-position',
-						'verse-number-format',
-						'verse-number-numeral-system'
-					].includes(id);
+					speechBrackets ||
+					(group === 'arabic' &&
+						[
+							'text-direction',
+							'verse-number-use-translation-color',
+							'verse-number-position',
+							'verse-number-format',
+							'verse-number-numeral-system'
+						].includes(id));
 				const prop: Route = {
 					...route,
 					group: translated ? 'translation' : route.group,
 					field: id,
-					kind: ['salawat-as-symbol', 'text-orientation'].includes(id)
-						? 'speech'
-						: quran
-							? 'recitation'
-							: kind
+					kind:
+						speechBrackets || ['salawat-as-symbol', 'text-orientation'].includes(id)
+							? 'speech'
+							: quran && id !== 'verse-number-use-translation-color'
+								? 'recitation'
+								: kind
 				};
 				add(
 					prop,

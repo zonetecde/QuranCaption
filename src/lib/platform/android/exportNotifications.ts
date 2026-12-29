@@ -126,8 +126,8 @@ export async function backgroundReady(): Promise<void> {
 	if (!exportForegroundServiceStarted || exportBackgroundReady) return;
 	try {
 		await invoke('mark_android_export_background_ready', { exportId });
+		// MainActivity garde l’écran allumé tant que l’application est visible.
 		exportBackgroundReady = true;
-		await setExportScreenAwake(false);
 	} catch (error) {
 		console.warn('Unable to mark Android export as background-ready:', error);
 	}
@@ -146,17 +146,5 @@ export async function stop(): Promise<void> {
 		await invoke('stop_android_export_foreground_service', { exportId });
 	} catch (error) {
 		console.warn('Unable to stop Android export foreground service:', error);
-	}
-}
-/**
- * Demande à Android de garder l'écran actif pendant le rendu.
- * @param {boolean} enabled État souhaité.
- * @returns {Promise<void>}
- */
-async function setExportScreenAwake(enabled: boolean): Promise<void> {
-	try {
-		await invoke('set_android_export_keep_screen_on', { enabled });
-	} catch (error) {
-		console.warn('Unable to update Android screen flag:', error);
 	}
 }

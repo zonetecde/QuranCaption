@@ -26,6 +26,24 @@ afterEach(() => {
 });
 
 describe('Android export coordination', () => {
+	it('keeps the activity screen awake when export can run in the background', async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('window', globalThis);
+		try {
+			await notifications.start('20', 'video.mp4');
+			await notifications.backgroundReady();
+			expect(invoke).toHaveBeenCalledWith('mark_android_export_background_ready', {
+				exportId: '20'
+			});
+			expect(invoke).not.toHaveBeenCalledWith('set_android_export_keep_screen_on', {
+				enabled: false
+			});
+		} finally {
+			await notifications.stop();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('keeps publication errors visible when a notification cancellation is too late', async () => {
 		vi.useFakeTimers();
 		vi.stubGlobal('window', globalThis);

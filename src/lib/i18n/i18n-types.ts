@@ -3556,19 +3556,19 @@ type RootTranslation = {
 			 */
 			classicEngine: string;
 			/**
-			 * L​o​c​a​l​ ​a​l​i​g​n​e​r​ ​w​i​t​h​ ​l​e​t​t​e​r​ ​t​i​m​i​n​g
+			 * L​o​c​a​l​ ​a​l​i​g​n​e​r​ ​u​p​ ​t​o​ ​d​a​t​e
 			 */
 			letterEngine: string;
 			/**
-			 * U​s​e​ ​c​l​a​s​s​i​c
+			 * Y​o​u​ ​c​a​n​’​t​ ​s​w​i​t​c​h​ ​b​a​c​k​ ​t​o​ ​t​h​e​ ​c​l​a​s​s​i​c​ ​a​l​i​g​n​e​r​ ​a​f​t​e​r​ ​u​p​d​a​t​i​n​g​.
 			 */
 			useClassic: string;
 			/**
-			 * E​n​a​b​l​e​ ​l​e​t​t​e​r​ ​t​i​m​i​n​g
+			 * U​p​d​a​t​e​ ​l​o​c​a​l​ ​a​l​i​g​n​e​r
 			 */
 			useLetters: string;
 			/**
-			 * C​o​u​l​d​ ​n​o​t​ ​s​w​i​t​c​h​ ​a​l​i​g​n​e​r​s​.​ ​T​h​e​ ​p​r​e​v​i​o​u​s​ ​o​n​e​ ​i​s​ ​s​t​i​l​l​ ​a​v​a​i​l​a​b​l​e​.
+			 * U​p​d​a​t​e​ ​f​a​i​l​e​d​.​ ​Y​o​u​ ​c​a​n​ ​s​t​i​l​l​ ​u​s​e​ ​t​h​e​ ​c​l​a​s​s​i​c​ ​a​l​i​g​n​e​r​.
 			 */
 			switchFailed: string;
 			/**
@@ -25377,19 +25377,19 @@ export type TranslationFunctions = {
 			 */
 			classicEngine: () => LocalizedString;
 			/**
-			 * Local aligner with letter timing
+			 * Local aligner up to date
 			 */
 			letterEngine: () => LocalizedString;
 			/**
-			 * Use classic
+			 * You can’t switch back to the classic aligner after updating.
 			 */
 			useClassic: () => LocalizedString;
 			/**
-			 * Enable letter timing
+			 * Update local aligner
 			 */
 			useLetters: () => LocalizedString;
 			/**
-			 * Could not switch aligners. The previous one is still available.
+			 * Update failed. You can still use the classic aligner.
 			 */
 			switchFailed: () => LocalizedString;
 			/**

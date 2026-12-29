@@ -118,9 +118,9 @@ garder le signalement. Aucun repli vers `/timestamps` avec audio.
 
 Deux moteurs Hafs partagent les six mêmes fichiers de données. Le moteur classique (4bd4ac33) reste
 actif sur les installations existantes. Le nouveau moteur (6e1d2186) est choisi à la première
-installation. Le panneau des timings locaux permet de basculer dans les deux sens. Le choix est
-enregistré dans `qrtt/letters` après validation. Les projets déjà alignés restent inchangés tant que
-l’utilisateur ne relance pas le calcul.
+installation. La mise à jour est facultative et définitive. Le fichier `qrtt/letters` est créé après
+validation. En cas d’échec, la version classique reste utilisable. Les projets déjà alignés restent
+inchangés tant que l’utilisateur ne relance pas le calcul.
 
 [letters.patch](../scripts/qrtt/letters.patch) limite la sortie au JSON de sous-titres. Pour Madd
 Stretch, les intervalles des lettres sont en secondes absolues et les indices en points de code du

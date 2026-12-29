@@ -19,12 +19,12 @@ keep an existing highlight such as Reading Bar.
    found nothing, check the audio and [word timing](../coran/temps-des-mots.md) for this occurrence.
    Only vowels with a suitable letter connection inside the word can stretch.
 
-## Choose the timing method
+## Update the local aligner
 
-**Enable letter timing** uses the recited letter to choose where to stretch. If the letter is
-ambiguous, the editor uses the vowel sound and spelling as in **Use classic**. The choice also
-applies to [local segmentation](../coran/temps-des-mots.md). Switching alone leaves saved intervals
-untouched. Choose **Calculate phoneme timings** to recalculate with the selected engine.
+If **Update local aligner** appears, you can permanently update the engine used here and for
+[local segmentation](../coran/temps-des-mots.md). The new engine uses letter timing to choose where
+to stretch. If the letter is ambiguous, the editor uses the vowel sound and spelling. Updating
+preserves saved intervals. Choose **Calculate phoneme timings** to recalculate them.
 
 ## Correct one vowel without retiming the word
 

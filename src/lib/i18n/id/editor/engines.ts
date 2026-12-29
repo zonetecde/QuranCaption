@@ -1,10 +1,10 @@
 export default {
 	recitationAI: {
 		classicEngine: 'Penyelaras lokal klasik',
-		letterEngine: 'Penyelaras lokal dengan waktu per huruf',
-		useClassic: 'Gunakan versi klasik',
-		useLetters: 'Aktifkan waktu per huruf',
-		switchFailed: 'Tidak dapat beralih. Penyelaras sebelumnya masih tersedia.',
+		letterEngine: 'Penyelaras lokal sudah diperbarui',
+		useClassic: 'Setelah memperbarui, Anda tidak dapat kembali ke penyelaras klasik.',
+		useLetters: 'Perbarui penyelaras lokal',
+		switchFailed: 'Pembaruan gagal. Anda masih dapat menggunakan penyelaras klasik.',
 		config: 'Konfigurasi',
 		analysis: 'Analisis',
 		summary: 'Ringkasan',

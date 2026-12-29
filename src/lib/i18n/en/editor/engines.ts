@@ -1,10 +1,10 @@
 export default {
 	recitationAI: {
 		classicEngine: 'Classic local aligner',
-		letterEngine: 'Local aligner with letter timing',
-		useClassic: 'Use classic',
-		useLetters: 'Enable letter timing',
-		switchFailed: 'Could not switch aligners. The previous one is still available.',
+		letterEngine: 'Local aligner up to date',
+		useClassic: 'You can’t switch back to the classic aligner after updating.',
+		useLetters: 'Update local aligner',
+		switchFailed: 'Update failed. You can still use the classic aligner.',
 		config: 'Setup',
 		analysis: 'Analysis',
 		summary: 'Summary',

@@ -259,9 +259,7 @@ async fn sync_files(
     let mut entries = fs::read_dir(root).await?;
     while let Some(entry) = entries.next_entry().await? {
         let name = entry.file_name();
-        // Le retour au moteur classique conserve le moteur vérifiable pour une réactivation hors ligne.
         if entry.file_type().await?.is_file()
-            && name != "qrtt_letters.exe" && name != "qrtt_letters"
             && !files.iter().any(|f| name == f.name.as_str()) {
             fs::remove_file(entry.path()).await?;
         }
@@ -275,7 +273,7 @@ pub(super) async fn installed(app: &tauri::AppHandle) -> Result<(PathBuf, bool),
     let Status::Ready { letters } = recitation_engine_status() else {
         return Err("QRTT unavailable".into());
     };
-    let (root, files, _) = manifest(app, Some(letters)).map_err(|e| format!("{e:?}"))?;
+    let (root, files, _) = manifest(app, letters).map_err(|e| format!("{e:?}"))?;
     for file in files {
         let status = match valid(&root.join(&file.name), &file).await {
             Ok(true) => continue,
@@ -288,29 +286,24 @@ pub(super) async fn installed(app: &tauri::AppHandle) -> Result<(PathBuf, bool),
     Ok((root, letters))
 }
 
-/// Une installation existante sans préférence conserve le moteur qu'elle utilisait.
-fn use_letters(root: &Path) -> bool {
-    root.with_file_name("letters").is_file() || !root.join("zip.onnx").is_file()
+/// Une mise à jour validée reste active même si un ancien client demande le classique.
+fn use_letters(root: &Path, upgrade: bool) -> bool {
+    upgrade || root.with_file_name("letters").is_file() || !root.join("zip.onnx").is_file()
 }
 
-/// Valide le choix seulement après vérification complète du moteur demandé.
-fn save_choice(root: &Path, letters: bool) -> Result<(), Status> {
-    let path = root.with_file_name("letters");
-    if letters {
-        std::fs::write(path, b"1")?;
-    } else if path.exists() {
-        std::fs::remove_file(path)?;
-    }
+/// Enregistre la mise à jour uniquement après vérification complète du moteur.
+fn mark_updated(root: &Path) -> Result<(), Status> {
+    std::fs::write(root.with_file_name("letters"), b"1")?;
     Ok(())
 }
 
 /// Sépare les bibliothèques livrées par Play des données téléchargeables.
-fn manifest(app: &tauri::AppHandle, requested: Option<bool>) -> Result<(PathBuf, Vec<File>, bool), Status> {
+fn manifest(app: &tauri::AppHandle, upgrade: bool) -> Result<(PathBuf, Vec<File>, bool), Status> {
     let root = crate::storage::v4_dir(app)
         .map_err(|_| Status::Storage)?
         .join("qrtt")
         .join("runtime");
-    let letters = requested.unwrap_or_else(|| use_letters(&root));
+    let letters = use_letters(&root, upgrade);
     let manifest = include_str!("qrtt.json");
     let mut groups: std::collections::HashMap<String, Vec<File>> =
         serde_json::from_str(manifest).map_err(|_| Status::Invalid)?;
@@ -356,7 +349,7 @@ fn manifest(app: &tauri::AppHandle, requested: Option<bool>) -> Result<(PathBuf,
 /// Compte les données encore à transférer, y compris les reprises partielles.
 #[tauri::command]
 pub async fn recitation_engine_download_size(app: tauri::AppHandle) -> Result<u64, String> {
-    let (root, files, _) = manifest(&app, None).map_err(|status| format!("{status:?}"))?;
+    let (root, files, _) = manifest(&app, false).map_err(|status| format!("{status:?}"))?;
     let mut remaining = 0;
     for file in files {
         if valid(&root.join(&file.name), &file).await.map_err(|error| error.to_string())? {
@@ -379,7 +372,7 @@ pub(crate) async fn initialize_recitation_engine(app: tauri::AppHandle) {
         }
         #[cfg(target_os = "android")]
         prepare_android_module(&app, true).await?;
-        let (root, files, letters) = manifest(&app, None)?;
+        let (root, files, letters) = manifest(&app, false)?;
         for file in files {
             if !valid(&root.join(&file.name), &file).await? {
                 return Err(Status::Missing);
@@ -414,7 +407,7 @@ async fn prepare_android_module(app: &tauri::AppHandle, check_only: bool) -> Res
 }
 
 /// Installe uniquement les modules et données de la distribution en cours.
-async fn install(app: &tauri::AppHandle, requested: Option<bool>) -> Result<Status, Status> {
+async fn install(app: &tauri::AppHandle, upgrade: bool) -> Result<Status, Status> {
     if platform() != Status::Checking {
         return Err(platform());
     }
@@ -425,7 +418,7 @@ async fn install(app: &tauri::AppHandle, requested: Option<bool>) -> Result<Stat
         prepare_android_module(app, false).await?;
         publish(app, Status::Checking);
     }
-    let (root, files, letters) = manifest(app, requested)?;
+    let (root, files, letters) = manifest(app, upgrade)?;
     let client = Client::builder()
         .https_only(true)
         .connect_timeout(std::time::Duration::from_secs(15))
@@ -441,7 +434,9 @@ async fn install(app: &tauri::AppHandle, requested: Option<bool>) -> Result<Stat
         },
     )
     .await?;
-    save_choice(&root, letters)?;
+    if letters {
+        mark_updated(&root)?;
+    }
     Ok(Status::Ready { letters })
 }
 
@@ -457,7 +452,7 @@ pub async fn prepare_recitation_engine(
     };
     let op = super::operation::Operation::get(operation_id)?;
     let previous = recitation_engine_status();
-    let result = op.until_cancelled(async { Ok(install(&app, letters).await) }).await;
+    let result = op.until_cancelled(async { Ok(install(&app, letters.unwrap_or(false)).await) }).await;
     let status = match result {
         Ok(Ok(ready)) => ready,
         _ if matches!(previous, Status::Ready { .. }) => previous,
@@ -539,22 +534,23 @@ pub(crate) mod tests {
         files.extend(groups.remove("win-x64").unwrap());
         let count = files.len();
         files.extend(groups.remove("win-x64-letters").unwrap());
-        assert!(use_letters(&root));
+        assert!(use_letters(&root, false));
         sync_files(&client, crate::quran_resources::RELEASE, &root, &files, |_| {}).await.unwrap();
-        save_choice(&root, true).unwrap();
-        assert!(use_letters(&root));
+        mark_updated(&root).unwrap();
+        assert!(use_letters(&root, false));
         let model = root.join("zip.onnx");
         let modified = model.metadata().unwrap().modified().unwrap();
         for (letters, madd) in [(true, true), (false, true), (true, false)] {
             if !letters {
-                save_choice(&root, false).unwrap();
+                // Simule une installation antérieure dans le dossier temporaire.
+                fs::remove_file(root.with_file_name("letters")).await.unwrap();
                 fs::remove_file(root.join(super::super::desktop::LETTERS)).await.unwrap();
             } else if !madd {
-                assert!(!use_letters(&root));
+                assert!(!use_letters(&root, false));
                 sync_files(&client, crate::quran_resources::RELEASE, &root, &files, |_| {}).await.unwrap();
-                save_choice(&root, true).unwrap();
+                mark_updated(&root).unwrap();
             }
-            assert_eq!(use_letters(&root), letters);
+            assert_eq!(use_letters(&root, false), letters);
             let required = if letters { &files[..] } else { &files[..count] };
             sync_files(&client, "http://127.0.0.1:0", &root, required, |_| panic!("offline")).await.unwrap();
             assert_eq!(model.metadata().unwrap().modified().unwrap(), modified);
@@ -584,40 +580,37 @@ pub(crate) mod tests {
         assert!(super::super::word_worker::word_alignment_available(&root));
     }
 
-    /// Simule une installation propre, un échec de mise à jour et les deux changements hors ligne.
+    /// Vérifie la reprise, la conservation du classique en cas d’échec et la mise à jour définitive.
     #[tokio::test]
-    async fn optional_letters_keep_installed_models_and_allow_rollback() {
+    async fn optional_upgrade_keeps_installed_models_and_cannot_be_reversed() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("runtime");
         let client = Client::builder().no_proxy().build().unwrap();
         let mut files = vec![resource("zip.onnx", b"model"), resource("qrtt_vad.exe", b"classic")];
-        assert!(use_letters(&root));
+        assert!(use_letters(&root, false));
         let (url, requests) = server(vec![("200 OK", b"model".to_vec()), ("200 OK", b"classic".to_vec())]).await;
         sync_files(&client, &url, &root, &files, |_| {}).await.unwrap();
         assert_eq!(requests.await.unwrap().len(), 2);
-        assert!(!use_letters(&root));
+        assert!(!use_letters(&root, false));
+        assert!(use_letters(&root, true));
         files.push(resource("qrtt_letters.exe", b"new"));
         let fresh = temp.path().join("fresh");
         let (url, requests) = server(vec![("200 OK", b"classic".to_vec()), ("200 OK", b"bad".to_vec())]).await;
         assert_eq!(sync_files(&client, &url, &fresh, &files, |_| {}).await, Err(Status::Invalid));
         assert_eq!(requests.await.unwrap().len(), 2);
-        assert!(use_letters(&fresh));
+        assert!(use_letters(&fresh, false));
         let (bad, requests) = server(vec![("200 OK", b"bad".to_vec())]).await;
         assert_eq!(sync_files(&client, &bad, &root, &files, |_| {}).await, Err(Status::Invalid));
         requests.await.unwrap();
-        assert!(!use_letters(&root));
+        assert!(!use_letters(&root, false));
         assert!(valid(&root.join("qrtt_vad.exe"), &files[1]).await.unwrap());
         let (url, requests) = server(vec![("200 OK", b"new".to_vec())]).await;
         sync_files(&client, &url, &root, &files, |_| {}).await.unwrap();
         assert_eq!(requests.await.unwrap().len(), 1);
-        save_choice(&root, true).unwrap();
-        assert!(use_letters(&root));
-        sync_files(&client, &url, &root, &files[..2], |_| panic!("offline")).await.unwrap();
-        save_choice(&root, false).unwrap();
-        assert!(!use_letters(&root));
+        mark_updated(&root).unwrap();
+        assert!(use_letters(&root, false));
         sync_files(&client, &url, &root, &files, |_| panic!("offline")).await.unwrap();
-        save_choice(&root, true).unwrap();
-        assert!(use_letters(&root));
+        assert!(use_letters(&root, false));
         assert_eq!(serde_json::to_value(Status::Ready { letters: true }).unwrap(),
             serde_json::json!({"state":"ready","letters":true}));
     }

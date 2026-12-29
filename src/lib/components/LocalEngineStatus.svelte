@@ -42,10 +42,10 @@
 	}
 	/** Lit l'état initial ou reprend explicitement une installation interrompue.
 	 * @param {boolean} retry Demande de reprise.
-	 * @param {boolean} [requested] Variante choisie explicitement.
+	 * @param {boolean} upgrade Mise à jour définitive demandée par l’utilisateur.
 	 * @returns {Promise<void>} Diagnostic du moteur.
 	 */
-	async function refresh(retry = false, requested?: boolean) {
+	async function refresh(retry = false, upgrade = false) {
 		switchFailed = false;
 		try {
 			if (retry) {
@@ -56,10 +56,10 @@
 					await invokeSegmentation(
 						'prepare_recitation_engine',
 						controller.signal,
-						requested === undefined ? undefined : { letters: requested }
+						upgrade ? { letters: true } : undefined
 					);
 				} catch (error) {
-					if (requested === undefined) throw error;
+					if (!upgrade) throw error;
 					switchFailed = !controller.signal.aborted;
 				} finally {
 					download = undefined;
@@ -97,18 +97,24 @@
 <div role="status" class="space-y-2">
 	{#if status.state === 'ready'}
 		<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-			<span>{letters ? copy.letterEngine() : copy.classicEngine()}</span>
-			<button
-				class="btn"
-				type="button"
-				disabled={!!download}
-				onclick={() => refresh(true, !letters)}
-			>
-				{letters ? copy.useClassic() : copy.useLetters()}
-			</button>
+			<div class="space-y-0.5">
+				<p class="font-medium">{letters ? copy.letterEngine() : copy.classicEngine()}</p>
+				{#if !details}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>{/if}
+			</div>
+			{#if !letters}
+				<button
+					class="btn-accent inline-flex min-h-10 max-w-full items-center justify-center gap-2 px-4 py-2 font-semibold focus-visible:ring-2 max-lg:min-h-11 max-sm:w-full"
+					type="button"
+					title={copy.useClassic()}
+					disabled={!!download}
+					onclick={() => refresh(true, true)}
+				>
+					<span class="material-icons text-lg" aria-hidden="true">system_update_alt</span>
+					{copy.useLetters()}
+				</button>
+			{/if}
 		</div>
-		{#if switchFailed}<p class="text-yellow-300">{copy.switchFailed()}</p>{/if}
-		{#if !details}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>{/if}
+		{#if switchFailed && !letters}<p class="text-yellow-300">{copy.switchFailed()}</p>{/if}
 	{:else if status.state === 'downloading'}
 		<p>{copy.prepare()} {status.progress}%</p>
 		<progress class="w-full" aria-label={copy.prepare()} value={status.progress} max="100"

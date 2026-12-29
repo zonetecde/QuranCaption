@@ -25,7 +25,7 @@ pub(super) fn begin(renderer: Renderer) {
     }
 }
 
-/// Garde une référence COM jusqu'à la fin du rendu, même après le dépilage de wgpu.
+/// Conserve le périphérique wgpu et ses bibliothèques DirectX jusqu'au dernier diagnostic.
 pub(super) fn selected(_device: &wgpu::Device, info: &wgpu::AdapterInfo) {
     let Some(mut context) = super::super::ADAPTER.take() else {
         return;
@@ -33,15 +33,14 @@ pub(super) fn selected(_device: &wgpu::Device, info: &wgpu::AdapterInfo) {
     context.adapter = Some(info.clone());
     #[cfg(windows)]
     if info.backend == wgpu::Backend::Dx12 {
-        // Le handle est emprunté uniquement pour cloner la référence, sans modifier le périphérique.
-        if let Some(hal) = unsafe { _device.as_hal::<wgpu::hal::api::Dx12>() } {
-            let raw = hal.raw_device().clone();
-            context.removed_reason = Some(Box::new(move || {
-                unsafe { raw.GetDeviceRemovedReason() }
-                    .err()
-                    .map(|e| e.code().0)
-            }));
-        }
+        let device = _device.clone();
+        context.removed_reason = Some(Box::new(move || {
+            // Une référence COM seule peut survivre au déchargement de d3d12.dll.
+            let hal = unsafe { device.as_hal::<wgpu::hal::api::Dx12>() }?;
+            unsafe { hal.raw_device().GetDeviceRemovedReason() }
+                .err()
+                .map(|e| e.code().0)
+        }));
     }
     super::super::ADAPTER.set(Some(context));
 }
@@ -187,6 +186,31 @@ fn display(fields: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Vérifie la fermeture de projets successifs avec DirectX matériel ou logiciel.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "Nécessite DirectX 12 et WARP"]
+    fn dx12_diagnostic_lifetime() {
+        use crate::render::{catch_render, gpu::Gpu, View};
+        let view = View {
+            size: [320, 180],
+            rect: [0., 0., 320., 180.],
+            clip: [0.; 4],
+        };
+        for renderer in [Renderer::Auto, Renderer::Cpu] {
+            let signal = catch_render(|| {
+                let gpu = Gpu::with_renderer(None, &view, renderer)?;
+                // Après la fermeture, seul le rappel du périphérique détient encore ce signal.
+                let signal = std::sync::Arc::downgrade(&gpu.lost);
+                drop(gpu);
+                assert!(signal.upgrade().is_some(), "{renderer:?}");
+                Ok(signal)
+            })
+            .unwrap();
+            assert!(signal.upgrade().is_none(), "{renderer:?}");
+        }
+    }
 
     /// Exerce le vrai périphérique WARP avec une erreur simulée, sans perdre le périphérique système.
     #[cfg(windows)]

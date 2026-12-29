@@ -36,6 +36,10 @@ jobs:
           cache-bin: false
           key: visual
       - run: ./scripts/distribution/windows-warp.ps1
+      - name: Check DirectX device lifetime and diagnostics on Windows
+        run:
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
+          render::gpu::diagnostics::tests -- --include-ignored --test-threads=1
       - name: Install reference FFmpeg and FFprobe
         run: |
           $archive = "$env:RUNNER_TEMP/ffmpeg-8.0.7z"

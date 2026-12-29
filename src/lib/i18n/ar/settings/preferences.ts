@@ -1,5 +1,18 @@
 export default {
 	preferences: {
+		crashTitle: 'توقف Quran Caption بشكل غير متوقع',
+		crashHelp: 'يساعدنا تقريرك على معرفة السبب وتحسين Quran Caption.',
+		crashReport: 'تقرير التعطل',
+		crashPrivacy:
+			'يتضمن التقرير تفاصيل تقنية. قد يحتوي المرفق أيضًا على مسارات ملفات أو مقتطفات نصية.',
+		crashAttach: 'إرفاق ملف التشخيص',
+		crashSummary: 'يتضمن التقرير تفاصيل تقنية.',
+		crashAuto: 'إرسال تقارير التعطل المستقبلية تلقائيًا',
+		crashSend: 'إرسال التقرير',
+		crashSkip: 'عدم الإرسال',
+		crashSending: 'جارٍ الإرسال…',
+		crashError: 'تعذر إرسال التقرير. أعد المحاولة أو اختر عدم الإرسال لحذفه.',
+		crashSettings: 'يمكنك تغيير ذلك من الإعدادات ← الإبلاغ عن مشكلة.',
 		renderer: 'محرك العرض',
 		rendererAuto: 'تلقائي (موصى به)',
 		rendererCpu: 'المعالج المركزي (وضع التوافق)',

@@ -8031,6 +8031,54 @@ type RootTranslation = {
 	settings: {
 		preferences: {
 			/**
+			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​c​l​o​s​e​d​ ​u​n​e​x​p​e​c​t​e​d​l​y
+			 */
+			crashTitle: string;
+			/**
+			 * S​e​n​d​i​n​g​ ​a​ ​r​e​p​o​r​t​ ​h​e​l​p​s​ ​u​s​ ​f​i​n​d​ ​t​h​e​ ​c​a​u​s​e​ ​a​n​d​ ​i​m​p​r​o​v​e​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
+			 */
+			crashHelp: string;
+			/**
+			 * C​r​a​s​h​ ​r​e​p​o​r​t
+			 */
+			crashReport: string;
+			/**
+			 * T​h​e​ ​r​e​p​o​r​t​ ​c​o​n​t​a​i​n​s​ ​t​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s​.​ ​T​h​e​ ​a​t​t​a​c​h​m​e​n​t​ ​m​a​y​ ​a​l​s​o​ ​c​o​n​t​a​i​n​ ​f​i​l​e​ ​p​a​t​h​s​ ​o​r​ ​s​n​i​p​p​e​t​s​ ​o​f​ ​t​e​x​t​.
+			 */
+			crashPrivacy: string;
+			/**
+			 * A​t​t​a​c​h​ ​t​h​e​ ​d​i​a​g​n​o​s​t​i​c​ ​f​i​l​e
+			 */
+			crashAttach: string;
+			/**
+			 * T​h​e​ ​r​e​p​o​r​t​ ​c​o​n​t​a​i​n​s​ ​t​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s​.
+			 */
+			crashSummary: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​a​l​l​y​ ​s​e​n​d​ ​f​u​t​u​r​e​ ​c​r​a​s​h​ ​r​e​p​o​r​t​s
+			 */
+			crashAuto: string;
+			/**
+			 * S​e​n​d​ ​r​e​p​o​r​t
+			 */
+			crashSend: string;
+			/**
+			 * D​o​n​’​t​ ​s​e​n​d
+			 */
+			crashSkip: string;
+			/**
+			 * S​e​n​d​i​n​g​…
+			 */
+			crashSending: string;
+			/**
+			 * C​o​u​l​d​n​’​t​ ​s​e​n​d​ ​t​h​e​ ​r​e​p​o​r​t​.​ ​T​r​y​ ​a​g​a​i​n​ ​o​r​ ​c​h​o​o​s​e​ ​D​o​n​’​t​ ​s​e​n​d​ ​t​o​ ​d​e​l​e​t​e​ ​i​t​.
+			 */
+			crashError: string;
+			/**
+			 * Y​o​u​ ​c​a​n​ ​c​h​a​n​g​e​ ​t​h​i​s​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​→​ ​R​e​p​o​r​t​ ​a​ ​b​u​g​.
+			 */
+			crashSettings: string;
+			/**
 			 * R​e​n​d​e​r​i​n​g​ ​e​n​g​i​n​e
 			 */
 			renderer: string;
@@ -29751,6 +29799,54 @@ export type TranslationFunctions = {
 	};
 	settings: {
 		preferences: {
+			/**
+			 * Quran Caption closed unexpectedly
+			 */
+			crashTitle: () => LocalizedString;
+			/**
+			 * Sending a report helps us find the cause and improve Quran Caption.
+			 */
+			crashHelp: () => LocalizedString;
+			/**
+			 * Crash report
+			 */
+			crashReport: () => LocalizedString;
+			/**
+			 * The report contains technical details. The attachment may also contain file paths or snippets of text.
+			 */
+			crashPrivacy: () => LocalizedString;
+			/**
+			 * Attach the diagnostic file
+			 */
+			crashAttach: () => LocalizedString;
+			/**
+			 * The report contains technical details.
+			 */
+			crashSummary: () => LocalizedString;
+			/**
+			 * Automatically send future crash reports
+			 */
+			crashAuto: () => LocalizedString;
+			/**
+			 * Send report
+			 */
+			crashSend: () => LocalizedString;
+			/**
+			 * Don’t send
+			 */
+			crashSkip: () => LocalizedString;
+			/**
+			 * Sending…
+			 */
+			crashSending: () => LocalizedString;
+			/**
+			 * Couldn’t send the report. Try again or choose Don’t send to delete it.
+			 */
+			crashError: () => LocalizedString;
+			/**
+			 * You can change this in Settings → Report a bug.
+			 */
+			crashSettings: () => LocalizedString;
 			/**
 			 * Rendering engine
 			 */

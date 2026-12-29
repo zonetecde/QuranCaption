@@ -27,6 +27,19 @@ messages and media paths. With analytics enabled, the app sends filtered error c
 fields, including numeric GPU vendor and model codes. The GPU name stays in the local summary until
 you share it or send a report. [Feedback form](../../../src/lib/components/settings/Feedback.svelte)
 
+## After a crash
+
+On Windows, macOS, Linux and Android 11 or later, Quran Caption may offer a crash report the next
+time it opens. Choose **Send report** to help diagnose the problem or **Don’t send** to delete the
+local report. Reports contain technical details and may include recent editor tabs and filtered
+render diagnostics from the preceding ten minutes. Clear **Attach the diagnostic file** to send only
+the technical summary. The attachment can contain file paths or text snippets. Android may provide
+only the exit reason.
+
+Automatic sending is off by default. Change **Automatically send future crash reports** in
+**Settings** → **Report a bug** at any time. Unsent reports expire after seven days. The service
+retains attachments for up to 30 days and diagnostic information for up to one year.
+
 ## An idea or opinion
 
 For **Suggest an idea**, describe a specific task, the desired action, and a verifiable result. To
@@ -37,6 +50,7 @@ installations.
 [Editing diagnostics](diagnostic.md) and [settings](reglages.md).
 
 **V4 reference** — [Settings.svelte](../../../src/lib/components/settings/Settings.svelte),
+[CrashReport.svelte](../../../src/lib/components/modals/CrashReport.svelte),
 [Feedback.svelte](../../../src/lib/components/settings/Feedback.svelte),
 [About.svelte](../../../src/lib/components/settings/About.svelte),
 [Support.svelte](../../../src/lib/components/settings/Support.svelte).

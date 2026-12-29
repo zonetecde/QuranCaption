@@ -41,6 +41,58 @@ import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
+    /** Relève uniquement les crashs confirmés de notre processus depuis le dernier lancement. */
+    @Keep
+    @Synchronized
+    fun nativeCrashDirectory(): String {
+        val dir = File(cacheDir, "CrashReports")
+        if (android.os.Build.VERSION.SDK_INT < 30 || checkedCrashes) return dir.path
+        checkedCrashes = true
+        val prefs = getSharedPreferences("crash-reports", MODE_PRIVATE)
+        val since = prefs.getLong("since", 0)
+        val version = prefs.getString("version", null)
+        val now = System.currentTimeMillis()
+        val current = packageManager.getPackageInfo(packageName, 0).versionName
+        prefs.edit().putLong("since", now).putString("version", current).apply()
+        if (since == 0L || version == null) return dir.path
+        val manager = getSystemService(android.app.ActivityManager::class.java)
+        val exits = manager.getHistoricalProcessExitReasons(packageName, 0, 10)
+        for (exit in exits) {
+            if (exit.processName != packageName || exit.timestamp !in since until now) continue
+            val native = exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
+            if (!native && exit.reason != android.app.ApplicationExitInfo.REASON_CRASH) continue
+            dir.mkdirs()
+            val id = java.util.UUID.randomUUID().toString().replace("-", "")
+            val report = JSONObject().put("platform", "android").put("version", version)
+                .put("time", exit.timestamp).put("os", android.os.Build.VERSION.RELEASE)
+                .put("arch", android.os.Build.SUPPORTED_ABIS.firstOrNull())
+                .put("reason", if (native) "Native crash (signal ${exit.status})" else "Java crash")
+            if (native && android.os.Build.VERSION.SDK_INT >= 31) {
+                val file = File(dir, "$id.dmp")
+                runCatching {
+                    exit.traceInputStream?.use { input ->
+                        file.outputStream().use { output ->
+                            val buffer = ByteArray(16384)
+                            var size = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                size += count
+                                check(size <= 64 * 1024 * 1024)
+                                output.write(buffer, 0, count)
+                            }
+                            check(size > 0)
+                        }
+                    }
+                }.onFailure { file.delete() }
+            }
+            File(dir, "$id.json").writeText(report.toString())
+        }
+        return dir.path
+    }
+
+    private var checkedCrashes = false
+
     /** Rend les modules installés à la demande visibles à l’activité. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)

@@ -1,6 +1,12 @@
 /// Enregistre la liste unique des commandes IPC exposées au frontend.
 pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder.invoke_handler(tauri::generate_handler![
+        #[cfg(any(desktop, target_os = "android"))]
+        crate::app::crashes::pending_crashes,
+        #[cfg(any(desktop, target_os = "android"))]
+        crate::app::crashes::resolve_crash,
+        #[cfg(any(desktop, target_os = "android"))]
+        crate::app::crashes::crash_activity,
         #[cfg(all(
             feature = "native-preview",
             any(desktop, target_os = "android")

@@ -23,6 +23,12 @@ source Markdown to GitHub. All publication and Play decisions are separate from 
   Retrieve individual files through the authenticated administration. Official builds targeting
   Android also attach the verified signed `QuranCaption.Android.apk` to the GitHub draft. It becomes
   public with the release. AABs and TEST Android packages stay private.
+- Each Windows build keeps the matching PDB in a separate encrypted GitHub Actions artifact named
+  `symbols-windows-<version>-<run_id>-<attempt>` for up to 90 days. Keep both encrypted files. In a
+  private directory use `transferDesktop(dir, 'qurancaption.pdb', key, runId, true)` from
+  [release-v4.mjs](../../scripts/distribution/release-v4.mjs) with the original run ID and its
+  `QC_DESKTOP_ARTIFACT_KEY`. Load the resulting PDB with the matching dump in WinDbg. Keep symbols,
+  dumps and the key out of release assets.
 - PostHog ingestion uses the project token in `PUBLIC_POSTHOG_KEY` and the EU ingestion origin in
   `PUBLIC_POSTHOG_HOST`. A personal API key belongs only on the statistics server. TEST builds
   receive empty analytics settings. To check ingestion without building, dispatch with test enabled,

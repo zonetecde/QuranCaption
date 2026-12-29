@@ -2,7 +2,9 @@
 	import '../app.css';
 	import { mushafNames } from '$lib/services/styles/FontProvider';
 	import TaskTray from '$lib/components/modals/TaskTray.svelte';
-	import { isMobile } from '$lib/platform/capabilities';
+	import CrashReport from '$lib/components/modals/CrashReport.svelte';
+	import { invoke, isTauri } from '@tauri-apps/api/core';
+	import { isIOS, isMobile } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { browser } from '$app/env';
 	import { library } from '$lib/services/translations/translationCatalog.svelte';
@@ -26,6 +28,15 @@
 	}
 	// Ne pas initialiser les raccourcis, le routeur de projets ni les paramètres avant validation.
 	let ready = $state(!browser || window.parent !== window || location.pathname === '/exporter');
+	const main =
+		browser && window.parent === window && location.pathname !== '/exporter' && isTauri() && !isIOS;
+	$effect(() => {
+		if (!main || isMobile || !ready) return;
+		const tab =
+			globalState.currentProject?.projectEditorState.currentTab ??
+			(globalState.currentPage === 'batch-workspace' ? 'Batch' : 'Home');
+		void invoke('crash_activity', { tab }).catch(() => {});
+	});
 
 	const currentTheme = $derived(globalState.settings?.persistentUiState?.theme || 'default');
 
@@ -92,6 +103,7 @@
 {#if ready}
 	{@render children()}
 	<TaskTray />
+	{#if main}<CrashReport />{/if}
 {:else}
 	<FirstLaunchSetup complete={() => (ready = true)} />
 {/if}

@@ -31,6 +31,8 @@ pub(super) fn selected(_device: &wgpu::Device, info: &wgpu::AdapterInfo) {
         return;
     };
     context.adapter = Some(info.clone());
+    #[cfg(desktop)]
+    crate::app::crashes::desktop::graphics(info, context.renderer.map(|r| format!("{r:?}")));
     #[cfg(windows)]
     if info.backend == wgpu::Backend::Dx12 {
         let device = _device.clone();

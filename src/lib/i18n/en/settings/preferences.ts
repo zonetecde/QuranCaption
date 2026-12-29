@@ -1,5 +1,18 @@
 export default {
 	preferences: {
+		crashTitle: 'Quran Caption closed unexpectedly',
+		crashHelp: 'Sending a report helps us find the cause and improve Quran Caption.',
+		crashReport: 'Crash report',
+		crashPrivacy:
+			'The report contains technical details. The attachment may also contain file paths or snippets of text.',
+		crashAttach: 'Attach the diagnostic file',
+		crashSummary: 'The report contains technical details.',
+		crashAuto: 'Automatically send future crash reports',
+		crashSend: 'Send report',
+		crashSkip: 'Don’t send',
+		crashSending: 'Sending…',
+		crashError: 'Couldn’t send the report. Try again or choose Don’t send to delete it.',
+		crashSettings: 'You can change this in Settings → Report a bug.',
 		renderer: 'Rendering engine',
 		rendererAuto: 'Automatic (recommended)',
 		rendererCpu: 'CPU (compatibility)',

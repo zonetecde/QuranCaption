@@ -7,6 +7,8 @@ use tauri_plugin_log::{Target, TargetKind};
 use crate::binaries;
 
 mod invoke;
+#[cfg(any(desktop, target_os = "android"))]
+pub(crate) mod crashes;
 #[cfg(desktop)]
 mod screenshot;
 mod updater;
@@ -44,6 +46,10 @@ fn open_additional_window(app: &tauri::AppHandle) {
 /// Construit et lance l'application Tauri avec plugins, setup et commandes IPC.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(desktop)]
+    if crashes::desktop::monitor_launch() {
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = if cfg!(debug_assertions) {
@@ -104,6 +110,8 @@ pub fn run() {
         });
     builder
         .setup(|app| {
+            #[cfg(desktop)]
+            crashes::desktop::start();
             #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
             if let Some(window) = app.get_webview_window("main") {
                 crate::render::prepare(&window)?;

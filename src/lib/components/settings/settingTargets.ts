@@ -51,6 +51,7 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 		['support', 'Discord', 'community'],
 		['backup', ll.settings.importBackup(), '', 'JSON'],
 		['bug', t.renderLog(), 'render-log', 'logs diagnostics crash GPU panic journaux'],
+		...(!isIOS ? [['bug', t.crashAuto(), 'automatic-crashes', 'crash dump diagnostic']] : []),
 		['review', t.review(), '']
 	] as Result[];
 }

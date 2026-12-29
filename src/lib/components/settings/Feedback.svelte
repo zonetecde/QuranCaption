@@ -19,7 +19,8 @@
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import { isTauri } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
-	import { capabilities } from '$lib/platform/capabilities';
+	import { capabilities, isIOS } from '$lib/platform/capabilities';
+	import { automaticReports, automaticAttachments } from '../modals/CrashReport.svelte';
 	import { onMount, tick } from 'svelte';
 	let {
 		type,
@@ -154,6 +155,20 @@
 					>{/if}
 			{:else}<p>ⓘ {type === 'idea' ? $t.ideaHelp() : $t.bugHelp()}</p>{/if}
 			{#if type === 'bug'}
+				{#if !isIOS && isTauri()}
+					<div class="note" data-setting="automatic-crashes">
+						<label
+							><input type="checkbox" bind:checked={$automaticReports} /> {$t.crashAuto()}</label
+						>
+						<p>{$t.crashPrivacy()}</p>
+						{#if $automaticReports}
+							<label
+								><input type="checkbox" bind:checked={$automaticAttachments} />
+								{$t.crashAttach()}</label
+							>
+						{/if}
+					</div>
+				{/if}
 				<details class="note" data-setting="render-log">
 					<summary class="cursor-pointer font-semibold">{$t.renderLog()}</summary>
 					{#if $renderDiagnostics}

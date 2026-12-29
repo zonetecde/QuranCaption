@@ -1,5 +1,18 @@
 export default {
 	preferences: {
+		crashTitle: 'Quran Caption berhenti tiba-tiba',
+		crashHelp: 'Laporan Anda membantu kami menemukan penyebabnya dan meningkatkan Quran Caption.',
+		crashReport: 'Laporan kerusakan',
+		crashPrivacy:
+			'Laporan berisi detail teknis. Lampiran juga dapat berisi lokasi file atau cuplikan teks.',
+		crashAttach: 'Lampirkan file diagnostik',
+		crashSummary: 'Laporan berisi detail teknis.',
+		crashAuto: 'Kirim laporan kerusakan berikutnya secara otomatis',
+		crashSend: 'Kirim laporan',
+		crashSkip: 'Jangan kirim',
+		crashSending: 'Mengirim…',
+		crashError: 'Gagal mengirim laporan. Coba lagi atau pilih Jangan kirim untuk menghapusnya.',
+		crashSettings: 'Dapat diubah di Pengaturan → Laporkan bug.',
 		renderer: 'Mesin render',
 		rendererAuto: 'Otomatis (disarankan)',
 		rendererCpu: 'CPU (kompatibilitas)',

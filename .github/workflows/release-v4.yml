@@ -153,12 +153,35 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ !inputs.test && secrets.YOUTUBE_CLIENT_SECRET || '' }}
         run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export CARGO_PROFILE_RELEASE_DEBUG=1
+          fi
           npm run tauri -- build --target "$RUST_TARGET" --bundles "$BUNDLES" --ci
           if [[ "$RUNNER_OS" == Linux ]]; then
             for package in src-tauri/target/"$RUST_TARGET"/release/bundle/deb/*.deb; do
               [[ -f "$package.sig" ]] || npm run tauri -- signer sign --app-version "$RELEASE_VERSION" "$package"
             done
           fi
+      - name: Encrypt matching Windows debug symbols
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          QC_DESKTOP_ARTIFACT_KEY: ${{ secrets.QC_DESKTOP_ARTIFACT_KEY }}
+          RUST_TARGET: ${{ matrix.rust }}
+        run: |
+          node --input-type=module <<'JS'
+          import { transferDesktop } from './scripts/distribution/release-v4.mjs';
+          const dir = 'src-tauri/target/' + process.env.RUST_TARGET + '/release';
+          await transferDesktop(dir, 'qurancaption.pdb', process.env.QC_DESKTOP_ARTIFACT_KEY, process.env.GITHUB_RUN_ID, false);
+          JS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: runner.os == 'Windows'
+        with:
+          name: symbols-windows-${{ inputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: src-tauri/target/${{ matrix.rust }}/release/qurancaption.pdb*.enc
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
       - name: Test packaged FFmpeg and FFprobe on macOS
         if: runner.os == 'macOS'
         env:

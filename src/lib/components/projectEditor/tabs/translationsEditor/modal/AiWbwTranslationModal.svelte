@@ -99,15 +99,6 @@
 		)
 	);
 
-	const selectedAiWbwTranslationSegments = $derived(
-		() =>
-			aiWbwTranslationCandidates.filter(
-				(candidate) =>
-					candidate.startTime <= translationsEditorState().aiWbwTranslationEndTimeMs &&
-					candidate.endTime >= translationsEditorState().aiWbwTranslationStartTimeMs
-			).length
-	);
-
 	let isRunning = $state(false);
 	const session = new ManualAiSession('community', 'translation_wbw');
 	const manualMode = $derived(session.method !== 'personal');
@@ -814,7 +805,7 @@
 		<VerseRangeSlider
 			verses={buildVerseRangeSliderOptions(aiWbwTranslationCandidates)}
 			totalItems={aiWbwTranslationCandidates.length}
-			selectedItems={selectedAiWbwTranslationSegments()}
+			selectedItems={aiWbwTranslationEstimate().totalSegments}
 			title={$LL.editor.aiWbwTranslationRange()}
 			totalLabel={$LL.editor.eligibleSegments()}
 			selectionLabel={$LL.tools.selectAyahRangeHint()}

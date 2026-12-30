@@ -103,15 +103,6 @@
 		)
 	);
 
-	const selectedAiBoldSegments = $derived(
-		() =>
-			aiBoldCandidates().filter(
-				(candidate) =>
-					candidate.startTime <= stylesEditorState().aiBoldEndTimeMs &&
-					candidate.endTime >= stylesEditorState().aiBoldStartTimeMs
-			).length
-	);
-
 	let isRunning = $state(false);
 	const session = new ManualAiSession('community', 'translation_bold');
 	const manualMode = $derived(session.method !== 'personal');
@@ -639,7 +630,7 @@
 		<VerseRangeSlider
 			verses={buildVerseRangeSliderOptions(aiBoldCandidates())}
 			totalItems={aiBoldCandidates().length}
-			selectedItems={selectedAiBoldSegments()}
+			selectedItems={aiBoldEstimate().totalSegments}
 			title={$LL.editor.aiBoldRange()}
 			totalLabel={$LL.editor.eligibleSegments()}
 			selectionLabel={$LL.tools.selectAyahRangeHint()}

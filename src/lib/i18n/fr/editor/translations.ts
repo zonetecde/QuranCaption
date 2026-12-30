@@ -8,7 +8,7 @@ export default {
 		fetchCommunity: 'Récupérer les traductions de la communauté',
 		useCommunity: 'Utiliser les découpages communautaires',
 		shareSplits:
-			'Complète sans IA les sous-titres intacts si toute la découpe arabe du verset et l’édition correspondent. Les autres restent à faire. Envoie l’édition, le texte des versets et le découpage arabe à Quran Caption.',
+			'Complète les sous-titres intacts dont le segment arabe et l’édition correspondent. Envoie l’édition, le texte du verset et les segments arabes à Quran Caption.',
 		filled: 'Sous-titres complétés',
 		noSplits: 'Aucun découpage correspondant pour les versets à compléter.',
 		preview: 'Aperçu',

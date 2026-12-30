@@ -22,6 +22,16 @@ export function trimIdentity(edition: Edition, v: AdvancedTrimVerseCandidate) {
 		v.segments.some((s) => !s.needsAi || s.lockedRange)
 	)
 		return null;
+	return trimPassage(edition, v);
+}
+
+/** @param {Edition} edition Édition publique. @param {AdvancedTrimVerseCandidate} v Occurrence locale.
+ * @param {AdvancedTrimVerseCandidate['segments']} segments Extraits demandés. @returns {object} Référence sans données du projet. */
+export function trimPassage(
+	edition: Edition,
+	v: AdvancedTrimVerseCandidate,
+	segments = v.segments
+) {
 	return {
 		edition: {
 			key: String(edition.key || edition.name),
@@ -33,7 +43,7 @@ export function trimIdentity(edition: Edition, v: AdvancedTrimVerseCandidate) {
 		},
 		verseKey: v.verseKey,
 		source: v.sourceTranslation,
-		parts: v.segments.map((s) => ({
+		parts: segments.map((s) => ({
 			start: s.subtitle.startWordIndex,
 			end: s.subtitle.endWordIndex,
 			arabic: s.arabic
@@ -42,11 +52,16 @@ export function trimIdentity(edition: Edition, v: AdvancedTrimVerseCandidate) {
 }
 
 /** @param {object} data Charge validée. @param {AbortSignal} [signal] Arrêt. @param {boolean} standalone Consultation indépendante de l’IA.
- * @returns {Promise<unknown>} Un cache indisponible ne bloque pas la demande. */
-async function cache(data: object, signal?: AbortSignal, standalone = false): Promise<unknown> {
+ * @param {string} route Opération du cache. @returns {Promise<unknown>} Un cache indisponible ne bloque pas la demande. */
+export async function cache(
+	data: object,
+	signal?: AbortSignal,
+	standalone = false,
+	route: 'lookup' | 'segments' = 'lookup'
+): Promise<unknown> {
 	if (!standalone && !localStorage.getItem(consentKey)) return;
 	try {
-		const response = await fetch('https://api.qurancaption.com/community/trim/lookup', {
+		const response = await fetch('https://api.qurancaption.com/community/trim/' + route, {
 			method: 'POST',
 			headers: { Authorization: 'Bearer ' + installation(), 'Content-Type': 'application/json' },
 			body: JSON.stringify({

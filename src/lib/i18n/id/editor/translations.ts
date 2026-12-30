@@ -8,7 +8,7 @@ export default {
 		fetchCommunity: 'Ambil terjemahan dari komunitas',
 		useCommunity: 'Gunakan pembagian komunitas',
 		shareSplits:
-			'Mengisi subtitel yang belum diedit tanpa AI jika edisi dan semua potongan ayat cocok. Subtitel lain tetap sama. Mengirim edisi, teks ayat dan pembagian teks Arab ke Quran Caption.',
+			'Mengisi subtitel yang belum diedit jika potongan Arab dan edisi cocok. Mengirim edisi, teks ayat dan potongan Arab ke Quran Caption.',
 		filled: 'Subtitel terisi',
 		noSplits: 'Tidak ada pembagian yang cocok untuk ayat yang belum selesai.',
 		preview: 'Pratinjau',

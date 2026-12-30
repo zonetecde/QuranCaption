@@ -25,8 +25,8 @@ opens on **Installed**.
    video**. Play a verse with a note and make sure it fits in the frame.
 
 **Use community splits** sends the edition, verse text, and Arabic splits to Quran Caption to look
-for matching work. Subtitles that have not been edited are filled only when the edition and every
-Arabic split match. Find the **Community** status in the review filters and compare the matched
+for matching work. Each untouched subtitle can be filled independently when the edition and its
+Arabic word range match. Find the **Community** status in the review filters and compare the matched
 passages with the recording.
 
 ### Turkish editions

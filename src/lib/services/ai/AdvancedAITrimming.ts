@@ -350,7 +350,9 @@ export function buildAdvancedTrimVerseCandidates(
 			const wordCount = splitWords(sourceTranslation).length;
 			const segments = subtitles.map((subtitle, segmentIndex) => {
 				const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
-				const isComplete = translation?.isStatusComplete() ?? false;
+				// Un cache partiel ne contraint pas la nouvelle réponse de l’IA.
+				const isComplete =
+					translation?.status !== 'community' && (translation?.isStatusComplete() ?? false);
 				const hasValidLockedRange =
 					!includeReviewed &&
 					isComplete &&

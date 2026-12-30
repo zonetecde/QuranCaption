@@ -2286,7 +2286,7 @@ type RootTranslation = {
 			 */
 			useCommunity: string;
 			/**
-			 * A​u​t​o​m​a​t​i​c​a​l​l​y​ ​f​i​l​l​s​ ​u​n​t​o​u​c​h​e​d​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​o​u​t​ ​A​I​ ​w​h​e​n​ ​t​h​e​ ​e​d​i​t​i​o​n​ ​a​n​d​ ​e​v​e​r​y​ ​A​r​a​b​i​c​ ​s​p​l​i​t​ ​m​a​t​c​h​.​ ​O​t​h​e​r​ ​s​u​b​t​i​t​l​e​s​ ​s​t​a​y​ ​u​n​c​h​a​n​g​e​d​.​ ​S​h​a​r​e​s​ ​t​h​e​ ​e​d​i​t​i​o​n​,​ ​v​e​r​s​e​ ​t​e​x​t​ ​a​n​d​ ​A​r​a​b​i​c​ ​s​p​l​i​t​s​ ​w​i​t​h​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
+			 * F​i​l​l​s​ ​u​n​t​o​u​c​h​e​d​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​m​a​t​c​h​i​n​g​ ​A​r​a​b​i​c​ ​s​e​g​m​e​n​t​s​ ​a​n​d​ ​e​d​i​t​i​o​n​s​.​ ​S​e​n​d​s​ ​t​h​e​ ​e​d​i​t​i​o​n​,​ ​v​e​r​s​e​ ​t​e​x​t​ ​a​n​d​ ​A​r​a​b​i​c​ ​s​e​g​m​e​n​t​s​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
 			 */
 			shareSplits: string;
 			/**
@@ -24197,7 +24197,7 @@ export type TranslationFunctions = {
 			 */
 			useCommunity: () => LocalizedString;
 			/**
-			 * Automatically fills untouched subtitles without AI when the edition and every Arabic split match. Other subtitles stay unchanged. Shares the edition, verse text and Arabic splits with Quran Caption.
+			 * Fills untouched subtitles with matching Arabic segments and editions. Sends the edition, verse text and Arabic segments to Quran Caption.
 			 */
 			shareSplits: () => LocalizedString;
 			/**

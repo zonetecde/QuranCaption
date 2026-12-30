@@ -61,6 +61,10 @@ supported desktop builds or get the current package above. Open **Settings → H
 **Check for updates** and **Release history**. On Android, choose **Open Google Play** if the app
 cannot check the store for you.
 
+If a desktop update fails, use **Copy error** to include the failed step and diagnostic code in a
+bug report. **Open on GitHub** opens the official page for the offered version. Choose the installer
+for your system and architecture if you need to install it manually.
+
 ## Further reading
 
 - [Configure language, editor, resources, and accounts](../projets/reglages.md)

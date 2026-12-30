@@ -4,6 +4,7 @@
 	import { onMount, untrack } from 'svelte';
 	import MarkdownIt from 'markdown-it';
 	import { openUrl } from '@tauri-apps/plugin-opener';
+	import toast from 'svelte-5-french-toast';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import Progress from '$lib/components/shared/Progress.svelte';
@@ -29,13 +30,15 @@
 	const active = $derived(VersionService.latestUpdate);
 	const checkState = $derived(VersionService.checkState);
 	const installState = $derived(VersionService.updateState);
-	const manualVersion = $derived(
+	const failure = $derived(
 		!isAndroid &&
 			installState === 'error' &&
-			active?.version === VersionService.failedDownloadVersion
-			? active?.version
+			(!active || active.version === VersionService.desktopFailure?.version || mode === 'install')
+			? VersionService.desktopFailure
 			: null
 	);
+	const retryInstall = $derived(failure && active?.version === failure.version ? active : null);
+	const retryRestart = $derived(VersionService.updateError === 'restart');
 	const busy = $derived(installState !== 'idle' && installState !== 'error');
 	const releases = $derived(
 		active && !VersionService.history.some((item) => item.id === active.id)
@@ -104,6 +107,17 @@
 			if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
 		};
 	});
+
+	/** @returns {Promise<void>} Copies the filtered diagnostic without loading the export monitor. */
+	async function copyFailure(): Promise<void> {
+		if (!failure) return;
+		try {
+			await navigator.clipboard.writeText(failure.detail);
+			toast.success($LL.exporterMonitor.errorCopiedToClipboard());
+		} catch {
+			toast.error($LL.exporterMonitor.failedToCopyError());
+		}
+	}
 
 	/** @returns {void} Closes the dialog when the updater has released control. */
 	function close(): void {
@@ -260,9 +274,17 @@
 				<p>{$LL.home.installing()}</p>
 			{:else if installState === 'done'}
 				<p>{$LL.home.restartingApp()}</p>
-			{:else if manualVersion}
-				<p class="font-semibold text-red-500">{$LL.home.updateFailedTitle()} · {manualVersion}</p>
+			{:else if failure}
+				<p class="font-semibold text-red-500">
+					{$LL.home.updateFailedTitle()} <bdi>{failure.version}</bdi>
+				</p>
 				<p class="mt-1 text-sm">{$LL.home.updateFailedMessage()}</p>
+				<div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+					<code dir="ltr" class="select-text break-words">{failure.detail}</code>
+					<button type="button" class="underline" onclick={copyFailure}>
+						{$LL.export.copyErrorButton()}
+					</button>
+				</div>
 			{:else if installState === 'error'}
 				<p class="text-red-500">
 					{VersionService.updateError === 'authorization'
@@ -289,31 +311,26 @@
 					class="btn px-4 py-2 min-h-11 max-sm:w-full"
 					disabled={checkState === 'checking'}
 					onclick={() =>
-						manualVersion && active
-							? VersionService.startUpdate(active)
-							: VersionService.checkForUpdates(mode === 'history')}
+						retryRestart
+							? VersionService.retryRestart()
+							: retryInstall
+								? VersionService.startUpdate(retryInstall)
+								: VersionService.checkForUpdates(mode === 'history')}
 				>
-					{manualVersion ? $LL.common.retry() : $t.checkForUpdates()}
+					{retryRestart
+						? $t.restartUpdate()
+						: retryInstall
+							? $LL.common.retry()
+							: $t.checkForUpdates()}
 				</button>
-				{#if manualVersion}
+				{#if failure}
 					<button
 						type="button"
 						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"
 						disabled={checkState === 'checking'}
-						onclick={() =>
-							openUrl(
-								'https://github.com/zonetecde/QuranCaption/releases/tag/QC-' + manualVersion
-							).catch(console.error)}
+						onclick={() => openUrl(failure.url).catch(console.error)}
 					>
 						{$LL.home.downloadManually()} ↗
-					</button>
-				{:else if VersionService.updateError === 'restart'}
-					<button
-						type="button"
-						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"
-						onclick={() => VersionService.retryRestart()}
-					>
-						{$t.restartUpdate()}
 					</button>
 				{:else if active}
 					<button

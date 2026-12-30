@@ -21,8 +21,9 @@ export default {
 	versionXReady: 'Versi {version} siap',
 	complete: 'Selesai',
 	downloading: 'Sedang download...',
-	updateFailedTitle: 'Unduhan gagal',
-	updateFailedMessage: 'Buka halaman rilis ini di GitHub untuk mengunduh pembaruan secara manual?',
+	updateFailedTitle: 'Pembaruan gagal ke versi',
+	updateFailedMessage:
+		'Buka halaman rilis resmi di GitHub untuk mengunduh dan memasang versi ini secara manual.',
 	updateInstalled: 'Update berhasil diinstal!',
 	updateInstalledMessage: 'Aplikasi akan restart otomatis sebentar lagi...',
 	whatsNew: 'Apa yang baru',

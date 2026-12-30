@@ -6,6 +6,7 @@ import { get } from 'svelte/store';
 import { locale } from '$lib/i18n/i18n-svelte';
 import { getAppVersion, getUpdateTarget, isAndroid } from '$lib/platform/capabilities';
 import { AnalyticsService } from './AnalyticsService';
+import { classifyFailure } from './analyticsDiagnostics';
 
 export const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.qurancaption';
 
@@ -66,6 +67,30 @@ function compareVersions(a: string, b: string): number {
 	return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
 }
 
+/**
+ * Retries only known transient reads, never validation, installation or authorization.
+ * @template T
+ * @param {() => Promise<T>} read Native updater read.
+ * @returns {Promise<T>} Result of the first successful attempt.
+ */
+async function retryRead<T>(read: () => Promise<T>): Promise<T> {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			return await read();
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (
+				attempt >= 2 ||
+				!/^(?:Manifest timeout \(30s\)|Manifest connection failed|`?Download request failed with status: (?:408|502|503|504)\b.*)$/i.test(
+					message
+				)
+			)
+				throw error;
+			await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+		}
+	}
+}
+
 class UpdateService {
 	currentVersion: string | null = $state(null);
 	latestUpdate: ReleaseEntry | null = $state(null);
@@ -73,7 +98,7 @@ class UpdateService {
 	checkState: CheckState = $state('idle');
 	updateState: InstallState = $state('idle');
 	updateError: Failure | null = $state(null);
-	failedDownloadVersion = $state<string | null>(null);
+	desktopFailure = $state<{ version: string; url: string; detail: string } | null>(null);
 	downloadedBytes = $state(0);
 	totalBytes = $state(0);
 	#lastCheck = 0;
@@ -95,9 +120,10 @@ class UpdateService {
 	/**
 	 * Queries authorized releases for the native target and the version that Play actually offers.
 	 * @param {boolean} history Request the available release history.
+	 * @param {boolean} propagate Preserve the cause for a desktop installation failure.
 	 * @returns {Promise<ReleaseResponse | null>} The current result, or null if unavailable.
 	 */
-	async checkForUpdates(history = false): Promise<ReleaseResponse | null> {
+	async checkForUpdates(history = false, propagate = false): Promise<ReleaseResponse | null> {
 		const request = ++this.#request;
 		const language = get(locale) || 'en';
 		this.#lastLanguage = language;
@@ -163,11 +189,12 @@ class UpdateService {
 			return { update, history: data.history };
 		} catch (error) {
 			if (request === this.#request) {
-				AnalyticsService.diagnose('update', 'request', error);
+				if (!propagate) AnalyticsService.diagnose('update', 'request', error);
 				this.latestUpdate = null;
 				this.history = [];
 				this.checkState = 'unavailable';
 			}
+			if (propagate) throw error;
 			return null;
 		}
 	}
@@ -209,14 +236,14 @@ class UpdateService {
 		if (!['idle', 'error'].includes(this.updateState)) return;
 		this.updateState = 'authorizing';
 		this.updateError = null;
-		this.failedDownloadVersion = null;
+		this.desktopFailure = null;
 		this.downloadedBytes = this.totalBytes = 0;
 		let update: Update | undefined;
 		let stage: Failure = 'authorization';
 
 		/** @returns {Promise<void>} Confirms the same release and Android code are still offered. */
 		const authorize = async (): Promise<void> => {
-			const current = (await this.checkForUpdates())?.update;
+			const current = (await this.checkForUpdates(false, !isAndroid))?.update;
 			if (
 				current?.id !== entry.id ||
 				current.version !== entry.version ||
@@ -236,17 +263,23 @@ class UpdateService {
 			}
 
 			stage = 'manifest';
-			const metadata = await invoke<UpdateMetadata | null>('check_qc_update', {
-				tag: 'QC-' + entry.version
-			});
+			const metadata = await retryRead(() =>
+				invoke<UpdateMetadata | null>('check_qc_update', {
+					tag: 'QC-' + entry.version
+				})
+			);
 			if (!metadata) throw new Error('Missing update manifest');
 			update = new Update({ ...metadata, rawJson: {} });
 			if (update.version !== entry.version) throw new Error('Invalid manifest');
 			stage = 'download';
 			this.updateState = 'downloading';
-			await update.download((event) => {
-				if (event.event === 'Started') this.totalBytes = event.data.contentLength ?? 0;
-				if (event.event === 'Progress') this.downloadedBytes += event.data.chunkLength;
+			const installer = update;
+			await retryRead(() => {
+				this.downloadedBytes = this.totalBytes = 0;
+				return installer.download((event) => {
+					if (event.event === 'Started') this.totalBytes = event.data.contentLength ?? 0;
+					if (event.event === 'Progress') this.downloadedBytes += event.data.chunkLength;
+				});
 			});
 			this.updateState = 'authorizing';
 			stage = 'authorization';
@@ -267,9 +300,9 @@ class UpdateService {
 			stage = 'restart';
 			await relaunch();
 		} catch (error) {
-			AnalyticsService.diagnose('update', stage, error);
+			if (isAndroid) AnalyticsService.diagnose('update', stage, error);
+			else this.recordFailure(entry.version, stage, error);
 			this.updateError = stage;
-			if (stage === 'download') this.failedDownloadVersion = entry.version;
 			this.updateState = 'error';
 			this.track('failed', entry, stage);
 		} finally {
@@ -277,12 +310,66 @@ class UpdateService {
 		}
 	}
 
+	/**
+	 * Keeps only known messages and numeric codes, excluding paths, URLs and credentials.
+	 * @param {string} version Originally proposed version.
+	 * @param {Failure} stage Failed operation.
+	 * @param {unknown} error Native or browser rejection.
+	 * @returns {void}
+	 */
+	private recordFailure(version: string, stage: Failure, error: unknown): void {
+		if (!versionPattern.test(version)) return;
+		const message = error instanceof Error ? error.message : String(error);
+		const http = message.match(/^\x60?Download request failed with status: ([45]\d\d)\b/)?.[1];
+		const fields = classifyFailure(error, { httpStatus: http ? Number(http) : undefined });
+		const known = [
+			'Manifest timeout (30s)',
+			'Manifest connection failed',
+			'Invalid manifest JSON',
+			'Missing manifest target',
+			'Manifest unavailable',
+			'Manifest check failed',
+			'Missing update manifest',
+			'Invalid manifest',
+			'Unexpected desktop update manifest',
+			'Update is no longer available'
+		];
+		const reason = known.includes(message)
+			? message
+			: /signature|minisign/i.test(message)
+				? 'Signature verification failed'
+				: (fields?.diagnostic_code ?? 'unknown');
+		const detail = [
+			stage,
+			reason,
+			fields?.http_status && 'HTTP ' + fields.http_status,
+			fields?.os_code && 'OS ' + fields.os_code
+		]
+			.filter(Boolean)
+			.join(' / ');
+		this.desktopFailure = {
+			version,
+			detail: 'QC-' + version + ' / ' + detail,
+			url: 'https://github.com/zonetecde/QuranCaption/releases/tag/QC-' + version
+		};
+		AnalyticsService.diagnose(
+			'update',
+			stage,
+			fields?.os_code ? reason + ' (os error ' + fields.os_code + ')' : reason,
+			{
+				code: reason === 'Signature verification failed' ? 'integrity' : fields?.diagnostic_code,
+				httpStatus: fields?.http_status
+			}
+		);
+	}
+
 	/** @returns {Promise<void>} Restarts again when the installed package could not relaunch the app. */
 	async retryRestart(): Promise<void> {
 		this.updateState = 'done';
 		try {
 			await relaunch();
-		} catch {
+		} catch (error) {
+			if (this.desktopFailure) this.recordFailure(this.desktopFailure.version, 'restart', error);
 			this.updateState = 'error';
 		}
 	}

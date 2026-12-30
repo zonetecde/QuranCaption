@@ -89,12 +89,25 @@ pub async fn check_qc_update(
         .map_err(|error| format!("Invalid updater endpoint: {error}"))?;
     let updater = webview
         .updater_builder()
-        .timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(30))
         .endpoints(vec![endpoint])
         .map_err(|error| error.to_string())?
         .build()
         .map_err(|error| error.to_string())?;
-    let Some(update) = updater.check().await.map_err(|error| error.to_string())? else {
+    // Ne jamais transmettre les URL de redirection signées dans le diagnostic.
+    let Some(update) = updater.check().await.map_err(|error| {
+        use tauri_plugin_updater::Error;
+        match error {
+            Error::Reqwest(e) if e.is_timeout() => "Manifest timeout (30s)",
+            Error::Reqwest(e) if e.is_connect() => "Manifest connection failed",
+            Error::Reqwest(e) if e.is_decode() => "Invalid manifest JSON",
+            Error::Serialization(_) => "Invalid manifest JSON",
+            Error::TargetNotFound(_) | Error::TargetsNotFound(_) => "Missing manifest target",
+            Error::ReleaseNotFound => "Manifest unavailable",
+            _ => "Manifest check failed",
+        }
+    })?
+    else {
         return Ok(None);
     };
     let url = &update.download_url;

@@ -21,9 +21,9 @@ export default {
 	versionXReady: 'La version {version} est prête',
 	complete: 'Terminé',
 	downloading: 'Téléchargement...',
-	updateFailedTitle: 'Échec du téléchargement',
+	updateFailedTitle: 'Échec de la mise à jour vers la version',
 	updateFailedMessage:
-		'Voulez-vous ouvrir cette version sur GitHub pour télécharger la mise à jour manuellement ?',
+		'Ouvrez la page officielle sur GitHub pour télécharger et installer cette version manuellement.',
 	updateInstalled: 'Mise à jour installée !',
 	updateInstalledMessage: 'L’application va redémarrer automatiquement dans un instant...',
 	whatsNew: 'Quoi de neuf',

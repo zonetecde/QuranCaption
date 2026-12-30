@@ -21,9 +21,9 @@ export default {
 	versionXReady: 'Version {version} is ready',
 	complete: 'Complete',
 	downloading: 'Downloading...',
-	updateFailedTitle: 'Download failed',
+	updateFailedTitle: 'Update failed for version',
 	updateFailedMessage:
-		'Would you like to open this release on GitHub to download the update manually?',
+		'Open the official release on GitHub to download and install this version manually.',
 	updateInstalled: 'Update Installed!',
 	updateInstalledMessage: 'The app will restart automatically in a moment...',
 	whatsNew: "What's New",

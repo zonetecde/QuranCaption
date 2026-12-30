@@ -36,7 +36,7 @@ afterEach(() => {
 	VersionService.history = [];
 	VersionService.checkState = 'idle';
 	VersionService.updateState = 'idle';
-	VersionService.failedDownloadVersion = null;
+	VersionService.desktopFailure = null;
 	VersionService.updateError = null;
 	document.documentElement.dir = 'ltr';
 });
@@ -108,10 +108,18 @@ test('opens the failed release only on request, even when viewing older notes', 
 	VersionService.latestUpdate = notes;
 	VersionService.history = [notes, previous];
 	VersionService.updateState = 'error';
-	VersionService.updateError = 'download';
-	VersionService.failedDownloadVersion = notes.version;
+	VersionService.updateError = 'manifest';
+	VersionService.desktopFailure = {
+		version: notes.version,
+		detail: 'QC-4.0.5 / manifest / Manifest timeout (30s)',
+		url: 'https://github.com/zonetecde/QuranCaption/releases/tag/QC-4.0.5'
+	};
 	render(NewUpdateModal, { mode: 'history', entry: previous, resolve: vi.fn() });
 	expect(openUrl).not.toHaveBeenCalled();
+	await expect.element(page.getByText(/Manifest timeout/)).toBeVisible();
+	const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+	await page.getByRole('button', { name: /Copier l’erreur/ }).click();
+	expect(write).toHaveBeenCalledWith('QC-4.0.5 / manifest / Manifest timeout (30s)');
 	await page.getByRole('button', { name: /Ouvrir sur GitHub/ }).click();
 	expect(openUrl).toHaveBeenCalledWith(
 		'https://github.com/zonetecde/QuranCaption/releases/tag/QC-4.0.5'

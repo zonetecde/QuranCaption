@@ -14,6 +14,7 @@ const native = vi.hoisted(() => ({
 	diagnose: vi.fn()
 }));
 vi.mock('$lib/platform/capabilities', () => ({
+	isWindows: true,
 	get isAndroid() {
 		return native.platform === 'android';
 	},
@@ -75,6 +76,7 @@ beforeEach(() => {
 	VersionService.history = [];
 	VersionService.checkState = 'idle';
 	VersionService.updateState = 'idle';
+	VersionService.desktopFailure = null;
 	fetcher.mockImplementation(() => Promise.resolve(feed()));
 	native.invoke.mockResolvedValue({ rid: 77, currentVersion: '4.0.2', version: '4.0.10' });
 	native.prepareWindowClose.mockResolvedValue(true);
@@ -84,7 +86,10 @@ beforeEach(() => {
 	vi.stubGlobal('fetch', fetcher);
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
 
 test('queries authorized history for the native target and rejects a downgrade', async () => {
 	await expect(VersionService.checkForUpdates(true)).resolves.toMatchObject({ update: offer });
@@ -151,17 +156,98 @@ test('opens the fixed store URL only after Play and the API confirm the same ver
 	native.invoke.mockResolvedValue(null);
 	await VersionService.startUpdate(offer);
 	expect(native.openUrl).toHaveBeenCalledOnce();
+	expect(VersionService.desktopFailure).toBeNull();
 });
 
-test('offers a manual download only after the desktop download fails and clears it on retry', async () => {
+test('offers a manual download on desktop and clears it on retry', async () => {
 	native.download.mockRejectedValueOnce(new Error('Offline'));
 	await VersionService.startUpdate(offer);
-	expect(VersionService.failedDownloadVersion).toBe(offer.version);
+	expect(VersionService.desktopFailure?.version).toBe(offer.version);
 	expect(native.openUrl).not.toHaveBeenCalled();
 	expect(native.install).not.toHaveBeenCalled();
 	await VersionService.startUpdate(offer);
-	expect(VersionService.failedDownloadVersion).toBeNull();
+	expect(VersionService.desktopFailure).toBeNull();
 	expect(native.install).toHaveBeenCalledOnce();
+});
+
+test('retries a transient manifest timeout before a successful authorized install', async () => {
+	vi.useFakeTimers();
+	native.invoke.mockRejectedValueOnce('Manifest timeout (30s)');
+	const pending = VersionService.startUpdate(offer);
+	await vi.advanceTimersByTimeAsync(1000);
+	await pending;
+	expect(native.invoke).toHaveBeenCalledTimes(2);
+	expect(native.install).toHaveBeenCalledOnce();
+	expect(fetcher).toHaveBeenCalledTimes(3);
+	expect(VersionService.desktopFailure).toBeNull();
+});
+
+test.each(['windows', 'macos', 'linux'])(
+	'bounds retries and offers the exact release on %s',
+	async (platform) => {
+		vi.useFakeTimers();
+		native.platform = platform;
+		native.invoke.mockRejectedValue('Manifest timeout (30s)');
+		const pending = VersionService.startUpdate(offer);
+		await vi.advanceTimersByTimeAsync(3000);
+		await pending;
+		expect(native.invoke).toHaveBeenCalledTimes(3);
+		expect(native.download).not.toHaveBeenCalled();
+		expect(VersionService.desktopFailure).toMatchObject({
+			url: 'https://github.com/zonetecde/QuranCaption/releases/tag/QC-4.0.10',
+			detail: 'QC-4.0.10 / manifest / Manifest timeout (30s)'
+		});
+		expect(native.diagnose).toHaveBeenCalledWith(
+			'update',
+			'manifest',
+			expect.any(String),
+			expect.objectContaining({ code: 'timeout' })
+		);
+		expect(native.openUrl).not.toHaveBeenCalled();
+	}
+);
+
+test('never retries signature errors or exposes private details', async () => {
+	native.download.mockRejectedValue('Invalid signature https://host/file?secret=private');
+	await VersionService.startUpdate(offer);
+	expect(native.download).toHaveBeenCalledOnce();
+	expect(native.install).not.toHaveBeenCalled();
+	expect(VersionService.desktopFailure?.detail).toContain('Signature verification failed');
+	expect(JSON.stringify([VersionService.desktopFailure, native.diagnose.mock.calls])).not.toContain(
+		'secret'
+	);
+});
+
+test('retries a transient download but never retries the installer', async () => {
+	vi.useFakeTimers();
+	native.download.mockRejectedValueOnce(
+		'Download request failed with status: 503 Service Unavailable'
+	);
+	native.install.mockRejectedValue('Access denied (os error 5)');
+	const pending = VersionService.startUpdate(offer);
+	await vi.advanceTimersByTimeAsync(1000);
+	await pending;
+	expect(native.download).toHaveBeenCalledTimes(2);
+	expect(native.install).toHaveBeenCalledOnce();
+	expect(VersionService.desktopFailure?.detail).toContain('install / permission / OS 5');
+});
+
+test('preserves the proposed release and HTTP status if reauthorization fails', async () => {
+	fetcher.mockResolvedValueOnce(new Response(null, { status: 403 }));
+	await VersionService.startUpdate(offer);
+	expect(native.invoke).not.toHaveBeenCalled();
+	expect(VersionService.latestUpdate).toBeNull();
+	expect(VersionService.desktopFailure?.detail).toContain('authorization / forbidden / HTTP 403');
+	expect(VersionService.desktopFailure?.version).toBe(offer.version);
+});
+
+test('keeps the release link when relaunch fails without reinstalling', async () => {
+	native.relaunch.mockRejectedValue(new Error('permission denied'));
+	await VersionService.startUpdate(offer);
+	await VersionService.retryRestart();
+	expect(native.install).toHaveBeenCalledOnce();
+	expect(VersionService.desktopFailure?.detail).toContain('restart / permission');
+	expect(VersionService.desktopFailure?.version).toBe(offer.version);
 });
 
 test('blocks a desktop installation after suspension during download and closes the native resource', async () => {
@@ -178,6 +264,7 @@ test('blocks a desktop installation after suspension during download and closes 
 	expect(native.install).not.toHaveBeenCalled();
 	expect(native.close).toHaveBeenCalledOnce();
 	expect(VersionService.updateError).toBe('authorization');
+	expect(VersionService.desktopFailure?.version).toBe(offer.version);
 });
 
 test('rejects a mismatched native manifest and respects a canceled save or export prompt', async () => {
@@ -185,6 +272,8 @@ test('rejects a mismatched native manifest and respects a canceled save or expor
 	await VersionService.startUpdate(offer);
 	expect(native.download).not.toHaveBeenCalled();
 	expect(VersionService.updateError).toBe('manifest');
+	expect(native.invoke).toHaveBeenCalledOnce();
+	expect(VersionService.desktopFailure?.version).toBe(offer.version);
 	native.prepareWindowClose.mockResolvedValueOnce(false);
 	await VersionService.startUpdate(offer);
 	expect(native.download).toHaveBeenCalledOnce();

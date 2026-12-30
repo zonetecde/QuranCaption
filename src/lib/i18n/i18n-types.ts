@@ -21036,11 +21036,11 @@ type RootTranslation = {
 		 */
 		downloading: string;
 		/**
-		 * D​o​w​n​l​o​a​d​ ​f​a​i​l​e​d
+		 * U​p​d​a​t​e​ ​f​a​i​l​e​d​ ​f​o​r​ ​v​e​r​s​i​o​n
 		 */
 		updateFailedTitle: string;
 		/**
-		 * W​o​u​l​d​ ​y​o​u​ ​l​i​k​e​ ​t​o​ ​o​p​e​n​ ​t​h​i​s​ ​r​e​l​e​a​s​e​ ​o​n​ ​G​i​t​H​u​b​ ​t​o​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​u​p​d​a​t​e​ ​m​a​n​u​a​l​l​y​?
+		 * O​p​e​n​ ​t​h​e​ ​o​f​f​i​c​i​a​l​ ​r​e​l​e​a​s​e​ ​o​n​ ​G​i​t​H​u​b​ ​t​o​ ​d​o​w​n​l​o​a​d​ ​a​n​d​ ​i​n​s​t​a​l​l​ ​t​h​i​s​ ​v​e​r​s​i​o​n​ ​m​a​n​u​a​l​l​y​.
 		 */
 		updateFailedMessage: string;
 		/**
@@ -42728,11 +42728,11 @@ export type TranslationFunctions = {
 		 */
 		downloading: () => LocalizedString;
 		/**
-		 * Download failed
+		 * Update failed for version
 		 */
 		updateFailedTitle: () => LocalizedString;
 		/**
-		 * Would you like to open this release on GitHub to download the update manually?
+		 * Open the official release on GitHub to download and install this version manually.
 		 */
 		updateFailedMessage: () => LocalizedString;
 		/**

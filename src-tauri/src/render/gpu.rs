@@ -14,6 +14,9 @@ pub(super) enum Renderer {
     Gpu,
     Integrated,
     Cpu,
+    #[cfg(target_os = "android")]
+    #[serde(skip)]
+    Gles,
 }
 
 /// Metal ne renseigne ni le fabricant ni le modèle PCI dans wgpu 26.
@@ -212,7 +215,7 @@ pub struct Gpu {
 impl Gpu {
     /// Le mode de compatibilité concerne uniquement l'aperçu, jamais l'encodeur.
     #[cfg(target_os = "android")]
-    fn compatible_preview(renderer: Renderer) -> bool {
+    pub(super) fn compatible_preview(renderer: Renderer) -> bool {
         renderer != Renderer::Cpu && matches!(super::android_preview_mode(None, None), Ok(1 | 2))
     }
 
@@ -320,7 +323,7 @@ impl Gpu {
             #[cfg(not(any(target_os = "macos", target_os = "android")))]
             Backends::VULKAN,
             #[cfg(target_os = "android")]
-            if preview && Self::compatible_preview(renderer) {
+            if renderer == Renderer::Gles || (preview && Self::compatible_preview(renderer)) {
                 Backends::GL
             } else {
                 Backends::VULKAN

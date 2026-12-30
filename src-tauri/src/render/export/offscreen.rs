@@ -18,14 +18,21 @@ pub(super) struct Offscreen {
 
 type Mapped = mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>;
 
-/// Alloue la même cible hors écran pour les vidéos, les PNG et les vignettes.
+/// Les vignettes suivent la compatibilité du lecteur. Les exports choisissent leur propre moteur.
 pub(super) fn create(
     atlas: Arc<text::Atlas>,
     size: [u32; 2],
     alpha: bool,
     video: bool,
 ) -> Result<Offscreen, String> {
-    create_with_renderer(atlas, size, alpha, video, gpu::Renderer::Auto)
+    let renderer = gpu::Renderer::Auto;
+    #[cfg(target_os = "android")]
+    let renderer = if gpu::Gpu::compatible_preview(renderer) {
+        gpu::Renderer::Gles
+    } else {
+        renderer
+    };
+    create_with_renderer(atlas, size, alpha, video, renderer)
 }
 
 /// Respecte le moteur figé à la mise en file, sans réduire la résolution de sortie.

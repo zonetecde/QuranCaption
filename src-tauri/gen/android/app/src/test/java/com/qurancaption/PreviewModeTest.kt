@@ -12,7 +12,13 @@ class PreviewModeTest {
             assertEquals(PreviewMode.LIGHT, PreviewMode.initial(model, sdk))
             assertEquals(PreviewMode.NORMAL, PreviewMode.initial(model, sdk + 1))
         }
-        assertEquals(PreviewMode.NORMAL, PreviewMode.initial("2201123G", 35))
+        for (device in listOf("secret", "a32")) {
+            assertEquals(PreviewMode.LIGHT, PreviewMode.initial("", 33, device))
+            assertEquals(PreviewMode.NORMAL, PreviewMode.initial("", 32, device))
+            assertEquals(PreviewMode.NORMAL, PreviewMode.initial("", 34, device))
+        }
+        assertEquals(PreviewMode.NORMAL, PreviewMode.initial("", 33, "a32x"))
+        assertEquals(PreviewMode.NORMAL, PreviewMode.initial("2201123G", 35, "cupid"))
         assertEquals(PreviewMode.NORMAL, PreviewMode.initial("22101316G", 34))
         assertEquals(PreviewMode.NORMAL, PreviewMode.initial("SM-A205S", 30))
     }

@@ -418,10 +418,10 @@ cibles avant toute extrapolation à un montage vidéo long ou à un téléphone.
 - **Android** — `src-tauri/plugins/android-media/` relie `src/mobile.rs` à
   `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`. Les callbacks
   `SurfaceHolder` transmettent la `SurfaceView` à `render/android.rs` par JNI. `ANativeWindow` porte
-  la surface Vulkan ou OpenGL ES en mode de compatibilité. Seul le mode maximal applique le dessin
-  logiciel à la WebView. Les modes de l’aperçu ne modifient pas l’export. `PreviewMode.initial`
-  cible les couples modèle et version Android signalés à plusieurs reprises dans les rapports V4.
-  Vérifier les identifiants dans le
+  la surface Vulkan ou OpenGL ES en mode de compatibilité. Les vignettes de presets suivent ce
+  choix. Seul le mode maximal applique le dessin logiciel à la WebView. Les modes de l’aperçu ne
+  modifient pas l’export. `PreviewMode.initial` cible les couples modèle ou nom de code et version
+  Android identifiés dans les rapports V4. Vérifier les identifiants dans le
   [catalogue Google Play](https://storage.googleapis.com/play_public/supported_devices.csv) avant
   d’ajouter une règle. Sur Android 11+, `recoverPreview` vérifie le processus et l’heure de l’arrêt
   avant de passer au niveau suivant pour un crash natif de signal 6, 7 ou 11. Le lecteur détache la

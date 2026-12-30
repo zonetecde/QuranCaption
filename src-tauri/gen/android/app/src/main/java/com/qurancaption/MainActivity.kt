@@ -47,13 +47,14 @@ internal object PreviewMode {
     const val FULL = 2
 
     /** Limite la prévention aux couples modèle/Android récurrents dans les rapports V4. */
-    fun initial(model: String, sdk: Int): Int {
+    fun initial(model: String, sdk: Int, device: String = ""): Int {
         val affected = when (sdk) {
             29 -> model == "CPH2239"
             30 -> model in setOf("SM-A205F", "SM-A205FN", "SM-A205G", "SM-A205GN",
                 "SM-A205W", "SM-A205YN", "SM-A205U", "SM-A205U1", "SM-S205DL")
             31 -> model in setOf("M2101K7BL", "M2101K7BNY", "M2101K7BG", "M2101K7BI")
-            33 -> model in setOf("M2103K19G", "M2103K19PG", "M2103K19Y")
+            33 -> device == "secret" || device == "a32" ||
+                model in setOf("M2103K19G", "M2103K19PG", "M2103K19Y")
             34 -> model in setOf("22101316UG", "22101316UP", "22101316UCP", "itel A6610L")
             else -> false
         }
@@ -67,7 +68,7 @@ internal object PreviewMode {
 
 class MainActivity : TauriActivity() {
     private var mainWebView: WebView? = null
-    private val initialMode by lazy { PreviewMode.initial(Build.MODEL, Build.VERSION.SDK_INT) }
+    private val initialMode by lazy { PreviewMode.initial(Build.MODEL, Build.VERSION.SDK_INT, Build.DEVICE) }
 
     /** Lit ou modifie le mode local sans toucher aux projets ni aux exports. */
     @Keep

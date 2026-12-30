@@ -15,11 +15,13 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		getSubtitleClipsWithoutWbwTimestamps,
+		markCoverageGapsForReview,
 		needsWordTiming,
 		isWbwTimestampClip
 	} from '$lib/services/segmentation/review';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
+	import toast from 'svelte-5-french-toast';
 	import { desk, hasNativeTiming, clock } from './desk';
 	import { pendingReview, startReview } from './guidedReview';
 	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
@@ -80,6 +82,11 @@
 		if (/^(?:\d+:){0,2}\d+(?:\.\d{1,3})?$/.test(value))
 			resize(edge, Math.round(value.split(':').reduce((n, x) => 60 * n + Number(x), 0) * 1000));
 		input.value = clock(edge === 'start' ? clip.startTime : clip.endTime);
+	}
+	/** @returns {Promise<void>} Signale les omissions sur la timeline sans ouvrir la revue guidée. */
+	async function markGaps(): Promise<void> {
+		const count = await markCoverageGapsForReview(project);
+		if (count !== null) toast(count ? $LL.editor.markedCount({ count }) : $desk.noGaps());
 	}
 	/** @returns {void} Épingle un passage sans modifier ses alertes. */
 	function mark(): void {
@@ -165,6 +172,14 @@
 						$desk.lengthHint(),
 						() => (editor.tool = 'length'),
 						track.isLocked() || !globalState.getSubtitleClips.length
+					)}
+					{@render action(
+						'Search',
+						$desk.gaps(),
+						$desk.gapsHint(),
+						markGaps,
+						track.isLocked() || globalState.getSubtitleClips.length < 2,
+						false
 					)}
 					{@render action(
 						'Clock',

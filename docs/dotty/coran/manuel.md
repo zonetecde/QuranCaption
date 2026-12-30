@@ -33,6 +33,10 @@ subtitle** to bookmark a passage, then select **Marked** in the list. Open **Rev
 verification. Use **Follow playhead** to keep the current phrase in view as you listen. The list can
 follow playback while you edit another subtitle.
 
+Choose **Tools → Check subtitles → Missing words or verses** to mark both subtitles around each gap
+in red. This runs the same check as automatic segmentation on the current subtitles. It leaves the
+text and timings unchanged.
+
 Use **Tools → Guided review** to check flagged passages in sequence. Listen with **Loop passage**
 enabled, then correct the words or timing before verifying a clip. To clear a project’s caption
 track, use **Tools → Remove All Subtitles** and review the confirmation. The command requires an

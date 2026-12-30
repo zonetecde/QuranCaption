@@ -14,6 +14,8 @@ const aliases: Record<string, string> = {
 		'local aligner update qrtt classic letter timing madd mise à jour aligneur local lettres moteur classique perbarui penyelaras lokal huruf تحديث المحاذاة المحلية توقيت الحروف',
 	'editor.autoSegment':
 		'segmentation automatique segmenter aligner decouper automatiquement versets audio synchroniser synchro ayat auto split verses automatically subtitles timing alignment quran qrtt qud segmentasi otomatis potong ayat تقسيم الايات تلقائيا تقطيع مزامنة التلاوة',
+	'editor.captionDesk.gaps':
+		'mark missing words verses gaps skipped omissions red mots versets manquants oubliés marquer rouge كلمة كلمات آيات مفقودة ناقصة أحمر kata ayat hilang merah',
 	'editor.captionDesk.wbw':
 		'wbw word by word mot par mot chronometrage horodatage synchroniser timing timestamps perkata per kata waktu توقيت كلمة بكلمة الكلمات',
 	'effect:word-by-word-highlight':

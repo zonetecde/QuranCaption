@@ -1567,6 +1567,18 @@ type RootTranslation = {
 			 */
 			semanticHint: string;
 			/**
+			 * M​i​s​s​i​n​g​ ​w​o​r​d​s​ ​o​r​ ​v​e​r​s​e​s
+			 */
+			gaps: string;
+			/**
+			 * M​a​r​k​ ​b​o​t​h​ ​s​i​d​e​s​ ​o​f​ ​e​a​c​h​ ​g​a​p​ ​i​n​ ​r​e​d
+			 */
+			gapsHint: string;
+			/**
+			 * N​o​ ​m​i​s​s​i​n​g​ ​w​o​r​d​s​ ​o​r​ ​v​e​r​s​e​s​ ​d​e​t​e​c​t​e​d​.
+			 */
+			noGaps: string;
+			/**
 			 * M​a​r​k​ ​b​y​ ​l​e​n​g​t​h
 			 */
 			byLength: string;
@@ -23498,6 +23510,18 @@ export type TranslationFunctions = {
 			 * Use AI to find natural breaks
 			 */
 			semanticHint: () => LocalizedString;
+			/**
+			 * Missing words or verses
+			 */
+			gaps: () => LocalizedString;
+			/**
+			 * Mark both sides of each gap in red
+			 */
+			gapsHint: () => LocalizedString;
+			/**
+			 * No missing words or verses detected.
+			 */
+			noGaps: () => LocalizedString;
 			/**
 			 * Mark by length
 			 */

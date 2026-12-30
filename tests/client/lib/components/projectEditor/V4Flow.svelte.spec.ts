@@ -6777,6 +6777,55 @@ async function openPanelFixture(
 	return container;
 }
 
+it.each([390, 1440])(
+	'marks missing words and verses in red from subtitle tools at %i',
+	async (width) => {
+		const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, false, width);
+		const project = globalState.currentProject!;
+		const track = project.content.timeline.getRecitationTrack();
+		track.clips = [
+			new SubtitleClip(0, 1000, 112, 1, 0, 0, 'قل', [], false, false),
+			new SubtitleClip(1000, 2000, 112, 1, 2, 3, 'الله أحد', [], false, true),
+			new SubtitleClip(2000, 3000, 112, 3, 0, 3, 'لم يلد ولم يولد', [], true, true),
+			new SubtitleClip(3000, 4000, 112, 4, 0, 1, 'ولم يكن', [], false, false)
+		];
+		const [first, second] = globalState.getSubtitleClips;
+		first.hasBeenVerified = true;
+		second.needsLongReview = true;
+		const { prepare, rank, reveal } = await import('$lib/components/shell/search/navigate');
+		const { entries, index } = prepare('en', width === 390, false);
+		const [card] = rank('missing verses', entries, index);
+		expect(card.id).toBe('editor.captionDesk.gaps');
+		expect(await reveal(card)).toBe(true);
+		const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button.action')).find(
+			(el) => el.textContent?.includes(card.title)
+		)!;
+		track.locked = true;
+		await tick();
+		expect(button.disabled).toBe(true);
+		track.locked = false;
+		await tick();
+		const before = encodeProject(project).content;
+		expect(first.needsCoverageReview).toBe(false);
+		button.click();
+		await expect.poll(() => first.needsCoverageReview).toBe(true);
+		expect(globalState.getSubtitleClips.map((c) => c.needsCoverageReview)).toEqual([
+			true,
+			true,
+			true,
+			false
+		]);
+		expect(first.hasBeenVerified).toBe(false);
+		expect(second.needsLongReview).toBe(true);
+		if (width === 1440)
+			expect(
+				root.querySelector('[data-subtitle-id="' + first.id + '"].ai-coverage-gap')
+			).toBeTruthy();
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(encodeProject(project).content).toEqual(before);
+	}
+);
+
 it('keeps the active timing draft when search targets another tab', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.SubtitlesEditor, false, 1440);
 	const { enterManualWordByWordEdit } = await import('$lib/services/translations/WbwHelper');

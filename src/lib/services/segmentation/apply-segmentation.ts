@@ -611,11 +611,7 @@ export async function applySegmentationResponseToProject(
 		: [];
 	await Quran.load();
 	if (!isCurrent()) return { status: 'cancelled' };
-	const gaps = await detectCoverageGapIndices(segments, {
-		getVerseWordCount: async (surah, verse) => getVerseWordCount(surah, verse),
-		getVerseCount: (surah) => Quran.getVerseCount(surah),
-		getSurahCount: () => Quran.getSurahs().length
-	});
+	const gaps = await detectCoverageGapIndices(segments);
 	for (const index of gaps) segments[index].has_missing_words = true;
 	if (['different', 'needs_confirmation'].includes(response.basmala_voice?.verdict ?? '')) {
 		const opening = segments.find((s) => s.special_type === 'Basmala' || s.ref_from === '1:1:1');

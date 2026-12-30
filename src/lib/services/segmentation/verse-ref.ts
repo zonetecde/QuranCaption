@@ -1,6 +1,7 @@
 import type { VerseRef, CoverageGapDependencies, SegmentationSegment } from './types';
 import { getPredefinedType } from './predefined';
-import { compareVerseRefs, parseVerseRef } from '$lib/core/quran';
+import { compareVerseRefs, getVerseCount, getVerseWordCount, parseVerseRef } from '$lib/core/quran';
+import { wordCounts } from '$lib/core/quranWordCounts';
 export { compareVerseRefs, parseVerseRef };
 
 /**
@@ -10,14 +11,18 @@ export { compareVerseRefs, parseVerseRef };
  *
  * @param {Array<Pick<SegmentationSegment, 'ref_from' | 'ref_to' | 'error' | 'special_type'>>} orderedSegments
  *   Segments triés par temps.
- * @param {CoverageGapDependencies} deps Dépendances pour la résolution des versets.
+ * @param {CoverageGapDependencies} [deps] Dépendances pour la résolution des versets.
  * @returns {Promise<Set<number>>} Ensemble des indices de segments à revoir pour trous de couverture.
  */
 export async function detectCoverageGapIndices(
 	orderedSegments: Array<
 		Pick<SegmentationSegment, 'ref_from' | 'ref_to' | 'error' | 'special_type'>
 	>,
-	deps: CoverageGapDependencies
+	deps: CoverageGapDependencies = {
+		getVerseWordCount: async (surah, verse) => getVerseWordCount(surah, verse),
+		getVerseCount,
+		getSurahCount: () => wordCounts.length
+	}
 ): Promise<Set<number>> {
 	const { getVerseWordCount, getVerseCount, getSurahCount } = deps;
 

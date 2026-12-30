@@ -6,6 +6,8 @@ import { validQuranAlignment } from '$lib/core/quran';
 import type { Project } from '$lib/classes/project/Project';
 import { projectReading, segmentationReading } from './riwayah';
 import { invalidTimings } from './quality';
+import { detectCoverageGapIndices } from './verse-ref';
+import { projectTask } from '$lib/services/providers/projectTask';
 import { isNonHafsRiwayah } from '../quran/RiwayahProvider';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { LocalModel, SegmentationSegment, SegmentationWordTimestamp } from './types';
@@ -123,6 +125,33 @@ export function getLongSubtitleClips(
 			return wordCount >= lowerBound && wordCount <= upperBound;
 		})
 		.sort((left, right) => left.startTime - right.startTime);
+}
+
+/**
+ * Marque les passages qui encadrent des mots ou versets manquants, comme après la segmentation.
+ * @param {Project} project Projet de récitation à vérifier.
+ * @returns {Promise<number | null>} Nombre de passages concernés, ou null si le projet a changé.
+ */
+export async function markCoverageGapsForReview(project: Project): Promise<number | null> {
+	const track = project.content.timeline.getSubtitleTrack();
+	if (track.isLocked()) return null;
+	const valid = projectTask(project);
+	const clips = getProjectSubtitleClips(project).sort((a, b) => a.startTime - b.startTime);
+	const gaps = await detectCoverageGapIndices(
+		clips.map((clip) => ({
+			ref_from: [clip.surah, clip.verse, clip.startWordIndex + 1].join(':'),
+			ref_to: [clip.surah, clip.verse, clip.endWordIndex + 1].join(':')
+		}))
+	);
+	if (!valid() || track.isLocked()) return null;
+	if (!gaps.size) return 0;
+	return getProjectSession(project).history.track('review subtitles', () => {
+		for (const index of gaps) {
+			reopenReview(clips[index]);
+			clips[index].needsCoverageReview = true;
+		}
+		return gaps.size;
+	});
 }
 
 /**

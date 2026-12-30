@@ -344,7 +344,7 @@ export function catalogue(
 		);
 	section(
 		{ area: sub, group: 'tools', kind: 'recitation' },
-		'editor.autoSegment editor.nativeTiming editor.captionDesk.introTitle editor.captionDesk.byLength editor.captionDesk.wbw editor.captionDesk.rules editor.captionDesk.semantic editor.captionDesk.guided editor.removeAllSubtitles editor.captionDesk.watch',
+		'editor.autoSegment editor.nativeTiming editor.captionDesk.introTitle editor.captionDesk.byLength editor.captionDesk.gaps editor.captionDesk.wbw editor.captionDesk.rules editor.captionDesk.semantic editor.captionDesk.guided editor.removeAllSubtitles editor.captionDesk.watch',
 		'editor.captionDesk.tools'
 	);
 	section(

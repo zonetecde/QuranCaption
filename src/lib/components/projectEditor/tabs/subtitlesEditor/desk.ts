@@ -11,6 +11,9 @@ export const desk = derived(
 	({ editor }) =>
 		editor.captionDesk as typeof editor.captionDesk & {
 			list: () => string;
+			gaps: () => string;
+			gapsHint: () => string;
+			noGaps: () => string;
 			overwriteShort: (args: { count: number }) => string;
 		}
 );

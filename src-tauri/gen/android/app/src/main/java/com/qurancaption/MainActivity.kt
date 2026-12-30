@@ -41,6 +41,31 @@ import org.json.JSONObject
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
+/** Conserve un emplacement technique dans la fiche d’arrêt Android, sans message ni chemin. */
+internal object JavaCrash {
+    private var installed = false
+
+    /** Installe le relais une seule fois par processus, même si l’activité est recréée. */
+    @androidx.annotation.RequiresApi(30)
+    fun install(manager: android.app.ActivityManager) {
+        if (installed) return
+        val previous = Thread.getDefaultUncaughtExceptionHandler() ?: return
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { manager.setProcessStateSummary(summary(error)) }
+            previous.uncaughtException(thread, error)
+        }
+        installed = true
+    }
+
+    /** Limite le résumé Android à 128 octets ASCII et ignore le texte de l’exception. */
+    fun summary(error: Throwable): ByteArray {
+        val cause = error.cause ?: error
+        val frame = cause.stackTrace.firstOrNull()
+        val site = if (frame == null) "" else " ${frame.className}.${frame.methodName}:${frame.lineNumber}"
+        return "QCJ:${cause.javaClass.name}$site".take(128).toByteArray(Charsets.US_ASCII)
+    }
+}
+
 internal object PreviewMode {
     const val NORMAL = 0
     const val LIGHT = 1
@@ -132,9 +157,15 @@ class MainActivity : TauriActivity() {
             dir.mkdirs()
             val id = java.util.UUID.randomUUID().toString().replace("-", "")
             val report = JSONObject().put("platform", "android").put("version", version)
-                .put("time", exit.timestamp).put("os", android.os.Build.VERSION.RELEASE)
+                .put("time", exit.timestamp).put("os", "${Build.VERSION.RELEASE} · ${Build.MODEL}".take(160))
                 .put("arch", android.os.Build.SUPPORTED_ABIS.firstOrNull())
                 .put("reason", if (native) "Native crash (signal ${exit.status})" else "Java crash")
+            if (!native) {
+                val summary = exit.processStateSummary?.toString(Charsets.US_ASCII)
+                if (summary != null && summary.startsWith("QCJ:") && summary.length > 4) {
+                    report.put("stack", org.json.JSONArray().put(summary.substring(4)))
+                }
+            }
             if (native && android.os.Build.VERSION.SDK_INT >= 31) {
                 val file = File(dir, "$id.dmp")
                 runCatching {
@@ -173,6 +204,9 @@ class MainActivity : TauriActivity() {
      * @param savedInstanceState État Android restauré.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            JavaCrash.install(applicationContext.getSystemService(android.app.ActivityManager::class.java))
+        }
         recoverPreview()
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

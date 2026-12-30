@@ -23,6 +23,18 @@ class PreviewModeTest {
         assertEquals(PreviewMode.NORMAL, PreviewMode.initial("SM-A205S", 30))
     }
 
+    /** Le résumé ne doit jamais inclure le message, le nom du fichier ni le chemin du projet. */
+    @Test
+    fun javaCrashSummary() {
+        val cause = IllegalStateException("private").apply {
+            stackTrace = arrayOf(StackTraceElement("com.qurancaption.Player", "start", "private.kt", 42))
+        }
+        assertEquals("QCJ:java.lang.IllegalStateException com.qurancaption.Player.start:42",
+            JavaCrash.summary(RuntimeException("private", cause)).toString(Charsets.US_ASCII))
+        cause.stackTrace = arrayOf(StackTraceElement("x".repeat(200), "read", "private.kt", 1))
+        assertEquals(128, JavaCrash.summary(cause).size)
+    }
+
     /** Chaque redémarrage avance au plus d'un niveau, sans réactiver Vulkan. */
     @Test
     fun progressiveRecovery() {

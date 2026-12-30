@@ -19,6 +19,12 @@ pub fn stamp(path: &Path) -> io::Result<Stamp> {
 
 /// Exécute une sonde locale avec une durée et un volume de sortie bornés.
 pub fn output(path: &Path, args: &[&str]) -> io::Result<String> {
+    // Le premier lancement des outils téléchargés peut être ralenti par l’analyse antivirus.
+    output_with_timeout(path, args, Duration::from_secs(60))
+}
+
+/// Borne le temps d'attente et arrête la sonde si le processus ne répond pas.
+fn output_with_timeout(path: &Path, args: &[&str], timeout: Duration) -> io::Result<String> {
     let mut stdout = tempfile::tempfile()?;
     let mut stderr = tempfile::tempfile()?;
     let mut command = Command::new(path);
@@ -47,12 +53,12 @@ pub fn output(path: &Path, args: &[&str]) -> io::Result<String> {
             stdout.take(256 * 1024).read_to_end(&mut text)?;
             return Ok(String::from_utf8_lossy(&text).into_owned());
         }
-        if started.elapsed() > Duration::from_secs(15) {
+        if started.elapsed() >= timeout {
             let _ = child.kill();
             let _ = child.wait();
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "Media tool probe timed out",
+                format!("Media tool probe timed out after {} s", timeout.as_secs()),
             ));
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -115,11 +121,13 @@ pub fn check(path: &Path, name: &str) -> io::Result<String> {
         }
     }
 
-    let argument = match name {
-        "ffmpeg" | "ffprobe" => "-version",
-        _ => "--version",
-    };
-    let result = output(path, &[argument])?;
+    let result = match name {
+        // Ne pas charger les réglages ni les extensions de l'utilisateur pendant le test.
+        "yt-dlp" => output(path, &["--ignore-config", "--no-plugin-dirs", "--version"]),
+        "node" => output_with_timeout(path, &["--version"], Duration::from_secs(15)),
+        "ffmpeg" | "ffprobe" => output(path, &["-version"]),
+        _ => output(path, &["--version"]),
+    }?;
     let line = result.lines().next().unwrap_or("").trim();
     let compatible = match name {
         "ffmpeg" | "ffprobe" => line.starts_with(&format!("{name} version ")),

@@ -436,6 +436,14 @@
 	onpointerdowncapture={(e) => {
 		if (!surface?.contains(e.target as Node)) {
 			lastTap = undefined;
+			if (
+				e.target === surface?.closest('#video-preview-section') &&
+				e.button === 0 &&
+				e.isPrimary &&
+				!press &&
+				!editor?.active
+			)
+				deselect();
 		}
 	}}
 />

@@ -69,7 +69,7 @@
 			<div use:choiceKeys class="flex flex-wrap gap-1">
 				{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as speed}
 					<button
-						class="min-h-9 flex-1 cursor-pointer rounded-md bg-accent px-2 text-xs aria-pressed:bg-accent-primary aria-pressed:text-black"
+						class="min-h-9 flex-1 cursor-pointer rounded-md bg-accent px-2 text-xs"
 						aria-pressed={editor.playbackSpeed === speed}
 						onclick={() => (editor.playbackSpeed = speed)}>{speed}×</button
 					>
@@ -116,6 +116,11 @@
 </div>
 
 <style>
+	button[aria-pressed='true'] {
+		background-color: var(--accent-primary);
+		color: var(--text-on-accent);
+	}
+
 	.current {
 		background: var(--accent-primary);
 		color: black;

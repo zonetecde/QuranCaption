@@ -454,6 +454,29 @@ test.each([
 	}
 );
 
+test.each(['mouse', 'touch'])(
+	'dismisses the translation frame on a %s press in the preview margin',
+	async (device) => {
+		const { project, root, pointer } = await setup('fr.srt', false);
+		const margin = root.parentElement!;
+		margin.id = 'video-preview-section';
+		pointer('pointerdown');
+		pointer('pointerup');
+		await tick();
+		expect(root.querySelector('.subtitle-resize-frame')).toBeTruthy();
+		pointer('pointerdown', 0, 0, margin.appendChild(document.createElement('button')), device);
+		margin.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, button: 2, isPrimary: true })
+		);
+		await tick();
+		expect(root.querySelector('.subtitle-resize-frame')).toBeTruthy();
+		pointer('pointerdown', 0, 0, margin, device);
+		await tick();
+		expect(textSelection(project).dismissedLayer).toBe('fr.srt');
+		expect(root.querySelector('.subtitle-resize-frame')).toBeNull();
+	}
+);
+
 test('preserves selection through hover and only nudges with preview focus', async () => {
 	const { project, styles, root, pointer, history } = await setup('arabic', false);
 	expect(root.querySelectorAll('.subtitle-resize-handle')).toHaveLength(4);

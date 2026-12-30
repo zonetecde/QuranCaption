@@ -363,6 +363,21 @@ test('discards a rearrangement preview when preferences change and keeps failed 
 	expect(close).not.toHaveBeenCalled();
 });
 
+test('keeps the selected Speech playback speed readable when switching speeds', async () => {
+	globalState.getSubtitlesEditorState.showTools = true;
+	const view = render(SubtitlesEditorSettings, { onPick: vi.fn() });
+	view.container.style.setProperty('--accent-primary', '#123456');
+	view.container.style.setProperty('--text-on-accent', '#ffffff');
+	const normal = view.getByRole('button', { name: '1×', exact: true });
+	const faster = view.getByRole('button', { name: '1.5×', exact: true });
+	const idle = getComputedStyle(faster.element()).backgroundColor;
+	expect(getComputedStyle(normal.element()).backgroundColor).toBe('rgb(18, 52, 86)');
+	await faster.click();
+	expect(getComputedStyle(normal.element()).backgroundColor).toBe(idle);
+	expect(getComputedStyle(faster.element()).backgroundColor).toBe('rgb(18, 52, 86)');
+	expect(getComputedStyle(faster.element()).color).toBe('rgb(255, 255, 255)');
+});
+
 test('opens the three tashkeel modes from Speech tools and gates personal requests on a key', async () => {
 	await page.viewport(1280, 900);
 	globalState.getSubtitlesEditorState.showTools = true;

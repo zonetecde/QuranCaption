@@ -1,4 +1,5 @@
 import { estimateTokenCost } from './tokenCost';
+import { overlaps } from '$lib/core/tracks';
 import { taskTargets } from '$lib/editor/session/projectSession';
 import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import LL from '$lib/i18n/i18n-svelte';
@@ -50,24 +51,6 @@ export type {
 const MAX_BATCH_WORDS = 500;
 const APPROX_SYSTEM_PROMPT_CHARS = 5600;
 const PUNCTUATION_ONLY_REGEX = /^[^\p{L}\p{N}\s]+$/u;
-
-/**
- * Indique si deux plages temporelles se croisent.
- *
- * @param {number} leftStart Début de la première plage.
- * @param {number} leftEnd Fin de la première plage.
- * @param {number} rightStart Début de la seconde plage.
- * @param {number} rightEnd Fin de la seconde plage.
- * @returns {boolean} `true` si les plages se chevauchent.
- */
-function rangesOverlap(
-	leftStart: number,
-	leftEnd: number,
-	rightStart: number,
-	rightEnd: number
-): boolean {
-	return leftStart <= rightEnd && rightStart <= leftEnd;
-}
 
 /**
  * Retourne les unités sélectionnables utilisées par l'IA et par les ranges.
@@ -264,9 +247,8 @@ export function buildAiWbwTranslationBatches(
 ): AiWbwTranslationBatch[] {
 	if (candidates.length === 0) return [];
 
-	const selected = candidates.filter((candidate) =>
-		rangesOverlap(candidate.startTime, candidate.endTime, startTimeMs, endTimeMs)
-	);
+	const range = { startTime: startTimeMs, endTime: endTimeMs };
+	const selected = candidates.filter((candidate) => overlaps(candidate, range));
 
 	const batches: AiWbwTranslationBatch[] = [];
 	let current: AiWbwTranslationCandidate[] = [];

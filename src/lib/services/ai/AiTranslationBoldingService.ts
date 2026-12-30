@@ -1,4 +1,5 @@
 import { estimateTokenCost } from './tokenCost';
+import { overlaps } from '$lib/core/tracks';
 import { taskTargets } from '$lib/editor/session/projectSession';
 import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import LL from '$lib/i18n/i18n-svelte';
@@ -99,15 +100,6 @@ export type AiBoldCostEstimate = {
 const MAX_BATCH_WORDS = 500;
 const APPROX_SYSTEM_PROMPT_CHARS = 1400;
 
-function rangesOverlap(
-	leftStart: number,
-	leftEnd: number,
-	rightStart: number,
-	rightEnd: number
-): boolean {
-	return leftStart <= rightEnd && rightStart <= leftEnd;
-}
-
 function hasExistingInlineBold(runs: TranslationInlineStyleRun[] | undefined): boolean {
 	return (runs ?? []).some((run) => run.bold);
 }
@@ -201,9 +193,8 @@ export function buildAiBoldBatches(
 ): AiBoldBatch[] {
 	if (candidates.length === 0) return [];
 
-	const selected = candidates.filter((candidate) =>
-		rangesOverlap(candidate.startTime, candidate.endTime, startTimeMs, endTimeMs)
-	);
+	const range = { startTime: startTimeMs, endTime: endTimeMs };
+	const selected = candidates.filter((candidate) => overlaps(candidate, range));
 
 	const batches: AiBoldBatch[] = [];
 	let current: AiBoldCandidate[] = [];

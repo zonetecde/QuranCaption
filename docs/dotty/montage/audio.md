@@ -46,9 +46,10 @@ alignment less reliable. Then open **Audio effects** and choose the timeline aud
 reflection strength. Choose **Preview 10 seconds** and compare a quiet breath and a loud word.
 **Apply effect** adds a processed WAV to the project and switches the selected clip to it.
 
-Right-click an audio clip and choose **Normalize all audio clips** to even out audible clips on that
-track. Listen to overlapping passages again afterwards. Two clips playing at once can still make the
-mix louder.
+Right-click an audio track or clip, or select a clip and open **Audio effects** in the inspector.
+Choose **Normalize audio**, then **This track** or **All audio tracks**. The second option uses one
+loudness target across unmuted tracks. In **Tools**, choose a track by name or all tracks. Listen to
+overlapping passages afterwards. Two clips playing at once can still make the mix louder.
 
 ## Further reading
 

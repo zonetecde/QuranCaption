@@ -20240,9 +20240,17 @@ type RootTranslation = {
 		 */
 		audioEffects: string;
 		/**
-		 * N​o​r​m​a​l​i​z​e​ ​a​l​l​ ​a​u​d​i​o​ ​c​l​i​p​s
+		 * N​o​r​m​a​l​i​z​e​ ​a​u​d​i​o
 		 */
 		normalizeAudio: string;
+		/**
+		 * T​h​i​s​ ​t​r​a​c​k
+		 */
+		normalizeThisTrack: string;
+		/**
+		 * A​l​l​ ​a​u​d​i​o​ ​t​r​a​c​k​s
+		 */
+		normalizeAllTracks: string;
 		/**
 		 * A​u​d​i​o​ ​c​l​i​p​ ​l​o​u​d​n​e​s​s​ ​n​o​r​m​a​l​i​z​e​d​.
 		 */
@@ -41910,9 +41918,17 @@ export type TranslationFunctions = {
 		 */
 		audioEffects: () => LocalizedString;
 		/**
-		 * Normalize all audio clips
+		 * Normalize audio
 		 */
 		normalizeAudio: () => LocalizedString;
+		/**
+		 * This track
+		 */
+		normalizeThisTrack: () => LocalizedString;
+		/**
+		 * All audio tracks
+		 */
+		normalizeAllTracks: () => LocalizedString;
 		/**
 		 * Audio clip loudness normalized.
 		 */

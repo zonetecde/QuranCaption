@@ -10,10 +10,8 @@
 	import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
-	import {
-		handleNormalizeAudio,
-		removeAllSubtitles
-	} from '$lib/components/projectEditor/timeline/timelineActions';
+	import { removeAllSubtitles } from '$lib/components/projectEditor/timeline/timelineActions';
+	import NormalizeAudioMenu from '../projectEditor/timeline/NormalizeAudioMenu.svelte';
 	import {
 		matchSrtCuesToClips,
 		parseSrtTranslation
@@ -383,16 +381,19 @@
 				{audioEffectsLabel}
 			</button>
 
-			<button
-				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
-				onclick={(event) => {
-					event.stopPropagation();
-					runAction(() => void handleNormalizeAudio());
-				}}
-			>
-				<span class="material-icons text-lg text-accent">equalizer</span>
-				{$LL.tools.normalizeAudio()}
-			</button>
+			<NormalizeAudioMenu onselect={() => (showToolsPopover = false)}>
+				{#snippet trigger(show)}
+					<button
+						class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+						aria-haspopup="menu"
+						onclick={show}
+					>
+						<span class="material-icons text-lg text-accent" aria-hidden="true">equalizer</span>
+						{$LL.tools.normalizeAudio()}
+						<span class="material-icons ms-auto" aria-hidden="true">expand_more</span>
+					</button>
+				{/snippet}
+			</NormalizeAudioMenu>
 
 			{#if globalState.currentProject?.kind === 'recitation'}
 				<button

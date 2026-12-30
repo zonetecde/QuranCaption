@@ -33,7 +33,7 @@
 	import { WaveformService } from '$lib/services/media/WaveformService.svelte.js';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
-	import { handleNormalizeAudio } from '$lib/components/projectEditor/timeline/timelineActions';
+	import NormalizeAudioMenu from '../NormalizeAudioMenu.svelte';
 	import {
 		selectedClipIds,
 		splitSelection,
@@ -502,16 +502,7 @@
 	<ContextMenu bind:this={contextMenu}>
 		<ClipCommands {track} id={clip.id} />
 		{#if track.type === TrackType.Audio && clip instanceof AssetClip}
-			<Item
-				onclick={() => {
-					void handleNormalizeAudio(track.id);
-				}}
-			>
-				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">equalizer</span>
-					{$LL.tools.normalizeAudio()}
-				</div>
-			</Item>
+			<NormalizeAudioMenu {track} />
 			<hr />
 		{/if}
 		{#if clip instanceof AssetClip && (asset.type === AssetType.Audio || asset.type === AssetType.Video)}

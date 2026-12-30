@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InspectorHeading from '../../InspectorHeading.svelte';
+	import NormalizeAudioMenu from '../../timeline/NormalizeAudioMenu.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { pickColor } from '../../colorPicker';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -576,6 +577,17 @@
 										{$LL.tools[effect]()}
 									</button>
 								{/each}
+								<NormalizeAudioMenu track={selected!.track}>
+									{#snippet trigger(show)}
+										<button type="button" class="col-span-full" aria-haspopup="menu" onclick={show}>
+											<span class="material-icons-outlined" aria-hidden="true">equalizer</span>
+											{$LL.tools.normalizeAudio()}
+											<span class="material-icons-outlined ms-auto" aria-hidden="true"
+												>expand_more</span
+											>
+										</button>
+									{/snippet}
+								</NormalizeAudioMenu>
 							</div>
 						</details>
 					{:else}

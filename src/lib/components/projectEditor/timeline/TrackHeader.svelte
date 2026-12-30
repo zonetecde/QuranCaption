@@ -7,6 +7,7 @@
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
+	import NormalizeAudioMenu from './NormalizeAudioMenu.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { TrackType } from '$lib/classes/enums';
@@ -394,6 +395,7 @@
 			>
 		{/if}
 		{#if audio}
+			<NormalizeAudioMenu {track} />
 			<Item
 				onclick={() =>
 					(globalState.settings!.persistentUiState.showWaveforms =

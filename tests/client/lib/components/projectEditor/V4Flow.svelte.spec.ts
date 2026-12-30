@@ -7281,6 +7281,47 @@ it('compact panels cancel touch previews and reopen a screen effect without a se
 	expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
 });
 
+it.each([390, 1440])('offers track and project audio normalization at %i px', async (width) => {
+	const root = await openPanelFixture(ProjectEditorTabs.VideoEditor, false, width);
+	const project = globalState.currentProject!;
+	const audio = project.content.timeline.getMediaTrack(TrackType.Audio);
+	audio.name = 'Narration';
+	const clip = audio.clips[0]!;
+	await tick();
+	for (const selector of [
+		'.track-left-part[aria-label="Narration"]',
+		'[data-edit-clip="' + clip.id + '"]'
+	]) {
+		await expect.poll(() => root.querySelector(selector)).toBeTruthy();
+		root
+			.querySelector(selector)!
+			.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+		await tick();
+		await pressPanel(document.body, '.branch:has([aria-label="Normalize audio"]) [role=menuitem]');
+		const items = document.querySelectorAll<HTMLButtonElement>('.branch ul [role=menuitem]');
+		expect(Array.from(items, (item) => item.textContent?.trim())).toEqual([
+			'This track',
+			'All audio tracks'
+		]);
+		items[0].click();
+		await tick();
+	}
+	if (width === 1440) {
+		await pressPanel(root, '.effects button[aria-haspopup=menu]');
+		expect(document.querySelector('.context-menu')?.textContent).toContain('This track');
+		await pressPanel(document.body, '.context-menu [role=menuitem]', 1);
+	}
+	const tools = render(TitleBarTools).container;
+	await pressPanel(tools, '#tools-popover-button');
+	const button = Array.from(
+		tools.querySelectorAll<HTMLButtonElement>('#tools-popover button')
+	).find((b) => b.textContent?.includes('Normalize audio'))!;
+	button.click();
+	await tick();
+	expect(document.querySelector('.context-menu')?.textContent).toContain('Narration');
+	expect(document.querySelector('.context-menu')?.textContent).toContain('All audio tracks');
+});
+
 it('keeps the tools menu inside a small viewport when resized', async () => {
 	await page.viewport(440, 768);
 	await prepareEditor();

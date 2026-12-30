@@ -46,6 +46,8 @@ const aliases: Record<string, string> = {
 	'tools.mediaSpeed':
 		'speed accelerate slow motion ralentir accelerer vitesse modifier kecepatan تسريع ابطاء',
 	'tools.audioEffects': 'ameliorer son audio effects تنظيف الصوت',
+	'tools.normalizeAudio':
+		'normalize all audio clips loudness track volume normaliser piste sonie trek audio توحيد جهارة الصوت',
 	'tools.denoise': 'noise removal denoise bruit souffle nettoyage supprimer ضوضاء kebisingan',
 	'tools.echo': 'echo صدى gema',
 	'tools.reverb': 'reverberation reverb',

@@ -306,9 +306,19 @@
 
 		{#if !busy}
 			<div class="flex flex-wrap justify-end gap-2 mt-3">
+				{#if failure}
+					<button
+						type="button"
+						class="btn px-4 py-2 min-h-11 max-sm:w-full"
+						disabled={checkState === 'checking'}
+						onclick={() => openUrl(failure.url).catch(console.error)}
+					>
+						{$LL.home.downloadManually()} ↗
+					</button>
+				{/if}
 				<button
 					type="button"
-					class="btn px-4 py-2 min-h-11 max-sm:w-full"
+					class="{failure ? 'btn-accent' : 'btn'} px-4 py-2 min-h-11 max-sm:w-full"
 					disabled={checkState === 'checking'}
 					onclick={() =>
 						retryRestart
@@ -323,16 +333,7 @@
 							? $LL.common.retry()
 							: $t.checkForUpdates()}
 				</button>
-				{#if failure}
-					<button
-						type="button"
-						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"
-						disabled={checkState === 'checking'}
-						onclick={() => openUrl(failure.url).catch(console.error)}
-					>
-						{$LL.home.downloadManually()} ↗
-					</button>
-				{:else if active}
+				{#if active && !failure}
 					<button
 						type="button"
 						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"

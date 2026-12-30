@@ -27,7 +27,7 @@ export default {
 	updateInstalledMessage: 'سيتم إعادة تشغيل التطبيق تلقائيًا خلال دقيقة واحدة...',
 	whatsNew: 'ما هو الجديد',
 	updateChangelog: 'تحديث سجل التغيير',
-	downloadManually: 'فتح على GitHub',
+	downloadManually: 'تنزيل يدوي من GitHub',
 	pleaseDontClose: 'يرجى عدم إغلاق التطبيق أثناء التحديث لتجنب الفساد.',
 	later: 'في وقت لاحق',
 	updateNow: 'التحديث الآن',

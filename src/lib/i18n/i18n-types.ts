@@ -21084,7 +21084,7 @@ type RootTranslation = {
 		 */
 		updateChangelog: string;
 		/**
-		 * O​p​e​n​ ​o​n​ ​G​i​t​H​u​b
+		 * D​o​w​n​l​o​a​d​ ​m​a​n​u​a​l​l​y​ ​f​r​o​m​ ​G​i​t​H​u​b
 		 */
 		downloadManually: string;
 		/**
@@ -42800,7 +42800,7 @@ export type TranslationFunctions = {
 		 */
 		updateChangelog: () => LocalizedString;
 		/**
-		 * Open on GitHub
+		 * Download manually from GitHub
 		 */
 		downloadManually: () => LocalizedString;
 		/**

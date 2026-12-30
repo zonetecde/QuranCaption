@@ -28,7 +28,7 @@ export default {
 	updateInstalledMessage: 'Aplikasi akan restart otomatis sebentar lagi...',
 	whatsNew: 'Apa yang baru',
 	updateChangelog: 'Daftar perubahan versi terbaru',
-	downloadManually: 'Buka di GitHub',
+	downloadManually: 'Unduh secara manual dari GitHub',
 	pleaseDontClose: 'Jangan tutup aplikasi selama pembaruan agar data tidak rusak.',
 	later: 'Nanti',
 	updateNow: 'Update sekarang',

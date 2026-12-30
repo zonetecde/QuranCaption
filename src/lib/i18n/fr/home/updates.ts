@@ -28,7 +28,7 @@ export default {
 	updateInstalledMessage: 'L’application va redémarrer automatiquement dans un instant...',
 	whatsNew: 'Quoi de neuf',
 	updateChangelog: 'Journal des modifications',
-	downloadManually: 'Ouvrir sur GitHub',
+	downloadManually: 'Télécharger manuellement sur GitHub',
 	pleaseDontClose:
 		'Veuillez ne pas fermer l’application pendant la mise à jour pour éviter toute corruption.',
 	later: 'Plus tard',

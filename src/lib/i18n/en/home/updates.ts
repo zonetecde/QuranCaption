@@ -28,7 +28,7 @@ export default {
 	updateInstalledMessage: 'The app will restart automatically in a moment...',
 	whatsNew: "What's New",
 	updateChangelog: 'Update changelog',
-	downloadManually: 'Open on GitHub',
+	downloadManually: 'Download manually from GitHub',
 	pleaseDontClose: "Please don't close the app during the update to avoid corruption.",
 	later: 'Later',
 	updateNow: 'Update Now',

@@ -510,6 +510,7 @@ export async function reveal(d: Destination): Promise<boolean> {
 			}
 			if (d.area === Tabs.Translations) {
 				editor.translationsEditor.hideSettings = false;
+				if (d.id === 'editor.translationDesk.ignoreIssue') selector = '.card button.issue';
 				if (d.id === 'editor.translationDesk.reportIssue') selector = '.card button.report';
 				panelContext(project, 'translation-reading').collapsed = false;
 				panel = group === 'workspace' ? '' : group === 'tools' ? 'tools' : 'settings';
@@ -665,6 +666,7 @@ export async function reveal(d: Destination): Promise<boolean> {
 			? d.path[2]
 			: (
 					{
+						'editor.translationDesk.ignoreIssue': ll.editor.translationDesk.issues(),
 						'editor.translationDesk.reportIssue': ll.editor.translationDesk.communityStatus(),
 						'export.addSkip': ll.export.exportRange(),
 						'export.transparentExportFormat': ll.export.exportWithoutBackground(),

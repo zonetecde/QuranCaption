@@ -80,15 +80,25 @@
 					onclick={() => nav.filter(nav.pending)}
 					><i></i>{$LL.editor.toReview()} {nav.unfinished.size}</button
 				>
-				{#if !nav.speech}<button
-						class:chosen={nav.checking}
-						aria-pressed={nav.checking}
-						title={$labels.issuesHint()}
-						aria-label={$labels.issues()}
-						onclick={() => nav.filter(nav.statuses, 'issues')}
-						><span class="material-icons-outlined text-sm!" aria-hidden="true">warning_amber</span
-						><bdi>{nav.problems.size}</bdi></button
-					>{/if}
+				{#if !nav.speech}
+					<StyleInfo description={$labels.issuesHint()} icon="">
+						{#snippet children(id)}
+							<button
+								class:chosen={nav.checking}
+								class:alert={!nav.checking && nav.problems.size > 0}
+								aria-pressed={nav.checking}
+								aria-describedby={id}
+								aria-label={$labels.issues()}
+								onclick={() => nav.filter(nav.statuses, 'issues')}
+							>
+								<span class="material-icons-outlined text-sm! leading-none!" aria-hidden="true"
+									>warning_amber</span
+								>
+								<bdi>{nav.problems.size}</bdi>
+							</button>
+						{/snippet}
+					</StyleInfo>
+				{/if}
 			</div>
 			{#if nav.edition || (!nav.all && !nav.reviewing)}<button
 					class="text-xs text-accent-primary max-w-full"
@@ -215,18 +225,16 @@
 					>
 					{#if nav.unfinished.has(row.clip.id)}<i title={$LL.editor.toReview()}></i>{/if}
 					{#if issues}
-						{@const reasons = new Set([...issues.values()].flatMap((kinds) => [...kinds]))}
-						<span
-							title={[...reasons]
-								.map((kind) =>
-									kind === 'ai error'
-										? $LL.editor.aiError()
-										: $labels[kind as 'gap' | 'duplicate' | 'mismatch']()
-								)
-								.join(' ')}
-							><span class="material-icons-outlined text-sm!" aria-hidden="true">warning_amber</span
-							></span
-						>{/if}
+						{@const reasons = new Set([...issues.values()].flatMap((kinds) => [...kinds.values()]))}
+						{@const hint = [...reasons]
+							.map((kind) => (kind === 'ai error' ? $LL.editor.aiError() : $labels[kind]()))
+							.join('\n')}
+						<StyleInfo description={hint} icon="">
+							<span class="alert material-icons-outlined text-sm! leading-none!" aria-hidden="true"
+								>warning_amber</span
+							>
+						</StyleInfo>
+					{/if}
 					<span class="ms-auto text-[11px] tabular-nums" dir="ltr"
 						>{clock(row.clip.startTime)} – {clock(row.clip.endTime)}</span
 					></span
@@ -307,6 +315,9 @@
 	}
 	button:disabled {
 		opacity: 0.5;
+	}
+	.alert {
+		color: var(--danger-color);
 	}
 	.chosen {
 		color: var(--accent-primary);

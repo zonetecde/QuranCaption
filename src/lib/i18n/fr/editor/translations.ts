@@ -38,6 +38,7 @@ export default {
 		exit: 'Quitter l’association',
 		issues: 'Problèmes de traduction',
 		issuesHint: 'Mots manquants ou répétés, chevauchements arabes incohérents et erreurs IA',
+		ignoreIssue: 'Cliquez sur le triangle pour ignorer',
 		mismatch: 'Chevauchement arabe absent de la traduction',
 		gap: 'Mots non attribués',
 		duplicate: 'Mots en double',

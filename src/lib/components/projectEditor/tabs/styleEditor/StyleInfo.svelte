@@ -4,8 +4,15 @@
 		description,
 		icon = 'info_outline',
 		children,
+		action,
 		code
-	}: { description: string; icon?: string; children?: Snippet<[string]>; code?: string } = $props();
+	}: {
+		description: string;
+		icon?: string;
+		children?: Snippet<[string]>;
+		action?: string;
+		code?: string;
+	} = $props();
 	const tooltipId = $props.id();
 	let styleTooltip = $state<HTMLSpanElement>();
 	/**
@@ -56,38 +63,43 @@
 		{@render children(tooltipId)}
 	</span>
 {/if}
-<button
-	type="button"
-	class="style-info-trigger"
-	class:compact={icon !== 'info_outline'}
-	onclick={(event) => {
-		event.stopPropagation();
-		showStyleTooltip(event.currentTarget);
-	}}
-	aria-label={description}
-	onpointerenter={(event) => {
-		if (event.pointerType === 'mouse') showStyleTooltip(event.currentTarget);
-	}}
-	onpointerleave={(event) => {
-		if (event.pointerType === 'mouse') hideStyleTooltip();
-	}}
-	onfocus={(event) => showStyleTooltip(event.currentTarget)}
-	onblur={hideStyleTooltip}
->
-	<span
-		class="material-icons-outlined"
-		class:opacity-60={icon === 'info_outline'}
-		aria-hidden="true">{icon}</span
+{#if icon}
+	<button
+		type="button"
+		class="style-info-trigger"
+		class:compact={icon !== 'info_outline'}
+		onclick={(event) => {
+			event.stopPropagation();
+			showStyleTooltip(event.currentTarget);
+		}}
+		aria-label={description}
+		onpointerenter={(event) => {
+			if (event.pointerType === 'mouse') showStyleTooltip(event.currentTarget);
+		}}
+		onpointerleave={(event) => {
+			if (event.pointerType === 'mouse') hideStyleTooltip();
+		}}
+		onfocus={(event) => showStyleTooltip(event.currentTarget)}
+		onblur={hideStyleTooltip}
 	>
-</button>
+		<span
+			class="material-icons-outlined"
+			class:opacity-60={icon === 'info_outline'}
+			aria-hidden="true">{icon}</span
+		>
+	</button>
+{/if}
 <span
 	id={tooltipId}
 	bind:this={styleTooltip}
 	popover="manual"
 	class="style-description-tooltip"
+	class:centered={!icon}
+	class:multiline={icon !== 'info_outline'}
 	role="tooltip"
 >
 	{description}
+	{#if action}<span class="block mt-1 text-secondary">{action}</span>{/if}
 	{#if code}<bdi dir="ltr" class="block mt-1 text-accent font-mono">{code}</bdi>{/if}
 </span>
 
@@ -135,7 +147,10 @@
 	.compact .material-icons-outlined {
 		font-size: 11px;
 	}
-	.compact + .style-description-tooltip {
+	.style-description-tooltip.centered {
+		text-align: center;
+	}
+	.style-description-tooltip.multiline {
 		white-space: pre-line;
 		overflow-wrap: anywhere;
 		max-width: min(24rem, calc(100vw - 1rem));

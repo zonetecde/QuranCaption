@@ -21,18 +21,24 @@
 	import toast from 'svelte-5-french-toast';
 	import { reportTrim } from '$lib/services/ai/trimCache';
 	import Icon from '$lib/components/shared/Icon.svelte';
+	import StyleInfo from '../../../styleEditor/StyleInfo.svelte';
 	import TranslationWordSelector from './TranslationWordSelector.svelte';
+	import type { Issues } from '../../navigation.svelte';
 	import { labels, statuses } from '../../labels';
 
 	let {
 		edition,
 		subtitle,
+		issues,
+		highlight,
 		meaning,
 		active: activeWord = $bindable(),
 		previousSubtitle
 	}: {
 		edition: Edition;
 		subtitle: SubtitleClip | PredefinedSubtitleClip;
+		issues?: Issues;
+		highlight?: boolean;
 		meaning?: string;
 		active?: number;
 		previousSubtitle?: SubtitleClip;
@@ -288,13 +294,39 @@
 	{/if}
 {/snippet}
 
-<div class="card" class:reviewed={t.status === 'reviewed'}>
+<div class="card" class:reviewed={t.status === 'reviewed' && !highlight}>
 	<header>
 		{#if flag}<img src={flag} alt="" class="w-5 h-3.5 rounded-xs" />{/if}
-		<b class="truncate min-w-0 me-auto" title={author}
+		<b class="truncate min-w-0" class:me-auto={!issues} title={author}
 			>{edition.language}{#if projectTranslation?.addedTranslationEditions.filter((e) => e.language === edition.language).length > 1}
 				<span class="font-normal text-secondary">({author})</span>{/if}</b
 		>
+		{#if issues}
+			{@const reasons = [...new Set(issues.values())].map((kind) =>
+				kind === 'ai error' ? $LL.editor.aiError() : $labels[kind]()
+			)}
+			{@const hint = [...reasons, locked].filter(Boolean).join('\n')}
+			<span class="me-auto flex">
+				<StyleInfo description={hint} icon="" action={locked ? undefined : $labels.ignoreIssue()}>
+					{#snippet children(id)}
+						<button
+							class="issue"
+							aria-label={locked || $labels.ignoreIssue()}
+							aria-describedby={id}
+							disabled={!!locked}
+							onclick={() =>
+								edit('ignore translation issue', () => {
+									t.ignoredIssues = [...(t.ignoredIssues ?? []), ...issues.keys()];
+								})}
+						>
+							<span class="material-icons-outlined text-base! leading-none!" aria-hidden="true"
+								>warning_amber</span
+							>
+						</button>
+					{/snippet}
+				</StyleInfo>
+			</span>
+		{/if}
 		{#if verse && !mapping}
 			{#if repeated instanceof VerseTranslation}<button
 					title={$labels.repeat()}
@@ -439,7 +471,12 @@
 		min-height: 28px;
 		padding: 4px 7px;
 	}
-	button:not(.status, .manual, .btn-accent):hover:not(:disabled),
+	.issue {
+		background: transparent;
+		color: var(--danger-color);
+		padding-inline: 3px;
+	}
+	button:not(.status, .manual, .issue, .btn-accent):hover:not(:disabled),
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 	}

@@ -2414,6 +2414,10 @@ type RootTranslation = {
 			 */
 			issuesHint: string;
 			/**
+			 * C​l​i​c​k​ ​t​h​e​ ​t​r​i​a​n​g​l​e​ ​t​o​ ​i​g​n​o​r​e
+			 */
+			ignoreIssue: string;
+			/**
 			 * A​r​a​b​i​c​ ​o​v​e​r​l​a​p​ ​m​i​s​s​i​n​g​ ​i​n​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n
 			 */
 			mismatch: string;
@@ -24344,6 +24348,10 @@ export type TranslationFunctions = {
 			 * Missing or repeated words, inconsistent Arabic overlaps and AI errors
 			 */
 			issuesHint: () => LocalizedString;
+			/**
+			 * Click the triangle to ignore
+			 */
+			ignoreIssue: () => LocalizedString;
 			/**
 			 * Arabic overlap missing in the translation
 			 */

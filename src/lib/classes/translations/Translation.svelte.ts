@@ -848,6 +848,7 @@ export class SpeechTranslation extends TranslationProgress {
 }
 
 export class Translation extends TranslationProgress {
+	ignoredIssues = $state<string[]>();
 	inlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
 
 	/** @returns {void} Removes all inline emphasis styles without affecting word timing. */

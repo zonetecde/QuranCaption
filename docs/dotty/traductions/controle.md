@@ -3,7 +3,12 @@
 ## Check verse words
 
 Open **Translations**, choose the edition, and display the complete verse with its fragments. Use
-**Check word coverage**. Examine both sides of each flagged boundary.
+**Translation issues**. Examine both sides of each flagged boundary.
+
+Hover over the red triangle beside the language to see the reasons. If they are false positives,
+click the triangle to ignore them for this edition. A shared warning disappears on both sides of the
+boundary. This leaves the review status unchanged. Use **Undo** to restore the warning. Changing the
+selected ranges can trigger a new warning.
 
 | Alert                   | Simplified example                                                                       | Check                                                    |
 | ----------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |

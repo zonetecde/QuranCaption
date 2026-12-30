@@ -260,6 +260,8 @@
 						{edition}
 						subtitle={clip}
 						bind:active={active[clip.id]}
+						issues={nav.problems.get(clip.id)?.get(edition.name)}
+						highlight={nav.checking && nav.matches(row, edition, nav.criterion)}
 						meaning={meanings[clip.id]}
 						previousSubtitle={previous instanceof SubtitleClip ? previous : undefined}
 					/>

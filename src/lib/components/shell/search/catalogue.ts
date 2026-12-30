@@ -404,7 +404,7 @@ export function catalogue(
 	);
 	section(
 		{ area: tr, group: 'workspace', kind: 'recitation' },
-		'editor.translationDesk.reportIssue'
+		'editor.translationDesk.reportIssue editor.translationDesk.ignoreIssue'
 	);
 	section({ area: style, group: 'presets' }, 'editor.presetsLabel style.savePreset');
 	section({ area: style, group: 'merge' }, 'style.studio.merge', 'style.studio.textTab');

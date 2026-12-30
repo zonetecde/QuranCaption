@@ -11,6 +11,7 @@ import {
 	type Row
 } from '$lib/editor/translations/coverage';
 
+export type Issues = Map<string, 'gap' | 'duplicate' | 'mismatch' | 'ai error'>;
 export type Criterion = Project['projectEditorState']['translationsEditor']['rangeFilter'];
 /**
  * @param {Project} project Projet ouvert.
@@ -93,25 +94,42 @@ export function navigation(project: Project) {
 		return ids;
 	});
 	const problems = $derived.by(() => {
-		const map = new Map<number, Map<string, Set<string>>>();
-		/** @param {number} id Sous-titre. @param {string} name Édition. @param {string} kind Motif. @returns {void} */
-		function flag(id: number, name: string, kind: string): void {
+		const map = new Map<number, Map<string, Issues>>();
+		/** @param {number} id Sous-titre. @param {string} name Édition. @returns {Issues} Alertes de cette traduction. */
+		function issues(id: number, name: string): Issues {
 			if (!map.has(id)) map.set(id, new Map());
 			const editions = map.get(id)!;
-			if (!editions.has(name)) editions.set(name, new Set());
-			editions.get(name)!.add(kind);
+			if (!editions.has(name)) editions.set(name, new Map());
+			return editions.get(name)!;
 		}
 		for (const row of rows) {
 			for (const e of scope) {
-				if (row.clip.translations[e.name]?.status === 'ai error')
-					flag(row.clip.id, e.name, 'ai error');
+				const t = row.clip.translations[e.name];
+				if (t?.status === 'ai error') {
+					const key = JSON.stringify(['ai error', text(row.clip, e), t.reviewReason]);
+					if (t instanceof SpeechTranslation || !t.ignoredIssues?.includes(key))
+						issues(row.clip.id, e.name).set(key, 'ai error');
+				}
 				if (row.part !== 1 || (row.parts.length === 1 && !row.parts[0].isFullVerse)) continue;
-				const report = coverage(
-					row.parts,
-					e,
-					catalog.versesTranslations[e.name]?.[row.reference] ?? ''
-				);
-				for (const p of report) for (const i of p.indices) flag(row.parts[i].id, e.name, p.kind);
+				const source = catalog.versesTranslations[e.name]?.[row.reference] ?? '';
+				for (const p of coverage(row.parts, e, source)) {
+					const clips = p.indices.map((i) => row.parts[i]);
+					// Une alerte partagée est ignorée des deux côtés tant que les sélections restent identiques.
+					const ranges = clips.map((clip) => {
+						const tr = clip.translations[e.name] as VerseTranslation;
+						return [
+							clip.id,
+							clip.startWordIndex,
+							clip.endWordIndex,
+							tr.startWordIndex,
+							tr.endWordIndex
+						];
+					});
+					const key = JSON.stringify([p.kind, p.start, p.end, source, ranges]);
+					if (clips.some((clip) => clip.translations[e.name].ignoredIssues?.includes(key)))
+						continue;
+					for (const clip of clips) issues(clip.id, e.name).set(key, p.kind);
+				}
 			}
 		}
 		return map;
@@ -158,7 +176,7 @@ export function navigation(project: Project) {
 		if (kind === 'split') return row.group.size > 1;
 		if (kind === 'gap' || kind === 'duplicate' || kind === 'issues') {
 			const kinds = problems.get(row.clip.id)?.get(edition.name);
-			return !!kinds && (kind === 'issues' || kinds.has(kind));
+			return !!kinds && (kind === 'issues' || [...kinds.values()].includes(kind));
 		}
 		return true;
 	}
@@ -291,6 +309,7 @@ export function navigation(project: Project) {
 		jump,
 		review,
 		isComplete,
+		matches,
 		status,
 		get target() {
 			return target;

@@ -5522,7 +5522,45 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	expect(root.querySelectorAll('.entry')).toHaveLength(2);
 	const flag = button('.list button[aria-label="Translation issues"]');
 	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('2');
+	filters.rangeFilter = '';
+	const translation = first.translations[en.name];
+	const status = translation.status;
+	translation.status = 'reviewed';
+	await tick();
+	expect(getComputedStyle(flag).color).toBe('rgb(248, 81, 73)');
+	expect(root.querySelector('.focused .card.reviewed')).toBeTruthy();
 	flag.click();
+	await tick();
+	expect(getComputedStyle(flag).color).not.toBe('rgb(248, 81, 73)');
+	const warning = button('.focused .card .issue');
+	expect(warning.closest('.card')?.classList.contains('reviewed')).toBe(false);
+	await userEvent.hover(warning);
+	const issueTooltip = document.getElementById(warning.getAttribute('aria-describedby')!)!;
+	expect(issueTooltip.matches('[role="tooltip"]:popover-open')).toBe(true);
+	expect(issueTooltip.textContent).toContain('Unassigned words');
+	expect(issueTooltip.querySelector('span')?.textContent).toBe('Click the triangle to ignore');
+	expect(getComputedStyle(issueTooltip).textAlign).toBe('center');
+	const header = warning.closest('header')!;
+	const entry = root.querySelector('.entry .alert')!.closest('.entry')!;
+	const headerHeight = header.getBoundingClientRect().height;
+	const entryHeight = entry.getBoundingClientRect().height;
+	expect(getComputedStyle(warning).color).toBe('rgb(248, 81, 73)');
+	warning.click();
+	await tick();
+	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('0');
+	expect(root.querySelector('.focused .card .issue')).toBeNull();
+	expect(header.getBoundingClientRect().height).toBe(headerHeight);
+	expect(entry.getBoundingClientRect().height).toBe(entryHeight);
+	expect(translation.status).toBe('reviewed');
+	const reopened = decodeProject(JSON.parse(JSON.stringify(encodeProject(project))));
+	const saved = reopened.content.timeline.getRecitationTrack().clips.find((c) => c.id === first.id);
+	expect(saved instanceof SubtitleClip && saved.translations[en.name].ignoredIssues).toHaveLength(
+		1
+	);
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('2');
+	translation.status = status;
 	await tick();
 	expect(history.undo()).toBe(true);
 	await tick();
@@ -5534,7 +5572,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	expect(root.querySelector('.banner')?.textContent).toMatch(
 		/Translation issues\s+1\s+Subtitles including context\s+2/
 	);
-	expect(root.querySelector('.entry [title="AI error"]')).toBeTruthy();
+	expect(root.querySelector('.entry [role="tooltip"]')?.textContent?.trim()).toBe('AI error');
 	neighbor.status = 'to review';
 	filters.rangeFilter = '';
 	await tick();

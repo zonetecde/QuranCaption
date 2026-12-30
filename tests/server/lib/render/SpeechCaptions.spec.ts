@@ -68,6 +68,8 @@ it.each([
 	['two passages', 'tAtB', 't(A)t(B)'],
 	['other citation', 'AcB', '(A)c(B)'],
 	['whitespace', 'A B', '(A B)'],
+	['punctuation', 'A،.B', '(A،.B)'],
+	['punctuation between subtitles', 'A|,|B', '(A|,|B)'],
 	['two subtitles', 'A|B', '(A|B)'],
 	['split after silence', 'x|y', '(x|y)'],
 	['repeated after silence', 'A|A', '(A|A)'],
@@ -87,7 +89,7 @@ it.each([
 				i * 2000,
 				i * 2000 + (input === 'A|B' ? 2000 : 1000),
 				Array.from(line, (char) => {
-					if (char === 't' || char === ' ') return textPart(char);
+					if (char === 't' || ' ،.,'.includes(char)) return textPart(char);
 					if (char === 'c') return citationPart(char);
 					return quranPart({
 						surah: char === 'C' ? 2 : 1,
@@ -115,6 +117,78 @@ it.each([
 			.join('');
 	});
 	expect(result.join('|')).toBe(expected);
+});
+
+it('groups 102:6 and 102:7 before, after and inside the export range and in skipped footage', () => {
+	const six = quranPart({ surah: 102, verse: 6, startWord: 1, endWord: 2 });
+	const seven = quranPart({ surah: 102, verse: 7, startWord: 1, endWord: 4 });
+	const before = { start: 616940, end: 666580 };
+	const after = { start: 690000, end: 700000 };
+	for (const clips of [
+		[new SpeechClip(678730, 682930, [six, textPart(' '), seven])],
+		[new SpeechClip(678730, 680000, [six]), new SpeechClip(680500, 682930, [seven])]
+	]) {
+		for (const ranges of [[before], [after], [before, after], [{ start: 0, end: 700000 }], []]) {
+			expect(speechReferences(clips, ranges).continuations).toEqual(
+				new Set([six.id + ':end', seven.id + ':start'])
+			);
+		}
+	}
+});
+
+it('keeps skipped verses separate from the quotation joined across the cut', () => {
+	const ref = { surah: 102, verse: 6, startWord: null, endWord: null };
+	const [a, b, c, d] = [5, 6, 7, 8].map((verse) => quranPart({ ...ref, verse }));
+	const clips = [a, b, c, d].map((part, i) => new SpeechClip(i * 1000, (i + 1) * 1000, [part]));
+	const { continuations } = speechReferences(clips, [
+		{ start: 0, end: 1000 },
+		{ start: 3000, end: 4000 }
+	]);
+	expect(continuations).toEqual(
+		new Set([a.id + ':end', d.id + ':start', b.id + ':end', c.id + ':start'])
+	);
+});
+
+it('uses the visible ends of each translation independently from Arabic and clip overrides', async () => {
+	const content = await ProjectContent.getDefaultProjectContent('speech');
+	const project = new Project(
+		new ProjectDetail('Lesson', '', undefined, undefined, null, null, 'speech'),
+		content
+	);
+	const edition = new Edition('fr', 'French', 'Test', 'French', 'ltr', '', '', '', '');
+	content.projectTranslation.addedTranslationEditions = [edition];
+	content.videoStyle = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
+	content.videoStyle.getStylesOfTarget('arabic-quran').setStyle('show-decorative-brackets', true);
+	const clips = [5, 6, 7, 8].map((verse, i) => {
+		const part = quranPart({ surah: 102, verse, startWord: null, endWord: null });
+		const clip = new SpeechClip(i * 1000, (i + 1) * 1000, [part]);
+		if (i > 0) {
+			clip.translations.French = new SpeechTranslation(clip.parts, 'reviewed');
+			content.projectTranslation.versesTranslations.French ??= {};
+			content.projectTranslation.versesTranslations.French['102:' + verse] = 'Texte';
+		}
+		return clip;
+	});
+	content.timeline.getSubtitleTrack().clips = clips;
+	content.videoStyle
+		.getStylesOfTarget('French-quran')
+		.setStyleForClips([clips[2].id], 'show-decorative-brackets', false);
+	const scenes = nativeCaptions(project, 10, [0, 4000]);
+	for (const [id, expected] of [
+		['arabic', ['M', '', '', 'L']],
+		['French', ['', 'LM', '', 'LM']]
+	] as const) {
+		expect(
+			scenes.map(
+				({ rows }) =>
+					rows
+						.find((row) => row.id === id)
+						?.runs.filter((run) => run.font === 'QPC2BSML')
+						.map((run) => run.text)
+						.join('') ?? ''
+			)
+		).toEqual(expected);
+	}
 });
 
 it('keeps Speech brackets on the text or number across preview, cuts and forced line breaks', async () => {

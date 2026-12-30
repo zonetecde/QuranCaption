@@ -30,7 +30,7 @@ and preview controls. Device encoders still need platform tests.
 
 | Change                                  | Projects                                                                                                        |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Text layout and fonts                   | `verse-portrait`, `fonts`, `speech`, `speech-brackets`, `square`, `compositions`                                |
+| Text layout and fonts                   | `verse-portrait`, `fonts`, `speech`, `speech-brackets`, `speech-bracket-cases`, `square`, `compositions`        |
 | Translation numbers                     | `numbers-before`, `numbers-after`, `numbers-current`, `numbers-fit`                                             |
 | Arabic Orbit and translation collisions | `orbit-free`, `orbit-resolved`                                                                                  |
 | Text animation                          | `enter`, `exit`, `loop`, `echo`, `word`, `translation-word`, `arabic-3d`, `translation-3d`, `spiral-groups`     |
@@ -49,9 +49,19 @@ dissolve.
 Independent pixel checks catch obscured progressive underlines, intersections between automatic
 underlines and Arabic glyphs, and internal outlines at the Madd Stretch join.
 
-The `speech-brackets` project reopens a Speech project with At-Takathur 1 and 2. Check a single pair
-across verses, separate pairs around an interruption, a split and repeated verse across a pause, and
-narrow wrapping with verse numbers hidden.
+The `speech-brackets` project checks Arabic and French across consecutive verses, speech
+interruptions, pauses and hidden numbers. At 7.5 s, verses 102:6 and 102:7 share one pair outside
+the export selection. At 9.5 s the same quotation spans two subtitles and a pause.
+
+In `speech-bracket-cases`, check the following times in the exported video.
+
+- 0.0–1.8 s: cuts inside subtitles remove intervening speech. One pair spans both retained clips.
+- 1.8–4.8 s: a comma, a period and a line break each keep the quotation open.
+- 4.8–7.8 s: repetition, nonconsecutive verses in a narrow column and a chapter change.
+- 7.8–15.2 s: an empty subtitle, then one verse split across five subtitles with pauses.
+- 15.2–17.2 s: missing first or last translation. French brackets follow the visible words.
+- 17.2–20.2 s: a clip without brackets separates two complete pairs.
+- 20.2–22.2 s: each bracket highlights with its adjacent word. The export ends inside the clip.
 
 The translation cases reopen a project before exporting the word associations. They check prefixes
 and suffixes in reading order with reordered, linked, shared, partially mapped, right-to-left and

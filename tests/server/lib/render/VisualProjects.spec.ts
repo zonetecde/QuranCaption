@@ -32,6 +32,7 @@ import {
 	defaultAnimation
 } from '$lib/editor/styles/animations';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { retainedRanges } from '$lib/services/export/exportRanges';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { subtitleEchoLayers } from '$lib/render/subtitleEcho';
 import tutorial from '../../../fixtures/projects/1774428451900961.json';
@@ -167,7 +168,8 @@ it('covers every native animation family and exports the editor catalogue for vi
 		)!.styles;
 		const scenes = nativeCaptions(decodeProject(encodeProject(speech)), 10);
 		expect(scenes.length).toBeGreaterThanOrEqual(2);
-		for (const verse of [1, 2]) expect(await loadReferencedVerse(102, verse)).toBeTruthy();
+		for (const verse of [1, 2, 6, 7, 8]) expect(await loadReferencedVerse(102, verse)).toBeTruthy();
+		expect(await loadReferencedVerse(103, 1)).toBeTruthy();
 		const quran = content.videoStyle.getStylesOfTarget('arabic-quran');
 		quran.setStyle('show-decorative-brackets', true);
 		quran.setStyle('show-verse-number', true);
@@ -182,6 +184,8 @@ it('covers every native animation family and exports the editor catalogue for vi
 		arabic.setStyle('line-height', 1.3);
 		const first = { surah: 102, verse: 1, startWord: null, endWord: null };
 		const second = { ...first, verse: 2 };
+		const sixth = { ...first, verse: 6, startWord: 1, endWord: 2 };
+		const seventh = { ...first, verse: 7, startWord: 1, endWord: 4 };
 		content.timeline.getSubtitleTrack().clips = [
 			new SpeechClip(0, 1000, [textPart('ربنا يقول'), quranPart(first), quranPart(second)]),
 			new SpeechClip(1000, 2000, [
@@ -202,7 +206,10 @@ it('covers every native animation family and exports the editor catalogue for vi
 				quranPart(first),
 				textPart('ثم قال'),
 				quranPart(second)
-			])
+			]),
+			new SpeechClip(7500, 9500, [quranPart(sixth), textPart(' '), quranPart(seventh)]),
+			new SpeechClip(9500, 10500, [textPart('قال'), quranPart(sixth)]),
+			new SpeechClip(11000, 12000, [quranPart(seventh)])
 		];
 		const examples = content.timeline.getSubtitleTrack().clips;
 		quran.setStyleForClips([examples[5].id, examples[6].id], 'show-verse-number', false);
@@ -220,14 +227,99 @@ it('covers every native animation family and exports the editor catalogue for vi
 		translatedQuran.setStyle('verse-number-format', '<surah>:<number>');
 		translatedQuran.setStyle('text-color', '#ffdf91');
 		translatedQuran.setStyleForClips([examples[5].id, examples[6].id], 'show-verse-number', false);
+		// Les plages coupent les sous-titres aux deux extrémités et retirent la parole intermédiaire.
+		const skipRanges = [
+			{ startTime: 2400, endTime: 3600 },
+			{ startTime: 4500, endTime: 6000 }
+		];
+		const bounds = { startTime: 1500, endTime: 26400, skipRanges };
+		const eighth = { ...first, verse: 8 };
+		const next = { ...first, surah: 103 };
+		const said = 'قال';
+		const split = ['Puis', 'vous serez interrogés', 'ce jour-là', 'sur', 'les bienfaits.'];
+		const wrapped = new SpeechClip(10000, 11000, [
+			textPart(said),
+			quranPart(first),
+			quranPart(sixth),
+			quranPart(seventh)
+		]);
+		arabic.setStyleForClips([wrapped.id], 'vertical-position', -270);
+		translation.setStyleForClips([wrapped.id], 'vertical-position', 270);
+		translation.setStyleForClips([wrapped.id], 'width', 46);
+		const disabled = new SpeechClip(22400, 23400, [quranPart(seventh)]);
+		const timed = new SpeechClip(24400, 26900, [quranPart(sixth)], {}, true, 1, {
+			source: 'manual',
+			timeFrom: 0,
+			timeTo: 2.5,
+			words: [
+				{ start: 0, end: 1 },
+				{ start: 1, end: 2 }
+			]
+		});
+		// Les lettres indiquent les glyphes attendus en arabe, inversés pour le français.
+		const cases: [SpeechClip, string][] = [
+			[new SpeechClip(0, 1000, [quranPart(first)]), 'ML'],
+			[new SpeechClip(1000, 2500, [quranPart(sixth)]), 'M'],
+			[new SpeechClip(2500, 3500, [textPart(said)]), ''],
+			[new SpeechClip(3500, 5000, [quranPart(seventh)]), 'L'],
+			[new SpeechClip(5000, 6000, [quranPart(eighth)]), 'ML'],
+			...['،', '.', '\n'].map((separator, i): [SpeechClip, string] => [
+				new SpeechClip(6000 + i * 1000, 7000 + i * 1000, [
+					textPart(said),
+					quranPart(first),
+					textPart(separator),
+					quranPart(second)
+				]),
+				'ML'
+			]),
+			[new SpeechClip(9000, 10000, [textPart(said), quranPart(first), quranPart(first)]), 'ML'],
+			[wrapped, 'ML'],
+			[new SpeechClip(11000, 12000, [textPart(said), quranPart(eighth), quranPart(next)]), 'ML'],
+			[new SpeechClip(12000, 13000, [textPart(said), quranPart(sixth)]), 'M'],
+			[new SpeechClip(13000, 13400, [textPart('')]), ''],
+			[new SpeechClip(13400, 14400, [quranPart(seventh)]), 'L'],
+			...split.map((_, i): [SpeechClip, string] => [
+				new SpeechClip(14400 + i * 1000, 15200 + i * 1000, [
+					...(i ? [] : [textPart(said)]),
+					quranPart({ ...eighth, startWord: i + 1, endWord: i + 1 })
+				]),
+				i === 0 ? 'M' : i === 4 ? 'L' : ''
+			]),
+			[new SpeechClip(19400, 20400, [textPart(said), quranPart(sixth), quranPart(seventh)]), 'ML'],
+			[new SpeechClip(20400, 21400, [textPart(said), quranPart(sixth), quranPart(seventh)]), 'ML'],
+			[new SpeechClip(21400, 22400, [textPart(said), quranPart(sixth)]), 'ML'],
+			[disabled, ''],
+			[new SpeechClip(23400, 24400, [quranPart(eighth), textPart('انتهى')]), 'ML'],
+			[timed, 'ML'],
+			[new SpeechClip(26900, 27900, [quranPart(seventh)]), 'ML']
+		];
+		for (const target of [quran, translatedQuran])
+			target.setStyleForClips([disabled.id], 'show-decorative-brackets', false);
+		for (const target of [arabic, translation]) {
+			target.setStyleForClips([timed.id], 'wbw-enable', true);
+			target.setStyleForClips(
+				[timed.id],
+				'animation-11',
+				JSON.stringify({ variant: 0, sync: 'word' })
+			);
+		}
 		const phrases: Record<string, string> = {
+			'،': ',',
+			'.': '.',
+			'\n': '\n',
 			'ربنا يقول': 'Notre Seigneur dit',
 			قال: 'Il dit',
 			'ثم قال': 'puis il dit',
 			انتهى: 'Fin',
 			'قال الله تعالى': 'Allah le Très-Haut dit'
 		};
-		for (const clip of examples) {
+		const verses: Record<number, string> = {
+			1: 'La rivalité pour accumuler vous distrait',
+			6: 'Vous verrez, certes, la Fournaise.',
+			7: 'Puis, vous la verrez certes, avec l’œil de certitude.',
+			8: 'Puis vous serez interrogés ce jour-là sur les bienfaits.'
+		};
+		for (const clip of [...examples, ...cases.map(([clip]) => clip)]) {
 			if (!(clip instanceof SpeechClip)) continue;
 			const tr = new SpeechTranslation(clip.parts, 'reviewed');
 			clip.translations.French = tr;
@@ -237,14 +329,24 @@ it('covers every native animation family and exports the editor catalogue for vi
 					continue;
 				}
 				const { verse, startWord, endWord } = part.reference;
-				const manualText =
-					verse === 1
-						? 'La rivalité pour accumuler vous distrait'
-						: endWord === 1
-							? 'jusqu’à ce que'
-							: startWord === 2
-								? 'vous visitiez les tombes'
-								: 'jusqu’à ce que vous visitiez les tombes';
+				let manualText =
+					part.reference.surah === 103
+						? 'Par le temps !'
+						: verse === 8 && startWord
+							? split[startWord - 1]
+							: (verses[verse] ??
+								(endWord === 1
+									? 'jusqu’à ce que'
+									: startWord === 2
+										? 'vous visitiez les tombes'
+										: 'jusqu’à ce que vous visitiez les tombes'));
+				if ((clip.startTime === 19400 && verse === 6) || (clip.startTime === 20400 && verse === 7))
+					manualText = '';
+				if (clip === timed)
+					tr.parts[part.id].wbwRanges = [
+						{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 2 },
+						{ arabicWordIndex: 1, startUnitIndex: 3, endUnitIndex: 4 }
+					];
 				tr.quranPart(part.id).selection = {
 					startUnitIndex: 0,
 					endUnitIndex: 0,
@@ -253,7 +355,60 @@ it('covers every native animation family and exports the editor catalogue for vi
 				};
 			}
 		}
-		const brackets = nativeCaptions(decodeProject(encodeProject(speech)), 10);
+		// Les derniers exemples sont prévisualisés après la fin de la plage d'export.
+		const brackets = nativeCaptions(decodeProject(encodeProject(speech)), 10, undefined, {
+			startTime: 0,
+			endTime: 7500
+		});
+		for (const [start, arabicMarks, frenchMarks] of [
+			[7500, 'ML', 'LM'],
+			[9500, 'M', 'L'],
+			[11000, 'L', 'M']
+		] as const) {
+			const rows = brackets.find((scene) => scene.start === start)!.rows;
+			for (const [id, marks] of [
+				['arabic', arabicMarks],
+				['French', frenchMarks]
+			]) {
+				const runs = rows.find((row) => row.id === id)!.runs;
+				expect(runs.filter((run) => run.font === 'QPC2BSML').map((run) => run.text)).toEqual([
+					...marks
+				]);
+			}
+		}
+		content.timeline.getSubtitleTrack().clips = cases.map(([clip]) => clip);
+		const reopened = decodeProject(encodeProject(speech));
+		reopened.projectEditorState.export.skipRanges = skipRanges;
+		const ranges = retainedRanges(reopened, bounds.startTime, bounds.endTime);
+		expect(ranges).toEqual([
+			{ start: 1500, end: 2400 },
+			{ start: 3600, end: 4500 },
+			{ start: 6000, end: 26400 }
+		]);
+		const edgeCases = nativeCaptions(reopened, 10, undefined, { ...bounds, cameraRanges: ranges });
+		for (const [clip, marks] of cases) {
+			const rows = edgeCases.find((scene) => scene.start === clip.startTime)!.rows;
+			for (const id of ['arabic', 'French']) {
+				const runs = rows.find((row) => row.id === id)?.runs ?? [];
+				if (clip.startTime !== 13000) expect(runs.length).toBeGreaterThan(0);
+				const signs = runs.filter((run) => run.font === 'QPC2BSML');
+				const expected =
+					id === 'arabic' ? [...marks] : [...marks].map((sign) => (sign === 'M' ? 'L' : 'M'));
+				expect
+					.soft(
+						signs.map((run) => run.text),
+						id + ' ' + clip.startTime
+					)
+					.toEqual(expected);
+				if (clip === timed)
+					expect
+						.soft(
+							signs.map((run) => run.words),
+							id
+						)
+						.toEqual([[0], [1]]);
+			}
+		}
 		writeFileSync(
 			destination,
 			JSON.stringify({
@@ -270,6 +425,8 @@ it('covers every native animation family and exports the editor catalogue for vi
 					'wbw-enable': true
 				},
 				speech: scenes,
+				edgeCases,
+				ranges,
 				brackets,
 				transitions: Object.entries(transitionCatalog)
 					.filter(([, t]) => t.kind === 'video')

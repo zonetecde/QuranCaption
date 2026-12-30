@@ -72,7 +72,7 @@ type CaptionSource = SceneSource & {
 	localTranslations: Set<string>;
 	ayahs: Map<number, [number, number]>;
 	end: number;
-	references?: ReturnType<typeof speechReferences>;
+	references?: Map<string, ReturnType<typeof speechReferences>>;
 	schedule: ReturnType<typeof videoSchedule>;
 };
 
@@ -674,7 +674,7 @@ function layers(
 				const clips = merged?.clips.filter(
 					(clip): clip is SpeechClip => clip instanceof SpeechClip
 				) ?? [ref];
-				speechContent(source, row, clips, source.references, time);
+				speechContent(source, row, clips, source.references.get(id)!, time);
 			} else if (!(ref instanceof SpeechClip)) {
 				const sources = merged
 					? getMergedClipsWithoutWordOverlap(
@@ -966,6 +966,15 @@ export function nativeCaptions(
 	const depth = new Map(order.map((id, i) => [id, i - filter]));
 	let startTime = 0,
 		endTime = 0;
+	// Les traductions et les réglages par clip peuvent déplacer les limites de chaque citation.
+	const references =
+		project.kind === 'speech' ? new Map<string, ReturnType<typeof speechReferences>>() : undefined;
+	if (references) {
+		const clips = subs.filter((clip): clip is SpeechClip => clip instanceof SpeechClip);
+		const ranges =
+			bounds && (bounds.cameraRanges ?? [{ start: bounds.startTime, end: bounds.endTime }]);
+		for (const id of targets) references.set(id, speechReferences(clips, ranges, project, id));
+	}
 	const source: CaptionSource = {
 		// Sélectionner une seule fois les styles qui déterminent le texte et les groupes du pilote.
 		pilotCategories: pilotOnly
@@ -1011,13 +1020,7 @@ export function nativeCaptions(
 			if (keys[0].easing) row.curves[name][0][2] = keys[0].easing;
 		},
 		project,
-		references:
-			project.kind === 'speech'
-				? speechReferences(
-						subs.filter((clip): clip is SpeechClip => clip instanceof SpeechClip),
-						bounds && (bounds.cameraRanges ?? [{ start: bounds.startTime, end: bounds.endTime }])
-					)
-				: undefined,
+		references,
 		subtitles,
 		schedule,
 		custom,

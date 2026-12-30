@@ -29,31 +29,59 @@ type SpeechReferences = {
  * Indexe les citations sans reparcourir toute la piste à chaque image.
  * @param {SpeechClip[]} clips Sous-titres ordonnés.
  * @param {TimeRange[]} [ranges] Intervalles conservés dans la vidéo, hors fenêtre de prévisualisation.
+ * @param {SpeechSource['project']} [project] Projet pour résoudre le texte et les réglages du calque.
+ * @param {string} [id] Calque source ou édition traduite.
  * @returns {SpeechReferences} Premières occurrences et jonctions entre passages coraniques.
  */
-export function speechReferences(clips: SpeechClip[], ranges?: TimeRange[]): SpeechReferences {
+export function speechReferences(
+	clips: SpeechClip[],
+	ranges?: TimeRange[],
+	project?: SpeechSource['project'],
+	id = 'arabic'
+): SpeechReferences {
+	const styles = project?.content.videoStyle.getStylesOfTarget(id + '-quran');
 	const first = new Map<string, string>();
 	const continuations = new Set<string>();
 	// Un silence ou un changement de verset ne termine pas la citation.
-	let previous: string | undefined;
+	let retained: string | undefined;
+	let excluded: string | undefined;
 	let segment = 0;
 	for (const clip of clips) {
-		while (ranges && segment < ranges.length && ranges[segment].end <= clip.startTime) segment++;
+		while (ranges && segment < ranges.length && ranges[segment].end <= clip.startTime) {
+			segment++;
+			excluded = undefined;
+		}
 		const visible = !ranges || ranges[segment]?.start < clip.endTime;
+		// L'aperçu hors sélection ne doit pas modifier les jonctions de l'export.
+		let previous = visible ? retained : excluded;
 		for (const part of clip.parts) {
 			if (part.type !== 'quran') {
-				if (visible && part.text.trim()) previous = undefined;
+				if (/[^\s\p{P}]/u.test(part.text)) previous = undefined;
 				continue;
 			}
 			const key = part.reference.surah + ':' + part.reference.verse;
 			if (!first.has(key)) first.set(key, part.id);
-			if (!visible) continue;
+			// Une traduction absente ne porte aucun signe. Un verset sans ornements sépare les paires.
+			if (project && id !== 'arabic') {
+				const tr = clip.translations[id];
+				if (!tr || !project.content.projectTranslation.resolveSpeechQuranText(id, tr, part).trim())
+					continue;
+			}
+			if (
+				styles &&
+				!styles.getEffectiveValue('show-decorative-brackets', clip.id, clip.startTime)
+			) {
+				previous = undefined;
+				continue;
+			}
 			if (previous) {
 				continuations.add(previous + ':end');
 				continuations.add(part.id + ':start');
 			}
 			previous = part.id;
 		}
+		if (visible) retained = previous;
+		excluded = visible ? undefined : previous;
 	}
 	return { first, continuations };
 }
@@ -234,7 +262,7 @@ export function speechContent(
 			// Une traduction vide consomme tout de même les mots de sa portion source.
 			const count = part.sourceWordCount ?? 0;
 			if (linked) current = part.sourceWordCount === null ? words.length : origin + count;
-			if (!part.text) continue;
+			if (!part.text || (part.isQuran && !part.text.trim())) continue;
 			const links =
 				linked && tr
 					? normalizeTranslationWbwRanges(

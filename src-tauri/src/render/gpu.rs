@@ -19,6 +19,15 @@ pub(super) enum Renderer {
     Gles,
 }
 
+/// Le seul calcul Android, la conversion YUV, utilise des groupes de 8 × 16 × 1.
+#[cfg(any(test, target_os = "android"))]
+fn android_workgroups(limits: &mut Limits) {
+    limits.max_compute_workgroup_size_x = 8;
+    limits.max_compute_workgroup_size_y = 16;
+    limits.max_compute_workgroup_size_z = 1;
+    limits.max_compute_invocations_per_workgroup = 128;
+}
+
 /// Metal ne renseigne ni le fabricant ni le modèle PCI dans wgpu 26.
 #[cfg(any(test, target_os = "macos"))]
 fn intel_gpu(info: &AdapterInfo) -> bool {
@@ -377,6 +386,8 @@ impl Gpu {
                 continue;
             }
             let mut required_limits = Limits::downlevel_defaults().using_resolution(adapter.limits());
+            #[cfg(target_os = "android")]
+            android_workgroups(&mut required_limits);
             #[cfg(target_os = "android")]
             if info.backend == Backend::Gl {
                 // L'aperçu n'utilise pas les tampons de stockage de l'export YUV.
@@ -1426,6 +1437,25 @@ impl Gpu {
         self.device.poll(PollType::Poll).map_err(super::err)?;
         Ok(Some(geometry))
     }
+}
+
+/// Accepte les GPU limités à 128 sans empêcher la conversion YUV des exports.
+#[cfg(test)]
+#[test]
+fn android_workgroup_limits() {
+    let adapter = Limits {
+        max_compute_workgroup_size_x: 128,
+        max_compute_workgroup_size_y: 128,
+        max_compute_invocations_per_workgroup: 128,
+        ..Limits::downlevel_defaults()
+    };
+    let mut required = Limits::downlevel_defaults();
+    assert!(!required.check_limits(&adapter));
+    android_workgroups(&mut required);
+    assert!(required.check_limits(&adapter));
+    assert!(required.max_compute_workgroup_size_x >= 8);
+    assert!(required.max_compute_workgroup_size_y >= 16);
+    assert!(required.max_compute_invocations_per_workgroup >= 128);
 }
 
 /// Reproduit les noms Metal sans identifiants PCI, y compris les modèles voisins.

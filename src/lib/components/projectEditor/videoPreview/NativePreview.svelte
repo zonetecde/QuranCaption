@@ -724,6 +724,7 @@
 			viewBusy = false;
 		/** Suit aussi les transformations CSS sans reboucler sur les notifications du ResizeObserver. @returns {void} */
 		function update(): void {
+			if (!globalState.currentProject) return;
 			lastMeasure = performance.now();
 			const d = window.devicePixelRatio;
 			const r = preview.getBoundingClientRect();
@@ -902,6 +903,8 @@
 		}
 		/** Recharge l'aperçu après recréation de la surface ou installation des outils. @returns {void} */
 		function surfaceChanged(): void {
+			// Conserver le lecteur monté jusqu'à l'envoi de stop lors de la fermeture.
+			if (!globalState.currentProject) return;
 			if (calligraphy !== 'loading') {
 				calligraphy = 'idle';
 				afterPack = undefined;

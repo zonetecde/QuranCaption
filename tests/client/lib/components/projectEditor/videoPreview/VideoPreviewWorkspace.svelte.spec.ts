@@ -1,5 +1,5 @@
 import 'material-icons/iconfont/material-icons.css';
-import { tick } from 'svelte';
+import { mount, tick, unmount } from 'svelte';
 import { transitionUi } from '$lib/components/projectEditor/timeline/timelineTransitions.svelte';
 import {
 	inspector,
@@ -247,6 +247,25 @@ test('retries the preview once on CPU at the cursor and honors a later forced GP
 		.poll(() => previewRequests())
 		.toContainEqual(expect.objectContaining({ action: 'view', renderer: 'gpu' }));
 	expect(previewRequests().filter((r) => r.action === 'stop')).toHaveLength(2);
+});
+
+test('ignores late surface events and stops once when closing a project after GPU failure', async () => {
+	createProject();
+	const error =
+		"Renderer Auto: Limit 'max_compute_workgroup_size_y' value 256 is better than allowed 128";
+	vi.mocked(invoke).mockResolvedValue({ error });
+	const target = document.body.appendChild(document.createElement('div'));
+	const component = mount(VideoPreviewWorkspace, { target, props: { showControls: false } });
+	try {
+		await expect.poll(() => target.textContent).toContain('max_compute_workgroup_size_y');
+		globalState.currentProject = null;
+		window.dispatchEvent(new Event('qc-android-surface'));
+		window.dispatchEvent(new Event('qc-surface'));
+	} finally {
+		await unmount(component);
+		target.remove();
+	}
+	await expect.poll(() => previewRequests().filter((r) => r.action === 'stop')).toHaveLength(1);
 });
 
 test('opens the actual media in the native renderer and releases it on unmount', async () => {

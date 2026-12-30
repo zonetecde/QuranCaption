@@ -116,6 +116,7 @@ export type ExportSettings = {
 	performanceProfile: PerformanceProfile;
 	renderer?: 'auto' | 'gpu' | 'integrated' | 'cpu';
 	randomBackgroundFolder: string;
+	shareTranslationSplits?: boolean;
 	includeQuranCaptionPromotion: boolean;
 	quranCaptionPromotionPosition: 'start' | 'end';
 };

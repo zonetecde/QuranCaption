@@ -12240,6 +12240,14 @@ type RootTranslation = {
 		 */
 		controlExportPerformance: string;
 		/**
+		 * S​h​a​r​e​ ​m​y​ ​t​r​a​n​s​l​a​t​i​o​n​ ​s​p​l​i​t​s
+		 */
+		shareTranslationSplits: string;
+		/**
+		 * A​f​t​e​r​ ​a​ ​s​u​c​c​e​s​s​f​u​l​ ​e​x​p​o​r​t​,​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​r​e​c​e​i​v​e​s​ ​A​r​a​b​i​c​ ​e​x​c​e​r​p​t​s​,​ ​p​u​b​l​i​c​ ​e​d​i​t​i​o​n​ ​t​e​x​t​s​,​ ​y​o​u​r​ ​w​o​r​d​ ​s​e​l​e​c​t​i​o​n​s​ ​a​n​d​ ​t​i​m​i​n​g​s​ ​w​i​t​h​ ​a​n​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​I​D​.​ ​N​o​ ​m​e​d​i​a​ ​o​r​ ​f​r​e​e​ ​t​e​x​t​ ​i​s​ ​s​e​n​t​.
+		 */
+		shareTranslationSplitsHelp: string;
+		/**
 		 * E​x​p​o​r​t​ ​o​n​l​y​ ​r​e​c​i​t​a​t​i​o​n
 		 */
 		exportOnlyRecitation: string;
@@ -34029,6 +34037,14 @@ export type TranslationFunctions = {
 		 * Configure recitation filtering, background, codec, and performance.
 		 */
 		controlExportPerformance: () => LocalizedString;
+		/**
+		 * Share my translation splits
+		 */
+		shareTranslationSplits: () => LocalizedString;
+		/**
+		 * After a successful export, Quran Caption receives Arabic excerpts, public edition texts, your word selections and timings with an installation ID. No media or free text is sent.
+		 */
+		shareTranslationSplitsHelp: () => LocalizedString;
 		/**
 		 * Export only recitation
 		 */

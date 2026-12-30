@@ -13,7 +13,10 @@ import {
 	type AdvancedTrimVerseCandidate
 } from '../ai/AdvancedAITrimming';
 import { cache, trimPassage } from '../ai/trimCache';
+import type { TimeRange } from '../export/exportRanges';
 import { projectTask } from '../providers/projectTask';
+
+type Contribution = { verse: ReturnType<typeof trimPassage>; range: number[]; timing: number[] };
 
 /** @param {AdvancedTrimVerseCandidate} v Occurrence à vérifier. @param {Edition} edition Édition publique.
  * @returns {Array<VerseTranslation|null>} Sélections comparables, sans les champs de texte libre. */
@@ -52,6 +55,60 @@ function conflicts(v: AdvancedTrimVerseCandidate, ranges: (VerseTranslation | nu
 		}
 	}
 	return invalid;
+}
+
+/** @param {Project} project Copie figée à la mise en file. @param {TimeRange[]} intervals Plages conservées.
+ * @returns {Contribution[]} Sélections de mots effectuées par l’utilisateur et visibles dans la vidéo. */
+export function exportSplits(project: Project, intervals: TimeRange[]): Contribution[] {
+	const items: Contribution[] = [];
+	const { timeline, videoStyle, projectTranslation } = project.content;
+	for (const edition of projectTranslation.addedTranslationEditions) {
+		if (
+			edition.personal ||
+			edition.source === 'srt-import' ||
+			timeline.translations[edition.name]?.hidden ||
+			project.content.layerFlags[edition.name]?.hidden ||
+			!videoStyle.doesTargetStyleExist(edition.name)
+		)
+			continue;
+		const seen = new Set<string>();
+		for (const v of buildAdvancedTrimVerseCandidates(edition, true, project)) {
+			if (
+				!v.sourceTranslation ||
+				!intervals.some((r) => v.startTime < r.end && v.endTime > r.start)
+			)
+				continue;
+			const ranges = selections(v, edition);
+			const invalid = conflicts(v, ranges);
+			for (const [i, t] of ranges.entries()) {
+				if (!t || invalid.has(i) || t.status !== 'reviewed' || !t.manuallyEdited || t.publication)
+					continue;
+				const clip = v.subtitles[i];
+				const range = intervals.find((r) => clip.startTime < r.end && clip.endTime > r.start);
+				const key = [v.verseKey, clip.startWordIndex, clip.endWordIndex].join(':');
+				if (!range || seen.has(key)) continue;
+				seen.add(key);
+				const verse = trimPassage(edition, v, [v.segments[i]]);
+				items.push({
+					verse,
+					range: [t.startWordIndex, t.endWordIndex],
+					timing: [
+						Math.floor(Math.max(clip.startTime, range.start)),
+						Math.ceil(Math.min(clip.endTime, range.end))
+					]
+				});
+			}
+		}
+	}
+	return items;
+}
+
+/** @param {Contribution[]} items Contributions sans chemin ni identifiant de projet.
+ * @returns {Promise<void>} Les erreurs réseau n’affectent jamais l’export terminé. */
+export async function shareSplits(items: Contribution[]): Promise<void> {
+	for (let i = 0; i < items.length; i += 100) {
+		await cache({ items: items.slice(i, i + 100) }, undefined, true, 'contribute');
+	}
 }
 
 /** @param {Project} project Projet ouvert. @param {Edition} edition Édition publique.

@@ -132,6 +132,25 @@ afterEach(() => {
 	globalState.settings = undefined;
 });
 
+test('finds the community sharing switch and preserves an explicit opt-out across projects', async () => {
+	const { prepare, rank, reveal } = await import('$lib/components/shell/search/navigate');
+	const { entries, index } = prepare('en', false, false);
+	const [hit] = rank('share translation splits', entries, index);
+	expect(hit.id).toBe('export.shareTranslationSplits');
+	Object.assign(globalState.currentProject!, { kind: 'recitation' });
+	const view = render(ExportVideo);
+	expect(await reveal(hit)).toBe(true);
+	const toggle = view.getByRole('switch', { name: 'Share my translation splits' });
+	await expect.element(toggle).toBeChecked();
+	await toggle.click();
+	expect(globalState.settings!.exportSettings.shareTranslationSplits).toBe(false);
+	await openProject();
+	await expect.element(toggle).not.toBeChecked();
+	Object.assign(globalState.currentProject!, { kind: 'speech' });
+	await expect.element(toggle).not.toBeInTheDocument();
+	expect(await reveal(hit)).toBe(false);
+});
+
 test('records only confirmed batch export choices and keeps numeric values', async () => {
 	const history = vi
 		.spyOn(ProjectHistoryManager, 'track')

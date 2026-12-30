@@ -57,7 +57,7 @@ export async function cache(
 	data: object,
 	signal?: AbortSignal,
 	standalone = false,
-	route: 'lookup' | 'segments' = 'lookup'
+	route: 'lookup' | 'contribute' | 'segments' = 'lookup'
 ): Promise<unknown> {
 	if (!standalone && !localStorage.getItem(consentKey)) return;
 	try {

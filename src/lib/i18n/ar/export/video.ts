@@ -29,6 +29,9 @@ export default {
 	exportReviewAcknowledgement: 'التصدير على أي حال دون مراجعة',
 	advancedSettings: 'الإعدادات المتقدمة',
 	controlExportPerformance: 'تكوين تصفية التلاوة، والخلفية، والترميز، والأداء.',
+	shareTranslationSplits: 'مشاركة تقسيماتي للترجمة',
+	shareTranslationSplitsHelp:
+		'بعد نجاح التصدير، يتلقى Quran Caption المقاطع العربية ونصوص الإصدارات العامة والكلمات التي حددتها وتوقيتها مع معرّف التثبيت. لا تُرسل ملفات الوسائط أو النصوص الحرة.',
 	exportOnlyRecitation: 'تصدير التلاوة فقط',
 	exportOnlyRecitationDescription:
 		'يصدر التلاوة مع الاحتفاظ بالبسملة والاستغاثة والأمين، ويتخطى التكبيرات والتسليم وغيرها من المقاطع غير القرآنية والصمت الطويل.',

@@ -183,6 +183,89 @@ describe('Native project rendering', () => {
 		}
 	);
 
+	it.each([ExportState.Canceled, ExportState.Error, ExportState.Exported])(
+		'shares only rendered selections after success (%s)',
+		async (state) => {
+			const previous = globalState.exportations;
+			const settings = globalState.settings;
+			const project = new Project(
+				new ProjectDetail('Private name', ''),
+				new ProjectContent(new Timeline([new SubtitleTrack()]))
+			);
+			const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+			const source = 'one two three';
+			project.content.projectTranslation.addedTranslationEditions.push(edition);
+			project.content.projectTranslation.versesTranslations[edition.name] = { '1:1': source };
+			project.content.videoStyle.styles.push(
+				new StylesData('global', [
+					new Category({
+						id: 'general',
+						styles: [new Style({ id: 'video-dimension', value: { width: 1280, height: 720 } })]
+					})
+				]),
+				new StylesData(edition.name, [])
+			);
+			const track = project.content.timeline.getRecitationTrack();
+			for (let i = 0; i < 3; i++) {
+				const t = new VerseTranslation(source, 'reviewed');
+				t.selectRange(source, i, i);
+				t.manuallyEdited = true;
+				track.clips.push(
+					new SubtitleClip(1000 * i, 1000 * (i + 1), 1, 1, i, i, 'نص', [], false, i === 2, {
+						[edition.name]: t
+					})
+				);
+			}
+			Object.assign(project.projectEditorState.export, {
+				videoStartTime: 1000,
+				videoEndTime: 3000,
+				exportRangeMode: 'time',
+				skipRanges: [{ startTime: 2000, endTime: 3000 }]
+			});
+			vi.spyOn(Exportation.prototype, 'startAnalytics').mockImplementation(() => {});
+			vi.spyOn(Exportation.prototype, 'trackAnalyticsTerminal').mockReturnValue(true);
+			vi.spyOn(core, 'invoke').mockResolvedValue(null);
+			vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+			vi.spyOn(Quran, 'getSurahsNames').mockReturnValue([{ id: 1, transliteration: 'Al-Fatiha' }]);
+			vi.stubGlobal('localStorage', { getItem: () => 'auth' });
+			const fetch = vi.fn().mockRejectedValue(new Error('offline'));
+			vi.stubGlobal('fetch', fetch);
+			globalState.settings = new Settings();
+			globalState.exportations = [];
+			try {
+				await ExportService.addExport(project.clone(), {
+					finalFilePath: 'video.mp4',
+					allowOverwrite: true,
+					origin: 'ranges'
+				});
+				const job = globalState.exportations[0];
+				expect(fetch).not.toHaveBeenCalled();
+				const progress = {
+					exportId: job.exportId,
+					currentState: state,
+					currentTime: 1000,
+					progress: 100
+				};
+				applyExportProgress(progress);
+				applyExportProgress({ ...progress, currentState: ExportState.Exported });
+				expect(job.currentState).toBe(state);
+				expect(fetch).toHaveBeenCalledTimes(state === ExportState.Exported ? 1 : 0);
+				if (state === ExportState.Exported) {
+					const [url, options] = fetch.mock.calls[0];
+					expect(url).toContain('/trim/contribute');
+					expect(options.body).not.toContain('Private name');
+					expect(JSON.parse(options.body).items).toMatchObject([
+						{ range: [1, 1], timing: [1000, 2000] }
+					]);
+				}
+			} finally {
+				globalState.settings = settings;
+				globalState.exportations = previous;
+				vi.unstubAllGlobals();
+			}
+		}
+	);
+
 	it('persists and queues the requested revision even if the editor and preferences change before I/O', async () => {
 		initializeClassRegistry();
 		const previous = globalState.currentProject;
@@ -213,6 +296,7 @@ describe('Native project rendering', () => {
 		globalState.currentProject = project;
 		globalState.settings = new Settings();
 		globalState.settings.exportSettings.videoCodec = 'h265';
+		globalState.settings.exportSettings.shareTranslationSplits = false;
 		globalState.settings.exportSettings.renderer = 'cpu';
 		globalState.exportations = [];
 		const monitor = globalState.uiState.showExportMonitor;
@@ -240,6 +324,7 @@ describe('Native project rendering', () => {
 		try {
 			const request = Exporter.exportVideo(globalState.currentProject!);
 			project.detail.name = 'Edited';
+			globalState.settings.exportSettings.shareTranslationSplits = true;
 			globalState.settings.exportSettings.videoCodec = 'h264';
 			globalState.settings.exportSettings.renderer = 'gpu';
 			globalState.currentProject = new Project(new ProjectDetail('B', ''));
@@ -253,6 +338,7 @@ describe('Native project rendering', () => {
 			});
 			expect(job.preferences?.videoCodec).toBe('h265');
 			expect(job.preferences?.renderer).toBe('cpu');
+			expect(job.preferences?.shareTranslationSplits).toBe(false);
 			expect(job.sourceProjectId).toBe(project.detail.id);
 			expect(open).toHaveBeenCalledExactlyOnceWith(String(job.exportId));
 			const frozen = await ExportService.loadProject(job.exportId);

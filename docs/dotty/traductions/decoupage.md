@@ -26,6 +26,11 @@ other subtitles available for editing. When you trim an incomplete verse with AI
 reconsiders community matches together with the missing passages. Your reviewed selections stay
 protected unless you include them.
 
+In **Export → Video**, turn off **Share my translation splits** to disable contributions for this
+installation. When enabled, a successful video export shares the public edition text, Arabic
+excerpts, selected word ranges, timings and an installation identifier. Free text, private editions,
+unchanged AI and community results, and media are excluded.
+
 ### Trim translations with Community AI, an API key, or a copied prompt
 
 Split a verse across at least two Arabic subtitles and add a Quran translation edition. In

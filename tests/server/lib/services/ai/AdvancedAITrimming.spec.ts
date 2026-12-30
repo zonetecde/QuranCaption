@@ -11,7 +11,7 @@ import {
 	type AdvancedTrimVerseCandidate,
 	validateAdvancedTrimBatchResult
 } from '$lib/services/ai/AdvancedAITrimming';
-import { fetchCommunitySplits } from '$lib/services/translations/communitySplits';
+import { exportSplits, fetchCommunitySplits } from '$lib/services/translations/communitySplits';
 import { lookupTrims, linkPublishedTrims, reportTrim } from '$lib/services/ai/trimCache';
 import { Edition } from '$lib/classes/translations/Edition';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -710,6 +710,23 @@ it('reuses one segment across cuts, then lets the AI replace the entire incomple
 			applyAdvancedTrimValidationSuccess(edition, result.validVerses, project).appliedSegments
 		).toBe(2);
 		expect(left).toMatchObject({ text: 'one', status: 'ai trimmed' });
+		const all = [{ start: 0, end: 2000 }];
+		expect(exportSplits(project, all)).toEqual([]);
+		left.status = 'reviewed';
+		left.manuallyEdited = true;
+		expect(exportSplits(project, [{ start: 1000, end: 2000 }])).toEqual([]);
+		expect(exportSplits(project, all)).toMatchObject([{ range: [0, 0], timing: [0, 1000] }]);
+		project.content.layerFlags[edition.name] = { hidden: true };
+		expect(exportSplits(project, all)).toEqual([]);
+		delete project.content.layerFlags[edition.name];
+		right.selectRange(source, 2, 2);
+		expect(exportSplits(project, all)).toEqual([]);
+		left.selectRange(source, 0, 1);
+		left.isBruteForce = true;
+		expect(exportSplits(project, all)).toEqual([]);
+		left.isBruteForce = false;
+		edition.personal = 'local';
+		expect(exportSplits(project, all)).toEqual([]);
 	} finally {
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();

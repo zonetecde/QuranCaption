@@ -202,7 +202,7 @@ export function resolveProjectVideoExportRange(
 }
 
 /**
- * Capture uniquement les préférences utilisées par l'encodeur.
+ * Fige les préférences de rendu et de partage à la demande d’export.
  * @returns {Exportation['preferences']} Options indépendantes des réglages futurs.
  */
 function capturePreferences(): Exportation['preferences'] {
@@ -213,6 +213,7 @@ function capturePreferences(): Exportation['preferences'] {
 		videoCodec,
 		performanceProfile: 'balanced',
 		renderer: settings.renderer ?? 'auto',
+		shareTranslationSplits: settings.shareTranslationSplits,
 		includeQuranCaptionPromotion,
 		quranCaptionPromotionPosition
 	};

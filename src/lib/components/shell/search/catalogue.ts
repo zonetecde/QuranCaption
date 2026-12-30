@@ -710,7 +710,7 @@ export function catalogue(
 	);
 	section(
 		{ area: output, choice: 'video', group: 'range', kind: 'recitation' },
-		'export.verseRangeMode export.meaningRangeMode export.exportOnlyRecitation export.recitationMinimumSilence export.recitationCutMargin',
+		'export.verseRangeMode export.meaningRangeMode export.shareTranslationSplits export.exportOnlyRecitation export.recitationMinimumSilence export.recitationCutMargin',
 		'export.videoExportOption'
 	);
 	section(

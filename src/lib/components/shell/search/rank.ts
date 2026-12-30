@@ -18,6 +18,8 @@ const aliases: Record<string, string> = {
 		'wbw word by word mot par mot chronometrage horodatage synchroniser timing timestamps perkata per kata waktu توقيت كلمة بكلمة الكلمات',
 	'effect:word-by-word-highlight':
 		'wbw karaoke surligner surbrillance mot par mot highlight word by word تمييز الكلمات كلمة بكلمة sorot kata',
+	'export.shareTranslationSplits':
+		'community translation sharing partage traductions communauté désactiver envoi kontribusi terjemahan komunitas مشاركة تقطيع الترجمة مع المجتمع',
 	'export.desk.resolution':
 		'quality video export change resolution pixels hd 1080p 720p 4k qualite changer rendu taille dimensions nettete flou kualitas ubah resolusi ekspor فيديو جودة دقة تغيير تصدير',
 	'editor.translationDesk.trim':

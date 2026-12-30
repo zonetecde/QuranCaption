@@ -33,6 +33,9 @@ export default {
 	advancedSettings: 'Paramètres avancés',
 	controlExportPerformance:
 		'Configurez le filtrage de la récitation, l’arrière-plan, le codec et les performances.',
+	shareTranslationSplits: 'Partager mes découpages de traduction',
+	shareTranslationSplitsHelp:
+		'Après un export réussi, Quran Caption reçoit les extraits arabes, les textes des éditions publiques, vos sélections de mots et leurs minutages avec un identifiant d’installation. Aucun média ni texte libre n’est envoyé.',
 	exportOnlyRecitation: 'Exporter uniquement la récitation',
 	exportOnlyRecitationDescription:
 		'Exporte la récitation en conservant la basmala, l’istiʿādha et « Amîn », tout en ignorant les takbirs, le taslim, les autres passages non coraniques et les longs silences.',

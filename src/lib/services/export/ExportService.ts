@@ -1,6 +1,7 @@
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { promptSession, beginQueue } from '$lib/services/app/promptSession.svelte';
+import { exportSplits, shareSplits } from '../translations/communitySplits';
 import { youtubePassages } from './youtubeMetadata';
 import { outputDimensions, retainedRanges, promotionDuration } from './exportRanges';
 import { durationMs, toSeconds } from '$lib/core/time';
@@ -74,6 +75,8 @@ export interface AddExportOptions {
 	preferences?: Exportation['preferences'];
 }
 
+// La copie d’export reste locale et les contributions ne sont jamais sérialisées dans l’historique.
+const contributions = new WeakMap<Exportation, ReturnType<typeof exportSplits>>();
 let indexErrorVisible = false;
 
 /**
@@ -297,6 +300,19 @@ export default class ExportService {
 		exportation.audioKbps = video ? project.projectEditorState.export.audioKbps : 0;
 		exportation.allowOverwrite = options.allowOverwrite ?? false;
 		exportation.preferences = options.preferences;
+		if (
+			video &&
+			project.kind === 'recitation' &&
+			options.preferences?.shareTranslationSplits !== false &&
+			globalState.settings?.exportSettings.shareTranslationSplits !== false
+		) {
+			try {
+				const items = exportSplits(project, intervals);
+				if (items.length) contributions.set(exportation, items);
+			} catch {
+				// Un ancien projet incomplet doit rester exportable.
+			}
+		}
 		try {
 			await this.saveExports(exportation);
 		} catch (error) {
@@ -624,6 +640,8 @@ export function applyExportProgress(data: ExportProgress): void {
 		) {
 			exportation.currentBatchSize = null;
 		}
+		if (data.currentState === ExportState.Error || data.currentState === ExportState.Canceled)
+			contributions.delete(exportation);
 		if (data.currentState === ExportState.Exported) {
 			const startMs = parseIsoDateMs(exportation.renderStartedAt || exportation.date);
 			if (startMs !== null) {
@@ -634,6 +652,10 @@ export function applyExportProgress(data: ExportProgress): void {
 			}
 
 			if (exportation.exportKind === ExportKind.Video) {
+				const items = contributions.get(exportation);
+				contributions.delete(exportation);
+				if (items && globalState.settings?.exportSettings.shareTranslationSplits !== false)
+					void shareSplits(items).catch(() => {});
 				promptSession.success = true;
 				if (globalState.settings) {
 					const ui = globalState.settings.persistentUiState;

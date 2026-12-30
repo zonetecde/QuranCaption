@@ -46,6 +46,7 @@ export default {
 		split: 'Ouvrez le menu contextuel d’un sous-titre, puis choisissez Diviser.',
 		waveforms: 'Ouvrez le menu ⋯ d’une piste audio.',
 		link: 'Sélectionnez les clips audio et vidéo à lier.',
+		customText: 'Sélectionnez d’abord un clip de texte personnalisé.',
 		media: 'Sélectionnez un clip vidéo ou audio.',
 		batchMenu: 'Ouvrez le menu ⋯ d’un lot à l’accueil.',
 		quranBatch: 'Ouvrez un lot Quran.',

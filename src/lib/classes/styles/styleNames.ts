@@ -1,7 +1,7 @@
 import type subtitles from './definitions/styles';
 import type globalStyles from './definitions/globalStyles';
 import type customText from './definitions/customText';
-import type composites from './definitions/compositeStyles';
+import type { customTextStyles as composites } from './definitions/compositeStyles';
 /** Valeurs possibles pour les catégories de l'éditeur de styles. */
 export type StyleCategoryName =
 	| 'text'

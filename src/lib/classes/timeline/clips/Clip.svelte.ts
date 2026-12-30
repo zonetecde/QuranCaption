@@ -1128,6 +1128,16 @@ export class CustomTextClip extends CustomClip {
 	// Valeurs de piste masquées par une personnalisation locale, une par propriété.
 	inheritedStyles = $state<Style[]>([]);
 	translationNote = $state.raw<{ edition: string; source: number; original: string }>();
+	/** @param {number} time Position en millisecondes.
+	 * @returns {'auto' | 'ltr' | 'rtl'} Sens de saisie du texte à cet instant. */
+	getTextDirection(time: number): 'auto' | 'ltr' | 'rtl' {
+		const direction = this.category
+			?.getCompositeStyle()
+			?.getCompositeStyle('custom-text-direction')
+			?.getValueAt(time);
+		return direction === 'ltr' || direction === 'rtl' ? direction : 'auto';
+	}
+
 	/** @returns {string} Contenu du texte personnalisé. */
 	getText(): string {
 		return String(this.category?.getStyle('text')?.value ?? '');

@@ -1,7 +1,7 @@
 import globalStyles from '$lib/classes/styles/definitions/globalStyles';
 import subtitles from '$lib/classes/styles/definitions/styles';
 import text from '$lib/classes/styles/definitions/customText';
-import composites from '$lib/classes/styles/definitions/compositeStyles';
+import composites, { customTextStyles } from '$lib/classes/styles/definitions/compositeStyles';
 import type { Category, Style } from '$lib/classes/styles';
 
 export type RawStyleDefinition = Partial<Style> & { id: string };
@@ -24,7 +24,8 @@ export function loadCustomStyleCategoryDefinition(): RawCategoryDefinition {
 	return structuredClone(text);
 }
 
-/** @returns {RawStyleDefinition[]} Propriétés de texte imbriquées. */
-export function loadCompositeStyleDefinitions(): RawStyleDefinition[] {
-	return structuredClone(composites);
+/** @param {boolean} [custom] Inclure les propriétés propres aux textes libres.
+ * @returns {RawStyleDefinition[]} Propriétés de texte imbriquées. */
+export function loadCompositeStyleDefinitions(custom = false): RawStyleDefinition[] {
+	return structuredClone(custom ? customTextStyles : composites);
 }

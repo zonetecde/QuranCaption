@@ -917,7 +917,15 @@
 				{:else if style.valueType === 'brackets-font'}
 					<BracketsFontControl {style} value={inputValue} onChange={applyValue} />
 				{:else if style.valueType === 'text'}
-					<TextControl {style} {target} value={inputValue} onChange={applyValue} />
+					<TextControl
+						{style}
+						{target}
+						value={inputValue}
+						dir={style.id === 'text'
+							? customClip?.getTextDirection(getKeyframeCursorTime())
+							: undefined}
+						onChange={applyValue}
+					/>
 					{#if style.id.includes('css')}
 						{@const ignored = unsupportedNativeCss(
 							style.id,

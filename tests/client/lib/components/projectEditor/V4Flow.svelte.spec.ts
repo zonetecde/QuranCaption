@@ -2202,6 +2202,44 @@ it.each([ProjectEditorTabs.VideoEditor, ProjectEditorTabs.Style, ProjectEditorTa
 		}
 	}
 );
+it.each([
+	[1440, false],
+	[390, true]
+] as const)('chooses custom text direction in the style inspector at %i', async (width, speech) => {
+	const root = await openPanelFixture(ProjectEditorTabs.Style, speech, width);
+	const project = globalState.currentProject!;
+	const { prepare, rank, reveal, requirement } = await import(
+		'$lib/components/shell/search/navigate'
+	);
+	const { entries, index } = prepare('en', width === 390, speech);
+	const [card] = rank('custom text direction', entries, index);
+	expect(card.id).toBe('style:custom-text-direction');
+	expect(requirement(card)).toBeTruthy();
+	project.content.videoStyle.addCustomClip(0, 5000, 'محمد عبد الحليم');
+	const clip = project.content.timeline.getCustomClipTrack()!.clips.at(-1)!;
+	selectPreviewLayer(project, 'custom:' + clip.id, 1000);
+	await tick();
+	expect(requirement(card)).toBe('');
+	expect(await reveal(card)).toBe(true);
+	const selector = '[data-style="custom-text-direction"] button[aria-haspopup="menu"]';
+	const button = root.querySelector<HTMLButtonElement>(selector)!;
+	expect(button.getAttribute('aria-label')).toBe('Text Direction Automatic');
+	for (const [value, label] of [
+		['ltr', 'Left to right'],
+		['rtl', 'Right to left'],
+		['auto', 'Automatic']
+	]) {
+		await pressPanel(root, selector);
+		await pressPanel(document.body, '[data-value="' + value + '"]');
+		await expect.poll(() => button.textContent).toContain(label);
+		const row = nativeCaptions(project, 30, [1000, 1001])[0].rows.find(
+			(row) => row.id === 'custom:' + clip.id
+		);
+		expect(row?.styles['custom-text-direction']).toBe(value);
+		expect(root.querySelector<HTMLInputElement>('[data-style="text"] input')?.dir).toBe(value);
+	}
+});
+
 it('inserts Quran tags at the selected custom text and filters format shortcuts', async () => {
 	await page.viewport(1190, 790);
 	await prepareEditor();

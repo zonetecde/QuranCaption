@@ -42,6 +42,7 @@ export default {
 		split: 'Buka menu konteks subtitel lalu pilih Pisahkan.',
 		waveforms: 'Buka menu ⋯ di trek audio.',
 		link: 'Pilih klip audio dan video yang ingin ditautkan.',
+		customText: 'Pilih klip teks kustom terlebih dahulu.',
 		media: 'Pilih klip video atau audio terlebih dahulu.',
 		batchMenu: 'Buka menu ⋯ pada batch di beranda.',
 		quranBatch: 'Buka batch Quran.',

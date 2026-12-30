@@ -7,10 +7,16 @@
 	let {
 		style,
 		target,
+		dir,
 		value,
 		onChange
-	}: { style: Style; target?: string; value: StyleControlValue; onChange: ApplyStyleControlValue } =
-		$props();
+	}: {
+		style: Style;
+		target?: string;
+		dir?: 'auto' | 'ltr' | 'rtl';
+		value: StyleControlValue;
+		onChange: ApplyStyleControlValue;
+	} = $props();
 </script>
 
 {#if style.id.includes('css')}
@@ -23,6 +29,7 @@
 {:else}
 	<input
 		bind:this={field}
+		{dir}
 		type="text"
 		value={String(value)}
 		class="w-full mono"

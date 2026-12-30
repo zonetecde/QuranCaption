@@ -7049,6 +7049,22 @@ type RootTranslation = {
 			 */
 			'custom-text': string;
 			/**
+			 * T​e​x​t​ ​D​i​r​e​c​t​i​o​n
+			 */
+			'custom-text-direction': string;
+			/**
+			 * A​u​t​o​m​a​t​i​c
+			 */
+			'direction-auto': string;
+			/**
+			 * L​e​f​t​ ​t​o​ ​r​i​g​h​t
+			 */
+			'direction-ltr': string;
+			/**
+			 * R​i​g​h​t​ ​t​o​ ​l​e​f​t
+			 */
+			'direction-rtl': string;
+			/**
 			 * T​e​x​t​ ​S​t​y​l​e​s
 			 */
 			'custom-text-composite': string;
@@ -7982,6 +7998,10 @@ type RootTranslation = {
 			 * A​d​d​ ​a​ ​t​e​x​t​ ​o​n​ ​t​h​e​ ​v​i​d​e​o​.​ ​S​u​p​p​o​r​t​e​d​ ​t​a​g​s​:​ ​<​n​u​m​b​e​r​>​,​ ​<​s​u​r​a​h​>​,​ ​<​v​e​r​s​e​>​,​ ​<​m​i​n​-​r​a​n​g​e​>​,​ ​<​m​a​x​-​r​a​n​g​e​>​,​ ​<​t​r​a​n​s​l​i​t​e​r​a​t​i​o​n​>​,​ ​<​t​r​a​n​s​l​a​t​i​o​n​>​,​ ​<​a​r​a​b​i​c​>​,​ ​<​t​r​a​n​s​l​a​t​i​o​n​-​[​l​a​n​g​u​a​g​e​-​c​o​d​e​]​>​,​ ​<​b​r​>​.
 			 */
 			'custom-text': string;
+			/**
+			 * D​e​t​e​c​t​ ​t​h​e​ ​r​e​a​d​i​n​g​ ​d​i​r​e​c​t​i​o​n​ ​f​r​o​m​ ​t​h​e​ ​t​e​x​t​ ​o​r​ ​c​h​o​o​s​e​ ​i​t​ ​m​a​n​u​a​l​l​y​.
+			 */
+			'custom-text-direction': string;
 			/**
 			 * C​u​s​t​o​m​i​z​e​ ​t​h​e​ ​t​e​x​t​ ​s​t​y​l​e​s
 			 */
@@ -14509,6 +14529,10 @@ type RootTranslation = {
 			 * S​e​l​e​c​t​ ​m​a​t​c​h​i​n​g​ ​a​u​d​i​o​ ​a​n​d​ ​v​i​d​e​o​ ​c​l​i​p​s​ ​f​i​r​s​t​.
 			 */
 			link: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​c​u​s​t​o​m​ ​t​e​x​t​ ​c​l​i​p​ ​f​i​r​s​t​.
+			 */
+			customText: string;
 			/**
 			 * S​e​l​e​c​t​ ​a​ ​v​i​d​e​o​ ​o​r​ ​a​u​d​i​o​ ​c​l​i​p​ ​f​i​r​s​t​.
 			 */
@@ -28932,6 +28956,22 @@ export type TranslationFunctions = {
 			 */
 			'custom-text': () => LocalizedString;
 			/**
+			 * Text Direction
+			 */
+			'custom-text-direction': () => LocalizedString;
+			/**
+			 * Automatic
+			 */
+			'direction-auto': () => LocalizedString;
+			/**
+			 * Left to right
+			 */
+			'direction-ltr': () => LocalizedString;
+			/**
+			 * Right to left
+			 */
+			'direction-rtl': () => LocalizedString;
+			/**
 			 * Text Styles
 			 */
 			'custom-text-composite': () => LocalizedString;
@@ -29865,6 +29905,10 @@ export type TranslationFunctions = {
 			 * Add a text on the video. Supported tags: <number>, <surah>, <verse>, <min-range>, <max-range>, <transliteration>, <translation>, <arabic>, <translation-[language-code]>, <br>.
 			 */
 			'custom-text': () => LocalizedString;
+			/**
+			 * Detect the reading direction from the text or choose it manually.
+			 */
+			'custom-text-direction': () => LocalizedString;
 			/**
 			 * Customize the text styles
 			 */
@@ -36239,6 +36283,10 @@ export type TranslationFunctions = {
 			 * Select matching audio and video clips first.
 			 */
 			link: () => LocalizedString;
+			/**
+			 * Select a custom text clip first.
+			 */
+			customText: () => LocalizedString;
 			/**
 			 * Select a video or audio clip first.
 			 */

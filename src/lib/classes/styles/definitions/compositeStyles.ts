@@ -21,7 +21,7 @@ export const textColor = {
 	icon: 'palette'
 } as const;
 
-export default [
+export const customTextStyles = [
 	textDefaults['opacity'],
 	{
 		id: 'font-family',
@@ -61,6 +61,15 @@ export default [
 		valueType: 'select',
 		options: ['normal', 'bold', 'lighter', 'bolder'],
 		icon: 'format_bold'
+	},
+	{
+		id: 'custom-text-direction',
+		name: 'Text Direction',
+		description: 'Detect the reading direction from the text or choose it manually.',
+		value: 'auto',
+		valueType: 'select',
+		options: ['auto', 'ltr', 'rtl'],
+		icon: 'format_textdirection_r_to_l'
 	},
 	{
 		id: 'enable-italic',
@@ -136,3 +145,5 @@ export default [
 	textDefaults['anchor-y'],
 	...animationProperties
 ] as const satisfies PropertyDefinition[];
+
+export default customTextStyles.filter((style) => style.id !== 'custom-text-direction');

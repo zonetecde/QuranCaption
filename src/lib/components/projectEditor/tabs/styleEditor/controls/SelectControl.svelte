@@ -25,9 +25,13 @@
 			'background-timing',
 			'background-overlay-mode',
 			'background-overlay-fade-curve',
-			'text-orientation'
+			'text-orientation',
+			'custom-text-direction'
 		].includes(style.id)
-			? getStyleName(String(option), $LL)
+			? getStyleName(
+					style.id === 'custom-text-direction' ? 'direction-' + option : String(option),
+					$LL
+				)
 			: option === 'Minimal Quran'
 				? $LL.editor.minimalQuran()
 				: String(option)

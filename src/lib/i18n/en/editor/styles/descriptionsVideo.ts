@@ -97,6 +97,7 @@ export default {
 		'verse-number-text-style': 'Change the style of the Verse number display',
 		'custom-text':
 			'Add a text on the video. Supported tags: <number>, <surah>, <verse>, <min-range>, <max-range>, <transliteration>, <translation>, <arabic>, <translation-[language-code]>, <br>.',
+		'custom-text-direction': 'Detect the reading direction from the text or choose it manually.',
 		'custom-text-composite': 'Customize the text styles',
 		'custom-image': 'Add an image on the video',
 		filepath: 'Path to the image file',

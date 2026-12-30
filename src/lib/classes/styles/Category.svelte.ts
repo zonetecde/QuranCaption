@@ -32,7 +32,9 @@ export class Category extends SerializableBase {
 			this.styles = styles.map((s) => (s instanceof Style ? s : new Style(s)));
 			for (const style of this.styles) {
 				if (style.valueType !== 'composite' || Array.isArray(style.value)) continue;
-				style.value = loadCompositeStyleDefinitions().map((definition) => new Style(definition));
+				style.value = loadCompositeStyleDefinitions(style.id === 'custom-text-composite').map(
+					(definition) => new Style(definition)
+				);
 				if (style.id === 'surah-latin-text-style' || style.id === 'reciter-latin-text-style')
 					style.setCompositeStyleValue('font-size', 30);
 			}

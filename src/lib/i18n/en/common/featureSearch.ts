@@ -43,6 +43,7 @@ export default {
 		split: 'Open the context menu of a subtitle and choose Split.',
 		waveforms: 'Open the ⋯ menu of an audio track.',
 		link: 'Select matching audio and video clips first.',
+		customText: 'Select a custom text clip first.',
 		media: 'Select a video or audio clip first.',
 		batchMenu: 'Open the ⋯ menu of a batch on the home screen.',
 		quranBatch: 'Open a Quran batch.',

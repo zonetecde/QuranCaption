@@ -433,6 +433,13 @@ export function catalogue(
 			label('style.wordStyles.' + field),
 			[s.wordStyles.title()]
 		);
+	add(
+		{ area: style, group: 'customText', field: 'custom-text-direction' },
+		'style:custom-text-direction',
+		getStyleName('custom-text-direction', ll),
+		[e.customText()],
+		getStyleDescription('custom-text-direction', ll)
+	);
 	for (const [group, defs] of [
 		['global', globalStyles],
 		['arabic', subtitles]

@@ -4,6 +4,8 @@ import type { Destination } from './catalogue';
 const aliases: Record<string, string> = {
 	'motion:shake':
 		'camera shake trembler tremblement secouer secousse vibration vibrer video shaky jitter tremor guncang goyang getar kamera bergoyang mengguncang اهتزاز هز رج الكاميرا الفيديو',
+	'style:custom-text-direction':
+		'rtl ltr left to right right to left arabic reversed text sens de lecture texte arabe inversé droite gauche arah tulisan kanan kiri من اليمين إلى اليسار نص معكوس',
 	'style:font-size':
 		'grossir grandir agrandir augmenter reduire diminuer taille ecriture texte police plus grand petit sous titres bigger smaller enlarge shrink resize font text size perbesar memperbesar kecil ukuran teks huruf تكبير تصغير حجم الخط النص الكتابة',
 	'editor.nativePreview.key':

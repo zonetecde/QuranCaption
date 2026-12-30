@@ -101,6 +101,7 @@ export default {
 		'verse-number-text-style': 'Modifier le style d’affichage du numéro de verset',
 		'custom-text':
 			'Ajouter un texte sur la vidéo. Balises prises en charge : <number>, <surah>, <verse>, <min-range>, <max-range>, <transliteration>, <translation>, <arabic>, <translation-[language-code]>, <br>.',
+		'custom-text-direction': 'Détecter le sens de lecture du texte ou le choisir manuellement.',
 		'custom-text-composite': 'Personnaliser les styles de texte',
 		'custom-image': 'Ajouter une image sur la vidéo',
 		filepath: 'Chemin vers le fichier image',

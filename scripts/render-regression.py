@@ -290,6 +290,16 @@ def projects(c):
     yield 'compositions', shots, {}
 
     shots = []
+    for mode, text in [('auto', 'محمد عبد الحليم'), ('auto', '123 … محمد عبد الحليم'),
+                       ('ltr', 'Chapter 12 — سورة يوسف'), ('rtl', 'Chapter 12 — سورة يوسف')]:
+        styles = {'font-family': 'Zain', 'font-size': 48, 'text-color': '#ffffff',
+                  'custom-text-direction': mode,
+                  'horizontal-text-alignment': 'center'}
+        row = dict(id='custom:1', runs=[dict(text=text)], styles=styles)
+        shots.append(scene(len(shots) * 1000, row, output=(640, 360)))
+    yield 'custom-direction', shots, {}
+
+    shots = []
     for t, english in [(0, False), (2000, True)]:
         row = subtitle(t, english, ['Lord', 'of', 'all', 'worlds'] if english else None,
                        **{'font-size': 54, 'width': 96, **c['reading']})

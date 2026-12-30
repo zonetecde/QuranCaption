@@ -89,6 +89,7 @@ export default {
 		'verse-number-text-style': 'Ubah gaya tampilan nomor ayat',
 		'custom-text':
 			'Tambahkan teks ke video. Tag yang didukung: <number>, <surah>, <verse>, <min-range>, <max-range>, <transliteration>, <translation>, <arabic>, <translation-[language-code]>, <br>.',
+		'custom-text-direction': 'Deteksi arah baca dari teks atau pilih secara manual.',
 		'custom-text-composite': 'Sesuaikan gaya teks',
 		'custom-image': 'Tambahkan gambar pada video',
 		filepath: 'Lokasi berkas gambar',

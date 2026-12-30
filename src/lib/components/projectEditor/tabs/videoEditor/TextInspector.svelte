@@ -481,7 +481,7 @@
 					bind:this={textField}
 					data-text-content
 					rows="3"
-					dir="auto"
+					dir={customClip?.getTextDirection(time) ?? 'auto'}
 					aria-label={$LL.editor.customText()}
 					class="block w-full resize-y rounded border border-color bg-primary p-2 text-sm text-primary"
 					use:inputHistory={'edit custom text'}

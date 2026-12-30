@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readText, saveText } from '$lib/classes/styles/styleDocument';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import {
@@ -12,6 +13,22 @@ import type { Project } from '$lib/classes/project/Project';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 
 describe('style architecture modules', () => {
+	it('defaults old custom text to automatic direction and keeps explicit choices on reopen', () => {
+		const category = readText({ values: { text: 'محمد عبد الحليم' } });
+		const composite = category.getCompositeStyle()!;
+		const fields = (composite.value as Style[]).map((child) => child.id);
+		expect(fields[fields.indexOf('font-weight') + 1]).toBe('custom-text-direction');
+		expect(composite.getCompositeStyle('custom-text-direction')?.value).toBe('auto');
+		for (const direction of ['rtl', 'ltr', 'auto']) {
+			composite.setCompositeStyleValue('custom-text-direction', direction);
+			const copy = readText(saveText(category));
+			expect(copy.getCompositeStyle()?.getCompositeStyle('custom-text-direction')?.value).toBe(
+				direction
+			);
+			expect(copy.getStyle('text')?.value).toBe('محمد عبد الحليم');
+		}
+	});
+
 	it('can pin a local transform to its default while the global value animates', async () => {
 		const video = await VideoStyle.getDefaultVideoStyle([]);
 		const source = video.getStylesOfTarget('arabic');

@@ -87,6 +87,7 @@ export default {
 		'verse-number-text-style': 'تغيير نمط عرض رقم الآية',
 		'custom-text':
 			'إضافة نص على الفيديو. العلامات المدعومة: <number>، <surah>، <verse>، <min-range>، <max-range>، <transliteration>، <translation>، <arabic>، <translation-[language-code]>، <br>.',
+		'custom-text-direction': 'اكتشف اتجاه القراءة من النص أو اختره يدويًا.',
 		'custom-text-composite': 'تخصيص أنماط النص',
 		'custom-image': 'إضافة صورة على الفيديو',
 		filepath: 'المسار إلى ملف الصورة',

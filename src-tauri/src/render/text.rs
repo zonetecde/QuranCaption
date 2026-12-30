@@ -15,7 +15,7 @@ use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use tiny_skia::{Pixmap, Transform};
-use unicode_bidi::Level;
+use unicode_bidi::{get_base_direction_full, Direction, Level};
 
 type Color = [f32; 4];
 type Point = [f32; 2];
@@ -225,6 +225,20 @@ impl Atlas {
             c.rows.sort_by_key(|r| r.z);
             for r in &mut c.rows {
                 r.prepare_motion(&mut hover, &mut definitions)?;
+                // Les balises sont déjà résolues. Une direction CSS explicite reste prioritaire.
+                if let Some(mode) = r.styles.get("custom-text-direction").and_then(Value::as_str) {
+                    let rtl = match mode {
+                        "rtl" => true,
+                        "ltr" => false,
+                        _ => r
+                            .runs
+                            .iter()
+                            .map(|run| get_base_direction_full(run.text.as_str()))
+                            .find(|dir| *dir != Direction::Mixed)
+                            == Some(Direction::Rtl),
+                    };
+                    r.styles.entry("text-direction".into()).or_insert(Value::Bool(rtl));
+                }
                 // Les libellés ont une largeur fixe de 700 unités logiques, sauf surcharge explicite.
                 if !r.subtitle
                     && matches!(
@@ -274,6 +288,7 @@ impl Atlas {
                     "line-height",
                     "text-transform",
                     "text-direction",
+                    "custom-text-direction",
                     "width",
                     "max-line",
                     "max-height",
@@ -449,6 +464,33 @@ fn fade(ranges: &[[f64; 2]], time: f64, duration: f64, subtitle: bool) -> f32 {
             }
         })
         .fold(0., f32::max)
+}
+
+/// Vérifie la direction de base du texte résolu et la priorité du CSS.
+#[test]
+fn custom_text_direction() {
+    for (mode, content, css, expected) in [
+        ("auto", "محمد عبد الحليم", None, true),
+        ("auto", "123 … שלום World", None, true),
+        ("auto", "123 … English محمد", None, false),
+        ("auto", "123", None, false),
+        ("ltr", "محمد عبد الحليم", None, false),
+        ("rtl", "English", None, true),
+        ("rtl", "محمد", Some(false), false),
+    ] {
+        let mut styles = serde_json::json!({"custom-text-direction": mode});
+        if let Some(css) = css {
+            styles["text-direction"] = Value::Bool(css);
+        }
+        let caption = serde_json::from_value(serde_json::json!({
+            "start":0, "end":1000, "size":[640,360], "output":[320,180], "fps":10,
+            "rows":[{"id":"custom:1","runs":[{"text":content}],"styles":styles}]
+        }))
+        .unwrap();
+        let atlas = Atlas::default().prepare(vec![caption]).unwrap();
+        let row = &atlas.captions[0].rows[0];
+        assert_eq!(State::new(row, 0., 0.).rtl(), expected, "{mode} {content}");
+    }
 }
 
 /// Vérifie la priorité du fondu d'entrée sur une plage courte et les bornes sans fondu.

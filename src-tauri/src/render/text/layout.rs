@@ -379,7 +379,8 @@ impl Cache {
         let density = density.min(density_limit);
         *peak_density = peak_density.max(density);
         let rtl = s.rtl();
-        let levels = speech.then(|| speech_levels(&s.r.runs, rtl, s.r.id != "arabic"));
+        let levels = (speech || s.r.styles.contains_key("custom-text-direction"))
+            .then(|| speech_levels(&s.r.runs, rtl, s.r.id != "arabic"));
         let base_level = if rtl { Level::rtl() } else { Level::ltr() };
         let mut gap_level = base_level;
         let font_size = s.num("font-size", 60.).clamp(1., 1200.);
@@ -982,7 +983,7 @@ impl Cache {
                 word.group = groups - 1;
                 word.index = *run;
                 word.x += offset;
-                if !speech {
+                if levels.is_none() {
                     word.x = x + if rtl {
                         line.width - word.x - word.width
                     } else {
@@ -990,7 +991,7 @@ impl Cache {
                     };
                 }
             }
-            if speech {
+            if levels.is_some() {
                 line.reorder(x);
             }
             line.group_bounds();

@@ -23,6 +23,7 @@
 	import DefaultValuesSettings from './DefaultValuesSettings.svelte';
 	import AiKeySettings from './AiKeySettings.svelte';
 	import TranscriptKeySettings from './TranscriptKeySettings.svelte';
+	import LocalAiSettings from './LocalAiSettings.svelte';
 	import AiBatchSettings from './AiBatchSettings.svelte';
 	import HuggingFaceAccountSettings from './HuggingFaceAccountSettings.svelte';
 	import QuranIntegrationSettings from './QuranIntegrationSettings.svelte';
@@ -56,7 +57,7 @@
 	onDestroy(() => {
 		ui.feedbackSource = 'settings_support';
 	});
-	const ai = ['ai-key', 'transcript-key', 'ai-batches'] as const;
+	const ai = ['local-ai', 'ai-key', 'transcript-key', 'ai-batches'] as const;
 	const accounts = ['hugging-face', 'quran-foundation'] as const;
 	const resources: Tab[] = isWindows ? ['media-dependencies', 'resources'] : ['resources'];
 	let index = $state(!ui.openSettingsSectionDirectly);
@@ -107,7 +108,7 @@
 		}
 	] as { title: string; items: [keyof typeof names, string, Tab][] }[]);
 	const groups = $derived([
-		{ ids: ai, labels: [$t.text(), $t.audio(), $t.queries()] },
+		{ ids: ai, labels: [$t.localAi(), $t.text(), $t.audio(), $t.queries()] },
 		{ ids: accounts, labels: ['Hugging Face', 'Quran.com'] },
 		{ ids: resources, labels: isWindows ? [$t.media(), $t.quran()] : [$t.quran()] }
 	]);
@@ -279,6 +280,7 @@
 				{:else if tab === 'shortcuts' && desktopShortcuts}{#key $locale}<ShortcutsManager />{/key}
 				{:else if tab === 'ai-key'}<AiKeySettings />
 				{:else if tab === 'transcript-key'}<TranscriptKeySettings />
+				{:else if tab === 'local-ai'}<LocalAiSettings />
 				{:else if tab === 'ai-batches'}<AiBatchSettings />
 				{:else if tab === 'hugging-face'}<HuggingFaceAccountSettings />
 				{:else if tab === 'quran-foundation'}<QuranIntegrationSettings />

@@ -8047,6 +8047,18 @@ type RootTranslation = {
 	settings: {
 		preferences: {
 			/**
+			 * L​o​c​a​l​ ​A​I
+			 */
+			localAi: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​ ​w​o​r​d​ ​t​i​m​i​n​g
+			 */
+			localWords: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​m​o​d​e​l​ ​f​o​r​ ​e​a​c​h​ ​l​o​c​a​l​ ​t​o​o​l​.​ ​T​h​e​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​d​i​a​l​o​g​ ​h​a​s​ ​i​t​s​ ​o​w​n​ ​m​o​d​e​l​ ​s​e​l​e​c​t​i​o​n​.
+			 */
+			localModelsHelp: string;
+			/**
 			 * P​r​e​v​i​e​w​ ​c​o​m​p​a​t​i​b​i​l​i​t​y​ ​m​o​d​e
 			 */
 			previewCompatibility: string;
@@ -29885,6 +29897,18 @@ export type TranslationFunctions = {
 	};
 	settings: {
 		preferences: {
+			/**
+			 * Local AI
+			 */
+			localAi: () => LocalizedString;
+			/**
+			 * Automatic word timing
+			 */
+			localWords: () => LocalizedString;
+			/**
+			 * Choose a model for each local tool. The segmentation dialog has its own model selection.
+			 */
+			localModelsHelp: () => LocalizedString;
 			/**
 			 * Preview compatibility mode
 			 */

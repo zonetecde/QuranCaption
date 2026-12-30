@@ -8,6 +8,22 @@ use std::{
 #[cfg(not(target_os = "android"))]
 use tauri::Emitter;
 
+/// Réutilise le mix mono 16 kHz de la segmentation pour Tilawa et ses extraits ciblés.
+#[tauri::command]
+pub async fn tilawa_audio(
+    plan: Value,
+    operation_id: Option<u32>,
+    excerpt: Option<(f64, f64)>,
+) -> Result<tauri::ipc::Response, String> {
+    let op = super::operation::Operation::get(operation_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let audio = recitation_mix(plan, &op, excerpt)?;
+        op.check()?;
+        let bytes = std::fs::read(&audio.0).map_err(|e| e.to_string())?;
+        Ok(tauri::ipc::Response::new(bytes))
+    }).await.map_err(|e| e.to_string())?
+}
+
 /// Lance le port Rust isolé du processus de rendu, sans serveur ni données du projet sur disque durable.
 #[tauri::command]
 pub async fn segment_quran_audio_local(

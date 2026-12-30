@@ -34,6 +34,17 @@ describe('Batch segmentation settings', () => {
 		expect(configuration.options).not.toHaveProperty('hfToken');
 	});
 
+	it('keeps the selected local model separate from word timing and cloud settings', () => {
+		const settings = createSettings();
+		settings.localModel = 'Tilawa';
+		settings.wordTimingModel = 'QuranReciteToText';
+		const { snapshot, options } = buildBatchSegmentationRunConfiguration(settings);
+		expect(snapshot.model).toBe('Tilawa');
+		expect(options.localModel).toBe('Tilawa');
+		settings.mode = 'api';
+		expect(buildBatchSegmentationRunConfiguration(settings).snapshot.model).toBe('Base');
+	});
+
 	it('uses Hafs for local batches independently of the last cloud selection', () => {
 		const settings = createSettings();
 		settings.riwayah = 'warsh';

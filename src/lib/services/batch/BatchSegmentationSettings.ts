@@ -19,7 +19,8 @@ export interface BatchSegmentationRunConfiguration {
 export function buildBatchSegmentationRunConfiguration(
 	settings: AutoSegmentationSettings
 ): BatchSegmentationRunConfiguration {
-	const model = settings.mode === 'api' ? settings.cloudModel : 'QuranReciteToText';
+	const model =
+		settings.mode === 'api' ? settings.cloudModel : (settings.localModel ?? 'QuranReciteToText');
 	const common = {
 		device: settings.mode === 'api' ? settings.device : ('CPU' as const),
 		includeWbwTimestamps: true,
@@ -28,6 +29,10 @@ export function buildBatchSegmentationRunConfiguration(
 		riwayah: settings.mode === 'local' ? ('hafs' as const) : (settings.riwayah ?? 'hafs')
 	};
 	const snapshot = Object.freeze({ ...common, mode: settings.mode, model });
-	const options = Object.freeze({ ...common, cloudModel: settings.cloudModel });
+	const options = Object.freeze({
+		...common,
+		cloudModel: settings.cloudModel,
+		...(settings.mode === 'local' && settings.localModel ? { localModel: settings.localModel } : {})
+	});
 	return Object.freeze({ snapshot, mode: settings.mode, options });
 }

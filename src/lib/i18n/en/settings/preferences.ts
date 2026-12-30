@@ -1,5 +1,9 @@
 export default {
 	preferences: {
+		localAi: 'Local AI',
+		localWords: 'Automatic word timing',
+		localModelsHelp:
+			'Choose a model for each local tool. The segmentation dialog has its own model selection.',
 		previewCompatibility: 'Preview compatibility mode',
 		previewLight: 'Light (OpenGL ES)',
 		previewFull: 'Maximum (OpenGL ES)',

@@ -9,8 +9,9 @@
 	let {
 		ready = $bindable(false),
 		letters = $bindable(false),
+		tilawa = false,
 		details = false
-	}: { ready?: boolean; letters?: boolean; details?: boolean } = $props();
+	}: { ready?: boolean; letters?: boolean; tilawa?: boolean; details?: boolean } = $props();
 	const copy = $derived($LL.editor.recitationAI);
 	let status = $state<LocalSegmentationStatus>({ state: 'checking' });
 	let switchFailed = $state(false);
@@ -30,9 +31,9 @@
 		status = value;
 		ready = value.state === 'ready';
 		if (value.state === 'ready') letters = !!value.letters;
-		if (details && ['missing', 'retry', 'storage'].includes(value.state)) {
+		if ((details || tilawa) && ['missing', 'retry', 'storage'].includes(value.state)) {
 			const before = revision;
-			void invoke<number>('recitation_engine_download_size').then(
+			void invoke<number>('recitation_engine_download_size', { tilawa }).then(
 				(size) => {
 					if (active && revision === before) downloadSize = size;
 				},
@@ -53,6 +54,16 @@
 				const controller = new AbortController();
 				download = controller;
 				try {
+					if (tilawa) {
+						update(
+							await invokeSegmentation<LocalSegmentationStatus>(
+								'tilawa_status',
+								controller.signal,
+								{ install: true }
+							)
+						);
+						return;
+					}
 					await invokeSegmentation(
 						'prepare_recitation_engine',
 						controller.signal,
@@ -67,7 +78,9 @@
 				if (!active) return;
 			}
 			const before = revision;
-			const value = await invoke<LocalSegmentationStatus>('recitation_engine_status');
+			const value = await invoke<LocalSegmentationStatus>(
+				tilawa ? 'tilawa_status' : 'recitation_engine_status'
+			);
 			if (revision === before) update(value);
 		} catch {
 			update({ state: 'retry' });
@@ -76,7 +89,9 @@
 	onMount(() => {
 		active = true;
 		ready = false;
-		const off = listen<LocalSegmentationStatus>('qrtt-status', (e) => update(e.payload));
+		const off = listen<LocalSegmentationStatus>(tilawa ? 'tilawa-status' : 'qrtt-status', (e) =>
+			update(e.payload)
+		);
 		void off.then(
 			() => {
 				if (active) void refresh();
@@ -98,10 +113,12 @@
 	{#if status.state === 'ready'}
 		<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
 			<div class="space-y-0.5">
-				<p class="font-medium">{letters ? copy.letterEngine() : copy.classicEngine()}</p>
+				<p class="font-medium">
+					{tilawa ? 'Tilawa v6' : letters ? copy.letterEngine() : copy.classicEngine()}
+				</p>
 				{#if !details}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>{/if}
 			</div>
-			{#if !letters}
+			{#if !tilawa && !letters}
 				<button
 					class="btn-accent inline-flex min-h-10 max-w-full items-center justify-center gap-2 px-4 py-2 font-semibold focus-visible:ring-2 max-lg:min-h-11 max-sm:w-full"
 					type="button"

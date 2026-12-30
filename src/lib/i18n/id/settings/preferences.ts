@@ -1,5 +1,9 @@
 export default {
 	preferences: {
+		localAi: 'AI lokal',
+		localWords: 'Pengaturan waktu kata otomatis',
+		localModelsHelp:
+			'Pilih model untuk setiap alat lokal. Model segmentasi dipilih secara terpisah di jendela segmentasi.',
 		previewCompatibility: 'Mode kompatibilitas pratinjau',
 		previewLight: 'Ringan (OpenGL ES)',
 		previewFull: 'Maksimal (OpenGL ES)',

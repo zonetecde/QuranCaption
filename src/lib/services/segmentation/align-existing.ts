@@ -11,7 +11,7 @@ import {
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
 import type { SubtitleTrack } from '$lib/classes/timeline/tracks';
-import { buildStoredAlignedSegment, getSegmentWords } from './context';
+import { buildStoredAlignedSegment, closeWordGaps, getSegmentWords } from './context';
 import { getPredefinedType } from './predefined';
 import { resolveSubtitleOverlaps } from './timeline';
 import type {
@@ -206,7 +206,7 @@ function retimeQuranClip(
 
 	const startMs = firstWord.absoluteStartMs;
 	const endMs = Math.max(startMs, lastWord.absoluteEndMs);
-	const words = match.words
+	const matchedWords = match.words
 		.filter(
 			(word) =>
 				word.wordNumber >= clip.startWordIndex + 1 && word.wordNumber <= clip.endWordIndex + 1
@@ -216,6 +216,7 @@ function retimeQuranClip(
 			start: toSeconds(relativeTo(timelineMs(absoluteStartMs), timelineMs(startMs))),
 			end: toSeconds(relativeTo(timelineMs(absoluteEndMs), timelineMs(startMs)))
 		}));
+	const words = closeWordGaps(matchedWords, segmentationSource);
 	const confidenceValues = match.segments
 		.map((segment) => segment.confidence)
 		.filter((confidence): confidence is number => confidence !== undefined);
@@ -303,7 +304,7 @@ function reconcilePredefinedClips(
 		clip.needsReview = segment.confidence !== undefined && segment.confidence <= 0.75;
 		clip.needsCoverageReview = false;
 		reviewAlignment(clip, [segment]);
-		const words = getSegmentWords(segment);
+		const words = closeWordGaps(getSegmentWords(segment), segmentationSource);
 		clip.alignmentMetadata = {
 			source: segmentationSource,
 			segment: segment.segment ?? 0,

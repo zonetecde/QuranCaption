@@ -116,11 +116,19 @@ garder le signalement. Aucun repli vers `/timestamps` avec audio.
 
 ### Local
 
-Deux moteurs Hafs partagent les six mêmes fichiers de données. Le moteur classique (4bd4ac33) reste
-actif sur les installations existantes. Le nouveau moteur (6e1d2186) est choisi à la première
-installation. La mise à jour est facultative et définitive. Le fichier `qrtt/letters` est créé après
-validation. En cas d’échec, la version classique reste utilisable. Les projets déjà alignés restent
-inchangés tant que l’utilisateur ne relance pas le calcul.
+La segmentation locale Hafs propose QuranReciteToText par défaut et Tilawa v6. Dans **IA et
+transcription → IA locale**, le minutage des mots et Madd Stretch ont chacun leur préférence. Tilawa
+télécharge les deux poids et la référence depuis tilawa.dev selon le manifeste
+[tilawa.json](../src/lib/services/segmentation/tilawa.json). Le worker utilise ONNX Runtime Web
+embarqué sur un seul thread, les positions confirmées et un alignement CTC par trames de 40 ms. Les
+intervalles des voyelles longues sont estimés à partir des phonèmes. Les fichiers restent distincts
+de QRTT dans le répertoire privé de l’application.
+
+Les deux versions de QRTT partagent les six mêmes fichiers de données. Le moteur classique
+(4bd4ac33) reste actif sur les installations existantes. Le nouveau moteur (6e1d2186) est choisi à
+la première installation. La mise à jour est facultative et définitive. Le fichier `qrtt/letters`
+est créé après validation. En cas d’échec, la version classique reste utilisable. Les projets déjà
+alignés restent inchangés tant que l’utilisateur ne relance pas le calcul.
 
 [letters.patch](../scripts/qrtt/letters.patch) limite la sortie au JSON de sous-titres. Pour Madd
 Stretch, les intervalles des lettres sont en secondes absolues et les indices en points de code du

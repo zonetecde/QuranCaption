@@ -46,7 +46,9 @@ export async function runAutoSegmentationForProject(
 	const cloud = requestedMode === 'api';
 	const device = cloud ? (options.device ?? 'GPU') : 'CPU';
 	const riwayah = options.riwayah ?? segmentationReading(project);
-	const modelName = cloud ? (options.cloudModel ?? 'Base') : 'QuranReciteToText';
+	const modelName = cloud
+		? (options.cloudModel ?? 'Base')
+		: (options.localModel ?? 'QuranReciteToText');
 	const signal = executionOptions.signal ?? options.signal;
 	const audioTrackId = options.audioTrackId;
 

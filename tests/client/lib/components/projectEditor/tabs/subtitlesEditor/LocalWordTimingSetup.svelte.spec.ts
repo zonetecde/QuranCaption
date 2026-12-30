@@ -3,6 +3,8 @@ import { page } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
+import { chooseOption } from '../../../select';
+import LocalAiSettings from '$lib/components/settings/LocalAiSettings.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { decodeProject } from '$lib/editor/session/projectFile';
@@ -17,6 +19,7 @@ import '../../../../../../../src/app.css';
 
 const mock = vi.hoisted(() => ({
 	invoke: vi.fn(),
+	openUrl: vi.fn(),
 	compute: vi.fn(),
 	listeners: new Set<(event: { payload: LocalSegmentationStatus }) => void>()
 }));
@@ -28,6 +31,7 @@ vi.mock('@tauri-apps/api/core', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/core')>()),
 	invoke: mock.invoke
 }));
+vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: mock.openUrl }));
 vi.mock('@tauri-apps/api/event', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/event')>()),
 	listen: async (_: string, handler: (event: { payload: LocalSegmentationStatus }) => void) => {
@@ -41,9 +45,39 @@ afterEach(() => {
 	globalState.currentProject = null;
 	globalState.settings = undefined;
 	mock.invoke.mockReset();
+	mock.openUrl.mockReset();
 	mock.compute.mockReset();
 	mock.listeners.clear();
 	vi.restoreAllMocks();
+});
+
+it('saves independent engines for word timing and Madd Stretch', async () => {
+	loadLocale('en');
+	setLocale('en');
+	globalState.settings = new Settings();
+	const settings = globalState.settings.autoSegmentationSettings;
+	const save = vi.spyOn(Settings, 'save').mockResolvedValue();
+	mock.invoke.mockResolvedValue({ state: 'ready' });
+	const view = render(LocalAiSettings);
+	await expect.poll(() => mock.invoke.mock.calls.length).toBe(2);
+	await chooseOption(
+		view.container.querySelector('[data-setting="wordTimingModel"] button'),
+		'Tilawa'
+	);
+	expect(settings.wordTimingModel).toBe('Tilawa');
+	expect(settings.maddModel).toBe('QuranReciteToText');
+	await chooseOption(view.container.querySelector('[data-setting="maddModel"] button'), 'Tilawa');
+	expect(settings.maddModel).toBe('Tilawa');
+	expect(settings.localModel).toBe('QuranReciteToText');
+	for (const repo of ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust']) {
+		await view.getByRole('button', { name: repo }).click();
+		expect(mock.openUrl).toHaveBeenLastCalledWith('https://github.com/' + repo);
+	}
+	await view.getByRole('button', { name: 'LICENSE' }).click();
+	expect(mock.openUrl).toHaveBeenLastCalledWith(
+		expect.stringMatching(/^https:\/\/github\.com\/hussein12347\/qrtt-rust\/blob\/[^/]+\/LICENSE$/)
+	);
+	expect(save).toHaveBeenCalledTimes(2);
 });
 
 it.each([true, false])(
@@ -83,7 +117,10 @@ it.each([true, false])(
 			await dialog.getByRole('button', { name: 'Download', exact: true }).click();
 		}
 		await expect.poll(() => mock.compute.mock.calls.length).toBe(1);
-		expect(mock.compute).toHaveBeenCalledWith([missing], { localOnly: true });
+		expect(mock.compute).toHaveBeenCalledWith([missing], {
+			localOnly: true,
+			localModel: 'QuranReciteToText'
+		});
 		await expect.element(dialog).not.toBeInTheDocument();
 	}
 );

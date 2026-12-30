@@ -1,5 +1,9 @@
 export default {
 	preferences: {
+		localAi: 'الذكاء الاصطناعي المحلي',
+		localWords: 'التوقيت التلقائي للكلمات',
+		localModelsHelp:
+			'اختر نموذجًا لكل أداة محلية. يمكنك اختيار نموذج التقسيم بشكل مستقل في نافذة التقسيم.',
 		previewCompatibility: 'وضع توافق المعاينة',
 		previewLight: 'خفيف (OpenGL ES)',
 		previewFull: 'أقصى (OpenGL ES)',

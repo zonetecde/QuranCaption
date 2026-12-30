@@ -47,7 +47,7 @@
 			return;
 		}
 		let active = true;
-		void localWordTimingReady().then((enabled) => {
+		void localWordTimingReady(settings?.wordTimingModel).then((enabled) => {
 			if (!active || globalState.currentProject !== project) return;
 			engineReady = enabled;
 			if (enabled) onReady?.();
@@ -99,7 +99,11 @@
 				</label>
 			{/if}
 			<div class="border-t border-color pt-4">
-				<LocalEngineStatus bind:ready={modelReady} details />
+				<LocalEngineStatus
+					tilawa={settings?.wordTimingModel === 'Tilawa'}
+					bind:ready={modelReady}
+					details
+				/>
 				{#if modelReady && engineReady !== undefined}
 					<p role="status" class={engineReady ? 'text-teal-400' : 'text-yellow-300'}>
 						{engineReady ? '✓ ' + $LL.editor.readyToUse() : $localTimingLabels.localTimingUpdate()}

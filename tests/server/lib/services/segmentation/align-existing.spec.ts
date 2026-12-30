@@ -121,6 +121,12 @@ describe('alignExistingSubtitles', () => {
 		expect(first.visualMerges.arabic).toBe('group');
 		expect([first.startTime, first.endTime]).toEqual([10000, 11800]);
 		expect([second.startTime, second.endTime]).toEqual([12000, 13800]);
+		for (const clip of [first, second]) {
+			expect(clip.alignmentMetadata?.words).toMatchObject([
+				{ start: 0, end: 0.8 },
+				{ start: 0.8, end: 1.8 }
+			]);
+		}
 		expect(result.segmentsApplied).toBe(2);
 	});
 

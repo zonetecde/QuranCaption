@@ -51,6 +51,13 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 		['ai-key', ll.export.advancedSettings() + '  ' + ll.settings.reasoningEffort(), 'advanced'],
 		['transcript-key', t.audio() + '  Groq', 'groq', 'Speech audio API'],
 		['transcript-key', t.audio() + '  ElevenLabs', 'elevenlabs', 'Speech audio API'],
+		[
+			'local-ai',
+			t.localAi() + '  ' + t.localWords(),
+			'wordTimingModel',
+			'Tilawa QRTT QuranReciteToText timestamps'
+		],
+		['local-ai', t.localAi() + '  Madd Stretch', 'maddModel', 'Tilawa QRTT QuranReciteToText'],
 		['ai-batches', t.queries(), '', 'batch lots'],
 		['hugging-face', 'Hugging Face', '', 'GPU segmentation'],
 		['quran-foundation', 'Quran.com', '', 'Reflect'],

@@ -140,7 +140,7 @@ async fn fetch(
     progress: impl Fn(u64),
 ) -> Result<(), Status> {
     let target = root.join(&file.name);
-    let part = root.join(format!("{}.part", file.asset));
+    let part = root.join(format!("{}.part", file.asset.replace('/', "-")));
     let mut offset = match fs::metadata(&part).await {
         Ok(meta) => meta.len(),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
@@ -348,14 +348,21 @@ fn manifest(app: &tauri::AppHandle, upgrade: bool) -> Result<(PathBuf, Vec<File>
 
 /// Compte les données encore à transférer, y compris les reprises partielles.
 #[tauri::command]
-pub async fn recitation_engine_download_size(app: tauri::AppHandle) -> Result<u64, String> {
-    let (root, files, _) = manifest(&app, false).map_err(|status| format!("{status:?}"))?;
+pub async fn recitation_engine_download_size(
+    app: tauri::AppHandle,
+    tilawa: Option<bool>,
+) -> Result<u64, String> {
+    let (root, files) = if tilawa == Some(true) {
+        tilawa_files(&app)
+    } else {
+        manifest(&app, false).map(|(root, files, _)| (root, files))
+    }.map_err(|status| format!("{status:?}"))?;
     let mut remaining = 0;
     for file in files {
         if valid(&root.join(&file.name), &file).await.map_err(|error| error.to_string())? {
             continue;
         }
-        let offset = fs::metadata(root.join(format!("{}.part", file.asset)))
+        let offset = fs::metadata(root.join(format!("{}.part", file.asset.replace('/', "-"))))
             .await
             .map(|metadata| metadata.len())
             .unwrap_or(0);
@@ -464,6 +471,69 @@ pub async fn prepare_recitation_engine(
         Err(error) if matches!(previous, Status::Ready { .. }) => Err(format!("{error:?}")),
         _ => Ok(()),
     }
+}
+
+/// Ressources officielles immuables de Tilawa v6, indépendantes du moteur QRTT.
+fn tilawa_files(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
+    let root = crate::storage::v4_dir(app).map_err(|_| Status::Storage)?.join("tilawa-v6");
+    let files = serde_json::from_str(include_str!("../../../src/lib/services/segmentation/tilawa.json")).map_err(|_| Status::Invalid)?;
+    Ok((root, files))
+}
+
+/// Contrôle hors ligne ou installe les poids demandés, sans toucher à QRTT.
+#[tauri::command]
+pub async fn tilawa_status(
+    app: tauri::AppHandle,
+    operation_id: Option<u32>,
+    install: Option<bool>,
+) -> Result<Status, String> {
+    if !cfg!(any(desktop, target_os = "android")) {
+        return Ok(Status::Platform);
+    }
+    let op = super::operation::Operation::get(operation_id)?;
+    let (root, files) = tilawa_files(&app).map_err(|e| format!("{e:?}"))?;
+    if install == Some(true) {
+        static LOCK: Mutex<()> = Mutex::const_new(());
+        let _lock = op.until_cancelled(async { Ok(LOCK.lock().await) }).await?;
+        let client = Client::builder()
+            .https_only(true)
+            .connect_timeout(std::time::Duration::from_secs(15))
+            .read_timeout(std::time::Duration::from_secs(60))
+            .build().map_err(|e| e.to_string())?;
+        let last = std::sync::atomic::AtomicU64::new(u64::MAX);
+        let result = op.until_cancelled(async {
+            Ok(sync_files(&client, "https://tilawa.dev/v6", &root, &files, |progress| {
+                if last.swap(progress, std::sync::atomic::Ordering::Relaxed) != progress {
+                    let _ = app.emit("tilawa-status", Status::Downloading { progress });
+                }
+            }).await)
+        }).await;
+        let state = match result {
+            Ok(Ok(())) => Status::Ready { letters: false },
+            Ok(Err(Status::Storage)) => Status::Storage,
+            _ => Status::Retry,
+        };
+        let _ = app.emit("tilawa-status", state);
+        return Ok(state);
+    }
+    for file in files {
+        if !valid(&root.join(&file.name), &file).await.map_err(|e| e.to_string())? {
+            return Ok(Status::Missing);
+        }
+    }
+    Ok(Status::Ready { letters: false })
+}
+
+/// Transmet uniquement un fichier validé du manifeste Tilawa au worker.
+#[tauri::command]
+pub async fn tilawa_resource(app: tauri::AppHandle, name: String) -> Result<tauri::ipc::Response, String> {
+    let (root, files) = tilawa_files(&app).map_err(|e| format!("{e:?}"))?;
+    let file = files.iter().find(|f| f.name == name).ok_or("Tilawa resource")?;
+    let path = root.join(&file.name);
+    if !valid(&path, file).await.map_err(|e| e.to_string())? {
+        return Err("Tilawa checksum".into());
+    }
+    Ok(tauri::ipc::Response::new(fs::read(path).await.map_err(|e| e.to_string())?))
 }
 
 #[cfg(test)]
@@ -709,8 +779,9 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let client = Client::builder().no_proxy().build().unwrap();
-        let file = resource("model", b"abcdef");
-        let part = root.join(format!("{}.part", file.asset));
+        let mut file = resource("model", b"abcdef");
+        file.asset = "models/tilawa-v6-lite-int8/2/model.onnx".into();
+        let part = root.join("models-tilawa-v6-lite-int8-2-model.onnx.part");
         let (url, requests) = server(vec![
             ("200 OK", b"abc".to_vec()),
             ("200 OK", b"abcdef".to_vec()),

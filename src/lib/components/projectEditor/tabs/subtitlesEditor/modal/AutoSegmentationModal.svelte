@@ -33,10 +33,11 @@
 	import { supportsLocalSegmentation } from '$lib/services/segmentation/local-word-timing';
 	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import { recitationPlan } from '$lib/services/segmentation/audio';
-	import type {
-		LocalSegmentationStatus,
-		SegmentationDraft,
-		SubtitleApplicationMode
+	import {
+		localModels,
+		type LocalSegmentationStatus,
+		type SegmentationDraft,
+		type SubtitleApplicationMode
 	} from '$lib/services/segmentation/types';
 	import { startReview } from '../guidedReview';
 
@@ -51,6 +52,8 @@
 	let trackId = $state<number>();
 	let mode = $state(saved.mode);
 	let model = $state(saved.cloudModel);
+	let localModel = $state(saved.localModel ?? 'QuranReciteToText');
+	const tilawa = $derived(localModel === 'Tilawa');
 	let device = $state(saved.device);
 	let cloudReading = $state(segmentationReading(project));
 	let application = $state<SubtitleApplicationMode>('replace');
@@ -247,7 +250,11 @@
 		trace = [];
 		recordStage();
 		const context = [
-			importing ? 'JSON' : mode === 'api' ? 'Cloud / ' + model + ' / ' + device : 'Local / QRTT',
+			importing
+				? 'JSON'
+				: mode === 'api'
+					? 'Cloud / ' + model + ' / ' + device
+					: 'Local / ' + localModel,
 			reading + ' / ' + application,
 			'Audio: ' + duration.toFixed(2) + 's / clips: ' + mix.length,
 			'Padding (ms): ' + left + ' / ' + right
@@ -278,6 +285,7 @@
 			if (!importing) {
 				Object.assign(saved, {
 					mode,
+					localModel,
 					cloudModel: model,
 					device,
 					riwayah: reading,
@@ -292,6 +300,7 @@
 						project,
 						{
 							...options,
+							localModel,
 							cloudModel: model,
 							device,
 							riwayah: reading,
@@ -357,7 +366,11 @@
 					failure = cloudSegmentationFailure(detail);
 				const cloudError = workflow.mode === 'cloud' && diagnostics[0] === 'segment_error';
 				const provider =
-					failure || cloudError ? 'hugging_face' : workflow.mode === 'local' ? 'qrtt' : undefined;
+					failure || cloudError
+						? 'hugging_face'
+						: workflow.mode === 'local' && !tilawa
+							? 'qrtt'
+							: undefined;
 				const report = { ...workflow, outcome, provider, httpStatus: failure?.status };
 				const reason =
 					failure?.reason === 'service'
@@ -512,7 +525,7 @@
 				</div>
 				<div class="flex items-center justify-between gap-3 text-secondary">
 					<p>
-						{importing ? 'JSON' : mode === 'api' ? 'QUD Technologies' : 'QuranReciteToText'}
+						{importing ? 'JSON' : mode === 'api' ? 'QUD Technologies' : localModel}
 						{#if reading}
 							· {PROJECT_RIWAYAH[reading]}{/if}
 					</p>
@@ -541,7 +554,7 @@
 				</div>
 			</div>
 			{#if localSupported && reading === 'hafs'}
-				{#await invoke<LocalSegmentationStatus>('recitation_engine_status').catch(() => null) then status}
+				{#await invoke<LocalSegmentationStatus>(tilawa ? 'tilawa_status' : 'recitation_engine_status').catch(() => null) then status}
 					{#if status && !['platform', 'architecture', 'module', 'invalid'].includes(status.state)}
 						<button
 							class="card local-option flex items-center gap-3"
@@ -614,7 +627,7 @@
 						><span class="flex items-center gap-1.5"
 							><span aria-hidden="true" class="material-icons text-teal-400">devices</span
 							>{copy.local()}</span
-						><small>QuranReciteToText</small></button
+						><small>{localModel}</small></button
 					>
 				</div>
 				{#if mode === 'api'}
@@ -685,13 +698,24 @@
 						>
 					</small>
 				{:else}
-					{#if localSupported}<LocalEngineStatus bind:ready />{:else}<p class="text-yellow-300">
+					<div class="picker">
+						<Select
+							label={$LL.editor.selectModel()}
+							class="w-full"
+							bind:value={localModel}
+							options={localModels}
+						/>
+					</div>
+					{#if localSupported}{#key localModel}<LocalEngineStatus
+								{tilawa}
+								bind:ready
+							/>{/key}{:else}<p class="text-yellow-300">
 							{$localTimingLabels.localTimingReading()}
 						</p>{/if}
-					<p class="privacy">{copy.private()} {copy.notice()}</p>
+					<p class="privacy">{copy.private()} {tilawa ? '' : copy.notice()}</p>
 					<small class={mobile ? 'repositories' : 'flex! flex-wrap items-center gap-x-2'}>
 						<span>GitHub</span>
-						{#each ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust'] as repo (repo)}
+						{#each tilawa ? ['yazinsai/tilawa'] : ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust'] as repo (repo)}
 							<button
 								type="button"
 								class="text-accent-primary hover:underline"

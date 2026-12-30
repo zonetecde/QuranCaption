@@ -162,6 +162,10 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::segmentation::local::align_quran_words_local,
         #[cfg(not(target_os = "ios"))]
         crate::segmentation::local::recitation_engine_word_alignment_available,
+        #[cfg(not(target_os = "ios"))]
+        crate::segmentation::local::tilawa_audio,
+        crate::segmentation::resources::tilawa_status,
+        crate::segmentation::resources::tilawa_resource,
         crate::segmentation::resources::prepare_recitation_engine,
         crate::segmentation::resources::recitation_engine_status,
         crate::segmentation::resources::recitation_engine_download_size,

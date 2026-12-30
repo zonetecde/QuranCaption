@@ -17,7 +17,10 @@
 		type BatchVariant
 	} from '$lib/classes/project/Batch';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import { SUBDIVIDE_MAX_WORDS_DISABLED as wordLimit } from '$lib/services/segmentation/types';
+	import {
+		localModels,
+		SUBDIVIDE_MAX_WORDS_DISABLED as wordLimit
+	} from '$lib/services/segmentation/types';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
@@ -138,6 +141,9 @@
 	let segmentationInspection = $state<BatchSegmentationEligibility[]>([]);
 	let replaceExistingSubtitles = $state(false);
 	let alignExisting = $state(false);
+	let localModel = $derived(
+		globalState.settings?.autoSegmentationSettings.localModel ?? 'QuranReciteToText'
+	);
 	let segmentationMode = $derived(globalState.settings?.autoSegmentationSettings.mode ?? 'api');
 	let segmentationActivities = $state<Map<number, BatchSegmentationActivity>>(new Map());
 	let segmentationLive = $state<Map<number, BatchSegmentationLiveStatus>>(new Map());
@@ -565,6 +571,7 @@
 		savedSegmentationSettings
 			? buildBatchSegmentationRunConfiguration({
 					...savedSegmentationSettings,
+					localModel,
 					mode: segmentationMode
 				})
 			: null
@@ -2831,7 +2838,16 @@
 				</p>
 
 				{#if segmentationConfiguration?.mode === 'local'}
-					<LocalEngineStatus bind:ready={localReady} />
+					<Select
+						class="my-2 w-full"
+						label={$LL.editor.selectModel()}
+						options={localModels}
+						bind:value={localModel}
+					/>
+					{#key localModel}<LocalEngineStatus
+							tilawa={localModel === 'Tilawa'}
+							bind:ready={localReady}
+						/>{/key}
 					{#if needsBatchPermission}
 						<label class="mt-3 flex items-center gap-2 text-sm">
 							<input type="checkbox" bind:checked={batchPermission} />

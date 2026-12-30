@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { listen } from '@tauri-apps/api/event';
 	import { onDestroy } from 'svelte';
 	import toast from 'svelte-5-french-toast';
@@ -22,6 +23,7 @@
 		$props();
 	const project = $derived(scope.project);
 	const timeline = $derived(project.projectEditorState.timeline);
+	const tilawa = $derived(globalState.settings?.autoSegmentationSettings.maddModel === 'Tilawa');
 	let ready = $state(false);
 	let letters = $state(false);
 	const track = $derived(project.content.timeline.getRecitationTrack());
@@ -174,10 +176,10 @@
 					if (payload.batchId || payload.progress == null) return;
 					// QRTT starts each phase at zero.
 					const offset = payload.step === 'matching' ? 95 : payload.step === 'aligning' ? 90 : 0;
-					percent = offset + payload.progress * (offset ? 0.05 : 0.9);
+					percent = tilawa ? payload.progress : offset + payload.progress * (offset ? 0.05 : 0.9);
 				}
 			);
-			const total = await calculateMadd(owner, task.signal, letters);
+			const total = await calculateMadd(owner, task.signal, letters, tilawa);
 			if (total < 0) error = $LL.editor.failedToComputeWbwTimestamps();
 			else if (!total) error = $labels.maddEmpty();
 		} catch (e) {
@@ -191,12 +193,12 @@
 </script>
 
 <div class="mb-3 text-xs" data-field="maddCalculate">
-	<LocalEngineStatus bind:ready bind:letters details />
+	{#key tilawa}<LocalEngineStatus {tilawa} bind:ready bind:letters details />{/key}
 	{#await digest then hash}
-		{@const key = (letters ? 'letters:' : '') + hash}
+		{@const key = (tilawa ? 'tilawa:' : letters ? 'letters:' : '') + hash}
 		{@const current = hash && clips.every((c) => c.madd?.key === maddKey(c, key))}
 		{@const previous = (letters ? '' : 'letters:') + hash}
-		{#if current || (hash && clips.every((c) => c.madd?.key === maddKey(c, previous)))}
+		{#if current || (!tilawa && hash && clips.every((c) => c.madd?.key === maddKey(c, previous)))}
 			<div class="space-y-2 text-secondary">
 				<div class="flex items-center gap-1.5 text-primary">
 					<span class="material-icons-outlined text-teal-400" aria-hidden="true">check_circle</span>

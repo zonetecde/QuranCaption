@@ -81,6 +81,7 @@ export async function requestWordTimings(
 		if (clip instanceof SubtitleClip) cancelWbwRealign([clip]);
 		loading = toast.loading(labels.computingWordTimings());
 		const { enriched } = await computeWbwTimestampsForClips([clip], {
+			localModel: globalState.settings?.autoSegmentationSettings.wordTimingModel,
 			replaceManual: manual,
 			shouldCommit: current,
 			prepareLocal: async () => {

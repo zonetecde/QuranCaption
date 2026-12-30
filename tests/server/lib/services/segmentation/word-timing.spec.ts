@@ -14,6 +14,7 @@ import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import { attachEditor, detachEditor, getProjectSession } from '$lib/editor/session/projectSession';
 import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
 import { RIWAYAH_OPTIONS } from '$lib/services/quran/RiwayahProvider';
+import * as tilawa from '$lib/services/segmentation/tilawa';
 import { supportsLocalSegmentation } from '$lib/services/segmentation/local-word-timing';
 import { recitationPlan } from '$lib/services/segmentation/audio';
 import { mixDigest } from '$lib/services/segmentation/context';
@@ -46,6 +47,8 @@ const recognized = {
 		{ location: '1:1:2', start: 0.42, end: 0.93 }
 	]
 };
+
+const continuous = [recognized.words[0], { ...recognized.words[1], start: 0.37 }];
 
 /** Monte une récitation locale et un sous-titre au milieu d'un flux rogné.
  * @returns {object} Pistes, clip, projet et journal de l'éditeur de test.
@@ -99,6 +102,30 @@ afterEach(() => {
 });
 
 describe('local word timing', () => {
+	it('routes a targeted correction to Tilawa with the exact clip window', async () => {
+		const { project, clip } = fixture();
+		vi.mocked(invoke).mockResolvedValue({ state: 'ready' });
+		const worker = vi.spyOn(tilawa, 'runTilawa').mockResolvedValue({
+			words: recognized.words.map((w) => ({ ...w, word: '', vowels: [], score: 1 }))
+		});
+		try {
+			expect(await computeWbwTimestampsForClips([clip], { localModel: 'Tilawa' })).toEqual({
+				enriched: 1,
+				total: 1
+			});
+			expect(clip.alignmentMetadata?.words).toMatchObject(continuous);
+			expect(invoke).toHaveBeenCalledExactlyOnceWith('tilawa_status');
+			expect(worker).toHaveBeenCalledWith(expect.anything(), expect.any(AbortSignal), {
+				words: ['1:1:1', '1:1:2'],
+				startMs: 5000,
+				endMs: 6000
+			});
+		} finally {
+			worker.mockRestore();
+			detachEditor(project);
+		}
+	});
+
 	it.each([
 		{
 			mode: 'replace',
@@ -140,7 +167,7 @@ describe('local word timing', () => {
 				time_to: 9.9,
 				words: [0, 1, 2, 3].map((start) => ({
 					location: `1:1:${start + 1}`,
-					start,
+					start: start === 1 || start === 3 ? start + 0.2 : start,
 					end: Math.min(start + 1, 3.9)
 				}))
 			};
@@ -171,6 +198,10 @@ describe('local word timing', () => {
 				const stored = project.content.segmentationContext.alignedSegments;
 				expect(stored.map(({ startMs, endMs }) => [startMs, endMs])).toEqual(ranges);
 				expect(stored[0].words[0].start).toBeCloseTo(0.125);
+				for (const { words } of stored) {
+					expect(words[1].start).toBe(words[0].end);
+					expect(words[0].end).toBeCloseTo(words[0].start + 1);
+				}
 				if (ranges.length === 2) {
 					expect(stored[0].refTo).toBe('1:1:2');
 					expect(stored[1].refFrom).toBe('1:1:3');
@@ -204,7 +235,7 @@ describe('local word timing', () => {
 					'align_quran_words_local',
 					expect.objectContaining({ words: ['1:1:1', '1:1:2'] })
 				);
-				expect(clip.alignmentMetadata?.words).toEqual(recognized.words);
+				expect(clip.alignmentMetadata?.words).toEqual(continuous);
 				expect(style.value).toBe(reading);
 				style.value = 'Hafs';
 				const other = clip.cloneWithTimes(7000, 8000);
@@ -421,12 +452,12 @@ describe('local word timing', () => {
 				source: 'local',
 				timeFrom: 5,
 				timeTo: 6,
-				words: recognized.words
+				words: continuous
 			});
 			expect(history.undo()).toBe(true);
 			expect(clip.alignmentMetadata).toBeNull();
 			expect(history.redo()).toBe(true);
-			expect(clip.alignmentMetadata?.words).toEqual(recognized.words);
+			expect(clip.alignmentMetadata?.words).toEqual(continuous);
 			detachEditor(project);
 		}
 	);
@@ -478,6 +509,11 @@ describe('local word timing', () => {
 			});
 			expect(await computeWbwTimestampsForClips([clip])).toEqual({ enriched: 1, total: 1 });
 			expect(clip.alignmentMetadata?.source).toBe(matches ? 'api' : 'local');
+			expect(clip.alignmentMetadata?.words).toMatchObject(continuous);
+			expect(project.content.segmentationContext.alignedSegments[0].words).toMatchObject(
+				continuous
+			);
+			expect(recognized.words[1].start).toBe(0.42);
 			expect(
 				vi
 					.mocked(invoke)

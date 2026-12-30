@@ -100,6 +100,11 @@ export type ImportedSegmentationParseResult = {
 /**
  * Mode de traitement de la segmentation.
  */
+export const localModels = [
+	{ value: 'QuranReciteToText', label: 'QuranReciteToText' },
+	{ value: 'Tilawa', label: 'Tilawa v6' }
+] as const;
+export type LocalModel = (typeof localModels)[number]['value'];
 export type SegmentationMode = 'api' | 'local';
 export type SubtitleApplicationMode = 'replace' | 'align' | 'append';
 export type MultiAlignerModel = 'Base' | 'Large';
@@ -143,6 +148,7 @@ export type AutoSegmentationOptions = {
 	padLeftMs?: number;
 	padRightMs?: number;
 	cloudModel?: MultiAlignerModel;
+	localModel?: LocalModel;
 	device?: SegmentationDevice;
 	riwayah?: SegmentationRiwayah;
 	includeWbwTimestamps?: boolean;

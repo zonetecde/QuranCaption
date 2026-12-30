@@ -1,0 +1,20 @@
+[
+  {
+    "name": "model.onnx",
+    "asset": "models/tilawa-v6-lite-int8/2/model.onnx",
+    "size": 25730001,
+    "sha256": "fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0"
+  },
+  {
+    "name": "verifier.onnx",
+    "asset": "models/tilawa-v6-verifier-int8/2/verifier.onnx",
+    "size": 13692713,
+    "sha256": "292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a"
+  },
+  {
+    "name": "ref-v6-45.json",
+    "asset": "reference/ref-v6-45.json",
+    "size": 2274422,
+    "sha256": "09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08"
+  }
+]

@@ -37,6 +37,31 @@ afterEach(async () => {
 	resetSubtitlesEditorProjectFixture();
 });
 
+test('checks the selected engine before starting a local segmentation', async () => {
+	loadLocale('en');
+	setLocale('en');
+	setupSubtitlesEditorProjectFixture({});
+	globalState.currentProject!.content.videoStyle = new VideoStyle();
+	mockIPC(
+		(cmd) => {
+			if (cmd === 'recitation_engine_status') return { state: 'ready' };
+			if (cmd === 'tilawa_status') return { state: 'missing' };
+			return 0;
+		},
+		{ shouldMockEvents: true }
+	);
+	const view = render(AutoSegmentationModal, { close: vi.fn() });
+	await view.getByRole('button', { name: /On device/ }).click();
+	const start = view.getByRole('button', { name: 'Start Segmentation' });
+	await expect.element(start).toBeEnabled();
+	const select = view.getByRole('button', { name: /Select Model/ }).element();
+	await chooseOption(select, 'Tilawa');
+	await expect.element(start).toBeDisabled();
+	await expect.element(view.getByRole('button', { name: 'Download' })).toBeVisible();
+	await chooseOption(select, 'QuranReciteToText');
+	await expect.element(start).toBeEnabled();
+});
+
 test('cancels a queued segmentation from its dialog before the earlier one finishes', async () => {
 	loadLocale('en');
 	setLocale('en');

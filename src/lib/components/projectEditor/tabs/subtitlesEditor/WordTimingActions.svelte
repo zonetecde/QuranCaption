@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { listen } from '@tauri-apps/api/event';
-	import { onMount } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		SubtitleClip,
@@ -74,22 +73,26 @@
 		hasCloud || (engineReady && supported && (!clip || clip instanceof SubtitleClip))
 	);
 	let setup = $state(false);
+	const localModel = $derived(globalState.settings?.autoSegmentationSettings.wordTimingModel);
 	let mounted = true;
 	const busy = $derived(
 		(isWbwTimestampClip(clip) && timingRequests.has(clip)) ||
 			isWbwComputeBusy(project?.detail.id ?? -1)
 	);
 
-	onMount(() => {
+	$effect(() => {
 		if (inline) return;
+		mounted = true;
+		const model = localModel;
+		engineReady = false;
 
 		/** @returns {Promise<void>} Disponibilité du moteur pour le panneau ouvert. */
 		async function refresh(): Promise<void> {
-			const ready = await localWordTimingReady();
-			if (mounted) engineReady = ready;
+			const ready = await localWordTimingReady(model);
+			if (mounted && model === localModel) engineReady = ready;
 		}
 		void refresh();
-		const off = listen('qrtt-status', refresh);
+		const off = listen(model === 'Tilawa' ? 'tilawa-status' : 'qrtt-status', refresh);
 		return () => {
 			mounted = false;
 
@@ -123,7 +126,7 @@
 		if (localTargets) {
 			setup = true;
 			try {
-				if (!(await localWordTimingReady())) {
+				if (!(await localWordTimingReady(localModel))) {
 					if (
 						globalState.currentProject !== doc ||
 						!(await ModalManager.localWordTimingSetup(doc, true))
@@ -149,8 +152,8 @@
 			errorTitle: $LL.editor.failedToComputeWbwTimestamps(),
 			run: async () => {
 				const { enriched, total } = localTargets
-					? await computeWbwTimestampsForClips(localTargets, { localOnly: true })
-					: await computeMissingWbwTimestamps(doc);
+					? await computeWbwTimestampsForClips(localTargets, { localOnly: true, localModel })
+					: await computeMissingWbwTimestamps(doc, localModel);
 				return {
 					title: $LL.editor.computeTimestamps(),
 					body: enriched

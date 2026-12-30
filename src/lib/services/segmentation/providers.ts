@@ -1,4 +1,5 @@
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
+import { runTilawa } from './tilawa';
 import { invokeSegmentation } from './operation';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -16,6 +17,7 @@ async function local(
 	input: SegmentationInput,
 	options: RequestOptions
 ): Promise<SegmentationResponse> {
+	if (input.modelName === 'Tilawa') return runTilawa(input.plan, options.signal);
 	return invokeSegmentation('segment_quran_audio_local', options.signal, { plan: input.plan });
 }
 

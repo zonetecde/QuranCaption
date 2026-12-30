@@ -27,6 +27,7 @@ export function settingsMenu(): Partial<Record<Section, string>> {
 		...(desktopShortcuts ? { shortcuts: get(LL).settings.shortcuts() } : {}),
 		'ai-key': t.ai() + ' → ' + t.text(),
 		'transcript-key': t.ai() + ' → ' + t.audio(),
+		'local-ai': t.ai() + ' → ' + t.localAi(),
 		'ai-batches': t.ai() + ' → ' + t.queries(),
 		'hugging-face': t.account() + ' → Hugging Face',
 		'quran-foundation': t.account() + ' → Quran.com',

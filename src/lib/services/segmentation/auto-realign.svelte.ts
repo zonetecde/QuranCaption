@@ -13,7 +13,7 @@ import {
 } from './review';
 
 import { supportsLocalWordTiming } from './local-word-timing';
-import { AUTO_REALIGN_DEBOUNCE_MS, AUTO_REALIGN_TIMEOUT_MS } from './types';
+import { type LocalModel, AUTO_REALIGN_DEBOUNCE_MS, AUTO_REALIGN_TIMEOUT_MS } from './types';
 
 export type AutoRealignStatus = 'idle' | 'computing';
 export type AutoRealignReason = 'drag' | 'text' | 'shortcut' | 'history';
@@ -63,6 +63,7 @@ type PendingGroup = {
 	clips: Set<SubtitleClip>;
 	keys: Map<SubtitleClip, string>;
 	manual: Map<SubtitleClip, SubtitleClip['alignmentMetadata']>;
+	localModel?: LocalModel;
 	allowLocal: () => boolean;
 	generation: symbol;
 	isCurrent: () => boolean;
@@ -92,12 +93,14 @@ export function setLocalWordTimingPreference(project: Project, enabled: boolean)
  * @param {Project} project Document de la commande.
  * @param {'begin'|'commit'|'restore'} event Phase de la commande.
  * @param {boolean} autoTimeLocally Préférence de recalage automatique hors ligne.
+ * @param {LocalModel} [localModel] Moteur de recalage des mots.
  * @returns {void} Programme uniquement les sous-titres effectivement modifiés.
  */
 export function handleWordTimingHistory(
 	project: Project,
 	event: 'begin' | 'commit' | 'restore',
-	autoTimeLocally = false
+	autoTimeLocally = false,
+	localModel?: LocalModel
 ): void {
 	if (project.kind !== 'recitation') return;
 	setLocalWordTimingPreference(project, autoTimeLocally);
@@ -153,7 +156,7 @@ export function handleWordTimingHistory(
 			prior.key !== contentKey(clip)
 		);
 	});
-	if (changed.length) scheduleWbwRealign(changed, { reason: 'history' });
+	if (changed.length) scheduleWbwRealign(changed, { reason: 'history', localModel });
 }
 
 /**
@@ -236,11 +239,11 @@ function clearStatusIfUnchanged(group: PendingGroup): void {
  * dernier passage écrit/efface, par clip (« dernier gagne »).
  *
  * @param {SubtitleClip[]} clips Clips touchés par l'édition (ex. clip redimensionné + voisin).
- * @param {{ reason: AutoRealignReason }} opts Origine du déclenchement.
+ * @param {{ reason: AutoRealignReason, localModel?: LocalModel }} opts Origine du déclenchement.
  */
 export function scheduleWbwRealign(
 	clips: SubtitleClip[],
-	opts: { reason: AutoRealignReason }
+	opts: { reason: AutoRealignReason; localModel?: LocalModel }
 ): void {
 	const project = clips.length ? projectOf(clips[0]) : undefined;
 	if (project?.kind !== 'recitation') return;
@@ -298,6 +301,7 @@ export function scheduleWbwRealign(
 		manual,
 		generation,
 		keys: new Map([...eligible].map((clip) => [clip, wordTimingKey(clip)])),
+		localModel: opts.localModel,
 		/** @returns {boolean} Préférence actuelle du recalage local. */
 		allowLocal: () => opts.reason === 'shortcut' || localPreferences.get(project) === true,
 		/** @returns {boolean} Session et document inchangés depuis la planification. */
@@ -355,6 +359,7 @@ async function runRealign(group: PendingGroup): Promise<void> {
 		await Promise.race([
 			computeWbwTimestampsForClips(clips, {
 				signal: controller.signal,
+				localModel: group.localModel,
 				allowLocal: group.allowLocal,
 				replaceManual: group.manual.size > 0,
 				onApplied: (clip) => {

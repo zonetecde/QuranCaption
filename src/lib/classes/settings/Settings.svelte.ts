@@ -10,6 +10,7 @@ import { atomicWrite } from '$lib/platform/atomicWrite';
 import { readTextFile, exists, copyFile, mkdir } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
 import { join } from '@tauri-apps/api/path';
+import type { LocalModel } from '$lib/services/segmentation/types';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
@@ -58,6 +59,9 @@ type TransitionSettings = {
 };
 
 export type AutoSegmentationSettings = {
+	localModel?: LocalModel;
+	wordTimingModel?: LocalModel;
+	maddModel?: LocalModel;
 	mode: 'api' | 'local';
 	padLeftMs?: number;
 	padRightMs?: number;
@@ -223,6 +227,9 @@ export default class Settings extends SerializableBase {
 
 	autoSegmentationSettings = $state<AutoSegmentationSettings>({
 		mode: 'api',
+		localModel: 'QuranReciteToText',
+		wordTimingModel: 'QuranReciteToText',
+		maddModel: 'QuranReciteToText',
 		padLeftMs: 100,
 		padRightMs: 200,
 		cloudModel: 'Base',

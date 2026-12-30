@@ -27,7 +27,8 @@ export class ProjectHistoryManager {
 			handleWordTimingHistory(
 				project,
 				event,
-				globalState.settings?.autoSegmentationSettings.autoTimeSubtitles
+				globalState.settings?.autoSegmentationSettings.autoTimeSubtitles,
+				globalState.settings?.autoSegmentationSettings.wordTimingModel
 			);
 		const history = ProjectHistoryManager.active;
 		projectHistoryAvailability.set({

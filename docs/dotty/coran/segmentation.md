@@ -14,11 +14,13 @@ copy first. Review flagged segments, repetitions, and silences, then listen to t
 2. Choose **Cloud** to send the mix to QUD through Hugging Face. Check the reading, **Base** or
    **Large**, and **GPU** or **CPU**. Sign in if you want to use your own Hugging Face GPU quota.
 3. Choose **On device** to keep the recording and corrections on this device. Full local
-   segmentation uses Hafs. Install the QuranReciteToText resources and wait for the local engine to
-   be ready. The Android engine module may need a Google Play download.
+   segmentation uses Hafs. Choose **QuranReciteToText** (default) or **Tilawa v6** and download the
+   selected model. QuranReciteToText on Android may also need a Google Play download. Review the
+   QuranReciteToText licence notice before using its output for a monetized project.
 
-> Read the local engine’s licence notice before choosing it for a monetized project. The app warns
-> of restrictions on revenue from outputs.
+Under **Settings → AI & transcription → Local AI**, install either model and choose the local engine
+separately for **Automatic word timing** and **Madd Stretch**. Changing these choices leaves
+existing timings in place. To refresh prolongations, run Madd Stretch again.
 
 ### Keep or replace existing work
 

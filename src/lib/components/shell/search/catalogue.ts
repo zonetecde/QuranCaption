@@ -744,7 +744,7 @@ export function catalogue(
 	for (const [setting, keys] of Object.entries({
 		theme: 'settings.preferences.look',
 		'default-values': 'settings.preferences.edit',
-		'ai-key': 'settings.preferences.ai',
+		'local-ai': 'settings.preferences.ai',
 		backup: 'settings.preferences.data settings.exportAllProjects',
 		bug: 'settings.preferences.bug',
 		idea: 'settings.preferences.idea',

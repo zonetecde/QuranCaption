@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildStoredAlignedSegment,
 	buildSubtitleAlignmentMetadata,
+	closeWordGaps,
 	createEmptySegmentationContext,
 	filterWordsForVerse,
 	getSegmentWords,
@@ -27,6 +28,21 @@ describe('createEmptySegmentationContext', () => {
 		expect(ctx.includeWbwTimestamps).toBe(false);
 		expect(ctx.alignedSegments).toEqual([]);
 	});
+});
+
+it('extends following words to the left and keeps shared pronunciations together', () => {
+	const words = [
+		{ location: '1:1:1', start: 0.1, end: 0.3 },
+		{ location: '1:1:2', start: 0.5, end: 0.7 },
+		{ location: '1:1:3', start: 0.5, end: 0.7 },
+		{ location: '1:1:4', start: 0.9, end: 1.2 }
+	];
+	const result = closeWordGaps(words, 'api');
+	expect(result.map((word) => word.start)).toEqual([0.1, 0.3, 0.3, 0.7]);
+	expect(result.map((word) => word.end)).toEqual([0.3, 0.7, 0.7, 1.2]);
+	expect(closeWordGaps(result, 'local')).toEqual(result);
+	expect(closeWordGaps(words, 'import')).toBe(words);
+	expect(words[1].start).toBe(0.5);
 });
 
 // ---------------------------------------------------------------------------

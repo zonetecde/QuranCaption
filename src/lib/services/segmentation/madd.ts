@@ -5,6 +5,7 @@ import { applyTask } from '$lib/editor/session/taskLocks';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { recitationPlan } from './audio';
 import { mixDigest } from './context';
+import { runTilawa } from './tilawa';
 import { invokeSegmentation } from './operation';
 
 type Word = {
@@ -16,7 +17,7 @@ type Word = {
 };
 
 /** Associe chaque voyelle longue à une jonction dans l’orthographe Hafs, sans modifier le texte.
- * @param {Word} source Mot QRTT avec temps absolus en secondes.
+ * @param {Word} source Mot aligné avec temps absolus en secondes.
  * @param {number} word Position dans le verset.
  * @param {number} from Début du clip en ms.
  * @param {number} to Fin du clip en ms.
@@ -96,12 +97,19 @@ let lastAnalysis: { digest: string; occurrences: Map<string, Word[]> } | undefin
 /** Indexe les occurrences en temps absolu, y compris les reprises sans voyelle longue.
  * @param {ReturnType<typeof recitationPlan>} plan Mix audio d’origine.
  * @param {AbortSignal} signal Annulation native.
+ * @param {boolean} tilawa Moteur choisi pour les prolongations.
  * @returns {Promise<Map<string, Word[]>>} Occurrences par référence Hafs.
  */
-async function detectOccurrences(plan: ReturnType<typeof recitationPlan>, signal: AbortSignal) {
-	const { segments } = await invokeSegmentation<{
-		segments: { time_from: number; words: Word[] }[];
-	}>('segment_quran_audio_local', signal, { plan, madd: true });
+async function detectOccurrences(
+	plan: ReturnType<typeof recitationPlan>,
+	signal: AbortSignal,
+	tilawa: boolean
+) {
+	const { segments } = tilawa
+		? await runTilawa(plan, signal)
+		: await invokeSegmentation<{
+				segments: { time_from: number; words: Word[] }[];
+			}>('segment_quran_audio_local', signal, { plan, madd: true });
 	const occurrences = new Map<string, Word[]>();
 	for (const { time_from, words } of segments) {
 		for (const { location, word, start, end, vowels } of words) {
@@ -122,17 +130,19 @@ async function detectOccurrences(plan: ReturnType<typeof recitationPlan>, signal
 /** @param {Project} project Document réservé par la pastille.
  * @param {AbortSignal} signal Annulation native.
  * @param {boolean} letters Utiliser un cache distinct pour le moteur avec minutage des lettres.
+ * @param {boolean} tilawa Mesurer les voyelles avec Tilawa.
  * @returns {Promise<number>} Nombre de prolongations associées, ou -1 si la cible a changé.
  */
 export async function calculateMadd(
 	project: Project,
 	signal: AbortSignal,
-	letters = false
+	letters = false,
+	tilawa = false
 ): Promise<number> {
 	const track = project.content.timeline.getRecitationTrack();
 	const valid = projectTask(project, true);
 	const plan = recitationPlan(project);
-	const digest = (letters ? 'letters:' : '') + (await mixDigest(plan.audios));
+	const digest = (tilawa ? 'tilawa:' : letters ? 'letters:' : '') + (await mixDigest(plan.audios));
 	if (signal.aborted || !valid() || track.isLocked()) return -1;
 	const clips = track.clips.filter((c): c is SubtitleClip => c instanceof SubtitleClip);
 	const changes = new Map<SubtitleClip, NonNullable<SubtitleClip['madd']>>();
@@ -143,8 +153,8 @@ export async function calculateMadd(
 	if (changes.size) {
 		let analysis = lastAnalysis;
 		if (analysis?.digest !== digest) {
-			const occurrences = await detectOccurrences(plan, signal);
-			if (signal.aborted) return -1;
+			const occurrences = await detectOccurrences(plan, signal, tilawa);
+			if (signal.aborted || (tilawa && !occurrences.size)) return -1;
 			lastAnalysis = analysis = { digest, occurrences };
 		}
 		if (!valid() || track.isLocked()) return -1;

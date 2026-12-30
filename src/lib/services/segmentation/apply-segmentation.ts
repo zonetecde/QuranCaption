@@ -42,6 +42,7 @@ import { getPredefinedType } from './predefined';
 import {
 	buildStoredAlignedSegment,
 	buildSubtitleAlignmentMetadata,
+	closeWordGaps,
 	filterWordsForVerse,
 	getSegmentWords,
 	splitWordsAtReferenceReset
@@ -210,6 +211,7 @@ async function materializeTemplate(
 	// c'était 95% du temps d'application.
 	targetClips: Array<SubtitleClip | PredefinedSubtitleClip>
 ): Promise<void> {
+	const segmentWords = closeWordGaps(template.segmentWords, segmentationSource);
 	const alignmentSegment: SegmentationSegment = {
 		...template.segment,
 		time_from: timelineMsToSeconds(alignmentStartMs),
@@ -229,7 +231,7 @@ async function materializeTemplate(
 		clip.alignmentMetadata = buildSubtitleAlignmentMetadata(
 			segmentationSource,
 			alignmentSegment,
-			template.segmentWords
+			segmentWords
 		);
 		reviewAlignment(clip, [template.segment]);
 		targetClips.push(clip);
@@ -239,7 +241,7 @@ async function materializeTemplate(
 			startMs,
 			endMs,
 			alignmentSegment,
-			template.segmentWords
+			segmentWords
 		);
 		if (storedAlignedSegment) {
 			storedAlignedSegments.push(storedAlignedSegment);
@@ -261,7 +263,7 @@ async function materializeTemplate(
 	);
 	if (
 		segmentationSource === 'local' &&
-		template.segmentWords.length < (template.segment.words?.length ?? 0)
+		segmentWords.length < (template.segment.words?.length ?? 0)
 	) {
 		alignmentSegment.ref_from = `${template.surah}:${template.verseNumber}:${template.startIndex + 1}`;
 		alignmentSegment.ref_to = `${template.surah}:${template.verseNumber}:${template.endIndex + 1}`;
@@ -300,20 +302,23 @@ async function materializeTemplate(
 	// Les mots MFA restent relatifs au segment source, même après découpage par verset.
 	const wordOffset = relativeTo(timelineSeconds(sourceStartS), timelineMs(alignmentStartMs));
 	const clampedWords =
-		template.segmentWords.length > 0
-			? template.segmentWords.map((word, index, arr) => {
+		segmentWords.length > 0
+			? segmentWords.map((word, index, arr) => {
 					const localStart = shiftWord(word.start, wordOffset);
 					const localEnd = shiftWord(word.end, wordOffset);
 					return {
 						...word,
-						start: index === 0 ? 0 : Math.max(0, Math.min(clipDurationS, localStart)),
+						start:
+							segmentationSource === 'import' && index === 0
+								? 0
+								: Math.max(0, Math.min(clipDurationS, localStart)),
 						end:
-							index === arr.length - 1
+							segmentationSource === 'import' && index === arr.length - 1
 								? clipDurationS
 								: Math.max(0, Math.min(clipDurationS, localEnd))
 					};
 				})
-			: template.segmentWords;
+			: segmentWords;
 	clip.alignmentMetadata = buildSubtitleAlignmentMetadata(
 		segmentationSource,
 		alignmentSegment,
@@ -334,7 +339,7 @@ async function materializeTemplate(
 		startMs,
 		endMs,
 		alignmentSegment,
-		segmentationSource === 'local' ? clampedWords : template.segmentWords
+		segmentationSource === 'local' ? clampedWords : segmentWords
 	);
 	if (storedAlignedSegment) {
 		storedAlignedSegments.push(storedAlignedSegment);

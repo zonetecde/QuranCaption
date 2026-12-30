@@ -212,6 +212,7 @@ class GlobalState {
 			| 'notifications'
 			| 'ai-key'
 			| 'ai-batches'
+			| 'local-ai'
 			| 'transcript-key'
 			| 'quran-foundation'
 			| 'default-values'

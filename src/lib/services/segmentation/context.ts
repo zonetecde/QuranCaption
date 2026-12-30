@@ -45,6 +45,27 @@ export function getSegmentWords(segment: SegmentationSegment): SegmentationWordT
 }
 
 /**
+ * Comble les intervalles internes en avançant le début du mot suivant.
+ * @param {SegmentationWordTimestamp[]} words Mots d’un seul sous-titre après découpage.
+ * @param {SubtitleAlignmentMetadata['source']} source Origine des repères reçus.
+ * @returns {SegmentationWordTimestamp[]} Mots sans modifier les fins ni les repères importés.
+ */
+export function closeWordGaps(
+	words: SegmentationWordTimestamp[],
+	source: SubtitleAlignmentMetadata['source']
+): SegmentationWordTimestamp[] {
+	if (source === 'import' || words.length < 2) return words;
+	let start = words[0].start;
+	return words.map((word, i) => {
+		const previous = words[i - 1];
+		// Plusieurs références Hafs peuvent partager le même mot prononcé.
+		if (previous && (previous.start !== word.start || previous.end !== word.end))
+			start = Math.min(previous.end, word.start);
+		return start === word.start ? word : { ...word, start };
+	});
+}
+
+/**
  * Filtre les mots MFA d'un segment pour un verset donné.
  *
  * @param {SegmentationWordTimestamp[]} words Liste de mots MFA.

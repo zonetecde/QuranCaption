@@ -1,8 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Project } from '$lib/classes/project/Project';
-import type { LocalSegmentationStatus, SegmentationWordTimestamp } from './types';
+import type { LocalModel, LocalSegmentationStatus, SegmentationWordTimestamp } from './types';
 import { projectReading, segmentationReading } from './riwayah';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { runTilawa } from './tilawa';
 import { invokeSegmentation } from './operation';
 import type { recitationPlan } from './audio';
 
@@ -37,10 +38,13 @@ export function supportsLocalSegmentation(project: Project, align: boolean): boo
 }
 
 /** Vérifie aussi le support de la commande ciblée dans le moteur installé.
+ * @param {LocalModel} [model] Moteur de minutage choisi.
  * @returns {Promise<boolean>} Disponibilité du modèle et du nouveau point d'entrée.
  */
-export async function localWordTimingReady(): Promise<boolean> {
+export async function localWordTimingReady(model?: LocalModel): Promise<boolean> {
 	try {
+		if (model === 'Tilawa')
+			return (await invoke<LocalSegmentationStatus>('tilawa_status')).state === 'ready';
 		const status = await invoke<LocalSegmentationStatus>('recitation_engine_status');
 		return (
 			status?.state === 'ready' &&
@@ -60,6 +64,7 @@ export async function localWordTimingReady(): Promise<boolean> {
  * @param {number} endMs Borne de fin en millisecondes.
  * @param {AbortSignal} signal Annulation de cette demande.
  * @param {() => boolean} current Garde vérifiée avant de lancer chaque passage.
+ * @param {LocalModel} [model] Moteur de minutage choisi.
  * @returns {Promise<SegmentationWordTimestamp[]>} Repères relatifs à l'extrait.
  */
 export function alignLocalWords(
@@ -68,14 +73,21 @@ export function alignLocalWords(
 	startMs: number,
 	endMs: number,
 	signal: AbortSignal,
-	current: () => boolean
+	current: () => boolean,
+	model?: LocalModel
 ): Promise<SegmentationWordTimestamp[]> {
 	const result = nextLocalCalculation.then(async () => {
 		signal.throwIfAborted();
 		if (!current()) return [];
+		const timeout = AbortSignal.any([signal, AbortSignal.timeout(90_000)]);
+		if (model === 'Tilawa') {
+			if (!words.length || words.length > 160 || endMs - startMs > 90_000 || endMs - startMs < 100)
+				return [];
+			return (await runTilawa(plan, timeout, { words, startMs, endMs })).words;
+		}
 		const result = await invokeSegmentation<{ words: SegmentationWordTimestamp[] }>(
 			'align_quran_words_local',
-			AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
+			timeout,
 			{ plan, words, startMs, endMs }
 		);
 		return result.words;

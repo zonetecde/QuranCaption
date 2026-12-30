@@ -1,12 +1,6 @@
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { exists } from '@tauri-apps/plugin-fs';
 import { videoEncoding } from './videoEncoding';
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import {
-	getCurrentWindow,
-	getAllWindows,
-	type BackgroundThrottlingPolicy
-} from '@tauri-apps/api/window';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
@@ -85,7 +79,7 @@ export default class ExportQueue {
 	private static subscriptions?: Promise<void>;
 	private static isQueueTickRunning = false;
 	private static queueIntervalId: number | null = null;
-	private static readonly draining = new Set<string>();
+	private static readonly running = new Set<Exportation>();
 
 	/** Réserve la composition, publie la copie puis l'index, avant tout démarrage.
 	 * @param {Project} project Copie indépendante de la session.
@@ -140,7 +134,7 @@ export default class ExportQueue {
 		if (!options.batch) globalState.uiState.showExportMonitor = true;
 		if (options.exportKind === ExportKind.Image && !isAndroid) {
 			try {
-				await this.openExportWindow(exportId);
+				await this.startExport(exportId);
 			} catch (error) {
 				await this.fail(id, error);
 				throw error;
@@ -168,8 +162,7 @@ export default class ExportQueue {
 	 */
 	private static hasActiveVideoExport(): boolean {
 		return Boolean(
-			(isAndroid && globalState.uiState.activeExportId) ||
-				ExportQueue.draining.size ||
+			ExportQueue.running.size ||
 				ExportService.currentlyExportingProjects().some(
 					(exp) =>
 						(isAndroid || exp.exportKind === ExportKind.Video) &&
@@ -206,6 +199,10 @@ export default class ExportQueue {
 			const priority = singles.length > 0 && jobs.some((job) => job.batch);
 			// Sur mobile, le coordinateur unique doit finir avant de changer de vidéo.
 			const interrupt = priority && !isAndroid && !isIOS;
+			// Un rendu annulé peut encore être en train de libérer son encodeur.
+			const stopping = [...ExportQueue.running].filter(
+				(job) => job.exportKind === ExportKind.Video && job.currentState === ExportState.Canceled
+			).length;
 			let occupied = 0;
 			for (const item of jobs) {
 				if (
@@ -232,11 +229,7 @@ export default class ExportQueue {
 					item.pausedAt = null;
 				}
 			}
-			if (
-				isAndroid || isIOS
-					? ExportQueue.hasActiveVideoExport()
-					: occupied + ExportQueue.draining.size >= limit
-			)
+			if (isAndroid || isIOS ? ExportQueue.hasActiveVideoExport() : occupied + stopping >= limit)
 				return;
 
 			nextExport = (priority ? singles : jobs).find(
@@ -253,7 +246,7 @@ export default class ExportQueue {
 			await ExportService.saveExports();
 
 			if (nextExport.currentState === ExportState.Initializing)
-				await ExportQueue.openExportWindow(nextExport.exportId.toString());
+				await ExportQueue.startExport(nextExport.exportId.toString());
 		} catch (error) {
 			if (nextExport) await ExportQueue.fail(nextExport.exportId, error);
 			else throw error;
@@ -280,47 +273,30 @@ export default class ExportQueue {
 		await ExportService.saveExports();
 	}
 
-	/** Démarre le coordinateur Android ou la fenêtre de rendu desktop.
+	/** Démarre le coordinateur adapté à la plateforme.
 	 * @param {string} exportId Identifiant du rendu.
 	 * @returns {Promise<void>} Création du coordinateur.
 	 */
-	private static async openExportWindow(exportId: string) {
+	private static async startExport(exportId: string) {
+		const id = Number(exportId);
 		if (isIOS) {
 			const { exportVideo } = await import('$lib/platform/ios/record');
-			if (!ExportService.findExportById(Number(exportId))?.isOnGoing()) return;
+			const job = ExportService.findExportById(id);
+			if (!job?.isOnGoing()) return;
 			// L'enregistreur iOS libère lui-même les médias après la dernière lecture.
-			this.draining.add(exportId);
-			await exportVideo(Number(exportId)).finally(() => this.draining.delete(exportId));
+			this.running.add(job);
+			await exportVideo(id).finally(() => this.running.delete(job));
 			return;
 		}
-		if (isAndroid) {
-			if (globalState.uiState.activeExportId) throw new Error('EXPORT_BUSY');
-			globalState.uiState.activeExportId = exportId;
-			return;
-		}
-		const w = new WebviewWindow(exportId, {
-			visible: false,
-			focus: false,
-			skipTaskbar: true,
-			backgroundThrottling: 'disabled' as BackgroundThrottlingPolicy,
-			alwaysOnTop: false,
-			alwaysOnBottom: true,
-			title: 'QC - ' + exportId,
-			url:
-				'/exporter?' +
-				new URLSearchParams({
-					owner: getCurrentWindow().label,
-					id: exportId
-				}) // Met en paramètre l'ID de l'export pour que l'exportateur puisse le récupérer
-		});
-
-		await w.once('tauri://error', (event) => {
-			void ExportQueue.fail(Number(exportId), event.payload).catch(console.error);
-		});
-		await w.once('tauri://destroyed', () => {
-			ExportQueue.draining.delete(exportId);
-			void ExportQueue.fail(Number(exportId), 'EXPORT_WINDOW_CLOSED').catch(console.error);
-		});
+		const { runExport } = await import('./runExport');
+		const job = ExportService.findExportById(id);
+		if (!job?.isOnGoing()) return;
+		this.running.add(job);
+		// Le prochain passage de la file peut lancer une seconde vidéo sur ordinateur.
+		void runExport(job)
+			.catch((error) => this.fail(id, error))
+			.finally(() => this.running.delete(job))
+			.catch(console.error);
 	}
 
 	/** Laisse le rendu actif terminer son nettoyage. Un démarrage tardif est refusé côté natif.
@@ -340,25 +316,6 @@ export default class ExportQueue {
 		if ((active === null && !preparing) || !item.isOnGoing()) return;
 		item.currentState = ExportState.Canceled;
 		item.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
-		if (isIOS && this.draining.has(exportId)) return;
-		if (active) {
-			if (!isAndroid && item.exportKind === ExportKind.Video) this.draining.add(exportId);
-			return;
-		}
-		try {
-			if (isAndroid && globalState.uiState.activeExportId === exportId) {
-				// Fermer le coordinateur sans réutiliser son service pendant l'arrêt.
-				this.draining.add(exportId);
-				globalState.uiState.activeExportId = null;
-				await invoke('stop_android_export_foreground_service', { exportId });
-			} else if (!isAndroid && !isIOS) {
-				const worker = (await getAllWindows()).find((win) => win.label === exportId);
-				await worker?.close();
-			}
-		} catch (error) {
-			console.error(error);
-		} finally {
-			await ExportService.cleanup(item.exportId).finally(() => this.draining.delete(exportId));
-		}
+		if (!active && !this.running.has(item)) await ExportService.cleanup(item.exportId);
 	}
 }

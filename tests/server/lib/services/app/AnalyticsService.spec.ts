@@ -212,12 +212,11 @@ describe('analytics surface and queue', () => {
 			{ eventName: 'project_created', properties: { app_locale: 'en' } }
 		]);
 	});
-	it('accepts only a top-level main surface outside the exporter route', () => {
-		expect(isMainAnalyticsSurface('/', true, 'main')).toBe(true);
-		expect(isMainAnalyticsSurface('/projects', true, undefined)).toBe(true);
-		expect(isMainAnalyticsSurface('/exporter', true, 'main')).toBe(false);
-		expect(isMainAnalyticsSurface('/', false, 'main')).toBe(false);
-		expect(isMainAnalyticsSurface('/', true, 'export-42')).toBe(false);
+	it('accepts only a top-level main surface', () => {
+		expect(isMainAnalyticsSurface(true, 'main')).toBe(true);
+		expect(isMainAnalyticsSurface(true, undefined)).toBe(true);
+		expect(isMainAnalyticsSurface(false, 'main')).toBe(false);
+		expect(isMainAnalyticsSurface(true, 'export-42')).toBe(false);
 	});
 
 	it('bounds queued events and drops them after analytics is disabled or failed', () => {

@@ -464,7 +464,7 @@ sequenceDiagram
     participant X as Exporter
     participant Q as ExportQueue
     participant S as ExportService
-    participant W as ExporterWorkspace
+    participant W as runExport
     participant R as Scène partagée
     participant N as Rust et wgpu
     E->>X: Demande avec plages et destination
@@ -472,7 +472,7 @@ sequenceDiagram
     X->>Q: Inscrire le travail
     Q->>N: Réserver les sources et la destination
     Q->>S: Publier la copie V4 puis l'index
-    Q->>W: Fenêtre desktop ou iframe Android
+    Q->>W: Démarrer le coordinateur local
     W->>S: Relire la copie par exportId
     W->>R: Préparer médias, styles et sous-titres
     R-->>W: Données de scène

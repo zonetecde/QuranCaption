@@ -27,9 +27,8 @@
 		);
 	}
 	// Ne pas initialiser les raccourcis, le routeur de projets ni les paramètres avant validation.
-	let ready = $state(!browser || window.parent !== window || location.pathname === '/exporter');
-	const main =
-		browser && window.parent === window && location.pathname !== '/exporter' && isTauri() && !isIOS;
+	let ready = $state(!browser || window.parent !== window);
+	const main = browser && window.parent === window && isTauri() && !isIOS;
 	$effect(() => {
 		if (!main || isMobile || !ready) return;
 		const tab =

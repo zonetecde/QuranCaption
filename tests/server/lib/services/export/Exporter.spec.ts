@@ -53,10 +53,6 @@ import ExportService, { applyExportProgress } from '$lib/services/export/ExportS
 import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
 
 vi.mock('@tauri-apps/api/core', { spy: true });
-vi.mock('@tauri-apps/api/window', async (original) => ({
-	...(await original<typeof import('@tauri-apps/api/window')>()),
-	getAllWindows: async () => []
-}));
 vi.mock('@tauri-apps/api/path', { spy: true });
 vi.mock('@tauri-apps/plugin-fs', { spy: true });
 
@@ -222,9 +218,9 @@ describe('Native project rendering', () => {
 		const monitor = globalState.uiState.showExportMonitor;
 		const worker = ExportQueue as unknown as {
 			ensureBackgroundWorkersStarted: () => void;
-			openExportWindow: (id: string) => Promise<void>;
+			startExport: (id: string) => Promise<void>;
 		};
-		const open = vi.spyOn(worker, 'openExportWindow').mockResolvedValue();
+		const open = vi.spyOn(worker, 'startExport').mockResolvedValue();
 		vi.spyOn(worker, 'ensureBackgroundWorkersStarted').mockImplementation(() => {});
 		vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('test');
 		vi.spyOn(ProjectService, 'ensureFolder').mockResolvedValue('test');
@@ -325,11 +321,11 @@ describe('Native project rendering', () => {
 			const cleanup = vi.spyOn(ExportService, 'cleanup').mockResolvedValue();
 			vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
 			const queue = ExportQueue as unknown as {
-				openExportWindow: (id: string) => Promise<void>;
+				startExport: (id: string) => Promise<void>;
 				processExportQueue: () => Promise<void>;
 			};
 			const open = vi
-				.spyOn(queue, 'openExportWindow')
+				.spyOn(queue, 'startExport')
 				.mockRejectedValueOnce('denied')
 				.mockResolvedValue();
 			await queue.processExportQueue();
@@ -349,7 +345,7 @@ describe('Native project rendering', () => {
 		}
 	});
 
-	it('does not open a worker canceled during the initialization write', async () => {
+	it('does not start an export canceled during the initialization write', async () => {
 		const prior = globalState.exportations;
 		const job = new Exportation(
 			63,
@@ -369,10 +365,10 @@ describe('Native project rendering', () => {
 			vi.spyOn(core, 'invoke').mockResolvedValue(false);
 			vi.spyOn(ExportService, 'saveExports').mockImplementationOnce(() => ExportQueue.cancel(job));
 			const queue = ExportQueue as unknown as {
-				openExportWindow: (id: string) => Promise<void>;
+				startExport: (id: string) => Promise<void>;
 				processExportQueue: () => Promise<void>;
 			};
-			const open = vi.spyOn(queue, 'openExportWindow').mockResolvedValue();
+			const open = vi.spyOn(queue, 'startExport').mockResolvedValue();
 			await queue.processExportQueue();
 			expect(job.currentState).toBe(ExportState.Canceled);
 			expect(cleanup).toHaveBeenCalledExactlyOnceWith(63);
@@ -714,10 +710,10 @@ describe('Native project rendering', () => {
 				}) as Exportation
 		);
 		const queue = ExportQueue as unknown as {
-			openExportWindow: (id: string) => Promise<void>;
+			startExport: (id: string) => Promise<void>;
 			processExportQueue: () => Promise<void>;
 		};
-		const open = vi.spyOn(queue, 'openExportWindow').mockResolvedValue();
+		const open = vi.spyOn(queue, 'startExport').mockResolvedValue();
 		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
 		vi.spyOn(ExportService, 'currentlyExportingProjects').mockImplementation(() =>
 			jobs.filter((job) => job.currentState !== ExportState.Exported)
@@ -777,8 +773,8 @@ describe('Native project rendering', () => {
 			const [second, first, pending, other, oldest] = jobs;
 			const open = vi
 				.spyOn(
-					ExportQueue as unknown as { openExportWindow: (id: string) => Promise<void> },
-					'openExportWindow'
+					ExportQueue as unknown as { startExport: (id: string) => Promise<void> },
+					'startExport'
 				)
 				.mockResolvedValue();
 			const pause = vi.spyOn(core, 'invoke').mockResolvedValue(true);
@@ -829,8 +825,8 @@ describe('Native project rendering', () => {
 		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
 		const open = vi
 			.spyOn(
-				ExportQueue as unknown as { openExportWindow: (id: string) => Promise<void> },
-				'openExportWindow'
+				ExportQueue as unknown as { startExport: (id: string) => Promise<void> },
+				'startExport'
 			)
 			.mockResolvedValue();
 		const pause = vi.spyOn(core, 'invoke').mockResolvedValueOnce(false).mockResolvedValue(true);
@@ -854,8 +850,8 @@ describe('Native project rendering', () => {
 		} as Exportation;
 		const open = vi
 			.spyOn(
-				ExportQueue as unknown as { openExportWindow: (id: string) => Promise<void> },
-				'openExportWindow'
+				ExportQueue as unknown as { startExport: (id: string) => Promise<void> },
+				'startExport'
 			)
 			.mockResolvedValue();
 		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);

@@ -26,7 +26,10 @@ import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { allowed } from '$lib/services/app/analyticsCatalogue';
 import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
 import { get } from 'svelte/store';
-import ExportService, { type ExportLogPayload } from '$lib/services/export/ExportService';
+import ExportService, {
+	applyExportProgress,
+	type ExportLogPayload
+} from '$lib/services/export/ExportService';
 
 /**
  * Crée une ligne de log de capture avec des caractères UTF-8.
@@ -161,17 +164,9 @@ describe('export log files', () => {
 			const logHandler = vi
 				.mocked(listen)
 				.mock.calls.find(([event]) => event === 'export-log-main')?.[1];
-			const progressHandler = vi
-				.mocked(listen)
-				.mock.calls.find(([event]) => event === 'export-progress-main')?.[1];
 			expect(logHandler).toBeDefined();
-			expect(progressHandler).toBeDefined();
 			logHandler?.({ event: 'export-log-main', id: 1, payload: createLog(123, 'Last line') });
-			progressHandler?.({
-				event: 'export-progress-main',
-				id: 2,
-				payload: { exportId: 123, currentState, progress: 100, currentTime: 1000 }
-			});
+			applyExportProgress({ exportId: 123, currentState, progress: 100, currentTime: 1000 });
 			await vi.advanceTimersByTimeAsync(0);
 			expect(writeTextFile).toHaveBeenCalledTimes(1);
 			expect(vi.mocked(writeTextFile).mock.calls[0][1]).toContain('Last line\n');

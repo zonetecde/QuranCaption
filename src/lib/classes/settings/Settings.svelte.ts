@@ -396,7 +396,6 @@ export default class Settings extends SerializableBase {
 		if (
 			typeof window !== 'undefined' &&
 			window.parent === window &&
-			location.pathname !== '/exporter' &&
 			'__TAURI_INTERNALS__' in window
 		) {
 			const { cleanPresetCache } = await import('$lib/services/styles/presetFiles');

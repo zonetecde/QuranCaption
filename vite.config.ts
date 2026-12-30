@@ -17,9 +17,6 @@ export default defineConfig({
 	resolve: {
 		alias: android
 			? {
-					'@tauri-apps/api/core': decodeURIComponent(
-						new URL('./src/lib/platform/android/core.ts', import.meta.url).pathname
-					).replace(/^\/([A-Za-z]:\/)/, '$1'),
 					'@tauri-apps/api/path': decodeURIComponent(
 						new URL('./src/lib/platform/android/path.ts', import.meta.url).pathname
 					).replace(/^\/([A-Za-z]:\/)/, '$1')

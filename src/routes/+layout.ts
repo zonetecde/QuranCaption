@@ -48,7 +48,7 @@ export const load = async () => {
 	}
 	// Les deux surfaces de rendu doivent résoudre les mêmes noms dès la première image.
 	await Promise.all([
-		!embedded && location.pathname !== '/exporter' && loadHafsSmart().catch(console.warn),
+		!embedded && loadHafsSmart().catch(console.warn),
 		Settings.load(),
 		RecitersManager.loadReciters(),
 		SpeakersManager.loadSpeakers(),
@@ -57,7 +57,7 @@ export const load = async () => {
 		AnalyticsService.diagnose('startup', 'initialize', error);
 		throw error;
 	});
-	if (!embedded && location.pathname !== '/exporter' && !exportsLoaded) {
+	if (!embedded && !exportsLoaded) {
 		exportsLoaded = true;
 		if (isTauri() && globalState.settings && !globalState.settings.legacySettingsImported) {
 			const { migrateSettings } = await import('$lib/services/project/migration/settings');
@@ -79,8 +79,7 @@ Quran.load();
 QPCFontProvider.loadImportedFonts();
 
 // La première synchronisation est gérée par l’écran d’accueil.
-if (!embedded && location.pathname !== '/exporter')
-	window.setInterval(() => void syncLibrary(), 24 * 60 * 60 * 1000);
+if (!embedded) window.setInterval(() => void syncLibrary(), 24 * 60 * 60 * 1000);
 
 let errorDialogOpen = false;
 window.addEventListener('error', (event) => {

@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
+import { Quran } from '$lib/classes/quran/Quran';
+import { prepareRender } from '$lib/services/export/prepareRender';
 import * as notifications from '$lib/platform/android/exportNotifications';
 import ExportQueue from '$lib/services/export/ExportQueue';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportService, { applyExportProgress } from '$lib/services/export/ExportService';
 
+vi.mock('$lib/services/export/prepareRender', () => ({ prepareRender: vi.fn() }));
+vi.mock('$lib/services/app/UserAttentionService', () => ({ notifyLongTaskCompletion: vi.fn() }));
 vi.mock('@tauri-apps/api/core', async (original) => ({
 	...(await original<typeof import('@tauri-apps/api/core')>()),
 	invoke: vi.fn(async () => null)
@@ -20,7 +24,8 @@ vi.mock('$lib/services/project/ProjectService', () => ({
 
 afterEach(() => {
 	globalState.exportations = [];
-	globalState.uiState.activeExportId = null;
+	vi.unstubAllGlobals();
+	vi.mocked(invoke).mockReset();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -60,6 +65,35 @@ describe('Android export coordination', () => {
 		}
 	});
 
+	it('isolates cancellation and background readiness between consecutive exports', async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('window', globalThis);
+		await notifications.start('22', 'one.mp4');
+		await notifications.backgroundReady();
+		const update = Promise.withResolvers<boolean>();
+		vi.mocked(invoke).mockReturnValueOnce(update.promise).mockResolvedValueOnce(false);
+		notifications.update(1, ExportState.CreatingVideo);
+		const stopping = notifications.stop();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(invoke).not.toHaveBeenCalledWith('stop_android_export_foreground_service', {
+			exportId: '22'
+		});
+		update.resolve(true);
+		await stopping;
+		expect(invoke).toHaveBeenCalledWith('cancel_export', { exportId: '22' });
+		expect(notifications.cancellationRequested).toBe(true);
+		await notifications.start('23', 'two.mp4');
+		try {
+			await notifications.backgroundReady();
+			expect(notifications.cancellationRequested).toBe(false);
+			expect(invoke).toHaveBeenCalledWith('mark_android_export_background_ready', {
+				exportId: '23'
+			});
+		} finally {
+			await notifications.stop();
+		}
+	});
+
 	it.each([
 		[false, true],
 		[false, false],
@@ -75,7 +109,7 @@ describe('Android export coordination', () => {
 				0,
 				1000,
 				'',
-				ExportState.Initializing,
+				ExportState.WaitingForRecord,
 				30
 			);
 			const waiting = new Exportation(
@@ -90,17 +124,48 @@ describe('Android export coordination', () => {
 				30
 			);
 			globalState.exportations = [waiting, canceled];
-			globalState.uiState.activeExportId = '17';
+			waiting.exportKind = ExportKind.Image;
+			vi.stubGlobal('window', globalThis);
+			vi.spyOn(Quran, 'load').mockResolvedValue();
+			vi.spyOn(ExportService, 'loadProject').mockResolvedValue({} as never);
+			vi.spyOn(ExportService, 'flushExportLogs').mockResolvedValue();
+			const prepare = Promise.withResolvers<Awaited<ReturnType<typeof prepareRender>>>();
+			vi.mocked(prepareRender)
+				.mockReturnValueOnce(prepare.promise)
+				.mockResolvedValue({
+					media: {},
+					captions: [],
+					output: { ranges: [] },
+					totalDuration: 1000
+				} as never);
 			vi.spyOn(ExportService, 'currentlyExportingProjects').mockImplementation(() =>
 				globalState.exportations.filter((item) => item.isOnGoing())
 			);
 			vi.spyOn(ExportService, 'cleanup').mockResolvedValue();
-			vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
 			vi.spyOn(canceled, 'trackAnalyticsTerminal').mockReturnValue(true);
-			const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const report = vi.spyOn(console, 'warn').mockImplementation(() => {});
 			const stop = Promise.withResolvers<boolean>();
-			vi.mocked(invoke).mockResolvedValueOnce(reservation).mockReturnValueOnce(stop.promise);
-			const cancellation = ExportQueue.cancel(canceled);
+			vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+				if (cmd === 'cancel_export') return reservation;
+				if (
+					cmd === 'stop_android_export_foreground_service' &&
+					Reflect.get(args!, 'exportId') === '17'
+				)
+					return stop.promise;
+				if (cmd === 'render_project') return 'content://downloads/18';
+				if (cmd === 'android_export_name') return 'image.png';
+				return false;
+			});
+			await ExportQueue.processExportQueue();
+			await vi.waitFor(() =>
+				expect(prepareRender).toHaveBeenCalledWith(
+					expect.anything(),
+					canceled,
+					canceled.finalFileName
+				)
+			);
+			await ExportQueue.cancel(canceled);
+			prepare.resolve({} as never);
 			try {
 				await vi.waitFor(() =>
 					expect(invoke).toHaveBeenLastCalledWith('stop_android_export_foreground_service', {
@@ -112,13 +177,16 @@ describe('Android export coordination', () => {
 			} finally {
 				if (stopped) stop.resolve(true);
 				else stop.reject('Unable to stop the service');
-				await cancellation;
+				await vi.waitFor(() => expect(Reflect.get(ExportQueue, 'running').size).toBe(0));
 			}
 			expect(report).toHaveBeenCalledTimes(stopped ? 0 : 1);
 			expect(canceled.currentState).toBe(ExportState.Canceled);
 			await ExportQueue.processExportQueue();
-			expect(globalState.uiState.activeExportId).toBe('18');
-			expect(waiting.currentState).toBe(ExportState.Initializing);
+			expect(ExportService.cleanup).toHaveBeenCalledTimes(1);
+			await vi.waitFor(() => expect(waiting.currentState).toBe(ExportState.Exported));
+			expect(waiting.finalFilePath).toBe('content://downloads/18');
+			expect(waiting.finalFileName).toBe('image.png');
+			expect(ExportService.cleanup).toHaveBeenCalledTimes(2);
 		}
 	);
 
@@ -135,42 +203,20 @@ describe('Android export coordination', () => {
 		const jobs = [single, next, current];
 		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue(jobs);
 		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
-		globalState.uiState.activeExportId = '1';
+		const start = vi
+			.spyOn(
+				ExportQueue as unknown as { startExport: (id: string) => Promise<void> },
+				'startExport'
+			)
+			.mockResolvedValue();
 		await ExportQueue.processExportQueue();
 		expect(current.pausedAt).toBeUndefined();
 		expect(single.currentState).toBe(ExportState.WaitingForRecord);
 		jobs.pop();
-		globalState.uiState.activeExportId = null;
+		expect(start).not.toHaveBeenCalled();
 		await ExportQueue.processExportQueue();
-		expect(globalState.uiState.activeExportId).toBe('3');
+		expect(start).toHaveBeenCalledWith('3');
 		expect(next.currentState).toBe(ExportState.WaitingForRecord);
-	});
-
-	it('queues an image request until the video iframe has finished cleanup', async () => {
-		const item = new Exportation(
-			18,
-			'images',
-			'/temp/images',
-			{ width: 320, height: 180 },
-			0,
-			1000,
-			'',
-			ExportState.WaitingForRecord,
-			30
-		);
-		item.exportKind = ExportKind.Image;
-		globalState.exportations = [item];
-		globalState.uiState.activeExportId = '17';
-		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([item]);
-		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
-		const queue = ExportQueue as unknown as { processExportQueue: () => Promise<void> };
-		await queue.processExportQueue();
-		expect(globalState.uiState.activeExportId).toBe('17');
-		expect(item.currentState).toBe(ExportState.WaitingForRecord);
-		globalState.uiState.activeExportId = null;
-		await queue.processExportQueue();
-		expect(globalState.uiState.activeExportId).toBe('18');
-		expect(item.currentState).toBe(ExportState.Initializing);
 	});
 
 	it('updates live progress, coalesces writes and persists the published URI immediately', async () => {

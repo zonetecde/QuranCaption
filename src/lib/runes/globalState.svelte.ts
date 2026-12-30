@@ -191,7 +191,6 @@ class GlobalState {
 			| 'display',
 		// Indique si on affiche le moniteur d'exportation
 		showExportMonitor: false,
-		activeExportId: null as string | null,
 		isSettingsOpen: false,
 		selectedStatuses: Status.getAllStatuses(),
 		filteredProjects: [] as ProjectDetail[],

@@ -23,9 +23,9 @@ export interface UpdateTarget {
 	androidVersionCode?: number;
 }
 
-/** @returns {Promise<string>} Version installée, y compris dans l'iframe Android. */
+/** @returns {Promise<string>} Version installée. */
 export async function getAppVersion(): Promise<string> {
-	const version = isAndroid ? await invoke<string>('plugin:app|version') : await getVersion();
+	const version = await getVersion();
 	return version || '0.0.0';
 }
 

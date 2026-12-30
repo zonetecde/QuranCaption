@@ -288,21 +288,12 @@ export function sanitizeAnalyticsProperties(properties?: UnknownRecord): Unknown
 
 /**
  * Checks whether analytics is running on the main application surface.
- * @param {string} pathname Current pathname.
  * @param {boolean} isTopLevel Whether the page is the top-level window.
  * @param {string | undefined} webviewLabel Tauri label when available.
  * @returns {boolean} Whether the surface is the main application window.
  */
-export function isMainAnalyticsSurface(
-	pathname: string,
-	isTopLevel: boolean,
-	webviewLabel?: string
-): boolean {
-	return (
-		isTopLevel &&
-		!pathname.startsWith('/exporter') &&
-		(webviewLabel === undefined || webviewLabel === 'main')
-	);
+export function isMainAnalyticsSurface(isTopLevel: boolean, webviewLabel?: string): boolean {
+	return isTopLevel && (webviewLabel === undefined || webviewLabel === 'main');
 }
 
 export class AnalyticsService {
@@ -326,7 +317,7 @@ export class AnalyticsService {
 			// The label is unavailable in the development browser.
 		}
 
-		if (!isMainAnalyticsSurface(window.location.pathname, window.top === window, webviewLabel)) {
+		if (!isMainAnalyticsSurface(window.top === window, webviewLabel)) {
 			this.disable();
 			return;
 		}

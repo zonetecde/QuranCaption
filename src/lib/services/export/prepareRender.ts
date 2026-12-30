@@ -94,7 +94,7 @@ export async function prepareRenderResources(
 		await QPCFontProvider.loadLayout('2');
 		await installResource('qpc4');
 	} else if (fonts.has('QPC2') && !QPCFontProvider.qpc2Glyphs) {
-		// La fenêtre d’export possède son propre inventaire. Sans tables locales, garder Hafs comme dans l’aperçu.
+		// Sans tables locales, garder Hafs comme dans l’aperçu.
 		try {
 			await localLibrary();
 			if (library.installed.qpc2?.item) await QPCFontProvider.loadLayout('2', true);

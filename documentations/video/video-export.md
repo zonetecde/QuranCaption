@@ -11,11 +11,11 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
    export partent de la même copie. Le lot appelle `queueProjectVideo` avec le projet et le chemin
    réservés pour chaque entrée. `ExportQueue.enqueue` réserve les ressources auprès de Rust.
    `ExportService` écrit la copie V4 dans le dossier des exports et conserve les préférences
-   d'encodage avec le travail. `ExporterWorkspace.svelte` recharge cette copie sans installer de
-   projet actif. Il précharge les variantes arabes des valeurs de base, des surcharges et des images
-   clés, puis construit `media`, `captions` et `output`. Les fichiers média restent référencés par
-   chemin. Modifier ou retirer un fichier source sur disque pendant le traitement peut donc affecter
-   le résultat. Vérifier cette entrée aussi pour les lots. Les tests de `nativeCaptions` et de
+   d'encodage avec le travail. `runExport.ts` recharge cette copie sans installer de projet actif.
+   Il précharge les variantes arabes des valeurs de base, des surcharges et des images clés, puis
+   construit `media`, `captions` et `output`. Les fichiers média restent référencés par chemin.
+   Modifier ou retirer un fichier source sur disque pendant le traitement peut donc affecter le
+   résultat. Vérifier cette entrée aussi pour les lots. Les tests de `nativeCaptions` et de
    `nativeMedia` vérifient les données transmises au moteur.
 2. `output.ranges` contient les plages retenues après sélection, découpe des récitations et
    exclusions. Le rendu avance à la cadence de sortie et retrouve, pour chaque image, le temps dans
@@ -70,12 +70,11 @@ FFmpegKit. La progression Android évite la transition de largeur de 300 ms.
 
 Toute vidéo passe par `ExportQueue.processExportQueue` après inscription. Ce point d'entrée commun
 réserve le travail avant toute attente et vérifie de nouveau son état après l'écriture du moniteur.
-Il évite que deux demandes concurrentes remplacent le même coordinateur Android. Sur desktop, la
-fenêtre d'export transmet sa progression à la fenêtre propriétaire. Sur Android, `ExportHost.svelte`
-monte une iframe de même origine par travail pour isoler sa copie du projet. Le pont
-`platform/android/core.ts` utilise le canal Tauri de la WebView principale. L'hôte vérifie l'origine
-et la fenêtre émettrice. Le coordinateur transmet un instantané Svelte à `render_project` et garde
-la file occupée jusqu'au nettoyage du service au premier plan.
+Sous Windows, Linux, macOS et Android, `runExport.ts` charge chaque copie figée dans la fenêtre qui
+a reçu la demande. Il appelle directement `render_project` et met à jour le moniteur local sans
+créer de WebView ni d'iframe. Sur ordinateur, les rendus parallèles ont chacun leur copie et leur
+suivi. Sur Android, vidéos et images partagent un seul créneau. La file attend la fin des appels de
+notification et l'arrêt du service au premier plan avant de passer au fichier suivant.
 
 La progression du moteur est interrogée toutes les 300 ms, sans requêtes concurrentes. Le moniteur
 reçoit la progression immédiatement et sans transition de largeur sur Android. Les écritures
@@ -147,11 +146,6 @@ la progression de 0 à 100 % et le service Android a publié la notification de 
 renvoyé une URI dans Téléchargements. FFprobe a confirmé 150 images H.264 en 1080 × 1920 à 30 i/s et
 deux pistes de 5 s (vidéo et AAC). La copie de travail a été retirée. L'annulation au chargement a
 aussi été vérifiée. Cet essai fonctionnel court en debug ne mesure pas le débit en release.
-
-Les appels attendus dans l'iframe doivent passer par le relais IPC. Les fonctions Tauri qui
-importent directement `./core.js` renvoient leurs callbacks à la WebView principale. Utiliser les
-adaptateurs de chemins et `VersionService.getAppVersion` pour éviter une attente indéfinie pendant
-l'initialisation.
 
 ### Essais isolés de la branche d'architecture
 

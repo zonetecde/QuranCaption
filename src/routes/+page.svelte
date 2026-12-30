@@ -3,7 +3,6 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid, isIOS, isMobile } from '$lib/platform/capabilities';
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
-	import ExportHost from '$lib/platform/android/ExportHost.svelte';
 	import Home from '$lib/components/home/Home.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
@@ -93,7 +92,6 @@
 	});
 </script>
 
-{#if isAndroid}<ExportHost />{/if}
 <Toaster
 	containerClassName={isAndroid || display.compact ? undefined : 'desktop-toasts'}
 	containerStyle={isAndroid || display.compact

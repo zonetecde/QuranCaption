@@ -32,9 +32,9 @@ est calculé par ligne après la césure. Les glyphes privés de QPC et ses code
 comme des caractères arabes pour cette étape. Les mots conservent leurs indices temporels dans
 l'ordre logique.
 
-La fenêtre d'export précharge les références et le catalogue des intervenants. Elle refuse les
-références coraniques invalides avant d'envoyer la scène au moteur. Aucun instantané du DOM n'entre
-dans le MP4.
+Le coordinateur précharge les références et le catalogue des intervenants. Il refuse les références
+coraniques invalides avant d'envoyer la scène au moteur. Aucun instantané du DOM n'entre dans le
+MP4.
 
 ## Validation et limites
 

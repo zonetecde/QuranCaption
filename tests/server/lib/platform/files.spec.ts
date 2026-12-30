@@ -7,6 +7,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 afterEach(() => {
 	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
 	vi.resetModules();
 	vi.clearAllMocks();
 });
@@ -48,25 +49,35 @@ it('never removes a selected local file', async () => {
 	expect(remove).not.toHaveBeenCalled();
 });
 
-it('routes path operations through the same IPC bridge as Android exports', async () => {
+it('uses native Tauri path operations for Android exports', async () => {
+	vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } });
 	const { join, basename, extname } = await import('$lib/platform/android/path');
 	await join('/data', 'exports', '7.json');
 	await basename('/data/7.json', '.json');
 	await extname('/data/7.json');
-	expect(invoke).toHaveBeenCalledWith('plugin:path|join', {
-		paths: ['/data', 'exports', '7.json']
-	});
-	expect(invoke).toHaveBeenCalledWith('plugin:path|basename', {
-		path: '/data/7.json',
-		ext: '.json'
-	});
-	expect(invoke).toHaveBeenCalledWith('plugin:path|extname', { path: '/data/7.json' });
+	expect(invoke).toHaveBeenCalledWith(
+		'plugin:path|join',
+		{
+			paths: ['/data', 'exports', '7.json']
+		},
+		undefined
+	);
+	expect(invoke).toHaveBeenCalledWith(
+		'plugin:path|basename',
+		{
+			path: '/data/7.json',
+			ext: '.json'
+		},
+		undefined
+	);
+	expect(invoke).toHaveBeenCalledWith('plugin:path|extname', { path: '/data/7.json' }, undefined);
 });
 
-it('loads the Android version through the export frame bridge', async () => {
+it('loads the Android version from the application WebView', async () => {
 	vi.stubEnv('TAURI_ENV_PLATFORM', 'android');
+	vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } });
 	vi.mocked(invoke).mockResolvedValue('1.2.62');
 	const { VersionService } = await import('$lib/services/app/VersionService.svelte');
 	expect(await VersionService.getAppVersion()).toBe('1.2.62');
-	expect(invoke).toHaveBeenCalledWith('plugin:app|version');
+	expect(invoke).toHaveBeenCalledWith('plugin:app|version', {}, undefined);
 });

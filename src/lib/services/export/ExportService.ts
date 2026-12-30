@@ -122,7 +122,7 @@ export default class ExportService {
 	constructor() {}
 
 	/**
-	 * Charge un projet (utiliser par la fenêtre d'export)
+	 * Charge la révision figée du projet à exporter.
 	 * @param exportId L'ID d'exportation (qui est aussi l'ID du projet)
 	 * @returns Le projet
 	 */
@@ -414,7 +414,7 @@ export default class ExportService {
 		}
 
 		// Seule la fenêtre initiale correspond à un vrai redémarrage du processus.
-		if (isAndroid ? window.parent !== window : getCurrentWindow().label !== 'main') {
+		if (!isAndroid && getCurrentWindow().label !== 'main') {
 			for (const job of globalState.exportations) if (job.isOnGoing()) this.foreignJobs.add(job);
 			return;
 		}
@@ -473,17 +473,9 @@ export default class ExportService {
 		}, 750);
 	}
 
-	/** Abonne le propriétaire avant tout lancement et défait un abonnement partiel.
-	 * @returns {Promise<void>} Les deux événements sont prêts.
-	 */
+	/** @returns {Promise<void>} Abonnement aux journaux du moteur natif. */
 	static async setupListener(): Promise<void> {
-		const stop = await listen('export-progress-main', exportProgress);
-		try {
-			await listen('export-log-main', exportLog);
-		} catch (error) {
-			stop();
-			throw error;
-		}
+		await listen('export-log-main', exportLog);
 	}
 
 	/**
@@ -584,12 +576,8 @@ function exportLog({ payload }: TauriEvent<ExportLogPayload | ExportIncident>): 
 	}
 }
 
-function exportProgress(event: TauriEvent<ExportProgress>): void {
-	applyExportProgress(event.payload);
-}
-
 /**
- * Applique la progression reçue de la fenêtre desktop ou du coordinateur Android.
+ * Applique la progression du coordinateur au moniteur local.
  * @param {ExportProgress} data État du rendu natif.
  * @returns {void}
  */

@@ -78,10 +78,13 @@ A random background folder can supply a still or looping video in place of video
 export. Check directly contained files first. For an overlay with transparency see the formats
 guide. The optional **Quran Caption card** adds a three-second card at the start or end.
 
-Enter **File Name** without an extension or leave it empty to use your default. Check **Save to**.
-If a file already exists choose **Keep both** to preserve it. Use **Review** to check low-confidence
-passages, missing words and translation alerts. Choose **Export anyway without reviewing** only
-after you have checked which warnings will remain. Choose **Export Video** when ready.
+Enter **File Name** without an extension or leave it empty to use your default. In **Save to**, pick
+a shortcut, use **Choose another folder…**, or type a folder name. A new folder is created on export
+under Quran Caption / exports on desktop or Download on Android. On desktop you can also paste a
+full path. Clear the field to restore the default destination. If a file already exists choose
+**Keep both** to preserve it. Use **Review** to check low-confidence passages, missing words and
+translation alerts. Choose **Export anyway without reviewing** only after you have checked which
+warnings will remain. Choose **Export Video** when ready.
 
 ## Further reading
 

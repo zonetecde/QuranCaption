@@ -1324,10 +1324,12 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             }
             return JSObject().apply { put("uri", created.toString()) }
         }
-        require(folderName.isNullOrEmpty() || folderName == "Quran Caption" || folderName == "Video")
         val subfolder = folderName.orEmpty()
+        require(subfolder != "." && subfolder != ".." && subfolder.none { it in "<>:\"/\\|?*" || it.isISOControl() })
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), subfolder)
+            val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val folder = File(downloads, subfolder)
+            require(subfolder.isEmpty() || folder.canonicalFile.parentFile == downloads.canonicalFile)
             require(folder.isDirectory || folder.mkdirs()) { "Unable to create public Downloads" }
             val destination = createAvailableFile(folder, safeName)
             try {

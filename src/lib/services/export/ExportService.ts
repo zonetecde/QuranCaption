@@ -8,9 +8,9 @@ import { isAndroid, isIOS } from '$lib/platform/capabilities';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { type Project } from '$lib/classes/project/Project';
-import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, writeTextFile } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
-import { documentDir, join } from '@tauri-apps/api/path';
+import { documentDir, isAbsolute, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openPath } from '@tauri-apps/plugin-opener';
@@ -149,7 +149,12 @@ export default class ExportService {
 	static async getExportFolder(): Promise<string> {
 		if (isIOS) return join(await documentDir(), 'exports');
 		if (!isAndroid && globalState.settings?.persistentUiState.videoExportFolder) {
-			return globalState.settings.persistentUiState.videoExportFolder;
+			const folder = globalState.settings.persistentUiState.videoExportFolder;
+			const destination = (await isAbsolute(folder))
+				? folder
+				: await join(await v4Path(this.exportFolder), folder);
+			if (!(await exists(destination))) await mkdir(destination, { recursive: true });
+			return destination;
 		}
 
 		return v4Path(this.exportFolder);

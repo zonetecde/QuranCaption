@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::VecDeque;
 use media::{Layers, ProjectMedia};
 
 /// Réduit rapidement la charge, puis attend une marge durable avant de remonter d'un palier.
@@ -72,6 +73,30 @@ fn preview_load_recovers_gradually() {
         load.observe(0.01, 0.042, 0);
     }
     assert_eq!(load.limits(0, 29, 90), (29, 90));
+}
+
+/// Consomme les coupes atteintes avant de présenter la prochaine image de lecture.
+fn skip_cuts(mut now: f64, cuts: &mut VecDeque<[f64; 2]>) -> f64 {
+    while let Some(&[start, end]) = cuts.front() {
+        if now < start {
+            break;
+        }
+        cuts.pop_front();
+        now = now.max(end);
+    }
+    now
+}
+
+/// Les coupes successives ne doivent ni arrêter la lecture ni ramener le curseur en arrière.
+#[cfg(test)]
+#[test]
+fn preview_skips_cuts_in_order() {
+    let mut cuts = VecDeque::from([[2., 4.], [4., 5.], [6., 7.]]);
+    assert_eq!(skip_cuts(1.9, &mut cuts), 1.9);
+    assert_eq!(skip_cuts(2., &mut cuts), 5.);
+    assert_eq!(skip_cuts(5.5, &mut cuts), 5.5);
+    assert_eq!(skip_cuts(7.1, &mut cuts), 7.1);
+    assert!(cuts.is_empty());
 }
 
 /// Horloge de lecture, indépendante des notifications de l'éditeur.
@@ -237,6 +262,7 @@ pub fn run(
     let mut speed = 1.;
     let mut playback_duration = 0.;
     let mut audition_end: Option<f64> = None;
+    let mut audition_skips = VecDeque::new();
     loop {
         let hovering = gpu.atlas.hover.is_some() || p.layers.screen.iter().any(|e| e.preview);
         #[cfg(target_os = "android")]
@@ -430,6 +456,7 @@ pub fn run(
                             .filter(|end| *end > p.base)
                         {
                             audition_end = Some(end);
+                            audition_skips = r.audition_skips;
                             playing = true;
                         } else if audition_end.take().is_some() {
                             playing = false;
@@ -443,7 +470,15 @@ pub fn run(
             continue;
         };
         let end = audition_end.unwrap_or(playback_duration);
-        let now = p.time(media, speed).min(end);
+        let mut now = p.time(media, speed).min(end);
+        if playing && audition_end.is_some() && !audition_skips.is_empty() {
+            let target = skip_cuts(now, &mut audition_skips).min(end);
+            if target > now {
+                p.seek(target);
+                now = target;
+                dirty = true;
+            }
+        }
         #[cfg(target_os = "android")]
         if gpu.target.lock().unwrap().is_none() {
             // Le prochain message de géométrie redessinera la scène sans rouvrir les médias.

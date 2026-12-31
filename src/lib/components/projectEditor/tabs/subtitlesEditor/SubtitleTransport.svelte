@@ -10,7 +10,9 @@
 	const video = $derived(globalState.getVideoPreviewState);
 	const editor = $derived(globalState.getSubtitlesEditorState);
 	const time = $derived(globalState.getTimelineState.cursorPosition);
-	const length = $derived(globalState.currentProject!.content.timeline.getPlaybackDuration().ms);
+	const length = $derived(
+		globalState.currentProject!.content.timeline.getLongestTrackDuration().ms
+	);
 	let loop = $state<number>();
 	$effect(() => {
 		const clip = editor.editSubtitle;
@@ -24,7 +26,7 @@
 
 <div class="panel-transport transport border-color" class:border-t={!compact} dir="ltr">
 	<span
-		>{clock(time)}{#if !compact}<small> / {clock(length)}</small>{/if}</span
+		>{clock(Math.min(time, length))}{#if !compact}<small> / {clock(length)}</small>{/if}</span
 	>
 	<div class="play">
 		<button

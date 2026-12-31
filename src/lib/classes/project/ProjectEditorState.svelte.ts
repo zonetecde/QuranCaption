@@ -7,6 +7,7 @@ import type {
 } from '../timeline/clips/Clip.svelte';
 import { ProjectEditorTabs } from '../enums';
 import { SerializableBase } from '../serialization/SerializableBase';
+import type { TimeRange } from '$lib/services/export/exportRanges';
 import type { MeaningExportRange } from '$lib/services/export/MeaningExportRangeService';
 
 /**
@@ -192,7 +193,8 @@ export class VideoPreviewState extends SerializableBase {
 	// Une commande explicite permet de réécouter deux fois le même passage.
 	playFrom: (positionMs: number) => void = () => {};
 	pauseAt: (positionMs: number) => void = () => {};
-	playRange: (startMs: number, endMs: number) => void = () => {};
+	toggleExportPlayback?: (positionMs: number) => void;
+	playRange: (startMs: number, endMs: number, skips?: TimeRange[]) => void = () => {};
 	// Activation temporaire pendant la saisie dans le compositeur de transcription.
 	setTemporaryPlaybackSpeed: (enabled: boolean) => void = () => {};
 

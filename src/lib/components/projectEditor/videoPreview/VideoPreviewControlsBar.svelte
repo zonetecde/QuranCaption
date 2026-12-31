@@ -15,18 +15,16 @@
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { display } from '$lib/runes/display.svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
-	import { isStyleWorkspace } from '$lib/classes/enums';
+	import { isStyleWorkspace, ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
 	let {
-		nativeDuration,
 		options,
 		setBoost,
 		togglePlayPause
 	}: {
-		nativeDuration?: number;
 		options?: Snippet;
 		setBoost?: (enabled: boolean) => void;
 		togglePlayPause: () => void;
@@ -43,15 +41,25 @@
 			seekVideo: () => string;
 		}
 	);
-	let durationMs = $derived(
-		() => nativeDuration || globalState.currentProject!.content.timeline.getPlaybackDuration().ms
+	const project = $derived(globalState.currentProject!);
+	const selection = $derived(
+		project.projectEditorState.currentTab === ProjectEditorTabs.Export
+			? globalState.getExportState
+			: undefined
 	);
-	let cursorMs = $derived(() => globalState.getTimelineState.cursorPosition);
+	const startMs = $derived(selection?.videoStartTime ?? 0);
+	const endMs = $derived(project.content.timeline.getLongestTrackDuration().ms);
+	const durationMs = $derived(
+		Math.max(0, Math.min(selection?.videoEndTime ?? endMs, endMs) - startMs)
+	);
+	const cursorMs = $derived(
+		Math.max(0, Math.min(globalState.getTimelineState.cursorPosition - startMs, durationMs))
+	);
 
-	let videoDuration = $derived(() => new Duration(durationMs()).getFormattedTime(false));
+	let videoDuration = $derived(() => new Duration(durationMs).getFormattedTime(false));
 
 	let currentDuration = $derived(() =>
-		new Duration(cursorMs()).getFormattedTime(false, !display.compact)
+		new Duration(cursorMs).getFormattedTime(false, !display.compact)
 	);
 
 	let isStyleTab = $derived(() =>
@@ -72,7 +80,7 @@
 	 * @returns {void}
 	 */
 	function seekTo(positionMs: number): void {
-		const position = Math.max(1, Math.min(positionMs, durationMs()));
+		const position = Math.max(1, startMs + Math.max(0, Math.min(positionMs, durationMs)));
 		globalState.getTimelineState.cursorPosition = position;
 		globalState.getTimelineState.movePreviewTo = position;
 		globalState.getVideoPreviewState.scrollTimelineToCursor();
@@ -84,7 +92,7 @@
 	 * @returns {void}
 	 */
 	function skipBy(direction: -1 | 1): void {
-		seekTo(cursorMs() + direction * skipSeconds * 1000);
+		seekTo(cursorMs + direction * skipSeconds * 1000);
 	}
 
 	const snapping = $derived(globalState.settings?.persistentUiState.previewSnapping ?? true);
@@ -190,7 +198,7 @@
 		<button
 			class="step"
 			data-command="FRAME_BACKWARD"
-			disabled={display.compact && (isPlaying() || cursorMs() <= 1)}
+			disabled={display.compact && (isPlaying() || cursorMs <= 1)}
 			title={$LL.settings.shortcutAction.FRAME_BACKWARD()}
 			onclick={() => moveCursorByFrame(-1)}><Icon name="StepBack" /></button
 		>
@@ -207,7 +215,7 @@
 		<button
 			class="step"
 			data-command="FRAME_FORWARD"
-			disabled={display.compact && (isPlaying() || cursorMs() >= durationMs())}
+			disabled={display.compact && (isPlaying() || cursorMs >= durationMs)}
 			title={$LL.settings.shortcutAction.FRAME_FORWARD()}
 			onclick={() => moveCursorByFrame(1)}><Icon name="StepForward" /></button
 		>
@@ -224,13 +232,13 @@
 	<input
 		type="range"
 		class="preview-progress min-w-0 flex-1"
-		min="1"
-		max={Math.max(durationMs(), 1)}
-		value={Math.min(cursorMs(), Math.max(durationMs(), 1))}
-		disabled={durationMs() <= 0}
+		min="0"
+		max={Math.max(durationMs, 1)}
+		value={cursorMs}
+		disabled={durationMs <= 0}
 		oninput={(event) => seekTo(Number(event.currentTarget.value))}
 		aria-label={previewCopy.seekVideo()}
-		style={`--progress: ${durationMs() > 0 ? (Math.min(cursorMs(), durationMs()) / durationMs()) * 100 : 0}%`}
+		style={`--progress: ${durationMs > 0 ? (cursorMs / durationMs) * 100 : 0}%`}
 	/>
 
 	<div class="flex shrink-0 items-center gap-x-1">
@@ -477,11 +485,13 @@
 	.preview-progress::-webkit-slider-runnable-track {
 		height: 2px;
 		border-radius: 999px;
-		background: linear-gradient(
-			to right,
-			var(--accent-primary) var(--progress),
-			var(--bg-accent) var(--progress)
-		);
+		background:
+			var(--skip-overlay, none),
+			linear-gradient(
+				to right,
+				var(--accent-primary) var(--progress),
+				var(--bg-accent) var(--progress)
+			);
 	}
 
 	.preview-progress::-webkit-slider-thumb {

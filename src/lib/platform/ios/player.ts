@@ -7,6 +7,7 @@ type Update = {
 	time?: number;
 	speed?: number;
 	auditionEnd?: number;
+	auditionSkips?: [number, number][];
 	view?: { rect: number[] };
 	revision?: number;
 	viewRevision?: number;
@@ -29,6 +30,7 @@ export class IOSPlayer extends IOSScene {
 	private clock = performance.now();
 	private playing = false;
 	private end?: number;
+	private skips: [number, number][] = [];
 	private revision = 0;
 	private viewRevision = 0;
 	private frame = 0;
@@ -69,7 +71,13 @@ export class IOSPlayer extends IOSScene {
 		if (action === 'toggle') this.playing = !this.playing;
 		if (action === 'play' || data.auditionEnd != null) this.playing = true;
 		if (['stop', 'pause-at', 'pause-audition'].includes(action)) this.playing = false;
-		if (data.time != null || !this.playing) this.end = data.auditionEnd;
+		if (data.time != null || !this.playing) {
+			this.end = data.auditionEnd;
+			this.skips = data.auditionSkips ?? [];
+		}
+		while (this.playing && this.skips.length && this.seconds >= this.skips[0][0]) {
+			this.seconds = Math.max(this.seconds, this.skips.shift()![1]);
+		}
 		const duration = this.media?.playbackDuration ?? this.media?.duration ?? 0;
 		if (this.playing && this.seconds >= (this.end ?? duration)) {
 			this.seconds = this.end ?? duration;

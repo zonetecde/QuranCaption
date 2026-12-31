@@ -499,10 +499,10 @@ test('ignores hidden calligraphy and releases preview priority when a visible pa
 		});
 		arabic.value = true;
 		globalState.getVideoPreviewState.playRange(200, 500);
-		globalState.getVideoPreviewState.playRange(400, 900);
+		globalState.getVideoPreviewState.playRange(400, 900, [{ start: 500, end: 700 }]);
 		await expect
 			.poll(() => previewRequests().findLast((r) => r.action === 'seek'))
-			.toMatchObject({ time: 0.4, auditionEnd: 0.9 });
+			.toMatchObject({ time: 0.4, auditionEnd: 0.9, auditionSkips: [[0.5, 0.7]] });
 		expect(previewRequests().filter((r) => r.action === 'seek')).toHaveLength(1);
 		expect(previewRequests().findLast((r) => r.action === 'load')).toMatchObject({ time: 0.4 });
 	} finally {
@@ -753,6 +753,31 @@ test.each([
 			.not.toContain('preview-motion');
 	}
 );
+
+test('uses the longest track in the editor and seeks relative to the export selection', async () => {
+	const editor = createProject().projectEditorState;
+	editor.currentTab = ProjectEditorTabs.VideoEditor;
+	editor.export.videoStartTime = 500;
+	editor.export.videoEndTime = 1500;
+	vi.mocked(invoke).mockResolvedValue({ duration: 122, time: 0, playing: false, error: '' });
+	const { container } = render(VideoPreviewWorkspace, { showControls: true });
+	await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
+	const bar = container.querySelector<HTMLInputElement>('.preview-progress')!;
+	expect(bar.max).toBe('2000');
+	expect(container.querySelector('.times span')?.textContent).toContain('00:02');
+	editor.currentTab = ProjectEditorTabs.Export;
+	await tick();
+	expect(bar.max).toBe('1000');
+	bar.value = '250';
+	bar.dispatchEvent(new Event('input', { bubbles: true }));
+	expect(globalState.getTimelineState.cursorPosition).toBe(750);
+	editor.export.videoEndTime = 1250;
+	await tick();
+	expect(bar.max).toBe('750');
+	editor.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(bar.max).toBe('2000');
+});
 
 test('only isolates 3D captions at export boundaries while the Export tab is active', async () => {
 	useRealCaptions.enabled = true;

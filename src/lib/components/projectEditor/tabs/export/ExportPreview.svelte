@@ -68,6 +68,19 @@
 			ranges
 		);
 	});
+	const cuts = $derived(
+		skipped.filter((r) => r.end > rangeStart && r.start < Math.min(rangeEnd, duration))
+	);
+	const skipOverlay = $derived.by(() => {
+		const start = rangeStart ?? 0;
+		const end = Math.min(rangeEnd ?? start, duration);
+		const stops = cuts.map((r) => {
+			const from = ((r.start - start) * 100) / (end - start);
+			const to = ((r.end - start) * 100) / (end - start);
+			return `transparent ${from}%, #ff9933 ${from}% ${to}%, transparent ${to}%`;
+		});
+		return stops.length ? `linear-gradient(to right, ${stops.join(', ')})` : 'none';
+	});
 	let rail: HTMLDivElement;
 	let skipMenu = $state<ReturnType<typeof ContextMenu>>();
 	let selectedSkip: ExportSkipRange | undefined;
@@ -88,9 +101,7 @@
 		if (selectedSkip) skipMenu?.show(event);
 	}
 
-	let playing = $state(false);
-	let index = 0;
-	let started = false;
+	const playing = $derived(player.isPlaying);
 	let snap = $state(true);
 	type Edge = 'start' | 'end';
 	const keys = $derived(globalState.settings?.shortcuts?.TIMELINE);
@@ -287,44 +298,33 @@
 		if (moving.edge && !imageUnits) ProjectHistoryManager.commit();
 		moving = undefined;
 	}
-	/** @returns {void} Lance ou interrompt la lecture des plages retenues. */
-	function preview() {
+	$effect(() => {
+		const owner = player;
+		owner.toggleExportPlayback = preview;
+		return () => {
+			if (owner.toggleExportPlayback === preview) owner.toggleExportPlayback = undefined;
+		};
+	});
+	/**
+	 * Lance ou interrompt la lecture des plages retenues.
+	 * @param {number} [position] Position du curseur en ms, ou début de sélection par défaut.
+	 * @returns {void}
+	 */
+	function preview(position = 0) {
 		if (playing) {
-			playing = false;
 			player.pauseAt(timeline.cursorPosition);
 			return;
 		}
 		if (!ranges.length) return;
-		index = 0;
-		started = false;
-		playing = true;
-		player.playRange(ranges[0].start, ranges[0].end);
+		// Dans une coupe, reprendre à la première plage suivante. En fin de sélection, rejouer.
+		let index = ranges.findIndex((range) => range.end > position);
+		if (index < 0) {
+			if (position < rangeEnd) return player.pauseAt(rangeEnd);
+			index = 0;
+			position = 0;
+		}
+		player.playRange(Math.max(position, ranges[index].start), Math.min(rangeEnd, duration), cuts);
 	}
-	$effect(() => {
-		if (!playing) return;
-		const range = ranges[index];
-		if (!range) {
-			playing = false;
-			player.pauseAt(timeline.cursorPosition);
-			return;
-		}
-		// Le moteur confirme le démarrage de façon asynchrone et s'arrête à la borne exacte.
-		if (player.isPlaying) {
-			started = true;
-			return;
-		}
-		if (timeline.cursorPosition !== range.end) {
-			if (started) playing = false;
-			return;
-		}
-		const next = ranges[++index];
-		if (!next) {
-			playing = false;
-			return;
-		}
-		started = false;
-		player.playRange(next.start, next.end);
-	});
 	onDestroy(() => {
 		if (moving?.edge && !imageUnits) ProjectHistoryManager.commit();
 		if (playing) player.pauseAt(timeline.cursorPosition);
@@ -364,7 +364,9 @@
 	></button>
 {/snippet}
 
-<div class="center stage workspace-viewer"><VideoPreview showControls /></div>
+<div class="center stage workspace-viewer" style:--skip-overlay={skipOverlay}>
+	<VideoPreview showControls />
+</div>
 {#snippet rangeActions()}
 	<button
 		class="play"
@@ -372,7 +374,7 @@
 		title={$LL.export.desk.play()}
 		aria-label={$LL.export.desk.play()}
 		aria-pressed={playing}
-		onclick={preview}
+		onclick={() => preview()}
 	>
 		<Icon name={playing ? 'Pause' : 'Play'} size={15} />
 		<span>{$LL.export.desk.play()}</span>

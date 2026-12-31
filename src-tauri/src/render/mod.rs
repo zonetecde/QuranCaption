@@ -204,6 +204,8 @@ pub struct Request {
     time: Option<f64>,
     #[serde(rename = "auditionEnd")]
     audition_end: Option<f64>,
+    #[serde(default, rename = "auditionSkips")]
+    audition_skips: std::collections::VecDeque<[f64; 2]>,
     view: Option<View>,
     captions: Option<Vec<text::Caption>>,
     composition: Option<media::Composition>,

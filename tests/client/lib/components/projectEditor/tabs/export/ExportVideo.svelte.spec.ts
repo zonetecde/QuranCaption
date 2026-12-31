@@ -446,6 +446,51 @@ test('defaults to verses and centers exclusions inside the remaining selection',
 	]);
 });
 
+test('marks skipped time and only jumps over it during export playback', async () => {
+	globalState.getAudioTrack.clips = [new AssetClip(0, 10000, 1)];
+	const state = globalState.getExportState;
+	state.videoStartTime = 1000;
+	state.videoEndTime = 9000;
+	state.skipRanges = [{ startTime: 3000, endTime: 5000 }];
+	const player = globalState.getVideoPreviewState;
+	const timeline = globalState.getTimelineState;
+	const play = vi.spyOn(player, 'playRange');
+	const { container } = render(ExportPreview, {
+		ranges: retainedRanges(globalState.currentProject!, 1000, 9000)
+	});
+	await tick();
+	const viewer = container.querySelector('.workspace-viewer')!;
+	expect(getComputedStyle(viewer).getPropertyValue('--skip-overlay')).toContain('#ff9933 25% 50%');
+	timeline.cursorPosition = 2000;
+	player.toggleExportPlayback!(timeline.cursorPosition);
+	const cuts = [{ start: 3000, end: 5000 }];
+	expect(play).toHaveBeenCalledWith(2000, 9000, cuts);
+	player.isPlaying = true;
+	await tick();
+	timeline.cursorPosition = 3000;
+	await tick();
+	expect(play).toHaveBeenCalledTimes(1);
+	player.isPlaying = false;
+	timeline.cursorPosition = 4000;
+	await tick();
+	expect(timeline.cursorPosition).toBe(4000);
+	expect(play).toHaveBeenCalledTimes(1);
+	player.toggleExportPlayback!(timeline.cursorPosition);
+	expect(play).toHaveBeenCalledTimes(2);
+	expect(play).toHaveBeenLastCalledWith(5000, 9000, cuts);
+});
+
+test('stops at the selection end when the last part is skipped', async () => {
+	globalState.getAudioTrack.clips = [new AssetClip(0, 10000, 1)];
+	globalState.getExportState.videoEndTime = 9000;
+	const player = globalState.getVideoPreviewState;
+	const pause = vi.spyOn(player, 'pauseAt');
+	render(ExportPreview, { ranges: [{ start: 0, end: 7000 }] });
+	await tick();
+	player.toggleExportPlayback!(8000);
+	expect(pause).toHaveBeenCalledWith(9000);
+});
+
 test('groups verse fragments and snaps range and skip handles to individual clips', () => {
 	globalState.getSubtitleTrack.clips = [
 		new SubtitleClip(0, 2000, 1, 1, 0, 1, 'A', [], true, true),

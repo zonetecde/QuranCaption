@@ -242,6 +242,8 @@
 	 * @returns {void}
 	 */
 	export function togglePlayPause(): void {
+		const toggleExport = globalState.getVideoPreviewState.toggleExportPlayback;
+		if (toggleExport) return toggleExport(globalState.getTimelineState.cursorPosition);
 		nativePlayer?.toggle();
 	}
 
@@ -371,7 +373,7 @@
 		player.setTemporaryPlaybackSpeed = setBoost;
 		player.playFrom = (positionMs) => nativePlayer?.playFrom(positionMs);
 		player.pauseAt = (positionMs) => nativePlayer?.pauseAt(Math.round(positionMs * 1000));
-		player.playRange = (startMs, endMs) => nativePlayer?.playRange(startMs, endMs);
+		player.playRange = (startMs, endMs, skips) => nativePlayer?.playRange(startMs, endMs, skips);
 		return () => {
 			player.playFrom = () => {};
 			player.pauseAt = () => {};
@@ -554,18 +556,13 @@
 		inert={!fullscreenControlsVisible}
 		onfocusin={revealFullscreenControls}
 	>
-		<VideoPreviewControlsBar
-			{togglePlayPause}
-			{setBoost}
-			nativeDuration={nativePlayer?.durationMs()}
-		/>
+		<VideoPreviewControlsBar {togglePlayPause} {setBoost} />
 	</div>
 {:else if showControls}
 	<VideoPreviewControlsBar
 		options={editingVideo ? previewOptions : undefined}
 		{togglePlayPause}
 		{setBoost}
-		nativeDuration={nativePlayer?.durationMs()}
 	/>
 {/if}
 

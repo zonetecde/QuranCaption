@@ -13,7 +13,7 @@
 	import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { presetHoverTime } from '$lib/services/styles/presetScene';
-	import { retainedRanges } from '$lib/services/export/exportRanges';
+	import { retainedRanges, type TimeRange } from '$lib/services/export/exportRanges';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
@@ -652,11 +652,6 @@
 		return pending;
 	}
 
-	/** @returns {number} Durée navigable de la timeline en millisecondes. */
-	export function durationMs(): number {
-		return timelineSecondsToMs(status?.duration ?? 0);
-	}
-
 	/**
 	 * Starts normal playback only after restoring the full playback window.
 	 * @param {number} position Starting point in project milliseconds.
@@ -689,16 +684,21 @@
 	 * Demande au lecteur natif de s'arrêter précisément à la fin d'un passage.
 	 * @param {number} startMs Début sur la timeline.
 	 * @param {number} endMs Fin sur la timeline.
+	 * @param {TimeRange[]} [skips] Coupes ordonnées à franchir sans interrompre la lecture.
 	 * @returns {void}
 	 */
-	export function playRange(startMs: number, endMs: number): void {
+	export function playRange(startMs: number, endMs: number, skips?: TimeRange[]): void {
 		if (!mounted || previewCovered || endMs <= startMs) return;
 		queuedSeek = undefined;
 		seeking = false;
 		playAfterHover = undefined;
 		transitionUi.hover = undefined;
 		void positionPlayer('seek', timelineMsToSeconds(startMs), {
-			auditionEnd: timelineMsToSeconds(endMs)
+			auditionEnd: timelineMsToSeconds(endMs),
+			auditionSkips: skips?.map(({ start, end }) => [
+				timelineMsToSeconds(start),
+				timelineMsToSeconds(end)
+			])
 		});
 	}
 

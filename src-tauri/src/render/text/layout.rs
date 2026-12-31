@@ -315,7 +315,7 @@ impl Cache {
         let reveal = if varying {
             s.r.runs
                 .iter()
-                .filter(|r| r.bold || r.italic || r.appearance.size.is_some() || r.line_break)
+                .filter(|r| r.bold || r.italic || r.appearance.size.is_some())
                 .map(|r| s.reveal(r) > 0.)
                 .collect::<Vec<_>>()
         } else {
@@ -542,7 +542,8 @@ impl Cache {
                     }
                 }
             }
-            newline |= r.line_break && show;
+            // Un saut manuel structure le sous-titre dès le début, même avant la révélation du mot.
+            newline |= r.line_break;
         }
         // Sans espace de césure, le micro reste à gauche, lié au mot voisin.
         if s.on("show-microphone") && !parts.is_empty() {

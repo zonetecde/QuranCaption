@@ -4,7 +4,7 @@ import type {
 	TimedSubtitle
 } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { nativeEnvironment } from '$lib/core/cameraMotion';
-import { continuesVerse } from '$lib/core/quran';
+import { continuesVerse, wordIndexInVerse } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
 import {
 	WBW_TRANSLATION_LANGUAGES,
@@ -318,28 +318,26 @@ function content(
 		const originS =
 			clips.length > 1 || !source ? timelineMsToSeconds(c.startTime) : source.timeFrom;
 		const words = source?.words ?? [];
+		// Un repère manquant laisse son emplacement vide. Garder la première occurrence.
+		const byIndex: typeof words = [];
+		if (timed) {
+			for (const word of words) {
+				const index = wordIndexInVerse(word.location, c.surah, c.verse);
+				if (index !== null && index >= c.startWordIndex && index <= c.endWordIndex)
+					byIndex[index - c.startWordIndex] ??= word;
+			}
+		}
 		if (arabic) {
 			const parts = c.getArabicRenderParts('preview', time, arabicStyles);
 			const visible = parts.words ?? parts.text.split(/\s+/).filter(Boolean);
-			const unique = words.filter(
-				(w, i) => !w.location || words.findIndex((other) => other.location === w.location) === i
-			);
 			const skip = Math.max(0, c.text.split(/\s+/).filter(Boolean).length - visible.length);
+			let previousTimed = false;
 			for (const [i, text] of visible.entries()) {
 				const indexes = parts.sourceWordIndexes?.[i]?.map((n) => n - c.startWordIndex) ?? [
 					i + skip
 				];
 				const flags = getInlineStyleFlagsForWordIndex(c.arabicInlineStyleRuns, indexes[0]);
-				const timing = parts.sourceWordIndexes
-					? indexes
-							.map(
-								(n) =>
-									unique.find(
-										(w) => w.location === c.surah + ':' + c.verse + ':' + (c.startWordIndex + n + 1)
-									) ?? unique[n]
-							)
-							.filter(Boolean)
-					: [unique[i + Math.max(0, unique.length - visible.length)]].filter(Boolean);
+				const timing = indexes.map((n) => byIndex[n]).filter(Boolean);
 				// Une position absente ou ambiguë ne doit pas décaler les mots suivants.
 				if (
 					s['animation-13'] &&
@@ -396,13 +394,15 @@ function content(
 				if (s['word-phonetics'] || s['word-translation'])
 					run.wordSource = [c.surah, c.verse, ...indexes.map((n) => c.startWordIndex + n)];
 				if (timed && timing.length) {
-					if (i && c.wordLinks?.includes(indexes[0])) (row.links ??= []).push(times.length);
+					if (previousTimed && c.wordLinks?.includes(indexes[0]))
+						(row.links ??= []).push(times.length);
 					run.words = [times.length];
 					times.push([
 						wordTimeMs(originS, Math.min(...timing.map((w) => w.start))),
 						wordTimeMs(originS, Math.max(...timing.map((w) => w.end)))
 					]);
 				}
+				previousTimed = !!run.words;
 				runs.push(run);
 				if (marker)
 					runs.push({
@@ -448,7 +448,7 @@ function content(
 					: [];
 			const links = new Map<number, number>();
 			for (const i of [...new Set(ranges.map((r) => r.arabicWordIndex))].sort((a, b) => a - b)) {
-				const w = words[i];
+				const w = byIndex[i];
 				if (!w) continue;
 				if (links.has(i - 1) && c.wordLinks?.includes(i)) (row.links ??= []).push(times.length);
 				links.set(i, times.length);

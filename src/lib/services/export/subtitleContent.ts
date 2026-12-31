@@ -1,5 +1,6 @@
 import QPCFontProvider from '$lib/services/styles/FontProvider';
 import type { SubtitleExportSettings } from '$lib/classes/settings/Settings.svelte';
+import { wordIndexInVerse } from '$lib/core/quran';
 import {
 	relativeSeconds,
 	timelineMsToSeconds,
@@ -281,15 +282,22 @@ export function generateSubtitlesJson(projectData: Project): {
 						}
 					: null,
 				words:
-					clip.alignmentMetadata?.words.map((word, wordIndex) => ({
-						location: word.location,
-						word: word.word ?? arabicWords[wordIndex] ?? null,
-						translation: verse?.wbwTranslation[wordIndex] ?? null,
-						relativeStartMs: toMs(relativeSeconds(word.start)),
-						relativeEndMs: toMs(relativeSeconds(word.end)),
-						startTimeMs: wordTimeMs(alignmentBaseTimeS, word.start),
-						endTimeMs: wordTimeMs(alignmentBaseTimeS, word.end)
-					})) ?? fallbackWords,
+					clip.alignmentMetadata?.words.map((word, wordIndex) => {
+						const index = verse
+							? wordIndexInVerse(word.location ?? '', verse.surah, verse.verse)
+							: wordIndex;
+						const fallback =
+							index === null ? undefined : fallbackWords[index - (verse?.startWordIndex ?? 0)];
+						return {
+							location: word.location,
+							word: word.word ?? fallback?.word ?? null,
+							translation: fallback?.translation ?? null,
+							relativeStartMs: toMs(relativeSeconds(word.start)),
+							relativeEndMs: toMs(relativeSeconds(word.end)),
+							startTimeMs: wordTimeMs(alignmentBaseTimeS, word.start),
+							endTimeMs: wordTimeMs(alignmentBaseTimeS, word.end)
+						};
+					}) ?? fallbackWords,
 				translations: Object.fromEntries(
 					Object.entries(clip.translations).map(([editionName, translation]) => {
 						if (clip instanceof SpeechClip && translation instanceof SpeechTranslation) {

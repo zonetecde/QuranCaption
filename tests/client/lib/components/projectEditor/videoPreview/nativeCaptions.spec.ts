@@ -303,6 +303,73 @@ test('clips decoration curves to adjacent keys and keeps explicit CSS overrides'
 	expect(overlay.curves?.['overlay-opacity']).toBeUndefined();
 });
 
+test.each(['Hafs', 'Warsh'])(
+	'keeps %s and translated words synchronized across a missing timing',
+	async (reading) => {
+		setup('uniform');
+		const project = globalState.currentProject!;
+		const clip = new SubtitleClip(0, 3000, 1, 2, 1, 3, 'لله رب العالمين', [], false, true);
+		clip.needsWbwTimestampReview = true;
+		clip.wordLinks = [2];
+		clip.alignmentMetadata = {
+			source: 'import',
+			segment: 1,
+			refFrom: '1:2:2',
+			refTo: '1:2:4',
+			matchedText: clip.text,
+			timeFrom: 0,
+			timeTo: 3,
+			words: [
+				{ location: '1:2:2', start: 0, end: 1 },
+				{ location: '1:2:4', start: 2, end: 3 }
+			]
+		};
+		const en = new VerseTranslation('Allah Lord worlds', 'reviewed');
+		for (const i of [0, 1, 2]) en.setWbwRange(i, i, i);
+		clip.translations.en = en;
+		project.content.timeline.getRecitationTrack().clips = [clip];
+		const editions = project.content.projectTranslation.addedTranslationEditions;
+		editions.push(new Edition('en', 'en', '', 'en', 'ltr', '', '', '', ''));
+		const video = await VideoStyle.getDefaultVideoStyle(editions);
+		project.content.videoStyle = video;
+		const arabic = video.getStylesOfTarget('arabic');
+		arabic.setStyle('font-family', 'Hafs');
+		arabic.setStyle('riwayah', reading);
+		for (const styles of [arabic, video.getStylesOfTarget('en')]) {
+			styles.setStyle('show-verse-number', false);
+			styles.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
+		}
+		const slice = vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({
+			text: clip.text,
+			words: clip.text.split(' '),
+			sourceWordIndexes: [[1], [2], [3]],
+			suffix: '',
+			targetAyahs: [1],
+			relation: 'mapped'
+		});
+		try {
+			const [scene] = nativeCaptions(project);
+			for (const [id, expected] of [
+				['arabic', ['لله', 'العالمين']],
+				['en', ['Allah', 'worlds']]
+			] as const) {
+				const row = scene.rows.find((r) => r.id === id)!;
+				expect(row.times).toEqual([
+					[0, 1000],
+					[2000, 3000]
+				]);
+				expect(row.runs.filter((r) => r.words?.length).map((r) => [r.text, r.words])).toEqual([
+					[expected[0], [0]],
+					[expected[1], [1]]
+				]);
+				expect(row.links).toBeUndefined();
+			}
+		} finally {
+			slice.mockRestore();
+		}
+	}
+);
+
 test('uses the frozen Arabic and translated word timings and interpolates overrides without an active project', async () => {
 	setup('uniform');
 	const project = globalState.currentProject!;
@@ -327,6 +394,7 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 		project.content.projectTranslation.addedTranslationEditions
 	);
 	const styles = project.content.videoStyle;
+	styles.getStylesOfTarget('fr').setStyle('show-verse-number', false);
 	styles.getStylesOfTarget('fr').setStyle('wbw-enable', true);
 	styles
 		.getStylesOfTarget('fr')

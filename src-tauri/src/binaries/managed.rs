@@ -553,7 +553,7 @@ async fn download(
 }
 
 /// Attend un verrou Windows temporaire sans rejouer l'extraction ni ignorer les erreurs d'intégrité.
-fn retry_locked<T>(mut operation: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+pub(crate) fn retry_locked<T>(mut operation: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     for delay in [100, 200, 400, 800, 1600] {
         match operation() {
             Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {

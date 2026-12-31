@@ -64,10 +64,12 @@ pub(super) fn check_destination(base: &Path, overwrite: bool) -> Result<(), Stri
         {
             use std::os::windows::fs::OpenOptionsExt;
             // Demander DELETE sans supprimer détecte les lecteurs qui interdisent le remplacement.
-            std::fs::OpenOptions::new()
-                .access_mode(windows_sys::Win32::Storage::FileSystem::DELETE)
-                .open(base)
-                .map_err(err)?;
+            crate::binaries::managed::retry_locked(|| {
+                std::fs::OpenOptions::new()
+                    .access_mode(windows_sys::Win32::Storage::FileSystem::DELETE)
+                    .open(base)
+            })
+            .map_err(err)?;
         }
     }
     #[cfg(target_os = "android")]
@@ -221,10 +223,18 @@ mod tests {
         assert_eq!(fs::read(dest).unwrap(), b"old");
         let saved = phase.recovery.take().unwrap();
         assert_eq!(fs::read(&saved).unwrap(), b"complete video");
-        let release = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(180));
-            drop(lock);
-        });
+        /// Simule la fin de lecture par un processus externe.
+        fn release_later(lock: fs::File) -> std::thread::JoinHandle<()> {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(180));
+                drop(lock);
+            })
+        }
+        let release = release_later(lock);
+        check_destination(dest, true).unwrap();
+        release.join().unwrap();
+        assert_eq!(fs::read(dest).unwrap(), b"old");
+        let release = release_later(fs::OpenOptions::new().read(true).share_mode(1).open(dest).unwrap());
         publish(TempPath::from_path(saved), &out, &phase).unwrap();
         release.join().unwrap();
         assert_eq!(fs::read(dest).unwrap(), b"complete video");

@@ -1,6 +1,6 @@
 use super::*;
 use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
-use std::io::{BufReader, Read};
+use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 #[cfg(not(windows))]
 use std::sync::OnceLock;
@@ -263,7 +263,60 @@ impl Source for Pcm {
 }
 
 #[derive(Default)]
-pub struct AudioMixer(Option<(OutputStream, OutputStreamHandle)>);
+pub struct AudioMixer {
+    output: Option<(OutputStream, OutputStreamHandle)>,
+    sequential: std::collections::HashMap<String, bool>,
+}
+
+impl AudioMixer {
+    /// Le xHE-AAC peut produire des pics extrêmes si le décodeur démarre en milieu de flux.
+    fn needs_preroll(&mut self, path: &str) -> bool {
+        if let Some(&value) = self.sequential.get(path) {
+            return value;
+        }
+        let profile = probe(
+            [
+                "-v",
+                "error",
+                "-select_streams",
+                "a:0",
+                "-show_entries",
+                "stream=profile",
+                "-of",
+                "csv=p=0",
+                path,
+            ]
+            .map(String::from)
+            .to_vec(),
+        );
+        // En cas d’échec de la sonde, privilégier la lecture sûre et réessayer au prochain départ.
+        let Ok(profile) = profile else { return true };
+        let sequential = profile.trim() == "xHE-AAC";
+        self.sequential.insert(path.to_owned(), sequential);
+        sequential
+    }
+}
+
+/// Coupe le PCM avant le changement de tempo pour conserver le temps source du curseur.
+fn preview_audio_args(path: &str, offset: f64, speed: f64, sequential: bool) -> Vec<String> {
+    let mut args = ["-v", "error", "-nostdin"].map(String::from).to_vec();
+    let mut filter = preview_audio_filter(speed);
+    if sequential {
+        let start = (offset * 48_000.).round() as u64;
+        filter =
+            format!("aresample=48000,atrim=start_sample={start},asetpts=PTS-STARTPTS,{filter}");
+    } else if offset > 0. {
+        args.extend(["-ss".into(), offset.to_string()]);
+    }
+    args.extend(
+        [
+            "-i", path, "-map", "0:a:0", "-vn", "-ac", "2", "-ar", "48000", "-f", "f32le", "-af",
+            &filter, "pipe:1",
+        ]
+        .map(String::from),
+    );
+    args
+}
 
 /// Ajuste le tempo sans transposer la voix. Chaque étage reste entre 0,5 et 2.
 fn preview_audio_filter(mut speed: f64) -> String {
@@ -295,43 +348,27 @@ impl Audio {
     ) -> Result<Self, String> {
         let local_start = time - clip.start;
         let offset = clip.offset + local_start;
-        if mixer.0.is_none() {
-            mixer.0 = Some(OutputStream::try_default().map_err(|e| format!("audio output: {e}"))?);
+        let sequential = offset > 0. && mixer.needs_preroll(&clip.path);
+        if mixer.output.is_none() {
+            mixer.output =
+                Some(OutputStream::try_default().map_err(|e| format!("audio output: {e}"))?);
         }
-        let (_, handle) = mixer.0.as_ref().unwrap();
+        let (_, handle) = mixer.output.as_ref().unwrap();
         let sink = Sink::try_new(handle).map_err(err)?;
         sink.pause();
-        let (pipe, input) = Pipe::reader(
-            [
-                "-v",
-                "error",
-                "-nostdin",
-                "-ss",
-                &offset.to_string(),
-                "-i",
-                &clip.path,
-                "-map",
-                "0:a:0",
-                "-vn",
-                "-ac",
-                "2",
-                "-ar",
-                "48000",
-                "-f",
-                "f32le",
-                "-af",
-                &preview_audio_filter(speed),
-                "pipe:1",
-            ]
-            .map(String::from)
-            .to_vec(),
-        )?;
+        let (pipe, input) =
+            Pipe::reader(preview_audio_args(&clip.path, offset, speed, sequential))?;
+        let mut input = BufReader::new(input);
+        // Attendre le premier bloc hors du rappel audio pour ne pas bloquer le mixeur.
+        if sequential && input.fill_buf().map_err(err)?.is_empty() {
+            return Err("PCM".into());
+        }
         let gains = Arc::new([1.0f32; 2].map(|v| AtomicU32::new(v.to_bits())));
         let clip = clip
             .has_audio_transition()
             .then(|| Arc::new(Mutex::new(clip.clone())));
         sink.append(Pcm {
-            input: BufReader::new(input),
+            input,
             gains: gains.clone(),
             channel: 0,
             envelope: clip.as_ref().map(|clip| PcmEnvelope {
@@ -382,6 +419,20 @@ impl Audio {
         }
         Ok(())
     }
+}
+
+/// La reprise xHE-AAC doit décoder le début et couper avant atempo, même à vitesse réduite.
+#[test]
+fn preview_audio_seek() {
+    let safe = preview_audio_args("clip.mp4", 10.382036, 0.75, true);
+    assert!(!safe.iter().any(|arg| arg == "-ss"));
+    assert_eq!(
+        safe[safe.len() - 2],
+        "aresample=48000,atrim=start_sample=498338,asetpts=PTS-STARTPTS,atempo=0.75,apad"
+    );
+    let regular = preview_audio_args("clip.mp4", 10.5, 1., false);
+    assert_eq!(&regular[3..6], &["-ss", "10.5", "-i"]);
+    assert_eq!(regular[regular.len() - 2], "apad");
 }
 
 /// Vérifie les vitesses de préécoute, y compris les limites du lecteur.

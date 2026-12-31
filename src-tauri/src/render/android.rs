@@ -314,9 +314,17 @@ pub fn encoder(
         if result["code"] == 0 {
             log::info!("wgpu encoder {codec}");
             // MediaCodec peut annoncer GBR dans le SPS malgré la conversion YUV BT.709.
-            return Ok(["-c:v", codec, "-b:v", bitrate.as_str(), "-bsf:v",
+            let mut args = ["-c:v", codec, "-b:v", bitrate.as_str(), "-bsf:v",
                 if kind=="h265"{"hevc_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0"}else{"h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0"}]
-                .map(String::from).to_vec());
+                .map(String::from).to_vec();
+            if codec.ends_with("_mediacodec") {
+                // Le flush de la trame factice de FFmpeg peut supprimer toutes les IDR après la première.
+                args.extend(["-flags:v".into(), "-global_header".into()]);
+            } else if codec == "libopenh264" {
+                // Sans intervalle explicite, OpenH264 peut ne produire que l'IDR initiale.
+                args.extend(["-g".into(), fps.rounded().to_string()]);
+            }
+            return Ok(args);
         }
         failures.push_str(&format!("{codec} {} ", result["output"]));
     }

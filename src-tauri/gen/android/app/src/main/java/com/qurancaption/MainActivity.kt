@@ -32,6 +32,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.webkit.WebViewCompat
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.google.android.gms.tasks.Tasks
@@ -741,7 +743,11 @@ internal object NativeAudioPlayer {
                                             enableAudioTrackPlaybackParams: Boolean): AudioSink =
                     DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(gain)).build()
             }
-            val player = ExoPlayer.Builder(context, renderers).build()
+            // Sans index utilisable (AAC ADTS, certains MP3), Media3 ramène le saut à zéro.
+            // Estimer la position par le débit seulement si le fichier local le nécessite.
+            val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+            val sources = DefaultMediaSourceFactory(context, extractors)
+            val player = ExoPlayer.Builder(context, renderers, sources).build()
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
                 .build()

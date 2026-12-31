@@ -714,7 +714,13 @@
 			queuedSeek = undefined;
 			seeking = false;
 			void positionPlayer('seek', timelineMsToSeconds(globalState.getTimelineState.cursorPosition));
-		} else if (!status?.playing && status?.duration && status.time >= status.duration - 0.001) {
+		} else if (
+			status?.presented === revision &&
+			!status.playing &&
+			status.duration &&
+			status.time >= status.duration - 0.001
+		) {
+			// Une ancienne fin de lecture ne doit pas annuler un saut encore en cours de décodage.
 			void positionPlayer('seek', 0);
 		}
 		void send('toggle');

@@ -1202,6 +1202,42 @@ test('a coarse pointer enables touch controls without switching the desktop layo
 	}
 });
 
+test.each(['seek', 'pause-at', 'end'])(
+	'only restarts at zero when the last reported end is still current (%s)',
+	async (action) => {
+		const { timeline, videoPreview } = createProject().projectEditorState;
+		render(VideoPreviewWorkspace, { showControls: false });
+		await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
+		const view = previewRequests().findLast((r) => r.action === 'view') as {
+			viewRevision?: number;
+		};
+		const load = previewRequests().findLast((r) => r.action === 'load') as { revision?: number };
+		// Le moteur n'a pas encore présenté la nouvelle image au prochain appui sur Lecture.
+		vi.mocked(invoke).mockResolvedValue({
+			duration: 2,
+			time: 2,
+			playing: false,
+			viewRevision: view.viewRevision,
+			presented: load.revision,
+			presentation: 1,
+			sampleUs: 1_999_999
+		});
+		await expect.poll(() => timeline.cursorPosition).toBe(2000);
+		if (action === 'seek') timeline.movePreviewTo = timeline.cursorPosition = 1250;
+		if (action === 'pause-at') videoPreview.pauseAt(1250);
+		if (action !== 'end')
+			await expect.poll(() => previewRequests().some((r) => r.action === action)).toBe(true);
+		videoPreview.togglePlayPause();
+		await expect.poll(() => previewRequests().some((r) => r.action === 'toggle')).toBe(true);
+		const positions = previewRequests().filter(
+			(r) => r.action === 'seek' || r.action === 'pause-at'
+		);
+		expect(positions).toMatchObject([
+			action === 'end' ? { action: 'seek', time: 0 } : { action, time: 1.25 }
+		]);
+	}
+);
+
 test('replays the same passage from its first millisecond without pausing another seek', async () => {
 	createProject();
 	render(VideoPreviewWorkspace, { showControls: false });

@@ -6,8 +6,8 @@ export default {
 	translationWbwMappingDescription:
 		'Sélectionnez un mot arabe, puis glissez sur la plage de traduction rognée qui lui correspond.',
 	translationWbwActiveWord: 'Mot arabe {index}',
-	clearCurrentWbwMapping: 'Effacer actuel',
-	clearAllWbwMappings: 'Tout effacer',
+	clearCurrentWbwMapping: 'Délier ce mot',
+	clearAllWbwMappings: 'Tout délier',
 	stylesToToggle: 'Styles à basculer',
 	bold: 'Gras',
 	italic: 'Italique',

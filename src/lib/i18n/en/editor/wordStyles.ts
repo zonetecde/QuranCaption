@@ -6,8 +6,8 @@ export default {
 	translationWbwMappingDescription:
 		'Select an Arabic word, then drag across the trimmed translation range that matches it.',
 	translationWbwActiveWord: 'Arabic word {index}',
-	clearCurrentWbwMapping: 'Clear current',
-	clearAllWbwMappings: 'Clear all',
+	clearCurrentWbwMapping: 'Unlink this word',
+	clearAllWbwMappings: 'Unlink all',
 	stylesToToggle: 'Styles To Toggle',
 	bold: 'Bold',
 	italic: 'Italic',

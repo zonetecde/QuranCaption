@@ -109,6 +109,66 @@ describe('translation editor card', () => {
 		}
 	);
 
+	test('keeps separate word links when adding and redrawing a touch range', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const edition = new Edition('', 'english', 'Author', 'English', 'ltr', '', '', '', '');
+		const translation = new VerseTranslation('one two three four five six', 'reviewed');
+		translation.setWbwRange(0, 0, 2);
+		translation.setWbwRange(1, 3, 3);
+		const subtitle = new SubtitleClip(0, 1000, 1, 1, 0, 1, 'أ ب', [], true, true, {
+			[edition.name]: translation
+		});
+		const track = new SubtitleTrack();
+		track.clips = [subtitle];
+		const project = new Project(
+			new ProjectDetail('Test', 'test'),
+			new ProjectContent(new Timeline([track]))
+		);
+		project.content.projectTranslation.addedTranslationEditions = [edition];
+		project.projectEditorState.translationsEditor.isTranslationWbwMappingMode = true;
+		globalState.currentProject = project;
+		const { container } = render(Translation, { edition, subtitle });
+		const words = container.querySelectorAll<HTMLButtonElement>('.translation-word');
+		/** @returns {number[]} Indices affichés pour le mot arabe actif. */
+		const chosen = () =>
+			Array.from(container.querySelectorAll<HTMLElement>('.chosen'), (el) =>
+				Number(el.dataset.wordIndex)
+			);
+		for (const [from, to, expected] of [
+			[5, 4, [0, 1, 2, 4, 5]],
+			[0, 1, [0, 1, 4, 5]]
+		] as const) {
+			for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+				const rect = words[type === 'pointerdown' ? from : to].getBoundingClientRect();
+				words[from].dispatchEvent(
+					new PointerEvent(type, {
+						bubbles: true,
+						cancelable: true,
+						pointerType: 'touch',
+						isPrimary: true,
+						pointerId: 3,
+						clientX: rect.left + rect.width / 2,
+						clientY: rect.top + rect.height / 2
+					})
+				);
+				await tick();
+				if (type !== 'pointerdown') expect(chosen()).toEqual(expected);
+			}
+		}
+		words[0].click();
+		await tick();
+		expect(chosen()).toEqual([1, 4, 5]);
+		words[0].click();
+		await tick();
+		expect(chosen()).toEqual([0, 1, 4, 5]);
+		expect(translation.wbwRanges).toContainEqual({
+			arabicWordIndex: 1,
+			startUnitIndex: 3,
+			endUnitIndex: 3
+		});
+	});
+
 	test('selects a touch range and ignores scrolling', () => {
 		const target = document.createElement('div');
 		document.body.append(target);

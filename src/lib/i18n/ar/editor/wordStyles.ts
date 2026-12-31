@@ -6,8 +6,8 @@ export default {
 	translationWbwMappingDescription:
 		'حدد كلمة عربية، ثم اسحب عبر نطاق الترجمة المقصوص الذي يطابقها.',
 	translationWbwActiveWord: 'الكلمة العربية {index}',
-	clearCurrentWbwMapping: 'تيار واضح',
-	clearAllWbwMappings: 'مسح الكل',
+	clearCurrentWbwMapping: 'إلغاء ربط هذه الكلمة',
+	clearAllWbwMappings: 'إلغاء جميع الروابط',
 	stylesToToggle: 'الأنماط للتبديل',
 	bold: 'جريئة',
 	italic: 'مائل',

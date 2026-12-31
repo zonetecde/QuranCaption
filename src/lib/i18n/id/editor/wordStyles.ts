@@ -6,8 +6,8 @@ export default {
 	translationWbwMappingDescription:
 		'Pilih kata Arab, lalu seret kursor untuk memilih bagian yang sesuai dalam terjemahan yang telah dipangkas.',
 	translationWbwActiveWord: 'Kata Arab ke-{index}',
-	clearCurrentWbwMapping: 'Hapus yang aktif',
-	clearAllWbwMappings: 'Hapus semua',
+	clearCurrentWbwMapping: 'Lepas tautan kata ini',
+	clearAllWbwMappings: 'Lepas semua tautan',
 	stylesToToggle: 'Pilihan gaya',
 	bold: 'Tebal',
 	italic: 'Miring',

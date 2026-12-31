@@ -4129,11 +4129,11 @@ type RootTranslation = {
 		 */
 		translationWbwActiveWord: RequiredParams<'index'>;
 		/**
-		 * C​l​e​a​r​ ​c​u​r​r​e​n​t
+		 * U​n​l​i​n​k​ ​t​h​i​s​ ​w​o​r​d
 		 */
 		clearCurrentWbwMapping: string;
 		/**
-		 * C​l​e​a​r​ ​a​l​l
+		 * U​n​l​i​n​k​ ​a​l​l
 		 */
 		clearAllWbwMappings: string;
 		/**
@@ -26130,11 +26130,11 @@ export type TranslationFunctions = {
 		 */
 		translationWbwActiveWord: (arg: { index: unknown }) => LocalizedString;
 		/**
-		 * Clear current
+		 * Unlink this word
 		 */
 		clearCurrentWbwMapping: () => LocalizedString;
 		/**
-		 * Clear all
+		 * Unlink all
 		 */
 		clearAllWbwMappings: () => LocalizedString;
 		/**

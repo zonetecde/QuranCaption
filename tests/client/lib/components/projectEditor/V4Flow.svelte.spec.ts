@@ -5674,6 +5674,9 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	const controls = Array.from(root.querySelectorAll<HTMLButtonElement>('.current .card button'));
 	const prevWord = controls.find((b) => b.textContent?.trim() === 'Previous word')!;
 	const nextWord = controls.find((b) => b.textContent?.trim() === 'Next word')!;
+	expect(arabicButtons[1].classList.contains('active')).toBe(true);
+	nextWord.click();
+	await tick();
 	expect(arabicButtons[2].classList.contains('active')).toBe(true);
 	const meaning = root.querySelector('.current .card b.arabic + bdi')!;
 	expect(meaning.textContent).toBe('Three');
@@ -5688,6 +5691,9 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	nextWord.click();
 	await tick();
 	button('.current .translation-word', 2).click();
+	await tick();
+	expect(arabicButtons[2].classList.contains('active')).toBe(true);
+	nextWord.click();
 	await tick();
 	expect(nextWord.disabled).toBe(true);
 	expect(button('.current .translation-word', 1).classList.contains('used')).toBe(false);

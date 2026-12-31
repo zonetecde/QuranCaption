@@ -25,7 +25,7 @@
 		disabled?: boolean;
 		trailing?: Snippet;
 		clickStart?: (index: number) => number;
-		isWordSelected?: (wordIndex: number) => boolean;
+		isWordSelected?: (wordIndex: number, start?: number, end?: number) => boolean;
 		onSelection: (startWordIndex: number, endWordIndex: number) => void;
 	} = $props();
 
@@ -123,7 +123,8 @@
 >
 	{#each words as word (`${word.wordIndex}-${word.text}`)}
 		{@const isSelected = isDragging
-			? isDragSelected(word.wordIndex)
+			? isDragSelected(word.wordIndex) ||
+				(mapping && isWordSelected(word.wordIndex, selectionStart, selectionEnd))
 			: isWordSelected(word.wordIndex)}
 		<button
 			type="button"

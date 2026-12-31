@@ -13,6 +13,7 @@
 	import {
 		getTranslationTrimUnits,
 		sliceTranslationTrimUnits,
+		type TranslationWbwRange,
 		VerseTranslation
 	} from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -206,10 +207,18 @@
 			if (notified === key) notified = '';
 		});
 	}
-	/** @param {number} index Position dans la traduction. @returns {boolean} Appartenance au lien ou à la sélection. */
-	function selected(index: number): boolean {
+	/** @param {TranslationWbwRange} r Lien existant. @param {number} start Début du tracé.
+	 * @param {number} end Fin du tracé. @returns {boolean} Lien conservé pendant et après le geste. */
+	function keepLink(r: TranslationWbwRange, start: number, end: number): boolean {
+		return r.arabicWordIndex !== active || r.endUnitIndex < start || r.startUnitIndex > end;
+	}
+	/** @param {number} index Position dans la traduction. @param {number} [start] Début du tracé.
+	 * @param {number} [end] Fin du tracé. @returns {boolean} Mot sélectionné hors du tracé. */
+	function selected(index: number, start = -1, end = -1): boolean {
 		return mapping
-			? links.some((r) => r.startUnitIndex <= index && r.endUnitIndex >= index)
+			? links.some(
+					(r) => r.startUnitIndex <= index && r.endUnitIndex >= index && keepLink(r, start, end)
+				)
 			: !!verse?.text &&
 					!verse.isBruteForce &&
 					index >= verse.startWordIndex &&
@@ -231,13 +240,14 @@
 		if (!verse || locked) return;
 		const target = verse;
 		if (mapping) {
-			const single = start === end;
-			const adding = single ? !selected(start) : !links.length;
 			edit('set translation wbw mapping', () => {
-				if (single) target.setWbwUnitRangeSelection(active, start, end, adding);
-				else target.setWbwRange(active, start, end);
+				if (start === end) target.setWbwUnitRangeSelection(active, start, end, !selected(start));
+				else {
+					// Redessiner seulement les passages touchés, sans perdre les liens discontinus.
+					target.wbwRanges = target.wbwRanges.filter((r) => keepLink(r, start, end));
+					target.addWbwRange(active, start, end);
+				}
 			});
-			if (adding && active + 1 < arabicWords.length) activeWord = active + 1;
 			return;
 		}
 		if (start === end) {
@@ -371,28 +381,42 @@
 	{#if t.reviewReason}<p class="text-xs text-secondary mb-2" dir="auto">{t.reviewReason}</p>{/if}
 	{#if verse && (mapping || (!editing && source))}
 		{#if mapping}
-			<div class="flex flex-wrap gap-2 text-xs mb-2 items-center">
-				<span class="flex items-center gap-2" dir="ltr">
+			<div class="link-controls flex flex-wrap gap-2 text-xs mb-2 items-center">
+				<span class="flex items-center gap-2" dir="ltr" aria-live="polite">
+					<span class="tabular-nums text-secondary">{active + 1} / {arabicWords.length}</span>
 					<b class="arabic text-lg" dir="rtl">{smart?.[active] ?? arabicWords[active]}</b>
 					{#if meaning}<bdi class="text-secondary">{meaning}</bdi>{/if}
 				</span>
-				<button
-					disabled={!!locked || !links.length}
-					onclick={() => edit('clear translation wbw mapping', () => verse?.clearWbwRange(active))}
-					>{$LL.editor.clearCurrentWbwMapping()}</button
-				>
-				<button
-					disabled={!!locked || !verse.wbwRanges.length}
-					onclick={() => edit('clear all translation wbw mappings', () => verse?.clearWbwRanges())}
-					>{$LL.editor.clearAllWbwMappings()}</button
-				>
-				<button disabled={active === 0} onclick={() => (activeWord = active - 1)}
-					>{$labels.previousWord()}</button
-				>
-				<button
-					disabled={active + 1 >= arabicWords.length}
-					onclick={() => (activeWord = active + 1)}>{$labels.nextWord()}</button
-				>
+				<div class="word-nav flex gap-1">
+					<button disabled={active === 0} onclick={() => (activeWord = active - 1)}>
+						<span class="rtl-mirror"><Icon name="ChevronLeft" size={16} /></span>
+						{$labels.previousWord()}
+					</button>
+					<button
+						class="btn-accent px-2"
+						disabled={active + 1 >= arabicWords.length}
+						onclick={() => (activeWord = active + 1)}
+					>
+						{$labels.nextWord()}
+						<span class="rtl-mirror"><Icon name="ChevronRight" size={16} /></span>
+					</button>
+				</div>
+				<div class="clear-links flex gap-1 ms-auto">
+					<button
+						disabled={!!locked || !links.length}
+						onclick={() =>
+							edit('clear translation wbw mapping', () => verse?.clearWbwRange(active))}
+					>
+						<Icon name="X" size={15} />{$LL.editor.clearCurrentWbwMapping()}
+					</button>
+					<button
+						disabled={!!locked || !verse.wbwRanges.length}
+						onclick={() =>
+							edit('clear all translation wbw mappings', () => verse?.clearWbwRanges())}
+					>
+						<Icon name="Trash2" size={15} />{$LL.editor.clearAllWbwMappings()}
+					</button>
+				</div>
 			</div>
 		{/if}
 		<TranslationWordSelector
@@ -472,6 +496,16 @@
 		border-radius: 6px;
 		min-height: 28px;
 		padding: 4px 7px;
+	}
+	.link-controls button {
+		min-height: 32px;
+		gap: 4px;
+	}
+	.clear-links button {
+		background: transparent;
+	}
+	.clear-links button:hover:enabled {
+		color: var(--danger-color);
 	}
 	.issue {
 		background: transparent;
@@ -563,6 +597,19 @@
 		}
 		button {
 			min-height: 34px;
+		}
+		.link-controls {
+			row-gap: 4px;
+		}
+		.word-nav {
+			width: 100%;
+		}
+		.word-nav button {
+			flex: 1;
+			justify-content: center;
+		}
+		.link-controls button {
+			min-height: 44px;
 		}
 		header {
 			font-size: 13px;

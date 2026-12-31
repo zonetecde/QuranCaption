@@ -90,7 +90,14 @@ describe('export log files', () => {
 			{ incident: 'export_retry', attempt: 2, reason: 'gpu', progressPermille: 105 },
 			{ incident: 'encoder_stall', attempt: 3, stallMs: 8200 },
 			{ incident: 'export_retry', attempt: 3, reason: 'process_exit', progressPermille: 205 },
-			{ incident: 'export_retry', attempt: 4, reason: 'encoder_reopen', progressPermille: 0 }
+			{ incident: 'export_retry', attempt: 4, reason: 'encoder_reopen', progressPermille: 0 },
+			{
+				incident: 'export_retry',
+				attempt: 5,
+				reason: 'timeout',
+				restart: true,
+				progressPermille: 120
+			}
 		]) {
 			listener({
 				event: 'export-log-main',
@@ -119,6 +126,12 @@ describe('export log files', () => {
 				reason: 'encoder_reopen',
 				diagnostic_step: 'restart',
 				attempt: 4
+			},
+			{
+				diagnostic_code: 'export_retry',
+				reason: 'timeout',
+				diagnostic_step: 'restart',
+				attempt: 5
 			}
 		]);
 		for (const diagnostic of diagnostics) {
@@ -134,6 +147,58 @@ describe('export log files', () => {
 			track.mock.calls.filter(([name]) => name !== 'error_diagnostic').map(([name]) => name)
 		).toEqual(['video_export_started', 'video_exported']);
 		expect(writeTextFile).not.toHaveBeenCalled();
+	});
+
+	it('keeps the unknown Android interruption separate from a failed rebind', async () => {
+		const job = new Exportation(
+			124,
+			'video.mp4',
+			'/video.mp4',
+			{ width: 1280, height: 720 },
+			0,
+			297482,
+			'',
+			ExportState.CreatingVideo,
+			30
+		);
+		vi.spyOn(ExportService, 'findExportById').mockReturnValue(job);
+		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
+		job.startAnalytics({});
+		await ExportService.setupListener();
+		const listener = vi
+			.mocked(listen)
+			.mock.calls.find(([event]) => event === 'export-log-main')![1];
+		listener({
+			event: 'export-log-main',
+			id: 1,
+			payload: {
+				exportId: '124',
+				incident: 'export_retry',
+				attempt: 1,
+				reason: 'unknown',
+				restart: true,
+				progressPermille: 196
+			}
+		});
+		job.setVideoFailure('QC_EXPORT:{"stage":"prepare","error":"Export engine unavailable"}');
+		job.trackAnalyticsTerminal(ExportState.Error, { failureStage: ExportState.CreatingVideo });
+		const diagnostics = track.mock.calls
+			.filter(([name]) => name === 'error_diagnostic')
+			.map(([, props]) => allowed('error_diagnostic', props!));
+		expect(diagnostics).toMatchObject([
+			{
+				diagnostic_step: 'restart',
+				diagnostic_code: 'export_retry',
+				reason: 'unknown',
+				progress_permille: 196
+			},
+			{ diagnostic_step: 'prepare', diagnostic_code: 'engine_unavailable' }
+		]);
+		const failure = track.mock.calls.find(([name]) => name === 'video_export_failed')![1];
+		expect(allowed('video_export_failed', failure!)).toMatchObject({
+			failure_stage: 'prepare',
+			diagnostic_code: 'engine_unavailable'
+		});
 	});
 
 	it('groups a large multi-worker burst into one append per export without losing lines', async () => {

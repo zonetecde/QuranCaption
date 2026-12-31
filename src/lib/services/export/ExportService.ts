@@ -577,7 +577,8 @@ function exportLog({ payload }: TauriEvent<ExportLogPayload | ExportIncident>): 
 		});
 	} else if (incident === 'export_retry' && reason) {
 		const exportIncident = { codec, reason, progress_permille: progressPermille };
-		const restart = reason === 'process_exit' || reason === 'encoder_reopen';
+		// Un délai du canal Android relance le moteur sans prouver une panne de l'encodeur.
+		const restart = payload.restart || reason === 'process_exit' || reason === 'encoder_reopen';
 		if (!restart && reason !== 'gpu') {
 			AnalyticsService.diagnose('video_export', 'encode', null, {
 				...context,
@@ -742,7 +743,16 @@ type ExportIncident = {
 	exportId: string;
 	incident: 'encoder_stall' | 'export_retry';
 	attempt: number;
-	reason: 'timeout' | 'broken_pipe' | 'codec' | 'gpu' | 'process_exit' | 'encoder_reopen' | null;
+	restart?: boolean;
+	reason:
+		| 'timeout'
+		| 'broken_pipe'
+		| 'codec'
+		| 'gpu'
+		| 'process_exit'
+		| 'encoder_reopen'
+		| 'unknown'
+		| null;
 	progressPermille: number;
 	stallMs: number;
 };

@@ -61,7 +61,7 @@ impl Job {
                 self.export_id.clone(), reason.map(str::to_owned), stall_ms, progress,
             ));
         } else {
-            emit_incident(&self.export_id, reason, stall_ms, progress);
+            emit_incident(&self.export_id, reason, stall_ms, progress, true);
         }
     }
 
@@ -237,7 +237,7 @@ pub async fn android_video_formats(
 
 /// Attribue le numéro avant l’envoi à la WebView. Un ralentissement ne crée pas de tentative.
 #[cfg(target_os = "android")]
-pub(super) fn emit_incident(id: &str, reason: Option<&str>, stall_ms: u32, progress: u32) {
+pub(super) fn emit_incident(id: &str, reason: Option<&str>, stall_ms: u32, progress: u32, restart: bool) {
     use tauri::Emitter;
     let Some(job) = JOBS.lock().ok().and_then(|jobs| jobs.get(id).cloned()) else { return };
     let attempt = job.incident_attempt(reason.is_some());
@@ -245,7 +245,7 @@ pub(super) fn emit_incident(id: &str, reason: Option<&str>, stall_ms: u32, progr
         let _ = app.emit("export-log-main", serde_json::json!({
             "exportId": id, "attempt": attempt, "progressPermille": progress,
             "incident": if reason.is_some() { "export_retry" } else { "encoder_stall" },
-            "reason": reason, "stallMs": stall_ms,
+            "reason": reason, "stallMs": stall_ms, "restart": restart,
         }));
     }
 }
@@ -415,6 +415,187 @@ type InputCaptions = serde_json::Value;
 #[cfg(target_os = "android")]
 type InputOutput = serde_json::Value;
 
+/// Distingue la préparation locale d'une rupture du canal pendant le rendu.
+#[cfg(target_os = "android")]
+pub(super) fn preparation_failure(error: String) -> String {
+    VideoPhase::default().failure(error)
+}
+
+/// Redemande une seule liaison rapide avant envoi, indépendamment de la reprise du rendu.
+#[cfg(target_os = "android")]
+fn submit_video(
+    job: &Job,
+    retried_bind: &mut bool,
+    mut send: impl FnMut() -> Result<Vec<u8>, String>,
+) -> Result<(), String> {
+    loop {
+        let started = Instant::now();
+        match send() {
+            Err(e) if e == service::BIND_FAILED => {
+                // Ne pas doubler une attente Binder déjà longue ni rejouer un projet déjà envoyé.
+                if *retried_bind || started.elapsed() >= Duration::from_secs(1) {
+                    return Err(preparation_failure("Export engine unavailable".into()));
+                }
+                *retried_bind = true;
+                thread::sleep(Duration::from_millis(250));
+                job.pause.wait(&job.cancel)?;
+            }
+            result => return result.map(|_| ()),
+        }
+    }
+}
+
+/// Conserve l'incident initial avant la reprise, même si la nouvelle liaison échoue ensuite.
+#[cfg(target_os = "android")]
+fn retry_render(
+    job: &Job,
+    error: String,
+    mut encode: impl FnMut(bool) -> Result<String, String>,
+) -> Result<String, String> {
+    let reason = match error.as_str() {
+        "EXPORT_PROCESS_EXIT" | "EXPORT_PROCESS_EXIT_NATIVE" => "process_exit",
+        "ENCODER_REOPEN" | "ENCODER_REOPEN_CPU" => "encoder_reopen",
+        service::CHANNEL_TIMEOUT => "timeout",
+        service::CHANNEL_PIPE => "broken_pipe",
+        service::CHANNEL_INTERRUPTED => "unknown",
+        _ => return Err(error),
+    };
+    if *job.publishing.lock().map_err(err)? {
+        return Err(error);
+    }
+    job.pause.wait(&job.cancel)?;
+    job.report_incident(Some(reason), 0);
+    let cpu = error == "ENCODER_REOPEN_CPU";
+    let mut reply = encode(cpu);
+    // Après un crash MediaCodec, le premier essai logiciel peut encore devoir changer de GPU.
+    if !cpu && matches!(&reply, Err(e) if e == "ENCODER_REOPEN_CPU")
+        && !*job.publishing.lock().map_err(err)? {
+        job.pause.wait(&job.cancel)?;
+        job.report_incident(Some("encoder_reopen"), 0);
+        reply = encode(true);
+    }
+    reply.map_err(|error| {
+        let phase = VideoPhase::default();
+        match error.as_str() {
+            "ENCODER_REOPEN" | "ENCODER_REOPEN_CPU" => {
+                phase.stage.set(Some("encode"));
+                phase.failure("Encoder failed to reopen".into())
+            }
+            service::CHANNEL_TIMEOUT | service::CHANNEL_PIPE | service::CHANNEL_INTERRUPTED => {
+                phase.stage.set(Some("render"));
+                phase.failure(error)
+            }
+            _ => error,
+        }
+    })
+}
+
+/// Une coupure et un refus de liaison dans les deux ordres ne coûtent qu'une reprise du rendu.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_bind_retry_budget() {
+    for failures in [
+        [service::BIND_FAILED, service::CHANNEL_INTERRUPTED],
+        [service::CHANNEL_INTERRUPTED, service::BIND_FAILED],
+    ] {
+        let id = "bind-retry".to_owned();
+        let job = Arc::new(Job { export_id: id.clone(), ..Job::default() });
+        JOBS.lock().unwrap().insert(id.clone(), job.clone());
+        let mut replies = failures.into_iter();
+        let mut retried = false;
+        let mut send = || {
+            submit_video(&job, &mut retried, || {
+                replies.next().map_or(Ok(vec![]), |error| Err(error.into()))
+            })?;
+            Ok("video.mp4".into())
+        };
+        let error = send().unwrap_err();
+        assert_eq!(error, service::CHANNEL_INTERRUPTED);
+        assert_eq!(job.retries.load(Ordering::Relaxed), 0);
+        assert_eq!(retry_render(&job, error, |_| send()).unwrap(), "video.mp4");
+        assert_eq!(job.retries.load(Ordering::Relaxed), 1);
+        assert!(retried);
+        JOBS.lock().unwrap().remove(&id);
+    }
+}
+
+/// Une liaison lente ou déjà retentée ne doit pas ajouter une seconde attente Binder.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_bind_limit() {
+    let job = Job::default();
+    let mut attempts = 0;
+    let mut retried = false;
+    let error = submit_video(&job, &mut retried, || {
+        attempts += 1;
+        Err(service::BIND_FAILED.into())
+    }).unwrap_err();
+    assert_eq!(attempts, 2);
+    assert_eq!(error, preparation_failure("Export engine unavailable".into()));
+    assert_eq!(submit_video(&job, &mut retried, || Err(service::BIND_FAILED.into())).unwrap_err(), error);
+    let mut slow = false;
+    assert_eq!(submit_video(&job, &mut slow, || {
+        thread::sleep(Duration::from_secs(1));
+        Err(service::BIND_FAILED.into())
+    }).unwrap_err(), error);
+    assert!(!slow);
+}
+
+/// Une annulation reçue entre deux liaisons empêche toute nouvelle soumission.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_bind_cancel() {
+    let job = Job::default();
+    let mut attempts = 0;
+    let error = submit_video(&job, &mut false, || {
+        attempts += 1;
+        job.request_cancel();
+        Err(service::BIND_FAILED.into())
+    }).unwrap_err();
+    assert_eq!(error, "EXPORT_CANCELLED");
+    assert_eq!(attempts, 1);
+}
+
+/// Les erreurs locales restent en préparation et une coupure après envoi reste une erreur moteur.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_bind_preserves_errors() {
+    let job = Job::default();
+    for error in [preparation_failure("ENOSPC".into()), "EXPORT_PROCESS_EXIT_NATIVE".into()] {
+        let mut retried = false;
+        assert_eq!(submit_video(&job, &mut retried, || Err(error.clone())).unwrap_err(), error);
+        assert!(!retried);
+    }
+    let local = preparation_failure("No space left on device (os error 28)".into());
+    assert_eq!(retry_render(&job, local.clone(), |_| unreachable!()).unwrap_err(), local);
+    job.begin_publication().unwrap();
+    assert_eq!(retry_render(&job, service::CHANNEL_INTERRUPTED.into(), |_| unreachable!()).unwrap_err(),
+        service::CHANNEL_INTERRUPTED);
+}
+
+/// La dernière erreur décrit l'étape en échec, y compris après un repli sur le CPU.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_restart_failure_stage() {
+    for (signal, stage, message) in [
+        ("ENCODER_REOPEN", "encode", "Encoder failed to reopen"),
+        ("ENCODER_REOPEN_CPU", "encode", "Encoder failed to reopen"),
+        (service::CHANNEL_TIMEOUT, "render", service::CHANNEL_TIMEOUT),
+        (service::CHANNEL_PIPE, "render", service::CHANNEL_PIPE),
+        (service::CHANNEL_INTERRUPTED, "render", service::CHANNEL_INTERRUPTED),
+    ] {
+        let mut attempts = vec![];
+        let error = retry_render(&Job::default(), service::CHANNEL_INTERRUPTED.into(), |cpu| {
+            attempts.push(cpu);
+            Err(signal.into())
+        }).unwrap_err();
+        let details: serde_json::Value = serde_json::from_str(error.strip_prefix("QC_EXPORT:").unwrap()).unwrap();
+        assert_eq!(details["stage"], stage);
+        assert_eq!(details["error"], message);
+        assert_eq!(attempts, if signal == "ENCODER_REOPEN_CPU" { vec![false, true] } else { vec![false] });
+    }
+}
+
 /// Isole la composition demandée du projet en cours de modification.
 #[tauri::command]
 pub async fn render_project(
@@ -449,9 +630,11 @@ pub async fn render_project(
         {
             job.pause.wait(&job.cancel)?;
             let target = output["images"].is_null()
-                .then(|| serde_json::from_value::<Output>(output.clone())).transpose().map_err(err)?;
+                .then(|| serde_json::from_value::<Output>(output.clone())).transpose()
+                .map_err(|error| preparation_failure(err(error)))?;
             let codec = target.as_ref().filter(|out| !out.alpha).map_or("", |out| out.codec.as_str());
             let mut task = service::Task::Export(job.export_id.clone(), media, captions, output, false);
+            let mut retried_bind = false;
             let mut encode = |safe, cpu| {
                 let service::Task::Export(_, _, _, request, mode) = &mut task else { unreachable!() };
                 *mode = safe;
@@ -463,40 +646,24 @@ pub async fn render_project(
                     return String::from_utf8(service::call(&task)?).map_err(err);
                 };
                 let ext = if !out.alpha { "mp4" } else if out.path.ends_with(".mov") { "mov" } else { "webm" };
-                let temp = tempfile::TempPath::from_path(PathBuf::from(platform::cache()?)
+                let temp = tempfile::TempPath::from_path(PathBuf::from(platform::cache().map_err(preparation_failure)?)
                     .join(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
                 request["path"] = serde_json::Value::String(temp.to_string_lossy().into_owned());
                 request["diagnosticRetries"] = serde_json::json!(job.retries.load(Ordering::Relaxed));
-                service::call(&task)?;
+                submit_video(&job, &mut retried_bind, || service::call(&task))?;
                 job.begin_publication()?;
                 let phase = VideoPhase::default();
                 phase.stage.set(Some("publish"));
                 super::catch_render(|| publication::publish(temp, out, &phase))
                     .map_err(|error| phase.failure(error))
             };
-            let mut reply = encode(service::safe_export(codec, false).unwrap_or(false), false);
-            let retry = matches!(&reply, Err(e) if e.starts_with("EXPORT_PROCESS_EXIT") || e.starts_with("ENCODER_REOPEN"));
-            if retry && !*job.publishing.lock().map_err(err)? {
-                let native = matches!(&reply, Err(e) if e == "EXPORT_PROCESS_EXIT_NATIVE");
-                let cpu = matches!(&reply, Err(e) if e == "ENCODER_REOPEN_CPU");
-                job.pause.wait(&job.cancel)?;
-                let reopen = matches!(&reply, Err(e) if e.starts_with("ENCODER_REOPEN"));
-                job.report_incident(Some(if reopen { "encoder_reopen" } else { "process_exit" }), 0);
-                reply = encode(true, cpu);
-                // Après un crash MediaCodec, le premier essai logiciel peut encore devoir changer de GPU.
-                if !cpu && matches!(&reply, Err(e) if e == "ENCODER_REOPEN_CPU")
-                    && !*job.publishing.lock().map_err(err)? {
-                    job.pause.wait(&job.cancel)?;
-                    job.report_incident(Some("encoder_reopen"), 0);
-                    reply = encode(true, true);
-                }
-                if matches!(&reply, Err(e) if e.starts_with("ENCODER_REOPEN")) {
-                    return Err("EXPORT_PROCESS_EXIT".into());
-                }
-                if reply.is_ok() {
-                    super::Stability::Recovered.report();
-                }
-                if native && reply.is_ok() {
+            let reply = encode(service::safe_export(codec, false).unwrap_or(false), false);
+            let Err(error) = reply else { return reply };
+            let native = error == "EXPORT_PROCESS_EXIT_NATIVE";
+            let reply = retry_render(&job, error, |cpu| encode(true, cpu));
+            if reply.is_ok() {
+                super::Stability::Recovered.report();
+                if native {
                     let _ = service::safe_export(codec, true);
                 }
             }

@@ -9,6 +9,10 @@ use std::os::unix::net::UnixStream;
 use std::sync::atomic::Ordering;
 use std::sync::OnceLock;
 
+pub(super) const BIND_FAILED: &str = "EXPORT_BIND_FAILED";
+pub(super) const CHANNEL_INTERRUPTED: &str = "Export service channel interrupted";
+pub(super) const CHANNEL_TIMEOUT: &str = "Export service timeout";
+pub(super) const CHANNEL_PIPE: &str = "Broken pipe to export service";
 const MESSAGE_LIMIT: usize = 256 * 1024 * 1024;
 
 struct Session {
@@ -111,7 +115,7 @@ fn handle(request: Host, cache: &std::path::Path) -> Result<Vec<u8>, String> {
         Host::Progress(id, done, advanced) => export::sync(&id, Some((done, advanced))),
         Host::Commit(id) => export::sync(&id, None),
         Host::Incident(id, reason, stall_ms, progress) => {
-            export::emit_incident(&id, reason.as_deref(), stall_ms, progress);
+            export::emit_incident(&id, reason.as_deref(), stall_ms, progress, false);
             Ok(vec![])
         }
     }
@@ -185,7 +189,11 @@ fn connect(export: bool) -> Result<Session, String> {
             JValue::Int(host.as_raw_fd()),
             JValue::Int(presets.as_ref().map_or(-1, |(_, fd)| fd.as_raw_fd())),
         ],
-    )?;
+    )
+    .map_err(|error| {
+        log::error!("Android nativeRenderConnect: {error}");
+        BIND_FAILED.to_owned()
+    })?;
     thread::spawn(move || {
         serve(server, |request| handle(request, cache.path()));
     });
@@ -281,9 +289,20 @@ fn exchange(stream: &mut UnixStream, task: &Task) -> io::Result<Result<Vec<u8>, 
     read(stream)
 }
 
+/// Une réponse incomplète ne prouve pas que le processus de rendu a planté.
+fn channel_failure(kind: io::ErrorKind, native: bool) -> &'static str {
+    match kind {
+        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => CHANNEL_TIMEOUT,
+        _ if native => "EXPORT_PROCESS_EXIT_NATIVE",
+        io::ErrorKind::BrokenPipe => CHANNEL_PIPE,
+        _ => CHANNEL_INTERRUPTED,
+    }
+}
+
 /// Sérialise les commandes d'un même moteur sans bloquer l'autre ni le fil Android.
 pub(super) fn call(task: &Task) -> Result<Vec<u8>, String> {
     let export = matches!(task, Task::Formats(..) | Task::Export(..));
+    let video = matches!(task, Task::Export(_, _, _, out, _) if out["images"].is_null());
     let mut slot = match task {
         // Le formulaire peut mettre la prochaine vidéo en file. Le moteur vérifiera son codec au départ.
         Task::Formats(..) => EXPORT.try_lock().map_err(|_| "EXPORT_BUSY")?,
@@ -303,10 +322,17 @@ pub(super) fn call(task: &Task) -> Result<Vec<u8>, String> {
         }
         *slot = Some(connect(export).map_err(|error| {
             log::error!("Android render connection: {error}");
+            if video {
+                return if error == BIND_FAILED {
+                    error
+                } else {
+                    export::preparation_failure(error)
+                };
+            }
             if export {
-                "EXPORT_PROCESS_EXIT"
+                "EXPORT_PROCESS_EXIT".into()
             } else {
-                "PREVIEW_PROCESS_EXIT"
+                "PREVIEW_PROCESS_EXIT".into()
             }
         })?);
     }
@@ -356,6 +382,9 @@ pub(super) fn call(task: &Task) -> Result<Vec<u8>, String> {
             *slot = None;
             log::error!("Android render service: {error}");
             let native = !stalled && crashed(export).unwrap_or(false);
+            if video {
+                return Err(channel_failure(error.kind(), native).into());
+            }
             Err(match (export, native) {
                 (true, true) => "EXPORT_PROCESS_EXIT_NATIVE",
                 (true, false) => "EXPORT_PROCESS_EXIT",
@@ -495,9 +524,18 @@ mod tests {
         server.write_all(&42u32.to_le_bytes()).unwrap();
         server.write_all(b"partiel").unwrap();
         drop(server);
-        assert_eq!(
-            read(&mut client).unwrap_err().kind(),
-            io::ErrorKind::UnexpectedEof
-        );
+        let kind = read(&mut client).unwrap_err().kind();
+        assert_eq!(kind, io::ErrorKind::UnexpectedEof);
+        assert_eq!(channel_failure(kind, false), CHANNEL_INTERRUPTED);
+        assert_eq!(channel_failure(kind, true), "EXPORT_PROCESS_EXIT_NATIVE");
+    }
+
+    /// Le délai du service et l'écriture interrompue sont des symptômes de transport distincts.
+    #[test]
+    fn export_channel_failures() {
+        assert_eq!(channel_failure(io::ErrorKind::TimedOut, false), CHANNEL_TIMEOUT);
+        assert_eq!(channel_failure(io::ErrorKind::WouldBlock, false), CHANNEL_TIMEOUT);
+        assert_eq!(channel_failure(io::ErrorKind::BrokenPipe, false), CHANNEL_PIPE);
+        assert_eq!(channel_failure(io::ErrorKind::ConnectionReset, false), CHANNEL_INTERRUPTED);
     }
 }

@@ -99,6 +99,27 @@ def stacked(c, layout, english, variants):
     return row
 
 
+def animation_style(family, variant):
+    """Enable the matching style layer in both preset and keyed shots."""
+    return {f'animation-{family}': json.dumps(variant),
+            'line-background-enable': family == 3, 'line-background-color': '#337799',
+            'line-background-height': 64, 'text-glow-enable': family == 4,
+            'text-glow-color': '#ffeaba', 'text-glow-blur': 8,
+            'background-enable': family == 5, 'background-color': '#347878',
+            'border-enable': family == 6, 'border-width': 4, 'border-color': '#ffc090',
+            'outline-enable': family == 7, 'text-outline': 2, 'text-outline-color': '#bb7744',
+            'shadow-enable': family == 8, 'text-shadow': 7, 'text-shadow-color': '#aabbcc',
+            'text-neon-enable': family == 9, 'text-neon-color': '#23ffdd',
+            'text-intensity': 6, 'effects-enable': family == 10,
+            'wbw-enable': family == 11, 'wbw-color': '#44ffff'}
+
+
+def pulse(low, high, start=0, easing='easeInOut'):
+    """Hold the endpoints and reverse midway through a one-second shot."""
+    return [dict(time=start + 100, value=low, easing=easing),
+            dict(time=start + 500, value=high), dict(time=start + 800, value=low)]
+
+
 def projects(c):
     """Yield named export inputs. Each additional catalogue variant gets a whole shot."""
     shots = []
@@ -213,17 +234,7 @@ def projects(c):
             shots = []
             for i, variant in enumerate(variants):
                 t = i * 1000
-                style = {f'animation-{family}': json.dumps(variant),
-                         'line-background-enable': family == 3, 'line-background-color': '#337799',
-                         'line-background-height': 64, 'text-glow-enable': family == 4,
-                         'text-glow-color': '#ffeaba', 'text-glow-blur': 8,
-                         'background-enable': family == 5, 'background-color': '#347878',
-                         'border-enable': family == 6, 'border-width': 4, 'border-color': '#ffc090',
-                         'outline-enable': family == 7, 'text-outline': 2, 'text-outline-color': '#bb7744',
-                         'shadow-enable': family == 8, 'text-shadow': 7, 'text-shadow-color': '#aabbcc',
-                         'text-neon-enable': family == 9, 'text-neon-color': '#23ffdd',
-                         'text-intensity': 6, 'effects-enable': family == 10,
-                         'wbw-enable': family == 11, 'wbw-color': '#44ffff'}
+                style = animation_style(family, variant)
                 if family == 13:
                     style['animation-13'] = json.dumps(dict(variant=i, camera=dict(rhythm=2)))
                 row = subtitle(t, english, **style)
@@ -308,6 +319,49 @@ def projects(c):
     effects = [dict(e, start=i * 1000, end=i * 1000 + 1000, preview=False)
                for i, e in enumerate(c['screen'])]
     yield 'screen', [scene(i * 1000, backdrop, subtitle(i * 1000)) for i in range(len(effects))], dict(screen=effects)
+    # Animation curves follow project time, even across a cut or a change of language.
+    captions = []
+    for family, variant in enumerate([3, 3, 10, 8, 8, 8, 8, 8, 8, 8, 8, 3, 0, 2]):
+        t = family * 1000
+        animation = dict(c['animations'][family][variant])
+        tracks = dict(intensity=pulse(.15, 1.4, t), stagger=pulse(0, .8, t))
+        if 3 <= family <= 10:
+            tracks.update(opacity=pulse(10, 100, t), reach=pulse(3, 40, t), weight=pulse(1, 5, t))
+        if family == 13:
+            animation['camera'] = dict(rhythm=2)
+            tracks = dict(strength=pulse(20, 120, t), angle=pulse(15, 60, t),
+                          tilt=pulse(-15, 20, t), size=pulse(75, 120, t), light=pulse(65, 150, t))
+        animation['parameters'] = tracks
+        row = subtitle(t, family % 2 == 1, **animation_style(family, animation))
+        if family in (5, 6):
+            row['background'] = []
+            row['styles']['max-height'] = 105
+        echoes = [dict(layer, runs=row['runs'], ranges=row['ranges'])
+                  for layer in c['keyedEchoes']] if family == 12 else []
+        captions.append(scene(t, *echoes, row))
+    yield 'keyframes-text', captions, {}
+
+    # Each overlay restarts its own clock. Exercise both continuously moving and bounded cameras.
+    keyed = []
+    moves = []
+    for i, effect in enumerate(effects):
+        mode = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'instant'][i % 5]
+        keyed.append(dict(effect, intensity=pulse(.25, .95), opacity=pulse(.5, 1),
+                          speed=pulse(.25, 2, easing=mode), protection=pulse(0, .8),
+                          margin=pulse(5, 65), knobs=[pulse(.25, .8, easing=mode) for _ in effect['knobs']]))
+        move = motions[i % len(motions)]
+        moves.append(dict(move, start=effect['start'], end=effect['end'], intensity=pulse(25, 80),
+                          speed=pulse(30, 180, easing=mode), pivot_x=pulse(30, 70), damping=pulse(10, 90),
+                          rotation=pulse(0, 8), x=pulse(0, 20), y=pulse(0, 12)))
+    shots = [scene(e['start'], backdrop, subtitle(e['start'])) for e in effects]
+    shots[0]['camera_motion'] = moves
+    yield 'keyframes-video', shots, dict(screen=keyed)
+
+    env = dict(c['environments'][1], ambient=2, start=0, end=3000, parameters=dict(
+        ambientStrength=pulse(20, 90), ambientSpeed=pulse(10, 95), light=pulse(50, 180, 1000),
+        fog=pulse(10, 85, 1000), dust=pulse(0, 100, 2000), reflection=pulse(0, 100, 2000)))
+    yield 'keyframes-scene', [scene(0, subtitle(), duration=3000, environment=env)], {}
+
     yield 'alpha', [scene(0, subtitle(**{'animation-0': '{"variant":0,"duration":600}'}))], {}
     yield 'square', [scene(0, backdrop, subtitle(**{'width': 60}), size=(640, 640), output=(480, 480))], {}
     yield 'speech', [dict(s, output=[480, 270]) for s in c['speech'] if s['start'] < 2000], {}

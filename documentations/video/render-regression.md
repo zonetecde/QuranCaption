@@ -28,18 +28,19 @@ Python generator builds small projects at the native export boundary. They exerc
 exporter and FFmpeg with software rendering at 10 fps. Use browser tests for editing, project import
 and preview controls. Device encoders still need platform tests.
 
-| Change                                  | Projects                                                                                                        |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Text entrances and exits                | `qaf-edges` (32 pairs on Qaf 50:9, two lines with a verse marker, 1,874 ms per edge) |
-| Progressive Ink                         | `progressive-ink` (Arabic and English, 48 combinations of timing, grouping, direction and edge, then a 1,874 ms entrance and exit) |
-| Text layout and fonts                   | `verse-portrait`, `fonts`, `speech`, `speech-brackets`, `speech-bracket-cases`, `square`, `compositions`        |
-| Translation numbers                     | `numbers-before`, `numbers-after`, `numbers-current`, `numbers-fit`                                             |
-| Arabic Orbit and translation collisions | `orbit-free`, `orbit-resolved`                                                                                  |
-| Text animation                          | `enter`, `exit`, `loop`, `echo`, `word`, `translation-word`, `arabic-3d`, `translation-3d`, `spiral-groups`     |
-| Appearance                              | `line`, `glow`, `background`, `border`, `outline`, `shadow`, `neon`, `filters`                                  |
-| Combined styles and 3D                  | All ten `stack-*` projects, `duet`, `duet-cut`                                                                  |
-| Background and camera                   | `image`, `video`, `video-pan`, `camera`, `environment-00`, `environment-02`, `environment-22`, `environment-38` |
-| Compositing and timing                  | `layers`, `transitions`, `media-gaps`, `screen`, `overlays`, `audio-ranges`, `alpha`                            |
+| Change                                  | Projects                                                                                                                                           |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text entrances and exits                | `qaf-edges` (32 pairs on Qaf 50:9, two lines with a verse marker, 1,874 ms per edge)                                                               |
+| Progressive Ink                         | `progressive-ink` (Arabic and English, 48 combinations of timing, grouping, direction and edge, then a 1,874 ms entrance and exit)                 |
+| Animation keyframes                     | `keyframes-text` (14 families), `keyframes-video` (20 layered shots, five easing modes), `keyframes-scene` (ambient speed, lighting and particles) |
+| Text layout and fonts                   | `verse-portrait`, `fonts`, `speech`, `speech-brackets`, `speech-bracket-cases`, `square`, `compositions`                                           |
+| Translation numbers                     | `numbers-before`, `numbers-after`, `numbers-current`, `numbers-fit`                                                                                |
+| Arabic Orbit and translation collisions | `orbit-free`, `orbit-resolved`                                                                                                                     |
+| Text animation                          | `enter`, `exit`, `loop`, `echo`, `word`, `translation-word`, `arabic-3d`, `translation-3d`, `spiral-groups`                                        |
+| Appearance                              | `line`, `glow`, `background`, `border`, `outline`, `shadow`, `neon`, `filters`                                                                     |
+| Combined styles and 3D                  | All ten `stack-*` projects, `duet`, `duet-cut`                                                                                                     |
+| Background and camera                   | `image`, `video`, `video-pan`, `camera`, `environment-00`, `environment-02`, `environment-22`, `environment-38`                                    |
+| Compositing and timing                  | `layers`, `transitions`, `media-gaps`, `screen`, `overlays`, `audio-ranges`, `alpha`                                                               |
 
 Leave the full suite to CI, even for shared changes. Each animation variant occupies one second in
 catalogue order. The stacked scenes combine 3D, local styles and four timed effects. For example,

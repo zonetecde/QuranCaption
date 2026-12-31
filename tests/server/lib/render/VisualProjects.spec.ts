@@ -59,6 +59,33 @@ it('covers every native animation family and exports the editor catalogue for vi
 		})
 	);
 	expect(echoes.every((layers) => layers.length > 0)).toBe(true);
+	const keyedEchoes = subtitleEchoLayers({
+		id: 'arabic',
+		z: 1,
+		runs: [{ text: 'الْحَمْدُ', font: 'Hafs' }],
+		styles: {
+			'font-size': 50,
+			'text-color': '#75caff',
+			'animation-12': JSON.stringify({
+				...animations[12][0],
+				parameters: {
+					echoSize: [
+						{ time: 12000, value: 0.6 },
+						{ time: 12800, value: 1.6 }
+					],
+					echoOpacity: [
+						{ time: 12000, value: 0.8 },
+						{ time: 12800, value: 0.2 }
+					],
+					echoY: [
+						{ time: 12000, value: -1 },
+						{ time: 12800, value: 1 }
+					]
+				}
+			})
+		}
+	});
+	expect(keyedEchoes[0].curves?.scale?.map((k) => k[1])).toEqual([60, 160]);
 	// Change the written order independently of recitation order, then reopen the project.
 	const numbers = [];
 	for (const position of ['before', 'after'] as const) {
@@ -416,6 +443,7 @@ it('covers every native animation family and exports the editor catalogue for vi
 				animations,
 				numbers,
 				echoes,
+				keyedEchoes,
 				camera,
 				screen,
 				presets,

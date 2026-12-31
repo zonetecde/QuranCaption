@@ -24,7 +24,7 @@ export default {
 	translationEligibleProjects: 'Proyek yang memenuhi syarat: {count}',
 	translationInspectingProjects: 'Memeriksa proyek yang dipilih…',
 	translationIgnoredProjects: 'Proyek diabaikan',
-	translationReasonSegmentation: 'Segmentasi belum diverifikasi',
+	translationReasonSegmentation: 'Segmentasi belum selesai',
 	translationReasonSubtitles: 'Trek takarir kosong',
 	translationReasonProject: 'Proyek tidak ditemukan atau tidak dapat dibaca',
 	translationSearchEditions: 'Cari berdasarkan bahasa atau penulis…',

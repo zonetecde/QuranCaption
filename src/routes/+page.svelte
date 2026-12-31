@@ -5,6 +5,7 @@
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
 	import { onExportNotificationClick } from '$lib/platform/android/exportNotifications';
 	import Home from '$lib/components/home/Home.svelte';
+	import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
 	import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
@@ -119,13 +120,17 @@
 
 	<!-- Zone de contenu avec scroll -->
 	<main class="flex-1 overflow-auto">
+		{#if globalState.currentPage === 'batch-workspace' && (!globalState.currentProject || BatchWorkspaceWorkflow.running.has(globalState.currentBatchId ?? -1))}
+			<!-- Conserver les files et leur progression pendant la relecture. -->
+			<div class="relative isolate h-full" hidden={!!globalState.currentProject}>
+				<BatchWorkspace />
+			</div>
+		{/if}
 		{#if globalState.currentProject !== null}
 			{#key globalState.currentProject.detail.id}
 				<ProjectEditor />
 			{/key}
-		{:else if globalState.currentPage === 'batch-workspace'}
-			<div class="relative isolate h-full"><BatchWorkspace /></div>
-		{:else}
+		{:else if globalState.currentPage !== 'batch-workspace'}
 			<Home />
 		{/if}
 	</main>

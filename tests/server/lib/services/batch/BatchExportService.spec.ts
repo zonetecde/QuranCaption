@@ -30,6 +30,7 @@ import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Quran } from '$lib/classes/quran/Quran';
 import ExportService from '$lib/services/export/ExportService';
+import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { globalState } from '$lib/runes/globalState.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -164,7 +165,7 @@ describe('BatchExportService', () => {
 				export: { fps: 30, videoStartTime: 0, videoEndTime: 0 }
 			}
 		} as unknown as Project;
-		vi.spyOn(ProjectService, 'load').mockResolvedValue(project);
+		const load = vi.spyOn(ProjectService, 'load').mockResolvedValue(project);
 		globalState.exportations = [];
 
 		const [inspection] = await inspectBatchExportEligibility([item]);
@@ -190,6 +191,7 @@ describe('BatchExportService', () => {
 			);
 			expect((await inspectBatchExportEligibility([item]))[0].reason).toBe('EXPORT_ACTIVE');
 		} finally {
+			load.mockRestore();
 			globalState.exportations = [];
 		}
 	});
@@ -420,6 +422,43 @@ describe('BatchExportService', () => {
 			}
 		]);
 		expect(result).toMatchObject({ completed: 2, failed: 0, total: 2 });
+	});
+
+	it('charge le projet pour l’export JSON seulement après la sauvegarde précédente', async () => {
+		const item = createItem(1, 'Fatiha');
+		const batch = new Batch('Batch', [item]);
+		const flow = new BatchWorkspaceWorkflow(batch);
+		flow.begin('style', [1]);
+		flow.begin('export', [1]);
+		const project = new Project(
+			new ProjectDetail(item.projectName, item.reciter),
+			new ProjectContent(new Timeline([new SubtitleTrack()]))
+		);
+		project.detail.batchId = batch.id;
+		const load = vi.spyOn(ProjectService, 'load').mockResolvedValue(project);
+		const generate = vi
+			.spyOn(subtitles, 'generateSubtitlesJson')
+			.mockReturnValue({ content: '[]', segmentCount: 1 });
+		const service = new BatchExportService({
+			pathExists: async () => false,
+			saveTextFile: async () => '/out/file.json'
+		});
+		try {
+			const run = service.runSubtitlesJson(
+				[{ item, project: null, reason: null, deferredBatchId: batch.id }],
+				'/out'
+			);
+			await Promise.resolve();
+			expect(load).not.toHaveBeenCalled();
+			flow.release('style', 1);
+			expect(await run).toMatchObject({ completed: 1, failed: 0 });
+			expect(generate).toHaveBeenCalledWith(project);
+		} finally {
+			flow.finish('style');
+			flow.finish('export');
+			load.mockRestore();
+			generate.mockRestore();
+		}
 	});
 
 	it('exports one subtitles JSON file per project in Batch order', async () => {

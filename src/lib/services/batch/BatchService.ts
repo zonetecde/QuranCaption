@@ -12,6 +12,7 @@ import {
 import { atomicWrite } from '$lib/platform/atomicWrite';
 
 import { Utilities } from '$lib/core/Utilities';
+import { BatchWorkspaceWorkflow } from './BatchWorkspaceWorkflow.svelte';
 import type { ValidatedBatchRow } from '$lib/services/batch/batchCsv';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService, parseProjectsBackup } from '$lib/services/project/ProjectService';
@@ -75,6 +76,9 @@ export class BatchService {
 	 * @returns {Promise<Batch>} Batch désérialisé.
 	 */
 	static async load(batchId: number, interruptedError?: string): Promise<Batch> {
+		// L'éditeur et les workers doivent enregistrer le même manifeste pendant la relecture.
+		const active = BatchWorkspaceWorkflow.running.get(batchId)?.batch;
+		if (active) return active;
 		await this.writes.get(batchId);
 		const filePath = await join(await this.getBatchesFolderPath(), `${batchId}.json`);
 		if (!(await exists(filePath))) throw new Error(`Batch with ID ${batchId} not found.`);

@@ -1,3 +1,4 @@
+import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommunityLimit } from '$lib/services/ai/community';
@@ -365,6 +366,33 @@ describe('BatchTranslationService', () => {
 		expect(result).toEqual({ completed: 1, failed: 1, skipped: 0 });
 		expect(items[0].translations[edition.name].status).toBe('auto_verified');
 		expect(items[1].translations[edition.name].status).toBe('failed');
+	});
+
+	it('adds editions as segmentations finish out of order and skips failures', async () => {
+		const items = [1, 2, 3, 4, 5].map(createItem);
+		const batch = new Batch('Batch', items, 10);
+		const flow = new BatchWorkspaceWorkflow(batch);
+		flow.begin('segmentation', [1, 2, 3, 4]);
+		flow.begin('addEdition', [1, 2, 3, 4, 5]);
+		projectMocks.load.mockImplementation(async (id: number) => createProject(id, async () => {}));
+		try {
+			const pending = new BatchTranslationService().addEditions(batch, items, [edition]);
+			await vi.waitFor(() => expect(flow.canOpen(5)).toBe(true));
+			expect(projectMocks.load.mock.calls).toEqual([[5]]);
+			items[3].segmentation.status = 'needs_review';
+			flow.release('segmentation', 4);
+			await vi.waitFor(() => expect(flow.canOpen(4)).toBe(true));
+			expect(projectMocks.load.mock.calls).toEqual([[5], [4]]);
+			expect(items[3].segmentation.status).toBe('needs_review');
+			items[0].segmentation.status = 'failed';
+			flow.finish('segmentation');
+			expect(await pending).toEqual({ completed: 4, failed: 0, skipped: 1 });
+			expect(projectMocks.load).not.toHaveBeenCalledWith(1);
+			expect(flow.canOpen(1)).toBe(true);
+		} finally {
+			flow.finish('segmentation');
+			flow.finish('addEdition');
+		}
 	});
 
 	it('skips an edition already present by default', async () => {

@@ -25,7 +25,7 @@ export default {
 	translationEligibleProjects: 'Eligible projects: {count}',
 	translationInspectingProjects: 'Inspecting selected projects…',
 	translationIgnoredProjects: 'Ignored projects',
-	translationReasonSegmentation: 'Segmentation is not verified',
+	translationReasonSegmentation: 'Segmentation is incomplete',
 	translationReasonSubtitles: 'The subtitle track is empty',
 	translationReasonProject: 'Project not found or unreadable',
 	translationSearchEditions: 'Search by language or author…',

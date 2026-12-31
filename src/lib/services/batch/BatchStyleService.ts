@@ -11,7 +11,7 @@ import { projectTask } from '$lib/services/providers/projectTask';
 import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import { BatchService } from './BatchService';
 import { ProjectService } from '../project/ProjectService';
-import { runBatchWorkerPool } from './BatchWorkerPool';
+import { runBatchProjects } from './BatchWorkspaceWorkflow.svelte';
 
 export const BATCH_STYLE_CONCURRENCY = 3;
 
@@ -133,7 +133,7 @@ export class BatchStyleService {
 		let active = 0;
 		let completed = 0;
 		let failed = 0;
-		await runBatchWorkerPool(items, BATCH_STYLE_CONCURRENCY, async (item) => {
+		await runBatchProjects(batch, 'style', items, BATCH_STYLE_CONCURRENCY, async (item) => {
 			active++;
 			item.style.status = 'processing';
 			item.style.progress = 10;

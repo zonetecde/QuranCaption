@@ -19,6 +19,7 @@ import {
 	classifyBatchSegmentationStatus,
 	getBatchSegmentationReviewCounts
 } from './BatchSegmentationReview';
+import { BatchWorkspaceWorkflow } from './BatchWorkspaceWorkflow.svelte';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 
 export const BATCH_SEGMENTATION_CONCURRENCY = 1;
@@ -270,6 +271,7 @@ export class BatchSegmentationService {
 	>;
 	private batch: Batch | null = null;
 	private executionItems: BatchProjectItem[] = [];
+	private readonly deferred = new Set<BatchProjectItem>();
 	private activeItem: BatchProjectItem | null = null;
 	private cloudCpu = false;
 	private liveByProject = new Map<number, BatchSegmentationLiveStatus>();
@@ -359,23 +361,14 @@ export class BatchSegmentationService {
 				}
 			}
 			unlisten = await this.listenStatus((payload) => this.handleStatus(payload));
+			const flow = BatchWorkspaceWorkflow.running.get(batch.id);
+			this.deferred.clear();
 			for (const item of this.executionItems) {
-				item.segmentation.status = 'queued';
-				item.segmentation.progress = 0;
-				item.segmentation.error = null;
-				item.segmentation.segmentsApplied = 0;
-				item.segmentation.review = {
-					total: 0,
-					pending: 0,
-					lowConfidence: 0,
-					coverage: 0,
-					long: 0
-				};
-				item.segmentation.settingsSnapshot = configuration.snapshot;
-				item.segmentation.startedAt = null;
-				item.segmentation.completedAt = null;
-				this.notify(item, 'queued');
+				// Garder les sous-titres et l'état lus par les opérations déjà lancées.
+				if (flow?.isWaiting('segmentation', item.projectId)) this.deferred.add(item);
+				else this.queue(item, configuration);
 			}
+			const remaining = [...this.executionItems];
 			await this.saveNow();
 			this.cloudCpu = !!cloudBatch && configuration.snapshot.device === 'CPU';
 			// Après un repli CPU ou un refus du serveur, laisser finir les envois déjà lancés.
@@ -383,15 +376,21 @@ export class BatchSegmentationService {
 				await runBatchWorkerPool(
 					this.executionItems,
 					cloudBatch ? CLOUD_BATCH_SEGMENTATION_CONCURRENCY : BATCH_SEGMENTATION_CONCURRENCY,
-					async (item) => {
+					async (row) => {
+						if (cloudBatch && (this.cloudCpu || cloudResumeAt > Date.now())) return;
+						const item = flow ? await flow.takeReady('segmentation', remaining) : row;
 						if (cloudBatch && (this.cloudCpu || cloudResumeAt > Date.now())) return;
 						await this.runItem(item, configuration, overwriteExistingSubtitles, cloudBatch);
 					}
 				);
 			}
 			if (cloudBatch) {
-				for (const item of this.executionItems) {
-					while (item.segmentation.status === 'queued') {
+				const retries = this.executionItems.filter(
+					(item) => this.deferred.has(item) || item.segmentation.status === 'queued'
+				);
+				while (retries.length) {
+					const item = flow ? await flow.takeReady('segmentation', retries) : retries.shift()!;
+					while (this.deferred.has(item) || item.segmentation.status === 'queued') {
 						await this.waitForCloud(item, this.cloudCpu);
 						await this.runItem(item, configuration, overwriteExistingSubtitles, cloudBatch);
 					}
@@ -406,6 +405,25 @@ export class BatchSegmentationService {
 				release();
 			}
 		}
+	}
+
+	/** @param {BatchProjectItem} item Projet disponible. @param {BatchSegmentationRunConfiguration} configuration Réglages confirmés. @returns {void} Initialise le suivi sans modifier les autres projets. */
+	private queue(item: BatchProjectItem, configuration: BatchSegmentationRunConfiguration): void {
+		item.segmentation.status = 'queued';
+		item.segmentation.progress = 0;
+		item.segmentation.error = null;
+		item.segmentation.segmentsApplied = 0;
+		item.segmentation.review = {
+			total: 0,
+			pending: 0,
+			lowConfidence: 0,
+			coverage: 0,
+			long: 0
+		};
+		item.segmentation.settingsSnapshot = configuration.snapshot;
+		item.segmentation.startedAt = null;
+		item.segmentation.completedAt = null;
+		this.notify(item, 'queued');
 	}
 
 	/** @param {BatchProjectItem} item Prochain envoi Cloud.
@@ -437,7 +455,7 @@ export class BatchSegmentationService {
 		const item = payload.itemId
 			? this.executionItems.find((candidate) => String(candidate.projectId) === payload.itemId)
 			: this.activeItem;
-		if (!item) return;
+		if (!item || item.segmentation.status !== 'processing') return;
 		if (payload.itemId && payload.message === 'queued_cpu') this.cloudCpu = true;
 		const current = this.liveByProject.get(item.projectId) ?? {
 			message: null,
@@ -488,6 +506,7 @@ export class BatchSegmentationService {
 		overwriteExistingSubtitles: boolean,
 		cloudBatch: CloudAlignmentBatch | null
 	): Promise<void> {
+		if (this.deferred.delete(item)) this.queue(item, configuration);
 		if (!cloudBatch) this.activeItem = item;
 		const retry = item.segmentation.startedAt !== null;
 		const gpuRequest = cloudBatch && !this.cloudCpu;
@@ -497,6 +516,7 @@ export class BatchSegmentationService {
 		this.notify(item, 'processing');
 		try {
 			await this.saveNow();
+			if (item.media.status !== 'completed') throw new Error('MEDIA_NOT_READY');
 			const result = await this.processItem(
 				item,
 				configuration,
@@ -527,8 +547,8 @@ export class BatchSegmentationService {
 			item.segmentation.progress = 100;
 			item.segmentation.error = null;
 			item.segmentation.completedAt = new Date();
-			this.notify(item, 'completed');
 			await this.saveNow();
+			this.notify(item, 'completed');
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			if (cloudBatch && deferCloud(message, this.cloudCpu) && !retry) {
@@ -548,8 +568,8 @@ export class BatchSegmentationService {
 			});
 			item.segmentation.error = message;
 			item.segmentation.completedAt = new Date();
-			this.notify(item, 'failed');
 			await this.saveNow().catch(() => undefined);
+			this.notify(item, 'failed');
 		} finally {
 			if (this.activeItem === item) {
 				this.activeItem = null;
@@ -616,21 +636,21 @@ export class BatchSegmentationService {
 	 * @returns {BatchSegmentationQueueProgress} Compteurs de la queue.
 	 */
 	private getQueueProgress(): BatchSegmentationQueueProgress {
-		const active = this.executionItems.filter(
-			(item) => item.segmentation.status === 'processing'
-		).length;
+		const initialized = this.executionItems.filter((item) => !this.deferred.has(item));
+		const active = initialized.filter((item) => item.segmentation.status === 'processing').length;
 		const total = this.executionItems.length;
 		return {
 			active,
-			completed: this.executionItems.filter((item) =>
+			completed: initialized.filter((item) =>
 				['auto_verified', 'manually_verified'].includes(item.segmentation.status)
 			).length,
-			needsReview: this.executionItems.filter((item) => item.segmentation.status === 'needs_review')
-				.length,
-			failed: this.executionItems.filter((item) => item.segmentation.status === 'failed').length,
-			remaining: this.executionItems.filter((item) => item.segmentation.status === 'queued').length,
+			needsReview: initialized.filter((item) => item.segmentation.status === 'needs_review').length,
+			failed: initialized.filter((item) => item.segmentation.status === 'failed').length,
+			remaining:
+				this.deferred.size +
+				initialized.filter((item) => item.segmentation.status === 'queued').length,
 			progress: Math.round(
-				this.executionItems.reduce(
+				initialized.reduce(
 					(sum, item) =>
 						sum +
 						(['auto_verified', 'needs_review', 'manually_verified', 'failed'].includes(

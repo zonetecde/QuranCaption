@@ -15,6 +15,7 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import { getBatchSegmentationReviewCounts } from '$lib/services/batch/BatchSegmentationReview';
 	import { getProjectTranslationReviewCounts } from '$lib/services/translations/TranslationFetchService';
@@ -34,6 +35,9 @@
 	let reviewScope = $derived(globalState.shared.batchReview.scope);
 	let editionName = $derived(globalState.shared.batchReview.editionName);
 	let context = $derived(globalState.shared.batchReview);
+	let busy = $derived(
+		context.batchId !== null && BatchWorkspaceWorkflow.running.has(context.batchId)
+	);
 	let ordered = $derived(batch ? orderedReview(batch) : []);
 	let navigationProjects = $derived(
 		reviewScope === 'batch'
@@ -200,6 +204,7 @@
 					type="button"
 					aria-pressed={(context.writeScope ?? 'onlyHere') === scope}
 					disabled={!batch ||
+						(busy && scope !== 'onlyHere') ||
 						context.isNavigating ||
 						(scope === 'selectedScope' && !context.selection?.includes(currentId ?? -1))}
 					onclick={() => (context.writeScope = scope)}
@@ -236,7 +241,7 @@
 	<button
 		class="remove justify-self-end flex h-9 w-9 items-center justify-center rounded text-red-500 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-35"
 		type="button"
-		disabled={globalState.shared.batchReview.isNavigating}
+		disabled={busy || globalState.shared.batchReview.isNavigating}
 		onclick={deleteCurrentProject}
 		aria-label={reviewMessage('reviewDeleteProject')}
 		title={reviewMessage('reviewDeleteProject')}

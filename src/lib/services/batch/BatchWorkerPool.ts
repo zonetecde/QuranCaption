@@ -11,7 +11,8 @@ export async function runBatchWorkerPool<T>(
 	processItem: (item: T) => Promise<void>
 ): Promise<void> {
 	let cursor = 0;
-	await Promise.all(
+	// Un rejet ne doit pas rendre les projets accessibles pendant les autres écritures.
+	const results = await Promise.allSettled(
 		Array.from({ length: Math.min(concurrency, items.length) }, async () => {
 			while (true) {
 				const item = items[cursor++];
@@ -20,4 +21,6 @@ export async function runBatchWorkerPool<T>(
 			}
 		})
 	);
+	const failed = results.find((result) => result.status === 'rejected');
+	if (failed) throw failed.reason;
 }

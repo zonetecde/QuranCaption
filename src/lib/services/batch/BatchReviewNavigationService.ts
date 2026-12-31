@@ -14,6 +14,7 @@ import LL from '$lib/i18n/i18n-svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
+import { BatchWorkspaceWorkflow } from './BatchWorkspaceWorkflow.svelte';
 import { BatchService } from './BatchService';
 import { reconcileBatchProjectSegmentation } from './BatchSegmentationService';
 import { beginProjectOpening, loadEditorProject } from '$lib/editor/session/openProject';
@@ -405,6 +406,7 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 			globalState.currentBatchId = batch.id;
 			globalState.currentPage = 'batch-workspace';
 			await BatchService.loadUserBatchesDetails();
+			if (BatchWorkspaceWorkflow.running.has(batch.id)) return;
 			toast.success(
 				reviewMessage(
 					completedKind === 'translation' ? 'translationReviewCompleted' : 'reviewCompleted'
@@ -458,6 +460,7 @@ export async function deleteCurrentBatchReviewProject(): Promise<void> {
 	const batchId = session.batchId;
 	if (
 		batchId === null ||
+		BatchWorkspaceWorkflow.running.has(batchId) ||
 		session.currentProjectId !== project.detail.id ||
 		globalState.currentBatchId !== batchId ||
 		project.detail.batchId !== batchId
@@ -544,7 +547,11 @@ export async function leaveBatchReview(destination: 'batch' | 'home'): Promise<v
 /** @param {Batch} batch Manifeste complet. @returns {BatchProjectItem[]} Parcours de navigation sans changer l'ordre enregistré. */
 export function orderedReview(batch: Batch): BatchProjectItem[] {
 	const ids = globalState.shared.batchReview.reviewIds;
-	if (!ids) return batch.projects;
-	const byId = new Map(batch.projects.map((item) => [item.projectId, item]));
+	const workflow = BatchWorkspaceWorkflow.running.get(batch.id);
+	const available = workflow
+		? batch.projects.filter((item) => workflow.canOpen(item.projectId))
+		: batch.projects;
+	if (!ids) return available;
+	const byId = new Map(available.map((item) => [item.projectId, item]));
 	return ids.map((id) => byId.get(id)).filter((item): item is BatchProjectItem => !!item);
 }

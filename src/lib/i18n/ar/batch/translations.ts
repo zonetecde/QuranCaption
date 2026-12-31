@@ -25,7 +25,7 @@ export default {
 	translationEligibleProjects: 'المشاريع المؤهلة: {count}',
 	translationInspectingProjects: 'فحص المشاريع المختارة...',
 	translationIgnoredProjects: 'مشاريع تم تجاهلها',
-	translationReasonSegmentation: 'لم يتم التحقق من التجزئة',
+	translationReasonSegmentation: 'لم تكتمل التجزئة',
 	translationReasonSubtitles: 'مسار الترجمة فارغ',
 	translationReasonProject: 'لم يتم العثور على المشروع أو أنه غير قابل للقراءة',
 	translationSearchEditions: 'البحث حسب اللغة أو المؤلف...',

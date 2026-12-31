@@ -27,6 +27,27 @@ exception specific to one recitation, return to **This project**.
 A skipped row, an error, and a result to review each require different follow-up. Check the summary
 before trying again. A task still in progress may prevent changes to the same projects.
 
+### Combine actions and review projects while the batch runs
+
+Choose the scope for each action separately. You can start a different action while the first one
+runs. For example, queue segmentation during media import, then add a translation and apply a style.
+Each project follows the order of your requests. Changing the selection affects future actions only.
+For exports, projects still in progress are checked when their turn comes.
+
+Wait for the current run before repeating the same command or changing batch membership or order. AI
+segmentation and JSON segmentation import use the same engine and must run separately.
+
+Open a finished project by clicking its name or **Needs review**. The other projects keep running.
+The editor skips busy projects when you move between rows. Until the batch finishes, edits apply
+only to the open project. Return to the batch to check progress. Reloading the app interrupts
+running tasks.
+
+During local or cloud segmentation, choose **Add translation**, set **Apply to** to **All
+projects**, and choose the editions. Projects with captions can start immediately, including those
+that still need review. The others wait for their own segmentation. Failed segmentations and
+projects without captions are skipped. A project opens for review once its last scheduled action
+finishes.
+
 ### If AI Trim Translations pauses
 
 Community AI shares two simultaneous requests across projects and tools. A large selection is

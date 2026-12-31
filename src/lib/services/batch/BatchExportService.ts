@@ -26,6 +26,7 @@ import {
 } from '$lib/classes/project/ProjectEditorState.svelte';
 
 import ExportQueue, { exportMediaTracks } from '../export/ExportQueue';
+import { BatchWorkspaceWorkflow } from './BatchWorkspaceWorkflow.svelte';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 
 /**
@@ -74,6 +75,7 @@ export type BatchExportEligibilityReason =
 export interface BatchExportEligibility {
 	item: BatchProjectItem;
 	outputPath?: string;
+	deferredBatchId?: number;
 	summary?: { stamp: number; hasSubtitles: boolean; batchId: number | null };
 	project: Project | null;
 	reason: BatchExportEligibilityReason | null;
@@ -236,8 +238,24 @@ export async function inspectBatchExportEligibility(
 
 /** @param {BatchExportEligibility} result Résumé approuvé.
  * @param {boolean} video Vérifier à nouveau les contraintes vidéo.
+ * @param {boolean} includeNotReady Accepte une vidéo sans sous-titres si confirmé.
  * @returns {Promise<Project>} Document libérable après la sortie courante. */
-async function resolveExport(result: BatchExportEligibility, video = false): Promise<Project> {
+async function resolveExport(
+	result: BatchExportEligibility,
+	video = false,
+	includeNotReady = false
+): Promise<Project> {
+	if (result.deferredBatchId !== undefined) {
+		// Le contrôle doit porter sur le résultat des opérations précédentes.
+		const flow = BatchWorkspaceWorkflow.running.get(result.deferredBatchId);
+		await flow?.waitFor('export', result.item.projectId);
+		const [entry] = await inspectBatchExportEligibility([result.item]);
+		if (!entry.project || entry.project.detail.batchId !== result.deferredBatchId)
+			throw Error('EXPORT_SOURCE_CHANGED');
+		if (video && entry.reason && !(includeNotReady && entry.reason === 'SUBTITLES_MISSING'))
+			throw Error(entry.reason);
+		return entry.project;
+	}
 	if (result.project) return result.project;
 	const [entry] = await inspectBatchExportEligibility([result.item]);
 	const p = entry.project;
@@ -316,7 +334,7 @@ export class BatchExportService {
 		exportOnlyRecitation: boolean = false
 	): Promise<BatchExportProgress> {
 		const projects = inspection
-			.filter((result) => result.project || result.summary)
+			.filter((result) => result.project || result.summary || result.deferredBatchId !== undefined)
 			.sort((left, right) => left.item.order - right.item.order);
 		const reservedPaths = new Set<string>();
 		let completed = 0;
@@ -389,7 +407,7 @@ export class BatchExportService {
 		outputFolder: string
 	): Promise<BatchExportProgress> {
 		const projects = inspection
-			.filter((result) => result.project || result.summary)
+			.filter((result) => result.project || result.summary || result.deferredBatchId !== undefined)
 			.sort((left, right) => left.item.order - right.item.order);
 		const reservedPaths = new Set<string>();
 		let completed = 0;
@@ -458,7 +476,7 @@ export class BatchExportService {
 		const eligible = inspection
 			.filter(
 				(result) =>
-					(result.project || result.summary) &&
+					(result.project || result.summary || result.deferredBatchId !== undefined) &&
 					(result.reason === null || (includeNotReady && result.reason === 'SUBTITLES_MISSING'))
 			)
 			.sort((left, right) => left.item.order - right.item.order);
@@ -492,7 +510,7 @@ export class BatchExportService {
 				this.notify(item, result.item.projectName, completed, failed, remaining, eligible.length);
 				await this.persist(batch);
 				try {
-					const project = await resolveExport(result, true);
+					const project = await resolveExport(result, true, includeNotReady);
 					const extension = videoFileExtension(project.projectEditorState.export);
 					const subtitleClips =
 						project.detail.kind === 'speech'

@@ -11,7 +11,7 @@
 	import { AssetType } from '$lib/classes/enums';
 	import {
 		isBatchProjectSegmentationVerified,
-		type Batch,
+		canAddBatchEdition,
 		type BatchMediaMode,
 		type BatchProjectItem,
 		type BatchVariant
@@ -78,6 +78,7 @@
 	import { openProject as openEditorProject } from '$lib/editor/session/openProject';
 	import {
 		BatchWorkspaceWorkflow,
+		type BatchWorkspaceOperation,
 		flagged,
 		targets,
 		type Scope
@@ -93,26 +94,19 @@
 		type BatchAnalyticsStage
 	} from '$lib/services/app/AnalyticsService';
 
-	let batch = $state<Batch | null>(null);
+	const workflow = new BatchWorkspaceWorkflow();
+	let batch = $derived(workflow.batch);
 	let error = $state('');
 	let queueError = $state('');
-	const workflow = new BatchWorkspaceWorkflow();
+	let opening = $state(false);
 	let selectionSaveQueue = Promise.resolve();
 	let selectedIds = $derived(workflow.selectedProjectIds);
 	let showMediaModal = $state(false);
 	let selectedMode = $state<BatchMediaMode>('audio_only');
 	let queueActive = $derived(workflow.isActive('media'));
 	let segmentationQueueActive = $derived(workflow.isActive('segmentation'));
-	let translationQueueActive = $derived(workflow.isActive('translation'));
-	let translationProgress = $state<BatchTranslationQueueProgress>({
-		active: 0,
-		completed: 0,
-		failed: 0,
-		skipped: 0,
-		remaining: 0,
-		progress: 0,
-		total: 0
-	});
+	let translationProgress = $state<Record<string, BatchTranslationQueueProgress>>({});
+	let pendingEditions = $state<string[]>([]);
 
 	let showFetchTranslationsModal = $state(false);
 	let showReviewEditionModal = $state(false);
@@ -214,6 +208,7 @@
 
 	let projects = $derived.by(() => {
 		void revision;
+		void globalState.currentProject;
 		return batch ? [...batch.projects] : [];
 	});
 
@@ -271,12 +266,14 @@
 	let hiddenCount = $derived(
 		selectedIds.size - filtered.filter((p) => selectedIds.has(p.projectId)).length
 	);
-	let firstSeg = $derived(selectedProjects.find((p) => p.segmentation.status === 'needs_review'));
-	let queryRows = $derived(selectedProjects.filter(flagged));
+	let reviewable = $derived(selectedProjects.filter((p) => canOpen(p.projectId)));
+	let firstSeg = $derived(reviewable.find((p) => p.segmentation.status === 'needs_review'));
+	let queryRows = $derived(reviewable.filter(flagged));
 	const groups = $derived(batchActionGroups(speech));
 	$effect(() => {
 		const panel = globalState.uiState.searchPanel;
-		if (adding || incompatibleQueueActive) return;
+		if (adding || globalState.currentProject || opening || workflow.isGlobalOperationActive())
+			return;
 		if (panel === 'variants') variants = true;
 		if (panel === 'catalog') {
 			variants = false;
@@ -300,8 +297,9 @@
 				minWords > maxWords ||
 				maxWords > wordLimit)
 	);
-	let results = $state<string[]>([]),
-		status = $state(0),
+	let reports = $state<Record<string, string[]>>({});
+	let results = $derived(reports[action] ?? []);
+	let status = $state(0),
 		visible = $state(true),
 		referenceId = $state<number>();
 	let ready = $derived.by(() => {
@@ -309,7 +307,7 @@
 			case 'addEdition':
 				return selectedProjects.filter(
 					(p) =>
-						isBatchProjectSegmentationVerified(p) &&
+						(canAddBatchEdition(p) || workflow.createsSubtitles(p.projectId)) &&
 						[...selectedTranslationEditionNames].some(
 							(name) =>
 								!skipExistingTranslations ||
@@ -331,12 +329,15 @@
 			case 'emptyEdition':
 			case 'importEdition':
 				return selectedProjects.filter(
-					(p) => p.segmentation.segmentsApplied > 0 || isBatchProjectSegmentationVerified(p)
+					(p) =>
+						p.segmentation.segmentsApplied > 0 ||
+						isBatchProjectSegmentationVerified(p) ||
+						workflow.createsSubtitles(p.projectId)
 				);
 			case 'reviewEditor':
 				return queryRows;
 			case 'reviewTranslationProjects':
-				return selectedProjects.filter((p) =>
+				return reviewable.filter((p) =>
 					Object.values(p.translations).some((e) => e.status === 'needs_review')
 				);
 			case 'moveEdition':
@@ -362,7 +363,7 @@
 	}
 	/** @param {string} key Action à configurer. @returns {void} */
 	function chooseAction(key: string): void {
-		if (incompatibleQueueActive) return;
+		if (actionBlocked(key)) return;
 		if (key === 'newRows') {
 			drawer = '';
 			adding = true;
@@ -375,13 +376,12 @@
 		}
 		view.action = key;
 		drawer = 'settings';
-		results = [];
 		view.value =
 			key === 'resolutionRows' ? '1920x1080' : key === 'renameRows' ? '{n} - {name}' : '';
 	}
 	/** @returns {void} Ferme le dernier panneau. */
 	function back(): void {
-		if (incompatibleQueueActive) return;
+		if (globalState.currentProject) return;
 		if (adding) adding = false;
 		else if (showMediaModal) showMediaModal = false;
 		else if (showStyleModal) showStyleModal = false;
@@ -438,7 +438,7 @@
 	}
 	/** @returns {Promise<void>} Exécute la commande sur une liste figée. */
 	async function launch(): Promise<void> {
-		if (!batch || !ready.length || invalidSplit || incompatibleQueueActive) return;
+		if (!batch || !ready.length || invalidSplit || actionBlocked(action)) return;
 		if (aiAction && aiSession.needsConsent) return;
 		const community = !!aiAction && aiSession.method === 'community';
 		if (aiAction && !community) {
@@ -452,13 +452,19 @@
 				return;
 			}
 		}
-		results = [];
+		reports[action] = [];
 		const items = [...ready],
 			key = action;
 		const split =
 			key === 'manualSplit' ? { min: minWords, max: maxWords, onlyStopSigns } : undefined;
 		drawer = '';
-		await flushSelection();
+		// Garder la portée et les réglages stables pendant la sauvegarde de la sélection.
+		opening = true;
+		try {
+			await flushSelection();
+		} finally {
+			opening = false;
+		}
 		switch (key) {
 			case 'importMedia':
 				return openMediaModal();
@@ -491,7 +497,13 @@
 			case 'deleteSelectedProjects':
 				return deleteSelectedProjects();
 		}
-		if (!workflow.begin('delete')) return;
+		const operation = operationFor(key);
+		const source = key === 'syncFilters' ? referenceId : undefined;
+		const ids = idsOf(items);
+		if (source !== undefined) ids.push(source);
+		if (!workflow.begin(operation, operation === 'delete' ? undefined : ids)) return;
+		const report = reports[key];
+		const values = new Map(items.map((item, index) => [item.projectId, rowName(item, index)]));
 		drawer = 'settings';
 		try {
 			if (
@@ -519,6 +531,7 @@
 					return;
 				json = await withSelectedFile(file, readTextFile);
 			}
+			if (source !== undefined) await workflow.waitFor(operation, source);
 			const options = {
 				split,
 				community,
@@ -530,39 +543,44 @@
 				visible,
 				status,
 				settings: globalState.settings!,
-				reference:
-					key === 'syncFilters' && referenceId ? await ProjectService.load(referenceId) : undefined
+				reference: source !== undefined ? await ProjectService.load(source) : undefined
 			};
-			results = [];
-			for (const [index, item] of items.entries()) {
+			if (source !== undefined) workflow.release(operation, source);
+			const remaining = [...items];
+			while (remaining.length) {
+				const item = await workflow.takeReady(operation, remaining);
 				try {
-					const cuts = await editRow(batch, item, key, { ...options, value: rowName(item, index) });
+					const cuts = await editRow(batch, item, key, {
+						...options,
+						value: values.get(item.projectId)!
+					});
 					if (key === 'detachRows')
 						workflow.replaceSelection([...selectedIds].filter((id) => id !== item.projectId));
 					if (cuts === 'missingTimings')
-						results.push(item.projectName + ' · ' + $LL.editor.atLeastOneWbwRequired());
+						report.push(item.projectName + ' · ' + $LL.editor.atLeastOneWbwRequired());
 					else if (cuts === 0)
-						results.push(item.projectName + ' · ' + $LL.editor.noSubtitlesMatchSplitRules());
+						report.push(item.projectName + ' · ' + $LL.editor.noSubtitlesMatchSplitRules());
 					else
-						results.push(
+						report.push(
 							'✓ ' +
 								item.projectName +
 								(cuts ? ' · ' + $LL.editor.splitApplied({ count: cuts }) : '')
 						);
 				} catch (e) {
-					results.push(item.projectName + ' · ' + String(e));
+					report.push(item.projectName + ' · ' + String(e));
 					if (e instanceof CommunityDenied) {
 						queueError = e.message;
 						break;
 					}
 				}
+				workflow.release(operation, item.projectId);
 				refreshProjectRow(item);
 			}
 			await BatchService.save(batch);
 		} catch (e) {
 			queueError = String(e);
 		} finally {
-			workflow.finish('delete');
+			workflow.finish(operation);
 		}
 	}
 
@@ -585,7 +603,7 @@
 	let segmentationSelected = $derived(
 		selectedProjects.filter(
 			(project) =>
-				project.media.status === 'completed' &&
+				(project.media.status === 'completed' || workflow.has('media', project.projectId)) &&
 				project.segmentation.status !== 'queued' &&
 				project.segmentation.status !== 'processing'
 		)
@@ -609,16 +627,16 @@
 		segmentationInspection.filter((result) => !segmentationModalEligible.includes(result))
 	);
 	let translationEditionNames = $derived(
-		Array.from(new Set(projects.flatMap((project) => Object.keys(project.translations))))
-	);
-	let activeTranslationStates = $derived(
-		projects.map((p) => p.translations[activeTranslationEditionName ?? ''])
+		Array.from(
+			new Set([
+				...projects.flatMap((project) => Object.keys(project.translations)),
+				...pendingEditions
+			])
+		)
 	);
 	let translationEditionsNeedingReview = $derived(
 		translationEditionNames.filter((editionName) =>
-			selectedProjects.some(
-				(project) => project.translations[editionName]?.status === 'needs_review'
-			)
+			reviewable.some((project) => project.translations[editionName]?.status === 'needs_review')
 		)
 	);
 	let allAvailableEditions = $derived.by(() => {
@@ -636,19 +654,71 @@
 	);
 	let fetchEligibleProjects = $derived(
 		activeTranslationEditionName
-			? selectedProjects.filter((project) => !!project.translations[activeTranslationEditionName!])
+			? selectedProjects.filter(
+					(project) =>
+						!!project.translations[activeTranslationEditionName!] ||
+						(workflow.has('addEdition', project.projectId) &&
+							pendingEditions.includes(activeTranslationEditionName!))
+				)
 			: []
 	);
 	let fetchPendingCount = $derived(
 		activeTranslationEditionName
 			? fetchEligibleProjects.reduce(
 					(total, project) =>
-						total + project.translations[activeTranslationEditionName!].review.pending,
+						total + (project.translations[activeTranslationEditionName!]?.review.pending ?? 0),
 					0
 				)
 			: 0
 	);
-	let incompatibleQueueActive = $derived(rendering || workflow.activeOperation !== null);
+	let incompatibleQueueActive = $derived(opening || workflow.activeOperation !== null);
+
+	/** @param {BatchProjectItem[]} items Cibles de l'opération. @returns {number[]} Identifiants à réserver. */
+	function idsOf(items: BatchProjectItem[]): number[] {
+		return items.map((item) => item.projectId);
+	}
+
+	/** @param {number} id Projet à consulter. @returns {boolean} Projet disponible pour la relecture. */
+	function canOpen(id: number): boolean {
+		return !opening && workflow.canOpen(id);
+	}
+
+	/** @param {string} key Commande du catalogue. @returns {BatchWorkspaceOperation} File utilisée par son service. */
+	function operationFor(key: string): BatchWorkspaceOperation {
+		switch (key) {
+			case 'newRows':
+			case 'detachRows':
+			case 'duplicateRow':
+			case 'deleteSelectedProjects':
+				return 'delete';
+			case 'importMedia':
+				return 'media';
+			case 'aiSegmentation':
+				return 'segmentation';
+			case 'setBackground':
+				return 'background';
+			case 'copyAction':
+			case 'presetAction':
+				return 'style';
+			case 'exportBatch':
+				return 'export';
+			case 'variantsTab':
+				return 'variants';
+			case 'fetchTranslationsFromProjects':
+				return 'translation';
+			case 'aiSplitLongSubtitles':
+			case 'aiTrimTranslations':
+			case 'addEdition':
+				return key;
+			default:
+				return `edit:${key}`;
+		}
+	}
+
+	/** @param {string} key Commande à configurer. @returns {boolean} Ressource indisponible. */
+	function actionBlocked(key: string): boolean {
+		return opening || !workflow.canBegin(operationFor(key));
+	}
 
 	let styleGlobalProgress = $derived(
 		Math.round(
@@ -662,20 +732,19 @@
 				Math.max(exportProgress.total, 1)
 		)
 	);
-	let translationGlobalProgress = $derived(
-		translationProgress.total > 0
-			? translationProgress.progress
-			: Math.round(
-					activeTranslationStates.reduce((sum, state) => sum + (state?.progress ?? 0), 0) /
-						Math.max(projects.length, 1)
-				)
-	);
 	let savedStylePresets = $derived(
 		globalState.settings?.savedVideoStylePresets.filter(
 			(p) => p.data.product === presetProduct(batch?.kind ?? 'recitation')
 		) ?? []
 	);
-	let readyExports = $derived(exportInspection.filter((result) => result.reason === null));
+	let readyExports = $derived(
+		exportInspection.filter(
+			(result) => result.reason === null && result.deferredBatchId === undefined
+		)
+	);
+	let deferredExports = $derived(
+		exportInspection.filter((result) => result.deferredBatchId !== undefined)
+	);
 	let ignoredExports = $derived(exportInspection.filter((result) => result.reason !== null));
 	let exportCandidates = $derived(
 		exportInspection.filter(
@@ -689,17 +758,19 @@
 	let chapterExportCandidates = $derived(
 		exportInspection.filter(
 			(result) =>
-				result.summary?.hasSubtitles ??
-				result.project?.content.timeline
-					.getSubtitleTrack()
-					.clips.some((clip) => clip instanceof SubtitleClip)
+				result.deferredBatchId !== undefined ||
+				(result.summary?.hasSubtitles ??
+					result.project?.content.timeline
+						.getSubtitleTrack()
+						.clips.some((clip) => clip instanceof SubtitleClip))
 		)
 	);
 	let subtitleExportCandidates = $derived(
 		speech
 			? exportInspection.filter(
 					(r) =>
-						r.summary?.hasSubtitles ?? r.project?.content.timeline.getSubtitleTrack().clips.length
+						r.deferredBatchId !== undefined ||
+						(r.summary?.hasSubtitles ?? r.project?.content.timeline.getSubtitleTrack().clips.length)
 				)
 			: chapterExportCandidates
 	);
@@ -710,7 +781,7 @@
 	 * @returns {void}
 	 */
 	function openStyleModal(): void {
-		if (!batch || selectedProjects.length === 0 || incompatibleQueueActive) return;
+		if (!batch || selectedProjects.length === 0 || actionBlocked('presetAction')) return;
 		presetBusy = false;
 		selectedStylePreset = null;
 		reference = undefined;
@@ -724,7 +795,7 @@
 	 * @returns {void}
 	 */
 	function openBackgroundModal(): void {
-		if (selectedProjects.length === 0 || incompatibleQueueActive) return;
+		if (selectedProjects.length === 0 || actionBlocked('setBackground')) return;
 		showBackgroundModal = true;
 	}
 
@@ -736,7 +807,7 @@
 	async function setSelectedProjectsBackground(
 		type: AssetType.Image | AssetType.Video
 	): Promise<void> {
-		const targets = selectedProjects.map((item) => item.projectId);
+		const targets = [...selectedProjects];
 		const selection = await open({
 			multiple: false,
 			filters: [
@@ -753,11 +824,12 @@
 		const filePath = await materializeSelectedFile(selection, 0);
 
 		showBackgroundModal = false;
-		if (!workflow.begin('background')) return;
+		if (!workflow.begin('background', idsOf(targets))) return;
 		queueError = '';
 		let failed = 0;
 		try {
-			for (const id of targets) {
+			while (targets.length) {
+				const { projectId: id } = await workflow.takeReady('background', targets);
 				try {
 					const project = await ProjectService.load(id);
 					if (await setBatchBackground(project, filePath, type))
@@ -765,6 +837,8 @@
 					else failed++;
 				} catch {
 					failed++;
+				} finally {
+					workflow.release('background', id);
 				}
 			}
 			if (failed > 0) {
@@ -782,11 +856,11 @@
 	 * @returns {Promise<void>} Promesse résolue après les projets sélectionnés.
 	 */
 	async function applyStyleToBatch(): Promise<void> {
-		if (!batch || !selectedStylePreset || !styleOverwriteConfirmed || incompatibleQueueActive)
+		if (!batch || !selectedStylePreset || !styleOverwriteConfirmed || actionBlocked('presetAction'))
 			return;
 		showStyleModal = false;
-		if (!workflow.begin('style')) return;
 		const destinations = selectedProjects.filter((p) => p.projectId !== reference);
+		if (!workflow.begin('style', idsOf(destinations))) return;
 		const analyticsItemCount = destinations.length;
 		const analyticsWorkflow = AnalyticsService.trackBatchStageStarted(
 			'style_apply',
@@ -853,7 +927,7 @@
 	 * @returns {Promise<void>} Promesse résolue lorsque les incompatibilités sont connues.
 	 */
 	async function openExportModal(): Promise<void> {
-		if (!batch || selectedProjects.length === 0 || incompatibleQueueActive) return;
+		if (!batch || selectedProjects.length === 0 || actionBlocked('exportBatch')) return;
 		showExportModal = true;
 		exportModalLoading = true;
 		exportInspection = [];
@@ -864,7 +938,14 @@
 		youtubeChaptersChoice = 'Each Surah';
 		try {
 			if (isAndroid) exportOutputFolder = await ExportService.getExportFolder();
-			exportInspection = await inspectBatchExportEligibility(selectedProjects, true);
+			const items = [...selectedProjects];
+			const deferredBatchId = batch.id;
+			const deferred = items.filter((item) => !workflow.canOpen(item.projectId));
+			const available = items.filter((item) => workflow.canOpen(item.projectId));
+			exportInspection = [
+				...(await inspectBatchExportEligibility(available, true)),
+				...deferred.map((item) => ({ item, project: null, reason: null, deferredBatchId }))
+			].sort((a, b) => a.item.order - b.item.order);
 		} finally {
 			exportModalLoading = false;
 		}
@@ -884,14 +965,21 @@
 	 * @returns {Promise<void>} Promesse résolue après les exports sélectionnés.
 	 */
 	async function exportSelectedFormat(): Promise<void> {
-		if (!batch || !exportOutputFolder || incompatibleQueueActive) return;
+		if (!batch || !exportOutputFolder || actionBlocked('exportBatch')) return;
 		const candidates =
 			exportModalTab === 'video'
 				? exportCandidates
 				: exportModalTab === 'youtube'
 					? chapterExportCandidates
 					: subtitleExportCandidates;
-		if (candidates.length === 0 || !workflow.begin('export')) return;
+		if (
+			candidates.length === 0 ||
+			!workflow.begin(
+				'export',
+				candidates.map((c) => c.item.projectId)
+			)
+		)
+			return;
 		const operation: BatchExportOperation =
 			exportModalTab === 'video'
 				? {
@@ -942,7 +1030,13 @@
 			const service = new BatchExportService({
 				onUpdate: (item, progress) => {
 					exportProgress = progress;
-					if (exportModalTab === 'video') refreshProjectRow(item);
+					if (
+						operation.kind === 'video'
+							? item.export.status === 'completed' || item.export.status === 'failed'
+							: progress.activeProjectName === null
+					)
+						workflow.release('export', item.projectId);
+					if (operation.kind === 'video') refreshProjectRow(item);
 				}
 			});
 			const result = await service.runOperation(operation);
@@ -1069,8 +1163,9 @@
 		);
 		if (editions.length === 0) return;
 
-		if (!workflow.begin('translation')) return;
 		const items = [...ready];
+		if (!workflow.begin('addEdition', idsOf(items))) return;
+		pendingEditions = editions.map((e) => e.name);
 		const analyticsItemCount = items.length * editions.length;
 		const analyticsWorkflow = AnalyticsService.trackBatchStageStarted(
 			'translation_add',
@@ -1078,7 +1173,7 @@
 		);
 		let analyticsResult = { completed: 0, failed: 0, skipped: 0 };
 		let analyticsThrew = false;
-		translationProgress = {
+		translationProgress.addEdition = {
 			active: 0,
 			completed: 0,
 			failed: 0,
@@ -1090,16 +1185,13 @@
 		queueError = '';
 		selectActiveTranslationEdition(editions.at(-1)!.name);
 		const service = new BatchTranslationService({
-			onUpdate: (item, editionName) => {
-				selectActiveTranslationEdition(editionName);
-				refreshProjectRow(item);
-			},
-			onProgress: (progress) => (translationProgress = progress)
+			onUpdate: refreshProjectRow,
+			onProgress: (progress) => (translationProgress.addEdition = progress)
 		});
 		try {
 			analyticsResult = await service.addEditions(batch, items, editions, skipExistingTranslations);
-			batch = await BatchService.load(batch.id);
-			results = items.flatMap((item) =>
+			workflow.batch = await BatchService.load(batch.id);
+			reports.addEdition = items.flatMap((item) =>
 				editions.map(
 					(e) =>
 						item.projectName +
@@ -1110,13 +1202,12 @@
 							m(item.translations[e.name]?.status ? 'completed' : 'blockedRows'))
 				)
 			);
-			drawer = 'settings';
-			selectActiveTranslationEdition(editions.at(-1)!.name);
+			if (action === 'addEdition' && !globalState.currentProject && !drawer) drawer = 'settings';
 		} catch (translationError) {
 			analyticsThrew = true;
 			queueError = String(translationError);
 		} finally {
-			const observed = analyticsThrew ? translationProgress : analyticsResult;
+			const observed = analyticsThrew ? translationProgress.addEdition : analyticsResult;
 			const terminal = reconcileBatchStageTerminalCounts({
 				total: analyticsItemCount,
 				completed: observed.completed,
@@ -1137,7 +1228,9 @@
 					skipped_count: observed.skipped
 				}
 			);
-			workflow.finish('translation');
+			pendingEditions = [];
+			delete translationProgress.addEdition;
+			workflow.finish('addEdition');
 			revision++;
 			await BatchService.loadUserBatchesDetails();
 		}
@@ -1148,7 +1241,11 @@
 	 * @returns {void}
 	 */
 	function openFetchTranslationsModal(): void {
-		if (!activeTranslationEditionName || selectedProjects.length === 0 || incompatibleQueueActive)
+		if (
+			!activeTranslationEditionName ||
+			selectedProjects.length === 0 ||
+			actionBlocked('fetchTranslationsFromProjects')
+		)
 			return;
 		showFetchTranslationsModal = true;
 	}
@@ -1160,7 +1257,7 @@
 	async function startFetchingTranslations(): Promise<void> {
 		if (!batch || !activeTranslationEditionName || fetchEligibleProjects.length === 0) return;
 		showFetchTranslationsModal = false;
-		if (!workflow.begin('translation')) return;
+		if (!workflow.begin('translation', idsOf(fetchEligibleProjects))) return;
 		const analyticsWorkflow = AnalyticsService.trackBatchStageStarted(
 			'translation_fetch',
 			fetchEligibleProjects.length
@@ -1170,7 +1267,7 @@
 		queueError = '';
 		const editionName = activeTranslationEditionName;
 		const items = [...fetchEligibleProjects];
-		translationProgress = {
+		translationProgress.fetchTranslationsFromProjects = {
 			active: 0,
 			completed: 0,
 			failed: 0,
@@ -1184,17 +1281,18 @@
 			onUpdate: (item) => {
 				refreshProjectRow(item);
 			},
-			onProgress: (progress) => (translationProgress = progress)
+			onProgress: (progress) => (translationProgress.fetchTranslationsFromProjects = progress)
 		});
 		try {
 			analyticsResult = await service.fetchEdition(batch, items, editionName);
-			batch = await BatchService.load(batch.id);
-			selectActiveTranslationEdition(editionName);
+			workflow.batch = await BatchService.load(batch.id);
 		} catch (translationError) {
 			analyticsThrew = true;
 			queueError = String(translationError);
 		} finally {
-			const observed = analyticsThrew ? translationProgress : analyticsResult;
+			const observed = analyticsThrew
+				? translationProgress.fetchTranslationsFromProjects
+				: analyticsResult;
 			const terminal = reconcileBatchStageTerminalCounts({
 				total: items.length,
 				completed: observed.completed,
@@ -1214,6 +1312,7 @@
 					skipped_count: observed.skipped
 				}
 			);
+			delete translationProgress.fetchTranslationsFromProjects;
 			workflow.finish('translation');
 			revision++;
 			await BatchService.loadUserBatchesDetails();
@@ -1226,7 +1325,7 @@
 	 * @returns {Promise<void>} Résolution lorsque tous les projets ont été traités.
 	 */
 	async function startBatchAiSubtitleSplit(community: boolean): Promise<void> {
-		if (!batch || selectedProjects.length === 0 || incompatibleQueueActive) return;
+		if (!batch || selectedProjects.length === 0 || actionBlocked('aiSplitLongSubtitles')) return;
 		const aiSettings = globalState.settings!.aiTranslationSettings;
 		const input = await ModalManager.inputModal(batchMessage('aiSplitMaxWordsPrompt'), '', 2, '10');
 		if (!input) return;
@@ -1235,10 +1334,14 @@
 			toast.error(batchMessage('aiSplitMaxWordsInvalid'));
 			return;
 		}
-		if (incompatibleQueueActive || !workflow.begin('translation')) return;
+		if (
+			actionBlocked('aiSplitLongSubtitles') ||
+			!workflow.begin('aiSplitLongSubtitles', idsOf(selectedProjects))
+		)
+			return;
 		const items = [...selectedProjects];
 		queueError = '';
-		translationProgress = {
+		translationProgress.aiSplitLongSubtitles = {
 			active: 0,
 			completed: 0,
 			failed: 0,
@@ -1249,7 +1352,7 @@
 		};
 		const service = new BatchTranslationService({
 			onUpdate: (item) => refreshProjectRow(item),
-			onProgress: (progress) => (translationProgress = progress)
+			onProgress: (progress) => (translationProgress.aiSplitLongSubtitles = progress)
 		});
 		const tracking = AnalyticsService.trackBatchStageStarted('ai_split', items.length);
 		const mode = community ? 'community' : 'personal';
@@ -1274,8 +1377,8 @@
 				skipped_count: result.skipped,
 				failed_count: terminal.failed
 			});
-			batch = await BatchService.load(batch.id);
-			queueError = result.interruption ?? '';
+			workflow.batch = await BatchService.load(batch.id);
+			if (result.interruption) queueError = result.interruption;
 			const message = batchMessage('aiBatchOperationSummary', {
 				completed: result.completed,
 				skipped: result.skipped,
@@ -1291,7 +1394,8 @@
 			});
 			queueError = String(splitError);
 		} finally {
-			workflow.finish('translation');
+			delete translationProgress.aiSplitLongSubtitles;
+			workflow.finish('aiSplitLongSubtitles');
 			revision++;
 			await BatchService.loadUserBatchesDetails();
 		}
@@ -1307,15 +1411,15 @@
 			!batch ||
 			!activeTranslationEditionName ||
 			selectedProjects.length === 0 ||
-			incompatibleQueueActive
+			actionBlocked('aiTrimTranslations')
 		)
 			return;
 		const aiSettings = globalState.settings!.aiTranslationSettings;
-		if (!workflow.begin('translation')) return;
+		const items = [...fetchEligibleProjects];
+		if (!items.length || !workflow.begin('aiTrimTranslations', idsOf(items))) return;
 		const editionName = activeTranslationEditionName;
-		const items = [...selectedProjects];
 		queueError = '';
-		translationProgress = {
+		translationProgress.aiTrimTranslations = {
 			active: 0,
 			completed: 0,
 			failed: 0,
@@ -1326,7 +1430,7 @@
 		};
 		const service = new BatchTranslationService({
 			onUpdate: (item) => refreshProjectRow(item),
-			onProgress: (progress) => (translationProgress = progress)
+			onProgress: (progress) => (translationProgress.aiTrimTranslations = progress)
 		});
 		const tracking = AnalyticsService.trackBatchStageStarted('ai_trim', items.length);
 		const mode = community ? 'community' : 'personal';
@@ -1345,9 +1449,8 @@
 				skipped_count: result.skipped,
 				failed_count: terminal.failed
 			});
-			batch = await BatchService.load(batch.id);
-			selectActiveTranslationEdition(editionName);
-			queueError = result.interruption ?? '';
+			workflow.batch = await BatchService.load(batch.id);
+			if (result.interruption) queueError = result.interruption;
 			const message = batchMessage('aiBatchOperationSummary', {
 				completed: result.completed,
 				skipped: result.skipped,
@@ -1363,7 +1466,8 @@
 			});
 			queueError = String(trimError);
 		} finally {
-			workflow.finish('translation');
+			delete translationProgress.aiTrimTranslations;
+			workflow.finish('aiTrimTranslations');
 			revision++;
 			await BatchService.loadUserBatchesDetails();
 		}
@@ -1419,7 +1523,7 @@
 	 * @returns {void}
 	 */
 	function openMediaModal(): void {
-		if (eligibleSelected.length === 0 || queueActive || segmentationQueueActive) return;
+		if (eligibleSelected.length === 0 || queueActive) return;
 		selectedMode = eligibleSelected[0]?.preferredMode ?? 'audio_only';
 		showMediaModal = true;
 	}
@@ -1429,7 +1533,7 @@
 	 * @returns {Promise<void>} Promesse résolue après l'inspection des projets.
 	 */
 	async function openSegmentationModal(): Promise<void> {
-		if (segmentationSelected.length === 0 || queueActive || segmentationQueueActive) return;
+		if (segmentationSelected.length === 0 || actionBlocked('aiSegmentation')) return;
 		showSegmentationModal = true;
 		segmentationModalLoading = true;
 		localReady = false;
@@ -1444,7 +1548,15 @@
 			return;
 		}
 		try {
-			segmentationInspection = await inspectBatchSegmentationEligibility(segmentationSelected);
+			const items = [...segmentationSelected];
+			const importing = new Set(
+				items.filter((p) => workflow.has('media', p.projectId)).map((p) => p.projectId)
+			);
+			segmentationInspection = (await inspectBatchSegmentationEligibility(items)).map((result) =>
+				result.reason === 'MEDIA_NOT_READY' && importing.has(result.item.projectId)
+					? { ...result, reason: null }
+					: result
+			);
 		} catch (inspectionError) {
 			segmentationRuntimeError = String(inspectionError);
 			segmentationInspection = [];
@@ -1471,7 +1583,6 @@
 			? { ...base, options: { ...base.options, subtitleApplicationMode: 'align' } }
 			: base;
 		showSegmentationModal = false;
-		if (!workflow.begin('segmentation')) return;
 		queueError = '';
 		segmentationProgress = {
 			active: 0,
@@ -1485,6 +1596,7 @@
 		const eligibleProjectIds = new Set(
 			segmentationModalEligible.map((result) => result.item.projectId)
 		);
+		if (!workflow.begin('segmentation', eligibleProjectIds)) return;
 		const eligibleProjects = batch.projects.filter((project) =>
 			eligibleProjectIds.has(project.projectId)
 		);
@@ -1498,6 +1610,8 @@
 				segmentationActivities = new Map(segmentationActivities).set(project.projectId, activity);
 				segmentationLive = new Map(segmentationLive).set(project.projectId, live);
 				segmentationProgress = progress;
+				if (activity === 'completed' || activity === 'failed')
+					workflow.release('segmentation', project.projectId);
 				refreshProjectRow(project);
 			}
 		});
@@ -1555,7 +1669,7 @@
 	async function startMediaImport(): Promise<void> {
 		if (!batch || eligibleSelected.length === 0) return;
 		showMediaModal = false;
-		if (!workflow.begin('media')) return;
+		if (!workflow.begin('media', idsOf(eligibleSelected))) return;
 		const analyticsItemCount = eligibleSelected.length;
 		const analyticsWorkflow = AnalyticsService.trackBatchStageStarted(
 			'media_import',
@@ -1614,30 +1728,36 @@
 	 * @returns {Promise<void>} Promesse résolue après l'ouverture.
 	 */
 	async function openProject(projectId: number): Promise<void> {
-		if (!batch || incompatibleQueueActive) return;
-		await flushSelection();
-		if (await openEditorProject(projectId)) {
-			startBatchReview(batch.id, projectId, 'segmentation', null, 'batch');
-			discordService.setEditingState();
+		if (!batch || !canOpen(projectId)) return;
+		opening = true;
+		try {
+			await flushSelection();
+			if (await openEditorProject(projectId)) {
+				startBatchReview(batch.id, projectId, 'segmentation', null, 'batch');
+				discordService.setEditingState();
+			}
+		} finally {
+			opening = false;
 		}
 	}
 	/** @param {number} id Projet à relire. @param {string} [edition] Édition précise. @returns {Promise<void>} Revue ciblée. */
 	async function review(id: number, edition?: string): Promise<void> {
-		if (!batch || incompatibleQueueActive) return;
+		if (!batch || !canOpen(id)) return;
 		showReviewEditionModal = false;
-		await flushSelection();
-		const ids = (
-			selectedProjects.some((p) => p.projectId === id)
-				? selectedProjects
-				: [projects.find((p) => p.projectId === id)!]
-		).map((p) => p.projectId);
-		if (edition) selectActiveTranslationEdition(edition);
-		if (
-			edition
-				? await openBatchTranslationReviewProject(batch.id, id, edition, ids)
-				: await openBatchReviewProject(batch.id, id, ids)
-		)
-			discordService.setEditingState();
+		opening = true;
+		try {
+			await flushSelection();
+			const ids = selectedProjects.some((p) => p.projectId === id) ? idsOf(selectedProjects) : [id];
+			if (edition) selectActiveTranslationEdition(edition);
+			if (
+				edition
+					? await openBatchTranslationReviewProject(batch.id, id, edition, ids)
+					: await openBatchReviewProject(batch.id, id, ids)
+			)
+				discordService.setEditingState();
+		} finally {
+			opening = false;
+		}
 	}
 	onMount(async () => {
 		if (globalState.currentBatchId === null) {
@@ -1649,11 +1769,11 @@
 				globalState.currentBatchId,
 				batchMessage('mediaInterrupted')
 			);
-			batch = loadedBatch;
+			workflow.batch = loadedBatch;
 			const editionNames = Array.from(
-				new Set(batch.projects.flatMap((project) => Object.keys(project.translations)))
+				new Set(loadedBatch.projects.flatMap((project) => Object.keys(project.translations)))
 			);
-			if (!batch.projects.length && view.action === 'addEdition') {
+			if (!loadedBatch.projects.length && view.action === 'addEdition') {
 				view.category = 'projectsTab';
 				view.action = 'newRows';
 			} else if (speech && view.action === 'addEdition') {
@@ -1663,7 +1783,9 @@
 			selectActiveTranslationEdition(
 				editionNames.find((name) => name === activeTranslationEditionName) ?? editionNames[0] ?? ''
 			);
-			workflow.replaceSelection(batch.selectedProjectIds ?? batch.projects.map((p) => p.projectId));
+			workflow.replaceSelection(
+				loadedBatch.selectedProjectIds ?? loadedBatch.projects.map((p) => p.projectId)
+			);
 			revision++;
 		} catch (loadError) {
 			error = get(LL).batch.loadFailed({ error: String(loadError) });
@@ -1689,7 +1811,7 @@
 	}}
 />
 
-<div class="workspace relative overflow-hidden" use:androidBackButton={back}>
+<div class="workspace relative overflow-hidden" use:androidBackButton={back} inert={opening}>
 	{#if error}<div class="m-auto text-center" role="alert">
 			<p>{error}</p>
 			<button class="btn mt-4" onclick={backToHome}>{$LL.common.close()}</button>
@@ -1715,16 +1837,16 @@
 				disabled={incompatibleQueueActive}
 				><Icon name="ChevronLeft" /><span>{batch.name}</span></button
 			>
-			<button disabled={rendering} aria-pressed={!variants} onclick={() => (variants = false)}
+			<button aria-pressed={!variants} onclick={() => (variants = false)}
 				><Icon name="List" />{m('projectsTab')}</button
 			><button
 				aria-pressed={variants}
-				disabled={incompatibleQueueActive}
+				disabled={opening || workflow.isGlobalOperationActive()}
 				onclick={() => (variants = true)}><Icon name="Grid3x3" />{m('variantsTab')}</button
 			>
 			<button
 				class="btn-accent"
-				disabled={incompatibleQueueActive}
+				disabled={variants ? rendering : actionBlocked('exportBatch')}
 				onclick={() => {
 					if (variants) void variantEditor?.run();
 					else chooseAction('exportBatch');
@@ -1734,17 +1856,21 @@
 					>{/if}</button
 			>
 		</nav>
-		{#if variants}<BatchVariants
-				bind:this={variantEditor}
-				bind:draft={variantDraft}
-				{chooseScope}
-				bind:running={rendering}
-				{batch}
-				items={selectedProjects}
-				editions={translationEditionNames}
-				{savedStylePresets}
-			/>
-		{:else}
+		{#if variants || rendering}<div class:contents={variants} hidden={!variants}>
+				<BatchVariants
+					{workflow}
+					bind:this={variantEditor}
+					bind:draft={variantDraft}
+					{chooseScope}
+					bind:running={rendering}
+					{batch}
+					items={selectedProjects}
+					editions={translationEditionNames}
+					{savedStylePresets}
+				/>
+			</div>
+		{/if}
+		{#if !variants}
 			<div class="body" class:hideCatalog class:hideSettings inert={adding}>
 				{#if hideCatalog}
 					<CollapsedPanel
@@ -1793,7 +1919,7 @@
 							>
 							{#if view.category === group[0] || catalog}<div class="choices">
 									{#each keys as key (key)}<button
-											disabled={incompatibleQueueActive}
+											disabled={actionBlocked(key)}
 											data-command={key}
 											aria-pressed={action === key}
 											onclick={() => chooseAction(key)}>{m(key)}</button
@@ -1859,7 +1985,7 @@
 								type="checkbox"
 								aria-label={m('checkRows')}
 								title={m('checkRows')}
-								disabled={incompatibleQueueActive || !filtered.length}
+								disabled={workflow.isGlobalOperationActive() || !filtered.length}
 								checked={allSelected}
 								onchange={toggleAll}
 							/>{m('selectedProjects', { count: selectedIds.size })}{#if hiddenCount > 0}<small
@@ -1867,7 +1993,7 @@
 								>{/if}
 							<button
 								class="ms-auto"
-								disabled={incompatibleQueueActive || !queryRows.length}
+								disabled={!queryRows.length}
 								onclick={() => (showReviewEditionModal = true)}>{m('reviewEditor')}</button
 							>
 						</div>{/if}
@@ -1876,86 +2002,90 @@
 							{queueError}
 						</p>
 					{/if}
-					{#if styleQueueActive}
-						<BatchProgressCard
-							summary={batchMessage('applyingStyleProgress', {
-								completed: styleProgress.completed,
-								total: styleProgress.total,
-								failed: styleProgress.failed
-							})}
-							progress={styleGlobalProgress}
-						/>
-					{/if}
-					{#if exportQueueActive}
-						<BatchProgressCard
-							summary={batchMessage('exportingProjectsProgress', {
-								completed: exportProgress.completed,
-								total: exportProgress.total,
-								failed: exportProgress.failed
-							})}
-							progress={exportGlobalProgress}
-							detail={exportProgress.activeProjectName
-								? batchMessage('currentExportProject', {
-										project: exportProgress.activeProjectName
-									})
-								: null}
-						/>
-					{/if}
-					{#if queueActive}
-						<BatchProgressCard
-							summary={batchMessage('queueSummary', {
-								active: queueProgress.active,
-								completed: queueProgress.completed,
-								failed: queueProgress.failed,
-								remaining: queueProgress.remaining
-							})}
-							progress={queueProgress.progress}
-						/>
-					{/if}
-					{#if segmentationQueueActive}
-						<BatchProgressCard
-							summary={batchMessage('segmentationQueueSummary', {
-								active: segmentationProgress.active,
-								completed: segmentationProgress.completed,
-								needsReview: segmentationProgress.needsReview,
-								failed: segmentationProgress.failed,
-								remaining: segmentationProgress.remaining
-							})}
-							progress={segmentationProgress.progress}
-							detail={segmentationPipelineDetail || null}
-						/>
-					{/if}
-					{#if $batchPositions.size && (translationQueueActive || segmentationQueueActive)}
-						<p role="status" class="text-sm text-accent-primary">
-							{$LL.editor.manualAi.queuePosition({
-								position: [...$batchPositions.values()].sort((a, b) => a - b).join(', ')
-							})}
-						</p>
-					{/if}
-					{#if translationQueueActive}
-						<BatchProgressCard
-							summary={batchMessage('translationQueueSummary', {
-								completed:
-									translationProgress.total > 0
-										? translationProgress.completed +
-											translationProgress.failed +
-											translationProgress.skipped
-										: activeTranslationStates.filter(
-												(state) =>
-													state &&
-													[
-														'ready_to_fetch',
-														'auto_verified',
-														'needs_review',
-														'manually_verified'
-													].includes(state.status)
-											).length,
-								total: translationProgress.total > 0 ? translationProgress.total : projects.length
-							})}
-							progress={translationGlobalProgress}
-						/>
-					{/if}
-
+					<div class="progress-list">
+						{#each workflow.pending as [operation, ids] (operation)}
+							{#if ids?.size && (operation.startsWith('edit:') || operation === 'background' || operation === 'variants')}
+								<p role="status" class="text-sm text-accent-primary">
+									{m(
+										operation === 'background'
+											? 'setBackground'
+											: operation === 'variants'
+												? 'variantsTab'
+												: operation.slice(5)
+									)}
+									{m('queued')}
+									{ids.size}
+								</p>
+							{/if}
+						{/each}
+						{#if styleQueueActive}
+							<BatchProgressCard
+								summary={batchMessage('applyingStyleProgress', {
+									completed: styleProgress.completed,
+									total: styleProgress.total,
+									failed: styleProgress.failed
+								})}
+								progress={styleGlobalProgress}
+							/>
+						{/if}
+						{#if exportQueueActive}
+							<BatchProgressCard
+								summary={batchMessage('exportingProjectsProgress', {
+									completed: exportProgress.completed,
+									total: exportProgress.total,
+									failed: exportProgress.failed
+								})}
+								progress={exportGlobalProgress}
+								detail={exportProgress.activeProjectName
+									? batchMessage('currentExportProject', {
+											project: exportProgress.activeProjectName
+										})
+									: null}
+							/>
+						{/if}
+						{#if queueActive}
+							<BatchProgressCard
+								summary={batchMessage('queueSummary', {
+									active: queueProgress.active,
+									completed: queueProgress.completed,
+									failed: queueProgress.failed,
+									remaining: queueProgress.remaining
+								})}
+								progress={queueProgress.progress}
+							/>
+						{/if}
+						{#if segmentationQueueActive}
+							<BatchProgressCard
+								summary={batchMessage('segmentationQueueSummary', {
+									active: segmentationProgress.active,
+									completed: segmentationProgress.completed,
+									needsReview: segmentationProgress.needsReview,
+									failed: segmentationProgress.failed,
+									remaining: segmentationProgress.remaining
+								})}
+								progress={segmentationProgress.progress}
+								detail={segmentationPipelineDetail || null}
+							/>
+						{/if}
+						{#if $batchPositions.size && (Object.keys(translationProgress).length || segmentationQueueActive)}
+							<p role="status" class="text-sm text-accent-primary">
+								{$LL.editor.manualAi.queuePosition({
+									position: [...$batchPositions.values()].sort((a, b) => a - b).join(', ')
+								})}
+							</p>
+						{/if}
+						{#each Object.entries(translationProgress) as [key, progress] (key)}
+							<BatchProgressCard
+								summary={m(key) +
+									'\u2003' +
+									batchMessage('translationQueueSummary', {
+										completed: progress.completed + progress.failed + progress.skipped,
+										total: progress.total
+									})}
+								progress={progress.progress}
+							/>
+						{/each}
+					</div>
 					{#if !filtered.length}
 						<div class="empty">
 							<Icon name={projects.length ? 'Search' : 'Library'} size={34} />
@@ -1983,6 +2113,8 @@
 							{speech}
 							{selectedIds}
 							operationActive={incompatibleQueueActive}
+							selectionLocked={workflow.isGlobalOperationActive()}
+							{canOpen}
 							mediaActivities={activities}
 							{segmentationActivities}
 							{segmentationLive}
@@ -1994,10 +2126,8 @@
 							sorted={view.sort}
 							bind:scroll={view.scroll}
 						/>{/if}
-					<button
-						class="mobile btn-accent"
-						disabled={incompatibleQueueActive}
-						onclick={() => (drawer = 'catalog')}>{m('bulk')} ({selectedIds.size})</button
+					<button class="mobile btn-accent" disabled={opening} onclick={() => (drawer = 'catalog')}
+						>{m('bulk')} ({selectedIds.size})</button
 					>
 				</section>
 				{#if action !== 'newRows'}
@@ -2031,7 +2161,7 @@
 							>
 						</h3>
 						<div class="settings-scroll">
-							<fieldset disabled={incompatibleQueueActive}>
+							<fieldset disabled={actionBlocked(action)}>
 								{@render chooseScope()}
 								{#if action === 'aiSegmentation'}
 									{@render segmentationSource()}
@@ -2135,7 +2265,7 @@
 									<AiAccessTabs
 										session={aiSession}
 										batch={{ action: aiAction, personalLabel: m('personalApiKey') }}
-										disabled={incompatibleQueueActive}
+										disabled={actionBlocked(action)}
 									/>
 								{/if}
 								<h3>{m('summaryRows')}</h3>
@@ -2145,14 +2275,17 @@
 									<details class="ready" open={ready.length <= 8}>
 										<summary>{m('readyRows')} · {ready.length}</summary
 										>{#each ready.slice(0, 100) as p, i (p.projectId)}<p>
-												✓ {p.projectName}
+												{workflow.isWaiting(operationFor(action), p.projectId) ? m('queued') : '✓'}
+												{p.projectName}
 												{action === 'renameRows' ? '→ ' + rowName(p, i) : ''}
 											</p>{/each}
 									</details>
 									{#if action === 'addEdition'}
 										{#each [true, false] as existing (existing)}
 											{@const rows = ignored.filter(
-												(p) => isBatchProjectSegmentationVerified(p) === existing
+												(p) =>
+													(canAddBatchEdition(p) || workflow.createsSubtitles(p.projectId)) ===
+													existing
 											)}
 											{#if rows.length}<details>
 													<summary
@@ -2165,7 +2298,7 @@
 											>{#each ignored as p (p.projectId)}<p>
 													{p.projectName} · {m(
 														action === 'addEdition'
-															? isBatchProjectSegmentationVerified(p)
+															? canAddBatchEdition(p)
 																? 'existingEdition'
 																: 'translationReasonSegmentation'
 															: action === 'importMedia'
@@ -2184,7 +2317,7 @@
 						<button
 							class="btn-accent run"
 							onclick={launch}
-							disabled={incompatibleQueueActive ||
+							disabled={actionBlocked(action) ||
 								(!!aiAction && aiSession.needsConsent) ||
 								!ready.length ||
 								invalidSplit ||
@@ -2205,7 +2338,7 @@
 						adding = false;
 						revision++;
 						void BatchService.load(batch!.id).then((data) => {
-							batch = data;
+							workflow.batch = data;
 							workflow.replaceSelection(
 								data.selectedProjectIds ?? data.projects.map((p) => p.projectId)
 							);
@@ -2402,6 +2535,7 @@
 						{batchMessage('notReadyToExport', { count: ignoredExports.length })}
 					</p>
 				</div>
+				{#if deferredExports.length}<p>{m('queued')} {deferredExports.length}</p>{/if}
 				{#if ignoredExports.length > 0}
 					<ul class="mt-3 max-h-44 space-y-1 overflow-y-auto text-sm text-[var(--text-secondary)]">
 						{#each ignoredExports as result (result.item.projectId)}
@@ -2727,7 +2861,7 @@
 			</div>
 			{#if selectedProjects.length > fetchEligibleProjects.length}
 				<ul class="mt-3 space-y-1 text-sm text-[var(--text-thirdly)]">
-					{#each selectedProjects.filter((project) => !project.translations[activeTranslationEditionName!]) as project (project.projectId)}
+					{#each selectedProjects.filter((project) => !fetchEligibleProjects.includes(project)) as project (project.projectId)}
 						<li>{project.projectName}</li>
 					{/each}
 				</ul>
@@ -2958,8 +3092,7 @@
 							void review(firstSeg!.projectId);
 						}}
 						>{m(speech ? 'transcribe' : 'aiSegmentation')}<span class="text-xs"
-							>{selectedProjects.filter((p) => p.segmentation.status === 'needs_review')
-								.length}</span
+							>{reviewable.filter((p) => p.segmentation.status === 'needs_review').length}</span
 						></button
 					>{/if}
 				{#each translationEditionsNeedingReview as editionName (editionName)}
@@ -2969,7 +3102,7 @@
 						onclick={async () => {
 							selectActiveTranslationEdition(editionName);
 							showReviewEditionModal = false;
-							const first = selectedProjects.find(
+							const first = reviewable.find(
 								(project) => project.translations[editionName]?.status === 'needs_review'
 							);
 							if (first) await review(first.projectId, editionName);
@@ -2981,7 +3114,7 @@
 							]?.editionAuthor ?? editionName}
 						</span>
 						<span class="text-xs text-[var(--text-thirdly)]">
-							{selectedProjects.filter(
+							{reviewable.filter(
 								(project) => project.translations[editionName]?.status === 'needs_review'
 							).length}
 						</span>
@@ -3050,6 +3183,10 @@
 		align-items: stretch;
 		min-height: 0;
 		gap: 0;
+	}
+	.progress-list {
+		max-height: 30%;
+		overflow-y: auto;
 	}
 	.center {
 		flex: 1;

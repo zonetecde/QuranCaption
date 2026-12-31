@@ -229,6 +229,11 @@ export function isBatchProjectSegmentationVerified(item: BatchProjectItem): bool
 	);
 }
 
+/** @param {BatchProjectItem} item Projet cible. @returns {boolean} Segmentation terminée, même si sa relecture reste à faire. */
+export function canAddBatchEdition(item: BatchProjectItem): boolean {
+	return isBatchProjectSegmentationVerified(item) || item.segmentation.status === 'needs_review';
+}
+
 export interface BatchDetail {
 	kind?: 'recitation' | 'speech';
 	id: number;

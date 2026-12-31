@@ -1,3 +1,4 @@
+import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const batchMocks = vi.hoisted(() => ({
@@ -422,6 +423,33 @@ describe('Batch review navigation', () => {
 		expect(globalState.currentProject).toBe(next);
 		expect(next.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
 		expect(globalState.shared.batchReview.currentProjectId).toBe(4);
+	});
+
+	it('skips busy projects in both directions until their last operation finishes', async () => {
+		const batch = new Batch('Batch', [createItem(1, 1), createItem(2, 2), createItem(3, 3)], 10);
+		const flow = new BatchWorkspaceWorkflow(batch);
+		flow.begin('segmentation', [2]);
+		flow.begin('addEdition', [2]);
+		batchMocks.load.mockResolvedValue(batch);
+		projectMocks.load.mockImplementation(async (id: number) => createProject(id, 10));
+		reviewMocks.reconcile.mockResolvedValue(false);
+		globalState.currentBatchId = 10;
+		globalState.currentProject = createProject(1, 10);
+		startBatchReview(10, 1);
+		globalState.shared.batchReview.reviewIds = [1, 2, 3];
+		try {
+			await navigateBatchReview('next');
+			expect(globalState.shared.batchReview.currentProjectId).toBe(3);
+			flow.release('segmentation', 2);
+			await navigateBatchReview('previous');
+			expect(globalState.shared.batchReview.currentProjectId).toBe(1);
+			flow.release('addEdition', 2);
+			await navigateBatchReview('next');
+			expect(globalState.shared.batchReview.currentProjectId).toBe(2);
+		} finally {
+			flow.finish('segmentation');
+			flow.finish('addEdition');
+		}
 	});
 
 	it('keeps an unresolved project flagged while still allowing next navigation', async () => {

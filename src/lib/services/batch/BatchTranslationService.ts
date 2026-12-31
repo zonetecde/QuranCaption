@@ -9,7 +9,7 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import { Edition } from '$lib/classes/translations/Edition';
 import {
 	createDefaultBatchTranslationState,
-	isBatchProjectSegmentationVerified,
+	canAddBatchEdition,
 	type Batch,
 	type BatchProjectItem,
 	type BatchProjectTranslationState
@@ -23,7 +23,7 @@ import {
 	getProjectSubtitleClips,
 	getProjectTranslationReviewCounts
 } from '../translations/TranslationFetchService';
-import { runBatchWorkerPool } from './BatchWorkerPool';
+import { runBatchProjects } from './BatchWorkspaceWorkflow.svelte';
 import type { AITranslationSettings } from '$lib/classes/settings/Settings.svelte';
 import { COMMUNITY_CONCURRENCY, CommunityDenied } from '../ai/community';
 import { ManualAiSession } from '../ai/ManualAiSession.svelte';
@@ -298,8 +298,9 @@ export class BatchTranslationService {
 			});
 		};
 		reportProgress();
-		await runBatchWorkerPool(items, BATCH_TRANSLATION_CONCURRENCY, async (item) => {
-			if (!isBatchProjectSegmentationVerified(item)) {
+		const concurrency = BATCH_TRANSLATION_CONCURRENCY;
+		await runBatchProjects(batch, 'addEdition', items, concurrency, async (item) => {
+			if (!canAddBatchEdition(item)) {
 				result.skipped += editions.length;
 				reportProgress();
 				return;
@@ -422,7 +423,8 @@ export class BatchTranslationService {
 		if (globalState.userProjectsDetails.length === 0)
 			await ProjectService.loadUserProjectsDetails();
 		const sources = [...globalState.userProjectsDetails];
-		await runBatchWorkerPool(items, BATCH_TRANSLATION_CONCURRENCY, async (item) => {
+		const concurrency = BATCH_TRANSLATION_CONCURRENCY;
+		await runBatchProjects(batch, 'translation', items, concurrency, async (item) => {
 			const state = item.translations[editionName];
 			if (!state) {
 				result.skipped++;
@@ -528,7 +530,7 @@ export class BatchTranslationService {
 		reportProgress();
 		const batchId = community ? crypto.randomUUID() : undefined;
 		const concurrency = community ? COMMUNITY_CONCURRENCY : BATCH_TRANSLATION_CONCURRENCY;
-		await runBatchWorkerPool(items, concurrency, async (item) => {
+		await runBatchProjects(batch, 'aiSplitLongSubtitles', items, concurrency, async (item) => {
 			if (result.interruption) {
 				result.skipped++;
 				reportProgress();
@@ -673,7 +675,7 @@ export class BatchTranslationService {
 		reportProgress();
 		const batchId = community ? crypto.randomUUID() : undefined;
 		const concurrency = community ? COMMUNITY_CONCURRENCY : BATCH_TRANSLATION_CONCURRENCY;
-		await runBatchWorkerPool(items, concurrency, async (item) => {
+		await runBatchProjects(batch, 'aiTrimTranslations', items, concurrency, async (item) => {
 			if (result.interruption) {
 				result.skipped++;
 				reportProgress();

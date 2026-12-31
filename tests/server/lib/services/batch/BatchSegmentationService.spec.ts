@@ -22,6 +22,7 @@ import {
 } from '$lib/services/batch/BatchSegmentationService';
 import type { BatchSegmentationRunConfiguration } from '$lib/services/batch/BatchSegmentationSettings';
 import { BatchService } from '$lib/services/batch/BatchService';
+import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
 
 interface Deferred<T> {
@@ -97,6 +98,42 @@ const localConfiguration = {
 } satisfies BatchSegmentationRunConfiguration;
 
 describe('BatchSegmentationService', () => {
+	it.each([localConfiguration, configuration])(
+		'traite les médias disponibles avant les lignes en attente en mode $mode',
+		async (config) => {
+			const items = [createItem(1), createItem(2)];
+			const batch = new Batch('Batch', items);
+			const flow = new BatchWorkspaceWorkflow(batch);
+			flow.begin('media', [1]);
+			flow.begin('segmentation', [1, 2]);
+			const started: number[] = [];
+			const service = new BatchSegmentationService({
+				listenStatus: async () => () => {},
+				createCloudBatch: async () => ({ batchId: 'test' }),
+				saveBatch: async () => {},
+				processItem: async (item) => {
+					started.push(item.projectId);
+					return { segmentsApplied: 1, review: item.segmentation.review };
+				},
+				onUpdate: (item, activity) => {
+					if (activity === 'completed') flow.release('segmentation', item.projectId);
+				}
+			});
+			const run = service.run(batch, items, config, false);
+			try {
+				await vi.waitFor(() => expect(flow.canOpen(2)).toBe(true));
+				expect(flow.canOpen(1)).toBe(false);
+				expect(items[0].segmentation.status).toBe('not_started');
+				expect(started).toEqual([2]);
+			} finally {
+				flow.finish('media');
+				await run;
+				flow.finish('segmentation');
+			}
+			expect(started).toEqual([2, 1]);
+		}
+	);
+
 	it('runs sequentially, continues after failure and always releases its listener and lock', async () => {
 		const items = [createItem(2), createItem(1), createItem(3)];
 		const controls = new Map(items.map((item) => [item.projectId, deferred<void>()]));

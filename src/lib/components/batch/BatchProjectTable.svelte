@@ -1,7 +1,6 @@
 <script lang="ts">
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { editionLabel } from '$lib/i18n/languageOptions';
-	import LL from '$lib/i18n/i18n-svelte';
 	import Icon from '../shared/Icon.svelte';
 	import type { BatchProjectItem } from '$lib/classes/project/Batch';
 	import { readThumbnail } from '$lib/services/project/projectThumbnail';
@@ -23,6 +22,8 @@
 		speech,
 		selectedIds,
 		operationActive,
+		selectionLocked,
+		canOpen,
 		mediaActivities,
 		segmentationActivities,
 		segmentationLive,
@@ -39,6 +40,8 @@
 		speech: boolean;
 		selectedIds: Set<number>;
 		operationActive: boolean;
+		selectionLocked: boolean;
+		canOpen: (id: number) => boolean;
 		mediaActivities: Map<number, BatchMediaActivity>;
 		segmentationActivities: Map<number, BatchSegmentationActivity>;
 		segmentationLive: Map<number, BatchSegmentationLiveStatus>;
@@ -112,12 +115,12 @@
 						type="checkbox"
 						checked={selectedIds.has(p.projectId)}
 						aria-label={msg('selectProject') + ' ' + p.projectName}
-						disabled={operationActive}
+						disabled={selectionLocked}
 						onchange={() => onToggleProject(p.projectId)}
 					/>
 					<button
 						class="name"
-						disabled={operationActive}
+						disabled={!canOpen(p.projectId)}
 						onclick={() => onOpenProject(p.projectId)}
 					>
 						{#if !speech}<span class="thumb"
@@ -141,7 +144,7 @@
 				</div>
 				<div class="states">
 					<button
-						disabled={operationActive}
+						disabled={!canOpen(p.projectId)}
 						class:ok={seg.endsWith('verified')}
 						class:warn={seg === 'needs_review' || seg === 'failed'}
 						title={p.segmentation.error ??
@@ -169,7 +172,7 @@
 					{#each editions as name (name)}
 						{@const state = p.translations[name] ? { ...p.translations[name] } : undefined}
 						<button
-							disabled={operationActive}
+							disabled={!canOpen(p.projectId)}
 							class:ok={!!state?.status.endsWith('verified')}
 							class:warn={state?.status === 'needs_review' || state?.status === 'failed'}
 							title={editionLabel(name, state?.editionAuthor)}

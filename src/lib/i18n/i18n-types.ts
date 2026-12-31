@@ -11916,7 +11916,7 @@ type RootTranslation = {
 		 */
 		translationIgnoredProjects: string;
 		/**
-		 * S​e​g​m​e​n​t​a​t​i​o​n​ ​i​s​ ​n​o​t​ ​v​e​r​i​f​i​e​d
+		 * S​e​g​m​e​n​t​a​t​i​o​n​ ​i​s​ ​i​n​c​o​m​p​l​e​t​e
 		 */
 		translationReasonSegmentation: string;
 		/**
@@ -33860,7 +33860,7 @@ export type TranslationFunctions = {
 		 */
 		translationIgnoredProjects: () => LocalizedString;
 		/**
-		 * Segmentation is not verified
+		 * Segmentation is incomplete
 		 */
 		translationReasonSegmentation: () => LocalizedString;
 		/**

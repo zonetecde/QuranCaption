@@ -1,3 +1,5 @@
+import { Edition } from '$lib/classes/translations/Edition';
+import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 import { chooseOption } from '../select';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -478,6 +480,105 @@ describe('BatchWorkspace media import', () => {
 			expect(container.querySelector('[role=dialog] .panel-select[value="local"]')).toBeTruthy()
 		);
 		expect(globalState.settings.autoSegmentationSettings.mode).toBe('api');
+	});
+
+	test('opens completed rows and queues an edition for all projects during segmentation', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const rows = [1, 2, 3].map((id) =>
+			createProject(id, 'completed', { kind: 'file', value: id + '.mp3' })
+		);
+		rows[2].segmentation.status = 'auto_verified';
+		const batch = new Batch('Batch', rows, 93);
+		batch.selectedProjectIds = [1, 2];
+		serviceMocks.load.mockResolvedValue(batch);
+		segmentationMocks.inspect.mockResolvedValue(
+			rows.slice(0, 2).map((item) => ({ item, reason: null }))
+		);
+		let finish!: () => void;
+		segmentationMocks.run.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+		translationMocks.add.mockResolvedValue({ completed: 3, failed: 0, skipped: 0 });
+		globalState.currentBatchId = batch.id;
+		globalState.settings = new Settings();
+		const available = translationCatalog.availableTranslations;
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		translationCatalog.availableTranslations = {
+			English: { ...translationCatalog.getTranslationMetadata('English'), translations: [edition] }
+		};
+		try {
+			const { container } = render(BatchWorkspace);
+			await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(3));
+			await launch(container, 'subtitlesGroup', 'aiSegmentation');
+			await vi.waitFor(() =>
+				expect(container.querySelector('[role=dialog] .btn-accent:enabled')).toBeTruthy()
+			);
+			container.querySelector<HTMLButtonElement>('[role=dialog] .btn-accent:enabled')!.click();
+			await vi.waitFor(() => expect(segmentationMocks.run).toHaveBeenCalledOnce());
+			const names = container.querySelectorAll<HTMLButtonElement>('[data-row] .name');
+			expect([...names].map((button) => button.disabled)).toEqual([true, true, false]);
+			expect(container.querySelector<HTMLInputElement>('.bar input')!.disabled).toBe(false);
+			rows[0].segmentation.segmentsApplied = 1;
+			rows[0].segmentation.status = 'needs_review';
+			segmentationMocks.onUpdate!(
+				rows[0],
+				'completed',
+				{
+					active: 1,
+					completed: 0,
+					needsReview: 1,
+					failed: 0,
+					remaining: 0,
+					total: 2,
+					progress: 50
+				},
+				{}
+			);
+			await tick();
+			expect([...names].map((button) => button.disabled)).toEqual([false, true, false]);
+			container.querySelector<HTMLButtonElement>('[data-row] .warn')!.click();
+			await vi.waitFor(() =>
+				expect(reviewNavigationMocks.open).toHaveBeenCalledWith(93, 1, [1, 2])
+			);
+			container.querySelector<HTMLButtonElement>('[data-group=translations]')!.click();
+			await tick();
+			container.querySelector<HTMLButtonElement>('[data-command=addEdition]')!.click();
+			await tick();
+			await chooseOption(container.querySelector('.settings .panel-select')!, 'all');
+			container.querySelector<HTMLInputElement>('.editions input')!.click();
+			await tick();
+			container.querySelector<HTMLButtonElement>('.run')!.click();
+			await vi.waitFor(() =>
+				expect(translationMocks.add).toHaveBeenCalledWith(batch, rows, [edition], true)
+			);
+
+			// Une troisième commande doit traiter les lignes libres et garder sa portée initiale.
+			projectServiceMocks.load.mockResolvedValue({
+				detail: { batchId: 93 },
+				kind: 'recitation',
+				content: {
+					timeline: { getRecitationTrack: () => ({ hasWordByWordTimestamps: () => false }) }
+				}
+			});
+			await launch(container, 'subtitlesGroup', 'manualSplit');
+			await vi.waitFor(() => expect(projectServiceMocks.load.mock.calls).toEqual([[1], [3]]));
+			expect([...names].map((button) => button.disabled)).toEqual([false, true, false]);
+			container.querySelector<HTMLButtonElement>('[data-command=reviewEditor]')!.click();
+			await tick();
+			await chooseOption(container.querySelector('.settings .panel-select')!, 'selection');
+			container.querySelectorAll<HTMLInputElement>('[data-row] input')[1].click();
+			await tick();
+			expect(container.querySelectorAll<HTMLInputElement>('[data-row] input')[1].checked).toBe(
+				false
+			);
+			rows[1].segmentation.status = 'auto_verified';
+			finish();
+			await vi.waitFor(() => expect(projectServiceMocks.load.mock.calls).toEqual([[1], [3], [2]]));
+			expect([...names].every((button) => !button.disabled)).toBe(true);
+		} finally {
+			finish();
+			await tick();
+			translationCatalog.availableTranslations = available;
+		}
 	});
 
 	test('asks before sharing one segmentation file across projects and respects cancellation', async () => {

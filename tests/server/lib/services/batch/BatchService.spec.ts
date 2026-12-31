@@ -41,6 +41,7 @@ import {
 } from '$lib/classes/project/Batch';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
+import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 import { BatchService } from '$lib/services/batch/BatchService';
 import { ProjectService, parseProjectsBackup } from '$lib/services/project/ProjectService';
 import { Status } from '$lib/classes/project/Status';
@@ -302,6 +303,15 @@ describe('BatchService persistence', () => {
 			status: 'adding'
 		};
 		await BatchService.save(batch);
+		const flow = new BatchWorkspaceWorkflow(batch);
+		flow.begin('segmentation', [1]);
+		try {
+			const active = await BatchService.load(batch.id, 'Interrupted');
+			expect(active).toBe(batch);
+			expect(active.projects[0].segmentation.status).toBe('processing');
+		} finally {
+			flow.finish('segmentation');
+		}
 		const restored = await BatchService.load(batch.id, 'Interrupted');
 		expect(restored.projects[0].media.status).toBe('failed');
 		expect(restored.projects[0].media.error).toBe('Interrupted');

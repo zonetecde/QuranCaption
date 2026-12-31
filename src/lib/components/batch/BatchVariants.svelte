@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Select from '$lib/components/shared/Select.svelte';
+	import type { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import { startRun, finishRun, type BatchRun } from '$lib/services/export/batchRuns';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { androidVideoFormats } from '$lib/services/export/videoEncoding';
@@ -31,6 +32,7 @@
 	import ModalManager from '../modals/ModalManager';
 	import { batchMessage as m } from './batchProjectPresentation';
 	let {
+		workflow,
 		batch,
 		items,
 		chooseScope,
@@ -40,6 +42,7 @@
 		running = $bindable(false)
 	}: {
 		batch: Batch;
+		workflow: BatchWorkspaceWorkflow;
 		chooseScope: import('svelte').Snippet;
 		draft?: BatchVariant[];
 		items: BatchProjectItem[];
@@ -195,6 +198,14 @@
 	/** @param {'all'|'failed'|'stale'} mode Sorties demandées. @returns {Promise<void>} Précontrôle puis export séquentiel. */
 	export async function run(mode: 'all' | 'failed' | 'stale' = 'all'): Promise<void> {
 		if (!items.length || !enabled.length || running || busy) return;
+		const targets = [...items];
+		if (
+			!workflow.begin(
+				'variants',
+				targets.map((item) => item.projectId)
+			)
+		)
+			return;
 		running = true;
 		stop = false;
 		message = '';
@@ -214,7 +225,9 @@
 				stamp: number;
 				destinationKey: string;
 			}[] = [];
-			for (const item of [...items])
+			const counts = new Map<number, number>();
+			for (const item of targets) {
+				await workflow.waitFor('variants', item.projectId);
 				for (const v of enabled) {
 					if (stop) return;
 					if (mode === 'stale' && v.outputs[item.projectId]?.status !== 'completed') continue;
@@ -269,6 +282,7 @@
 							paths
 						);
 						if (path !== original) report.push(m('conflicting') + '\n' + original + ' → ' + path);
+						counts.set(item.projectId, (counts.get(item.projectId) ?? 0) + 1);
 						jobs.push({
 							item,
 							v,
@@ -281,6 +295,8 @@
 						report.push(item.projectName + ' (' + v.name + ')\n' + String(e));
 					}
 				}
+				if (!counts.has(item.projectId)) workflow.release('variants', item.projectId);
+			}
 			if (
 				!jobs.length ||
 				!(await ModalManager.confirmModal(
@@ -346,11 +362,15 @@
 						(output.error ?? output.outputPath ?? m(output.status))
 				);
 				await save();
+				const left = counts.get(item.projectId)! - 1;
+				counts.set(item.projectId, left);
+				if (!left) workflow.release('variants', item.projectId);
 			});
 		} catch (e) {
 			message = String(e);
 		} finally {
 			if (run) finishRun(run);
+			workflow.finish('variants');
 			running = false;
 		}
 	}

@@ -15,7 +15,7 @@ import { BatchService } from './BatchService';
 import { ProjectService } from '../project/ProjectService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { runBatchWorkerPool } from './BatchWorkerPool';
+import { runBatchProjects } from './BatchWorkspaceWorkflow.svelte';
 
 export const BATCH_MEDIA_CONCURRENCY = 3;
 
@@ -161,8 +161,12 @@ export class BatchMediaService {
 			}
 			await this.saveNow();
 
-			await runBatchWorkerPool(this.executionItems, BATCH_MEDIA_CONCURRENCY, async (item) =>
-				this.runItem(item, item.media.mode!)
+			await runBatchProjects(
+				batch,
+				'media',
+				this.executionItems,
+				BATCH_MEDIA_CONCURRENCY,
+				async (item) => this.runItem(item, item.media.mode!)
 			);
 		} finally {
 			try {
@@ -218,14 +222,14 @@ export class BatchMediaService {
 			item.media.error = null;
 			item.media.resolvedAssetPath = result.resolvedAssetPath;
 			item.media.assetId = result.assetId;
-			this.notify(item, 'completed');
 			await this.saveNow();
+			this.notify(item, 'completed');
 		} catch (error) {
 			item.media.status = 'failed';
 			AnalyticsService.diagnose('batch_media', 'import', error);
 			item.media.error = this.readableError(error);
-			this.notify(item, 'failed');
 			await this.saveNow().catch(() => undefined);
+			this.notify(item, 'failed');
 		}
 	}
 

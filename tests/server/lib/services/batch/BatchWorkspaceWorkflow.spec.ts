@@ -3,7 +3,7 @@ import type { BatchProjectItem } from '$lib/classes/project/Batch';
 import { BatchWorkspaceWorkflow, targets } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 
 describe('BatchWorkspaceWorkflow', () => {
-	it('autorise une seule opération Batch à la fois', () => {
+	it('protège les opérations qui réservent tout le lot', () => {
 		const workflow = new BatchWorkspaceWorkflow();
 
 		expect(workflow.begin('media')).toBe(true);
@@ -23,14 +23,57 @@ describe('BatchWorkspaceWorkflow', () => {
 		expect(workflow.activeOperation).toBeNull();
 	});
 
+	it('libère chaque projet après la dernière opération qui le réserve', () => {
+		const flow = new BatchWorkspaceWorkflow();
+		expect(flow.begin('segmentation', [1, 2])).toBe(true);
+		expect(flow.canOpen(3)).toBe(true);
+		expect(flow.canOpen(1)).toBe(false);
+		flow.release('segmentation', 1);
+		expect(flow.canOpen(1)).toBe(true);
+		expect(flow.begin('addEdition', [1, 2])).toBe(true);
+		expect(flow.begin('addEdition', [2])).toBe(false);
+		expect(flow.begin('delete')).toBe(false);
+		expect(flow.canOpen(1)).toBe(false);
+		flow.release('addEdition', 1);
+		expect(flow.canOpen(1)).toBe(true);
+		flow.finish('segmentation');
+		expect(flow.canOpen(2)).toBe(false);
+		flow.finish('addEdition');
+		expect(flow.canOpen(2)).toBe(true);
+		expect(flow.begin('delete')).toBe(true);
+		expect(flow.canOpen(1)).toBe(false);
+	});
+
+	it('ordonne les actions par projet et laisse les autres lignes avancer', async () => {
+		const flow = new BatchWorkspaceWorkflow();
+		const rows = [1, 2, 3].map((projectId) => ({ projectId })) as BatchProjectItem[];
+		expect(flow.begin('media', [1, 2])).toBe(true);
+		expect(flow.begin('style', [2, 3])).toBe(true);
+		expect(flow.begin('export', [1, 2, 3])).toBe(true);
+		expect(flow.begin('delete')).toBe(false);
+		expect(await flow.takeReady('style', rows.slice(1))).toBe(rows[2]);
+		const remaining = [...rows];
+		const next = flow.takeReady('export', remaining);
+		flow.release('media', 2);
+		flow.release('style', 3);
+		expect(await next).toBe(rows[2]);
+		flow.release('export', 3);
+		expect(flow.canOpen(3)).toBe(true);
+		expect(flow.canOpen(2)).toBe(false);
+		flow.finish('style');
+		expect(await flow.takeReady('export', remaining)).toBe(rows[1]);
+		flow.finish('media');
+		expect(await flow.takeReady('export', remaining)).toBe(rows[0]);
+	});
+
 	it('identifie uniquement les opérations globales', () => {
 		const workflow = new BatchWorkspaceWorkflow();
 
-		workflow.begin('style');
+		workflow.begin('delete');
 		expect(workflow.isGlobalOperationActive()).toBe(true);
 
-		workflow.finish('style');
-		workflow.begin('translation');
+		workflow.finish('delete');
+		workflow.begin('translation', [1]);
 		expect(workflow.isGlobalOperationActive()).toBe(false);
 	});
 

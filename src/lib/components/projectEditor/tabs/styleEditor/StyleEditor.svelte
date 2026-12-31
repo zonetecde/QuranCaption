@@ -933,6 +933,15 @@
 			font-size: 11px;
 		}
 	}
+	/* Les deux inspecteurs réservent la même largeur de défilement, recherche comprise. */
+	.style-editor:not(.compact) :global(.studio .studio-search) {
+		overflow: hidden;
+		scrollbar-width: thin;
+	}
+	.style-editor:not(.compact) .motion-detail,
+	.style-editor:not(.compact) :global(.studio .studio-search) {
+		scrollbar-gutter: stable;
+	}
 	.motion-detail :global(.studio-search) {
 		position: sticky;
 		top: 0;

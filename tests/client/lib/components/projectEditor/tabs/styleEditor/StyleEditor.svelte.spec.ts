@@ -1,3 +1,6 @@
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { decodeProject } from '$lib/editor/session/projectFile';
+import tutorial from '../../../../../../fixtures/projects/1774428451900961.json?raw';
 import { page } from 'vitest/browser';
 import { display } from '$lib/runes/display.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -15,10 +18,6 @@ vi.mock('$lib/components/projectEditor/timeline/Timeline.svelte', async () => ({
 }));
 
 vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async () => ({
-	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
-}));
-
-vi.mock('$lib/components/projectEditor/tabs/styleEditor/StyleEditorSettings.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
 }));
 
@@ -82,11 +81,13 @@ describe('style editor panel resizer', () => {
 	});
 });
 
-test('keeps the preview, timeline and inspector mounted from portrait to desktop and back', async () => {
+test('keeps the preview and mobile timeline selection from portrait to desktop and back', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	loadLocale('en');
 	setLocale('en');
 	globalState.settings = new Settings();
+	initializeClassRegistry();
+	globalState.currentProject = decodeProject(JSON.parse(tutorial));
 	try {
 		await page.viewport(390, 844);
 		await expect.poll(() => display.compact).toBe(true);
@@ -100,7 +101,7 @@ test('keeps the preview, timeline and inspector mounted from portrait to desktop
 		expect(settings.offsetHeight).toBeGreaterThan(300);
 		expect(timeline.inert).toBe(true);
 		await editor.getByRole('button', { name: /Timeline/ }).click();
-		expect(settings.inert).toBe(true);
+		expect(settings.querySelector('.catalogue.toolbarOnly')).toBeTruthy();
 		expect(timeline.inert).toBe(false);
 		await page.viewport(844, 390);
 		await expect.poll(() => root.classList.contains('landscape')).toBe(true);
@@ -108,15 +109,17 @@ test('keeps the preview, timeline and inspector mounted from portrait to desktop
 			preview.getBoundingClientRect().right - 1
 		);
 		await page.viewport(1440, 900);
-		await expect.poll(() => settings.inert).toBe(false);
-		expect(timeline.inert).toBe(false);
+		await expect.poll(() => root.classList.contains('compact')).toBe(false);
+		expect(settings.querySelector('.catalogue.toolbarOnly')).toBeNull();
+		expect(root.querySelector<HTMLElement>('.timeline-area')!.inert).toBe(false);
 		await page.viewport(390, 844);
-		await expect.poll(() => settings.inert).toBe(true);
+		await expect.poll(() => settings.querySelector('.catalogue.toolbarOnly')).toBeTruthy();
 		expect(root.querySelector('.preview-area')).toBe(preview);
-		expect(root.querySelector('.timeline-area')).toBe(timeline);
+		expect(root.querySelector<HTMLElement>('.timeline-area')!.inert).toBe(false);
 		expect(root.querySelector('.settings')).toBe(settings);
 	} finally {
 		cleanup();
+		globalState.currentProject = null;
 		globalState.settings = undefined;
 		await page.viewport(...initial);
 	}

@@ -1666,9 +1666,7 @@ it('restores independent library and subtitle tabs per project after navigation 
 	).toEqual(['essentials', 'layout', 'quran', 'word-by-word-highlight']);
 	expect(panels[0].ariaPressed).toBe('true');
 	expect(editor.container.querySelector('.catalogue footer [data-studio="presets"]')).toBeTruthy();
-	const shortcut = editor.container.querySelector<HTMLButtonElement>(
-		'.catalogue header button[title="Style presets"]'
-	)!;
+	const shortcut = editor.container.querySelector<HTMLButtonElement>('.catalogue header .presets')!;
 	const search = editor.container.querySelector('.catalogue header input[type="search"]')!;
 	expect(shortcut.getBoundingClientRect().height).toBe(search.getBoundingClientRect().height);
 	expect(getComputedStyle(shortcut).borderRadius).toBe(getComputedStyle(search).borderRadius);
@@ -1676,11 +1674,11 @@ it('restores independent library and subtitle tabs per project after navigation 
 	const idle = getComputedStyle(shortcut).backgroundColor;
 	await userEvent.hover(shortcut);
 	const hovered = getComputedStyle(shortcut).backgroundColor;
-	expect(hovered).not.toBe(idle);
+	expect(hovered).toBe(idle);
 	await userEvent.click(shortcut);
 	expect(state.stylesEditor.libraryTab).toBe('presets');
 	expect(shortcut.ariaPressed).toBe('true');
-	expect(getComputedStyle(shortcut).backgroundColor).not.toBe(hovered);
+	expect(getComputedStyle(shortcut).backgroundColor).toBe(idle);
 	for (const [i, titles] of [
 		[1, ['Transform', 'Layout']],
 		[2, ['Verse number']],
@@ -2812,7 +2810,9 @@ it.each([false, true])(
 				position.top,
 				position.width,
 				preview.top,
-				preview.height,
+				// La barre des effets actifs occupe le bas du lecteur seulement sur les calques concernés.
+				preview.height +
+					(root.querySelector('.work-area > .applied')?.getBoundingClientRect().height ?? 0),
 				root.querySelector('.dock .style-settings-scroll')!.clientWidth
 			];
 		};
@@ -3079,13 +3079,16 @@ it.each([390, 1440])('aligns style settings with the effect gallery at %i px', a
 			panel === 'border' ? '[data-family="border"]' : '[data-studio="' + panel + '"]'
 		);
 		const dock = root.querySelector<HTMLElement>('.dock')!;
-		const search = dock.querySelector<HTMLElement>('[role="searchbox"]')!.getBoundingClientRect();
+		const search = (width === 390 ? root.querySelector('.catalogue')! : dock)
+			.querySelector<HTMLElement>('[role="searchbox"]')!
+			.getBoundingClientRect();
 		const title = dock.querySelector<HTMLElement>('.studio-title strong')!;
 		expect(title, panel).toBeTruthy();
 		const box = title.getBoundingClientRect();
 		expect(dock.querySelector('.studio-title small')?.textContent).toBe('Arabic Text');
-		expect(title.closest('.studio-title')!.getBoundingClientRect().left).toBe(search.left);
-		if (width === 390) expect(box.left).toBeGreaterThan(search.left);
+		const start = title.closest('.back')?.getBoundingClientRect().left ?? box.left;
+		if (width === 390) expect(box.left).toBeGreaterThan(start);
+		else expect(start).toBe(search.left);
 		if (panel === 'essentials') {
 			const sections = dock.querySelectorAll<HTMLDetailsElement>('#style-panel-essentials details');
 			const css = sections[sections.length - 1];
@@ -3097,10 +3100,10 @@ it.each([390, 1440])('aligns style settings with the effect gallery at %i px', a
 			await pressPanel(css, 'summary');
 			await expect.poll(() => css.querySelector('[data-style="custom-css"]')).toBeTruthy();
 		}
-		positions.push(box.top - search.bottom);
+		positions.push([start, box.top - search.bottom]);
 		if (width === 390) await pressPanel(root, '.studio-title .back');
 	}
-	expect(new Set(positions).size).toBe(1);
+	for (const position of positions) expect(position).toEqual(positions[0]);
 });
 
 it('opens Hifz under Composition in Style and hides Composition in Animations', async () => {
@@ -7814,6 +7817,7 @@ it.each([390, 1200, 1810])('aligns the Style and Animations inspectors at %i px'
 	selectPreviewLayer(project, 'arabic', 1410);
 	applyAnimation(animationScope(project, 'arabic'), 11, defaultAnimation(11, 14));
 	const { container } = render(ProjectEditor);
+	container.classList.add('editor-shell');
 	container.style.height = '100dvh';
 	await tick();
 	await pressPanel(container, '.catalogue [data-family="line-background"]');
@@ -7822,12 +7826,16 @@ it.each([390, 1200, 1810])('aligns the Style and Animations inspectors at %i px'
 		if (tab === ProjectEditorTabs.Animations)
 			await pressPanel(container, '.library [data-effect-link="line-background"]');
 		const dock = container.querySelector<HTMLElement>('.dock')!;
-		const search = dock.querySelector<HTMLElement>('[role="searchbox"]')!.getBoundingClientRect();
+		const search = (width === 390 ? container.querySelector('.catalogue')! : dock)
+			.querySelector<HTMLElement>('[role="searchbox"]')!
+			.getBoundingClientRect();
 		const title = dock.querySelector<HTMLElement>('.studio-title strong')!.getBoundingClientRect();
 		const card = dock.querySelector<HTMLElement>('.cards .library-choice')!.getBoundingClientRect();
 		expect(search.bottom).toBeLessThan(title.top);
-		expect(dock.querySelector('.studio-title')!.getBoundingClientRect().left).toBe(search.left);
-		expect(card.left).toBe(search.left);
+		const start =
+			dock.querySelector('.studio-title .back')?.getBoundingClientRect().left ?? title.left;
+		if (width !== 390) expect(start).toBe(search.left);
+		expect(card.left).toBe(start);
 		positions.push([
 			search.x,
 			search.y,

@@ -1506,6 +1506,37 @@ describe('Background media export inputs', () => {
 });
 
 describe('Subtitle JSON export', () => {
+	it('keeps Quran words and translations at their locations after a missing timing', () => {
+		const wbw = ['Allah', 'Lord', 'worlds'];
+		const clip = new SubtitleClip(1000, 4000, 1, 2, 1, 3, 'لله رب العالمين', wbw, false, true);
+		clip.alignmentMetadata = {
+			source: 'import',
+			segment: 1,
+			refFrom: '1:2:2',
+			refTo: '1:2:4',
+			matchedText: clip.text,
+			timeFrom: 1,
+			timeTo: 4,
+			words: [
+				{ location: '1:2:2', word: 'لِلَّهِ', start: 0, end: 1 },
+				{ location: '1:2:4', start: 2, end: 3 }
+			]
+		};
+		const track = new SubtitleTrack();
+		track.clips = [clip];
+		const project = new Project(
+			new ProjectDetail('JSON', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+
+		const [segment] = JSON.parse(generateSubtitlesJson(project).content).segments;
+		expect(segment.wordCount).toBe(3);
+		expect(segment.words).toMatchObject([
+			{ location: '1:2:2', word: 'لِلَّهِ', translation: 'Allah', startTimeMs: 1000 },
+			{ location: '1:2:4', word: 'العالمين', translation: 'worlds', startTimeMs: 3000 }
+		]);
+	});
+
 	it('generates the same project-scoped JSON payload used by individual exports', () => {
 		const clip = new SubtitleClip(250, 1250, 1, 2, 0, 1, 'verse', [], true, true);
 		const project = {

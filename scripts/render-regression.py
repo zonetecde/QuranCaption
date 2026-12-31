@@ -240,6 +240,44 @@ def projects(c):
             name = ('translation-3d' if family == 13 else 'translation-word') if english else FAMILIES[family]
             yield name, shots, {}
 
+    # Bilingual entrance and exit, including a saved stagger from the previous inspector.
+    shots = []
+    for sync in ('fixed', 'clip', 'ayah', 'word'):
+        for unit in ('word', 'line', 'block'):
+            for reverse in (False, True):
+                for edge in (0, 1):
+                    t = len(shots) * 1000
+                    ink = dict(variant=31, unit=unit, sync=sync, reverse=reverse, stagger=.11)
+                    if sync == 'fixed':
+                        ink.update(duration=800, delay=100)
+                    styles = {f'animation-{edge}': json.dumps(ink), 'font-size': 42, 'width': 48}
+                    ar = subtitle(t, **styles, **{'vertical-position': -80, 'verse-number-color': '#ffcc66'})
+                    ar['runs'].append(dict(text=' ٢', font='Hafs', words=[3], verse=True))
+                    en = subtitle(t, True, **styles, **{'vertical-position': 80})
+                    shots.append(scene(t, ar, en))
+    # Both edges on the same caption, with the original 1,874 ms duration and a long second line.
+    t = len(shots) * 1000
+    ink = json.dumps(dict(variant=31, duration=1874, stagger=.11))
+    ar = subtitle(t, groups=['فَأَنْبَتْنَا', 'بِهِ', 'جَنَّاتٍ', 'وَحَبَّ', 'الْحَصِيدِ'], **{
+        'animation-0': ink, 'animation-1': ink, 'width': 53, 'font-size': 58,
+        'verse-number-color': '#ffcc66', 'verse-number-keep-with-word': True})
+    ar['runs'][-1].pop('madds')
+    ar['runs'].append(dict(text=' ٩', font='Hafs', words=[4], verse=True))
+    ar.update(ranges=[[t, t + 4000]], ayah=[t, t + 4000], times=[])
+    shots.append(scene(t, ar, duration=4000))
+    yield 'progressive-ink', shots, {}
+
+    # Compare every entrance and exit on the same two lines and verse marker.
+    shots = []
+    for variant in range(len(c['animations'][0])):
+        t = variant * 4000
+        styles = dict(ar['styles'])
+        for edge in (0, 1):
+            styles[f'animation-{edge}'] = json.dumps(dict(c['animations'][edge][variant], duration=1874))
+        row = dict(ar, styles=styles, ranges=[[t, t + 4000]], ayah=[t, t + 4000])
+        shots.append(scene(t, row, duration=4000))
+    yield 'qaf-edges', shots, {}
+
     # Keep Z independent of lens changes so a flat zoom cannot mask lost depth.
     free = next(m for m in c['camera'] if m['kind'] == 'freeCamera')
     travel = dict(free, target='background', start=0, end=3000,
@@ -635,6 +673,21 @@ def validate(name, project, check):
     expected = frames(reference, *args) if check else None
     visible, moving = set(), False
     for i, frame in enumerate(frames(path, *args)):
+        if name == 'qaf-edges':
+            variant, phase = divmod(i, 40)
+            if phase == 0 and frame.max() > 25:
+                raise ValueError(f'frame {i}: visible text or verse marker before entrance {variant}')
+            if variant == 30 and phase in (1, 39) and frame.max() < 30:
+                raise ValueError(f'frame {i}: idle interval in Center Out')
+        if name == 'progressive-ink' and i == 360 and frame[:90].max() > 25:
+            raise ValueError(f'frame {i}: verse number visible outside the final word timing')
+        if name == 'progressive-ink' and i < 40:
+            # At 10 fps the first two frames include the delay. Both scripts must move
+            # on every subsequent frame, in opposite time order for the exit.
+            area = np.array([np.count_nonzero(band[:, :, 0] > 80) for band in np.vsplit(frame, 2)])
+            if i % 10 >= 2 and np.any((area - previous) * (-1 if i // 10 % 2 else 1) <= 0):
+                raise ValueError(f'frame {i}: Progressive Ink stopped or reversed during the sweep')
+            previous = area
         if name in ('image', 'video', 'environment-00'):
             check_background(frame, i, name == 'video')
         if name.startswith('environment-') and name != 'environment-00' and i in (3, 12, 21):

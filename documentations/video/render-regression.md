@@ -30,6 +30,8 @@ and preview controls. Device encoders still need platform tests.
 
 | Change                                  | Projects                                                                                                        |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Text entrances and exits                | `qaf-edges` (32 pairs on Qaf 50:9, two lines with a verse marker, 1,874 ms per edge) |
+| Progressive Ink                         | `progressive-ink` (Arabic and English, 48 combinations of timing, grouping, direction and edge, then a 1,874 ms entrance and exit) |
 | Text layout and fonts                   | `verse-portrait`, `fonts`, `speech`, `speech-brackets`, `speech-bracket-cases`, `square`, `compositions`        |
 | Translation numbers                     | `numbers-before`, `numbers-after`, `numbers-current`, `numbers-fit`                                             |
 | Arabic Orbit and translation collisions | `orbit-free`, `orbit-resolved`                                                                                  |

@@ -20,7 +20,7 @@
 	import WordTimingActions from '../subtitlesEditor/WordTimingActions.svelte';
 	import { animationLabels as labels } from './animationLabels';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
-	import { hasCameraMapping, hasDiscontinuousMapping } from '../styleEditor/styleDependencies';
+	import { cameraMappingGaps, hasDiscontinuousMapping } from '../styleEditor/styleDependencies';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	let { scope }: { scope: EffectScope } = $props();
 	const prefix = $props.id();
@@ -38,27 +38,42 @@
 	const rhythm = $derived(value('rhythm'));
 	const direction = $derived(value('reverse'));
 	const transition = $derived(value('transition'));
-	const { missing, irregular } = $derived.by(() => {
+	const { missing, irregular, reasons } = $derived.by(() => {
 		const clips = scope.project.content.timeline.getSubtitleTrack().clips;
 		const missing: (typeof clips)[number][] = [];
 		const irregular: (typeof clips)[number][] = [];
+		const reasons = new Map<(typeof clips)[number], string[]>();
 		const selected = new Set(scope.clips);
 		for (const c of clips) {
 			if ((selected.size && !selected.has(c.id)) || !isTimedSubtitle(c)) continue;
 			const current = getAnimation({ ...scope, clips: [c.id] }, 13);
 			if (!current || current.enabled === false || current.camera?.rhythm === 1) continue;
-			if (
-				needsWordTiming(scope.project, c) ||
-				c.alignmentMetadata?.words.some(
-					(w, i, words) => w.start >= w.end || (i > 0 && words[i - 1].end > w.start)
-				) ||
-				(scope.layer !== 'arabic' && !hasCameraMapping(c, scope.layer))
-			)
+			const issues: string[] = [];
+			const words = c.alignmentMetadata?.words ?? [];
+			if (!words.length) issues.push($labels.cameraNoTimes());
+			for (const [i, w] of words.entries()) {
+				const word = w.word || w.location || String(i + 1);
+				if (w.start >= w.end) issues.push($labels.cameraDuration() + ' «' + word + '»');
+				if (i && words[i - 1].end > w.start)
+					issues.push($labels.cameraOverlap() + ' «' + word + '»');
+			}
+			if (!issues.length && needsWordTiming(scope.project, c)) issues.push($labels.cameraReview());
+			if (scope.layer !== 'arabic') {
+				const gaps = cameraMappingGaps(c, scope.layer);
+				if (gaps)
+					issues.push(
+						gaps.length
+							? $labels.cameraUnlinked() + ' «' + gaps.join('», «') + '»'
+							: $labels.cameraNoLinks()
+					);
+			}
+			if (issues.length) {
+				reasons.set(c, issues);
 				missing.push(c);
-			else if (scope.layer !== 'arabic' && hasDiscontinuousMapping(c, scope.layer))
+			} else if (scope.layer !== 'arabic' && hasDiscontinuousMapping(c, scope.layer))
 				irregular.push(c);
 		}
-		return { missing, irregular };
+		return { missing, irregular, reasons };
 	});
 	type FieldKey = Exclude<CameraKey, 'neighbors' | 'past' | 'future'>;
 	const sections = $derived<[string, readonly FieldKey[]][]>([
@@ -273,6 +288,9 @@
 									scope.project.projectEditorState.timeline.cursorPosition =
 										clip.startTime)}>{(clip.startTime / 1000).toFixed(2)} s</button
 						>
+						{#each reasons.get(clip) ?? [] as reason}
+							<p class="text-sm break-words">{reason}</p>
+						{/each}
 					{/each}
 					{#if scope.layer !== 'arabic'}
 						<button

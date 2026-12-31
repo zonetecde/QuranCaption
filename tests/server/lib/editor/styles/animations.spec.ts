@@ -60,7 +60,7 @@ import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import type { EffectScope } from '$lib/editor/styles/styleEffects';
 import {
-	hasCameraMapping,
+	cameraMappingGaps,
 	hasDiscontinuousMapping
 } from '$lib/components/projectEditor/tabs/styleEditor/styleDependencies';
 import {
@@ -453,12 +453,18 @@ it('warns for reordered, split or shared words, independent of mapping edit orde
 	];
 	expect(hasDiscontinuousMapping(clip, edition)).toBe(false);
 	tr.text = 'a b c d';
-	expect(hasCameraMapping(clip, edition)).toBe(true);
+	expect(cameraMappingGaps(clip, edition)).toBeNull();
 	tr.wbwRanges[0].arabicWordIndex = 99;
-	expect(hasCameraMapping(clip, edition)).toBe(false);
+	expect(cameraMappingGaps(clip, edition)).toEqual(['c d']);
 	tr.wbwRanges[0].arabicWordIndex = 1;
 	tr.text = 'a b c d e';
-	expect(hasCameraMapping(clip, edition)).toBe(false);
+	expect(cameraMappingGaps(clip, edition)).toEqual(['e']);
+	tr.text = 'a b And sufficient is Allah';
+	tr.wbwRanges[0].startUnitIndex = 4;
+	tr.wbwRanges[0].endUnitIndex = 5;
+	expect(cameraMappingGaps(clip, edition)).toEqual(['And sufficient']);
+	tr.wbwRanges[0].endUnitIndex = 3;
+	tr.text = 'a b c d e';
 	expect(tr.wbwRanges[0].arabicWordIndex).toBe(1);
 	tr.wbwRanges[0].startUnitIndex = 1;
 	expect(hasDiscontinuousMapping(clip, edition)).toBe(true);

@@ -231,10 +231,12 @@
 		if (!verse || locked) return;
 		const target = verse;
 		if (mapping) {
-			const adding = !selected(start);
-			edit('set translation wbw mapping', () =>
-				target.setWbwUnitRangeSelection(active, start, end, adding)
-			);
+			const single = start === end;
+			const adding = single ? !selected(start) : !links.length;
+			edit('set translation wbw mapping', () => {
+				if (single) target.setWbwUnitRangeSelection(active, start, end, adding);
+				else target.setWbwRange(active, start, end);
+			});
 			if (adding && active + 1 < arabicWords.length) activeWord = active + 1;
 			return;
 		}

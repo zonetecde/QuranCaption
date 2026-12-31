@@ -18169,9 +18169,33 @@ type RootTranslation = {
 			 */
 			cameraPaused: string;
 			/**
-			 * C​a​p​t​i​o​n​s​ ​u​s​i​n​g​ ​b​l​o​c​k​ ​m​o​t​i​o​n​ ​d​u​e​ ​t​o​ ​m​i​s​s​i​n​g​ ​o​r​ ​i​n​c​o​n​s​i​s​t​e​n​t​ ​t​i​m​i​n​g
+			 * C​a​p​t​i​o​n​s​ ​m​o​v​i​n​g​ ​a​s​ ​a​ ​b​l​o​c​k
 			 */
 			cameraMissing: string;
+			/**
+			 * N​o​ ​w​o​r​d​ ​t​i​m​i​n​g​s​.​ ​A​d​d​ ​t​h​e​m​ ​i​n​ ​S​u​b​t​i​t​l​e​s​.
+			 */
+			cameraNoTimes: string;
+			/**
+			 * C​h​e​c​k​ ​w​o​r​d​ ​t​i​m​i​n​g​s​ ​i​n​ ​S​u​b​t​i​t​l​e​s​.
+			 */
+			cameraReview: string;
+			/**
+			 * T​h​i​s​ ​w​o​r​d​ ​e​n​d​s​ ​a​t​ ​o​r​ ​b​e​f​o​r​e​ ​i​t​s​ ​s​t​a​r​t
+			 */
+			cameraDuration: string;
+			/**
+			 * T​h​i​s​ ​w​o​r​d​ ​s​t​a​r​t​s​ ​b​e​f​o​r​e​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​o​n​e​ ​e​n​d​s
+			 */
+			cameraOverlap: string;
+			/**
+			 * L​i​n​k​ ​t​h​e​s​e​ ​w​o​r​d​s​ ​i​n​ ​T​r​a​n​s​l​a​t​i​o​n​s
+			 */
+			cameraUnlinked: string;
+			/**
+			 * N​o​ ​w​o​r​d​ ​l​i​n​k​s​.​ ​A​d​d​ ​t​h​e​m​ ​i​n​ ​T​r​a​n​s​l​a​t​i​o​n​s​.
+			 */
+			cameraNoLinks: string;
 			/**
 			 * S​o​m​e​ ​t​r​a​n​s​l​a​t​e​d​ ​w​o​r​d​s​ ​r​e​p​e​a​t​ ​o​r​ ​a​p​p​e​a​r​ ​o​u​t​ ​o​f​ ​o​r​d​e​r​.​ ​T​h​e​s​e​ ​c​a​p​t​i​o​n​s​ ​m​a​y​ ​b​e​ ​h​a​r​d​ ​t​o​ ​f​o​l​l​o​w​.
 			 */
@@ -39906,9 +39930,33 @@ export type TranslationFunctions = {
 			 */
 			cameraPaused: () => LocalizedString;
 			/**
-			 * Captions using block motion due to missing or inconsistent timing
+			 * Captions moving as a block
 			 */
 			cameraMissing: () => LocalizedString;
+			/**
+			 * No word timings. Add them in Subtitles.
+			 */
+			cameraNoTimes: () => LocalizedString;
+			/**
+			 * Check word timings in Subtitles.
+			 */
+			cameraReview: () => LocalizedString;
+			/**
+			 * This word ends at or before its start
+			 */
+			cameraDuration: () => LocalizedString;
+			/**
+			 * This word starts before the previous one ends
+			 */
+			cameraOverlap: () => LocalizedString;
+			/**
+			 * Link these words in Translations
+			 */
+			cameraUnlinked: () => LocalizedString;
+			/**
+			 * No word links. Add them in Translations.
+			 */
+			cameraNoLinks: () => LocalizedString;
 			/**
 			 * Some translated words repeat or appear out of order. These captions may be hard to follow.
 			 */

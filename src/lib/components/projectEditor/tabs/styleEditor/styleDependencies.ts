@@ -12,7 +12,7 @@ import { needsWordTiming } from '$lib/services/segmentation/review';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { ClipWithTranslation, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import {
-	getTranslationWordCount,
+	tokenizeTranslationText,
 	SpeechTranslation,
 	VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
@@ -68,19 +68,38 @@ export function hasMapping(clip: Clip, target: string): boolean {
 	return translation instanceof VerseTranslation && translation.wbwRanges.length > 0;
 }
 
-/** @param {Clip} clip Source clip. @param {string} target Translation edition.
- * @returns {boolean} Whether every translated word has a timing for the 3D camera. */
-export function hasCameraMapping(clip: Clip, target: string): boolean {
-	if (!(clip instanceof ClipWithTranslation)) return false;
+/**
+ * @param {Clip} clip Source clip.
+ * @param {string} target Translation edition.
+ * @returns {string[] | null} Unlinked phrases, an empty list for no links, or null for full coverage.
+ */
+export function cameraMappingGaps(clip: Clip, target: string): string[] | null {
+	if (!(clip instanceof ClipWithTranslation)) return [];
 	const tr = clip.translations?.[target];
-	if (!(tr instanceof VerseTranslation)) return hasMapping(clip, target);
-	let next = 0;
+	if (!(tr instanceof VerseTranslation)) return hasMapping(clip, target) ? null : [];
 	const ranges = tr.getNormalizedWbwRanges(clip.text.split(' ').filter(Boolean).length);
+	if (!ranges.length) return [];
+	const words = tokenizeTranslationText(tr.text).filter((t) => t.isWord);
+	const gaps: string[] = [];
+	let next = 0;
 	for (const r of ranges.sort((a, b) => a.startUnitIndex - b.startUnitIndex)) {
-		if (r.startUnitIndex > next) return false;
+		if (r.startUnitIndex > next)
+			gaps.push(
+				words
+					.slice(next, r.startUnitIndex)
+					.map((w) => w.text)
+					.join(' ')
+			);
 		next = Math.max(next, r.endUnitIndex + 1);
 	}
-	return next > 0 && next >= getTranslationWordCount(tr.text);
+	if (next < words.length)
+		gaps.push(
+			words
+				.slice(next)
+				.map((w) => w.text)
+				.join(' ')
+		);
+	return gaps.length ? gaps : null;
 }
 
 /** @param {Clip} clip Source clip. @param {string} target Translation edition.

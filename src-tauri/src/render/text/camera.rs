@@ -7,6 +7,7 @@ use std::sync::Arc;
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct Camera {
+    parameters: super::super::media::Parameters,
     variant: usize,
     enabled: Option<bool>,
     camera: HashMap<String, f32>,
@@ -250,6 +251,11 @@ impl<'a> State<'a> {
     }
 }
 impl Camera {
+    /// Échantillonne le réglage sans modifier les valeurs partagées entre images.
+    fn at(&self, key: &str, default: f32, ms: f64) -> f32 {
+        self.parameters.value(key, ms, self.get(key, default))
+    }
+
     /// Taille du groupe automatique, sans couper les chaînes manuelles.
     fn group_size(&self) -> usize {
         if self.get("rhythm", 0.) as usize == 3 {
@@ -423,7 +429,7 @@ impl Camera {
             }
             let x = (((time - at) as f32 + before) / span).clamp(0., 1.);
             // Sur les mots brefs, limiter le pic de vitesse au milieu du trajet.
-            let ease = self.get("ease", 90.) * 0.01 * (span / 240.).min(1.);
+            let ease = self.at("ease", 90., time) * 0.01 * (span / 240.).min(1.);
             x + (x * x * (3. - 2. * x) - x) * ease
         };
         let [a, b] = self.times[i];
@@ -443,9 +449,9 @@ impl Camera {
     /// Pose relative de chaque panneau dans le repère de la caméra (x, y, z, lacet).
     fn pose(&self, i: f32, eye: f32, t: f32) -> Color {
         let d = i - eye;
-        let p = |k, v| self.get(k, v) / 100.;
+        let p = |k, v| self.at(k, v, t as f64 * 1000.) / 100.;
         let radius = p("radius", 100.);
-        let angle = self.get("angle", 26.).to_radians();
+        let angle = self.at("angle", 26., t as f64 * 1000.).to_radians();
         let gap = p("gap", 42.);
         let rise = p("rise", 8.);
         let depth = p("depth", 38.);
@@ -596,14 +602,14 @@ impl Camera {
 
     /// Déplacement signé par rapport au plan de lecture. À -1 le mot franchit l'objectif.
     fn flight(&self, index: usize, delta: f32, time: f32, range: [f64; 2], dir: f32) -> Color {
-        let p = |key, value| self.get(key, value) * 0.01;
+        let p = |key, value| self.at(key, value, time as f64 * 1000.) * 0.01;
         let reverse = self.get("backwards", 0.) > 0.;
         let mut d = if reverse { -delta } else { delta };
         let i = index as f32;
         let seed = i * 2.39996 + self.get("seed", 17.);
         let gap = p("gap", 42.);
         let rise = p("rise", 8.);
-        let angle = self.get("angle", 26.).to_radians();
+        let angle = self.at("angle", 26., time as f64 * 1000.).to_radians();
         // La ligne complète se forme ou se disperse en cascade, même sans minutage par mot.
         if matches!(self.variant, 22 | 23) {
             let duration = (range[1] - range[0]).max(1.) as f32;
@@ -753,7 +759,7 @@ impl Camera {
         let [w, h] = size;
         let room = (band[1] - band[0]).max(1.);
         let [cx, cy, _, _] = tr;
-        let get = |k, d| self.get(k, d);
+        let get = |k, d| self.at(k, d, s.time);
         let (active, cursor) = self.position(s.time, s.edges);
         let mode = get("transition", 0.) as u8;
         let time = s.time as f32 * 0.001;
@@ -1041,10 +1047,10 @@ impl Camera {
             cursor,
         } = projection;
         let [cx, cy, _, _] = tr;
-        let blur = self.get("blur", 1.3);
-        let focus = self.get("focusBlur", 1.5);
-        let light = self.get("light", 100.) * 0.01;
-        let warmth = self.get("warmth", 0.) * 0.01;
+        let blur = self.at("blur", 1.3, s.time);
+        let focus = self.at("focusBlur", 1.5, s.time);
+        let light = self.at("light", 100., s.time) * 0.01;
+        let warmth = self.at("warmth", 0., s.time) * 0.01;
         let lighting = [1. + warmth, 1., 1. - warmth].map(|bias| light * bias - 1.);
         let mut hit = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for q in quads {
@@ -1420,27 +1426,27 @@ impl super::Atlas {
                 driven.push([start, end]);
             }
             let dir = if cam.get("reverse", 0.) > 0. { -1. } else { 1. };
-            let strength = cam.get("strength", 80.) * 0.0125;
-            let turn = cam.get("angle", 26.).to_radians();
-            let step = match cam.variant {
-                0 => {
-                    (turn + std::f32::consts::TAU / cam.get("positions", 14.).max(1.)
-                        - 26_f32.to_radians())
-                        * 0.8
-                }
-                10 => (turn + 0.33) * 0.63,
-                1 => 0.,
-                _ => 0.26,
-            };
-            let focal = 0.5 / (cam.get("fov", 64.).clamp(20., 140.).to_radians() * 0.5).tan();
-            let ease = cam.get("ease", 90.) * 0.01;
             for (i, &[a, b]) in cam.times.iter().enumerate() {
+                let strength = cam.at("strength", 80., a) * 0.0125;
+                let turn = cam.at("angle", 26., a).to_radians();
+                let step = match cam.variant {
+                    0 => {
+                        (turn + std::f32::consts::TAU / cam.get("positions", 14.).max(1.)
+                            - 26_f32.to_radians())
+                            * 0.8
+                    }
+                    10 => (turn + 0.33) * 0.63,
+                    1 => 0.,
+                    _ => 0.26,
+                };
+                let focal = 0.5 / (cam.at("fov", 64., a).clamp(20., 140.).to_radians() * 0.5).tan();
+                let ease = cam.at("ease", 90., a) * 0.01;
                 let mut next = position;
                 next[3] = focal;
                 if !path.is_empty() {
                     next[0] += dir * step * strength;
                     let distance = match cam.variant {
-                        1 => cam.get("depth", 38.) * 0.046,
+                        1 => cam.at("depth", 38., a) * 0.046,
                         17 => 2.85,
                         20 => 4.2,
                         25 => 1.65,
@@ -1452,7 +1458,7 @@ impl super::Atlas {
                     } else {
                         1.
                     };
-                    next[1] += distance * strength * sign * (cam.get("spacingZ", 100.) * 0.01);
+                    next[1] += distance * strength * sign * (cam.at("spacingZ", 100., a) * 0.01);
                     next[2] += if cam.variant == 5 { 0.3 * dir } else { 0. };
                 }
                 let before = if (last_end - a).abs() < 1. { exit } else { 0. };
@@ -1516,8 +1522,12 @@ impl super::Atlas {
             2 => 1.,
             _ => 0.,
         } * e.ambient_strength;
-        if weight > 0. && e.ambient_speed > 0. {
-            let t = ((self.environment_time(ms, e) - e.start) * 0.001) as f32 * e.ambient_speed;
+        if weight > 0. && (e.ambient_speed > 0. || e.parameters.0.contains_key("ambientSpeed")) {
+            let now = self.environment_time(ms, e);
+            let t = e.parameters.0.get("ambientSpeed").map_or_else(
+                || ((now - e.start) * 0.001) as f32 * e.ambient_speed,
+                |speed| ((speed.integral(now) - speed.integral(e.start)) * 0.00001) as f32,
+            );
             eye[0] += weight * (0.46 * t.sin() + 0.12 * (1.73 * t).sin());
             eye[1] += weight * 0.9 * (0.69 * t).sin() * e.depth;
         }

@@ -1,3 +1,4 @@
+import { nativeParameter } from '$lib/core/keyframes';
 import {
 	durationMs,
 	frameRate,
@@ -325,9 +326,9 @@ export function nativeMedia(
 			const fx = preview ? entry : content.screenEffects[entry];
 			if (!fx || (!preview && entry !== audition && content.layerFlags[entry]?.hidden)) return [];
 			const def = screenCatalogue[fx.kind];
-			const knobs = Array<number>(8).fill(0);
+			const knobs = Array<ReturnType<typeof nativeParameter>>(8).fill(0);
 			Object.keys(def.controls).forEach(
-				(key, i) => (knobs[i] = fx.controls[key as ScreenControl]! / 100)
+				(key, i) => (knobs[i] = nativeParameter(fx, key, fx.controls[key as ScreenControl]!, 100))
 			);
 			const auditioning = preview || entry === audition;
 			const limit = Math.max(duration * 1000, exportEndMs);
@@ -346,15 +347,13 @@ export function nativeMedia(
 				start: startTime,
 				end: Math.min(limit, endTime),
 				...clipFades(fx, Math.min(limit, endTime) - startTime),
-				speed: fx.speed / 100,
+				speed: nativeParameter(fx, 'speed', fx.speed, 100),
 				seed: fx.seed,
-				opacity: fx.opacity / 100,
-				intensity: fx.keys.length
-					? fx.keys.map((key) => ({ ...key, value: key.value / 100 }))
-					: fx.intensity / 100,
+				opacity: nativeParameter(fx, 'opacity', fx.opacity, 100),
+				intensity: nativeParameter(fx, 'intensity', fx.intensity, 100),
 				tint: [1, 3, 5].map((i) => parseInt((fx.tint || '#ffffff').slice(i, i + 2), 16) / 255),
-				protection: fx.protect ? fx.strength / 100 : 0,
-				margin: fx.margin,
+				protection: fx.protect ? nativeParameter(fx, 'strength', fx.strength, 100) : 0,
+				margin: nativeParameter(fx, 'margin', fx.margin),
 				blend: fx.blend,
 				knobs,
 				preview: auditioning

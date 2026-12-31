@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sampleCurve } from '$lib/core/keyframes';
 	import Select from '$lib/components/shared/Select.svelte';
 	import {
 		cameraLayouts,
@@ -11,7 +12,8 @@
 	import { needsWordTiming } from '$lib/services/segmentation/review';
 	import { studioLabels } from '../styleEditor/studioLabels';
 	import LL from '$lib/i18n/i18n-svelte';
-	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
+	import ParameterControl from './ParameterControl.svelte';
+
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import StyleControl from '../styleEditor/Style.svelte';
@@ -112,6 +114,13 @@
 	function value(key: CameraKey): number | null {
 		const values = scenes.map((s) => {
 			const camera = s?.camera;
+			const curve = s?.parameters?.[key];
+			if (curve?.length)
+				return sampleCurve(
+					curve,
+					scope.project.projectEditorState.timeline.cursorPosition,
+					camera?.[key] ?? cameraControls[key][0]
+				);
 			if (key === 'reverse') return camera?.reverse ?? -1;
 			if (key === 'previous' || key === 'following') {
 				const visible = key === 'previous' ? camera?.past : camera?.future;
@@ -156,29 +165,39 @@
 				>{/if}
 		</div>
 		{#if max !== 1}
-			<div class="grid grid-cols-[minmax(0,1fr)_min(30%,68px)] items-center gap-2">
-				<NumberControl
-					inspectorLabel={label}
-					style={{ valueMin: min, valueMax: max, step: step ?? 1 }}
-					sliderMax={max}
-					id={prefix + key}
-					value={current ?? initial}
-					unit={['strength', 'size', 'radius'].includes(key)
-						? '%'
-						: ['angle', 'tilt', 'roll', 'yaw', 'fov'].includes(key)
-							? '°'
-							: ''}
-					onChange={(v) => {
-						if (v !== '' && Number.isFinite(Number(v)))
-							changeCamera(scope, {
-								[key]: Math.min(
-									max,
-									Math.max(min, step ? Math.round(Number(v) * 10) / 10 : Math.round(Number(v)))
-								)
-							});
-					}}
-				/>
-			</div>
+			<ParameterControl
+				model={scene ?? {}}
+				field={key}
+				animate={!!scene &&
+					![
+						'seed',
+						'count',
+						'travel',
+						'ratio',
+						'anticipate',
+						'persist',
+						'hold',
+						'previous',
+						'following',
+						'points',
+						'columns',
+						'positions',
+						'fadeDuration'
+					].includes(key)}
+				commit={(patch) => changeCamera(scope, {}, { key, keys: patch.parameters?.[key] })}
+				change={(n) => changeCamera(scope, { [key]: n })}
+				name={label}
+				{min}
+				{max}
+				step={step ?? 1}
+				id={prefix + key}
+				value={current ?? initial}
+				unit={['strength', 'size', 'radius'].includes(key)
+					? '%'
+					: ['angle', 'tilt', 'roll', 'yaw', 'fov'].includes(key)
+						? '°'
+						: ''}
+			/>
 		{/if}
 	</div>
 {/snippet}

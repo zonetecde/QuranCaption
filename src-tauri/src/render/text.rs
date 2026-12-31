@@ -141,8 +141,10 @@ struct Row {
     sequence: usize,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub(super) struct Environment {
+    #[serde(default)]
+    pub parameters: Arc<super::media::Parameters>,
     pub kind: u32,
     pub pilot: String,
     #[serde(default)]
@@ -175,6 +177,38 @@ pub(super) struct Environment {
     pub seed: f32,
     pub start: f64,
     pub end: f64,
+}
+
+impl Environment {
+    /// Convertit les pourcentages de l’inspecteur dans les unités du décor.
+    pub(super) fn sampled(&self, ms: f64) -> std::borrow::Cow<'_, Self> {
+        let mut result = std::borrow::Cow::Borrowed(self);
+        for (key, curve) in &self.parameters.0 {
+            let e = result.to_mut();
+            let v = curve.at(ms);
+            match key.as_str() {
+                "opacity" => e.opacity = v / 100.,
+                "parallax" => e.parallax = v / 100.,
+                "zoom" => e.zoom = v / 100.,
+                "brightness" => e.brightness = v / 100.,
+                "blur" => e.blur = v / 100.,
+                "edgeBlur" => e.edge_blur = v / 100.,
+                "ambientStrength" => e.ambient_strength = v / 100.,
+                "follow" => e.follow = v / 100.,
+                "depth" => e.depth = v / 100.,
+                "light" => e.light = v / 100.,
+                "fog" => e.fog = v / 100.,
+                "dust" => e.dust = v / 100.,
+                "reflection" => e.reflection = v / 100.,
+
+                "panX" => e.pan_x = (v - 50.) / 100.,
+                "panY" => e.pan_y = (v - 50.) / 100.,
+                "floor" => e.floor = (v - 50.) / 70.,
+                _ => (),
+            }
+        }
+        result
+    }
 }
 
 pub(super) type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
@@ -354,7 +388,10 @@ impl Atlas {
         } else if let Some(e) = captions
             .first()
             .and_then(|c| c.environment.as_ref())
-            .filter(|e| e.follow > 0. && (e.kind != 0 || e.parallax > 0.))
+            .filter(|e| {
+                (e.follow > 0. || e.parameters.0.contains_key("follow"))
+                    && (e.kind != 0 || e.parallax > 0. || e.parameters.0.contains_key("parallax"))
+            })
         {
             Self::path(captions.iter().filter_map(|c| {
                 c.rows

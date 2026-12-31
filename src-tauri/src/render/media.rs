@@ -88,6 +88,17 @@ impl Interpolation {
     }
 }
 
+/// Courbes des réglages d’animation, dans le temps du projet.
+#[derive(Default, Deserialize)]
+#[serde(transparent)]
+pub(super) struct Parameters(pub std::collections::HashMap<String, Curve>);
+impl Parameters {
+    /// Conserve le réglage de base en l’absence de clés.
+    pub(super) fn value(&self, key: &str, ms: f64, base: f32) -> f32 {
+        self.0.get(key).map_or(base, |curve| curve.at(ms))
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(untagged)]
 pub(super) enum Curve {
@@ -109,6 +120,36 @@ pub(super) struct Key {
     easing: Interpolation,
 }
 impl Curve {
+    /// Intègre la vitesse depuis le début du plan, indépendamment de l'ordre des recherches.
+    pub(super) fn integral(&self, ms: f64) -> f64 {
+        let Self::Keys(keys) = self else {
+            return ms * self.at(ms) as f64;
+        };
+        let Some(first) = keys.first() else {
+            return 0.;
+        };
+        let mut sum = ms.min(first.time) * first.value as f64;
+        for pair in keys.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            if ms <= a.time {
+                break;
+            }
+            let width = b.time - a.time;
+            let t = ((ms - a.time) / width).min(1.);
+            // Primitives des interpolations de la courbe, sur l'intervalle normalisé.
+            let area = match first.easing {
+                Interpolation::Linear => t * t / 2.,
+                Interpolation::EaseIn => t.powi(4) / 4.,
+                Interpolation::EaseOut => t + ((1. - t).powi(4) - 1.) / 4.,
+                Interpolation::EaseInOut => t.powi(3) * (1. - t / 2.),
+                Interpolation::Instant => 0.,
+            };
+            sum += width * (a.value as f64 * t + (b.value as f64 - a.value as f64) * area);
+        }
+        let last = keys.last().unwrap();
+        sum + (ms - last.time).max(0.) * last.value as f64
+    }
+
     /// Interpole au temps local en millisecondes et prolonge les valeurs aux extrémités.
     pub(super) fn at(&self, ms: f64) -> f32 {
         match self {

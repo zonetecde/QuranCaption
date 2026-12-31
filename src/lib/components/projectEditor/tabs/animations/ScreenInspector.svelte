@@ -15,7 +15,7 @@
 		type ScreenControl,
 		type ScreenEffect
 	} from '$lib/core/screenEffects';
-	import { sampleCurve, writeKey } from '$lib/core/keyframes';
+
 	import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 	import { moveOverlayLayer, toggleLayer } from '$lib/services/styles/OverlayLayerService';
 	import TimedRangesControl from '../styleEditor/controls/TimedRangesControl.svelte';
@@ -42,12 +42,17 @@
 	const flags = $derived(content.layerFlags[id]);
 	const defaults = $derived(fx && screenDefaults(fx.kind));
 	const duration = $derived(Math.max(1, content.timeline.getLongestTrackDuration().ms));
-	const local = $derived.by(() => {
-		if (!fx) return 0;
-		const time = editor.timeline.cursorPosition;
-		const range = screenRanges(fx, duration, true).findLast((r) => r.startTime <= time);
-		return Math.max(0, time - (range?.startTime ?? fx.start));
-	});
+	const time = $derived(editor.timeline.cursorPosition);
+	const range = $derived(
+		fx && screenRanges(fx, duration, true).findLast((r) => r.startTime <= time)
+	);
+	const start = $derived(range?.startTime ?? fx?.start ?? 0);
+	const local = $derived(Math.max(0, time - start));
+
+	/** @param {number} ms Keyframe offset within this occurrence. @returns {void} */
+	function seek(ms: number): void {
+		editor.timeline.cursorPosition = editor.timeline.movePreviewTo = start + ms;
+	}
 
 	const blends = ['normal', 'lighten', 'add', 'multiply'] as const;
 	type Field =
@@ -65,16 +70,9 @@
 	function set(patch: Partial<ScreenEffect>): void {
 		editScreen(content, id, patch);
 	}
-	/** @param {number} [value] Intensity or undefined to remove this key. @returns {void} */
-	function key(value?: number): void {
-		const keys = fx.keys.slice();
-		writeKey(keys, local, value);
-		set({ keys });
-	}
 	/** @param {Field} field Control name. @param {number} value Slider value. @returns {void} */
 	function update(field: Field, value: number): void {
-		if (field === 'intensity' && fx.keys.length) key(value);
-		else if (field in fx.controls) set({ controls: { ...fx.controls, [field]: value } });
+		if (field in fx.controls) set({ controls: { ...fx.controls, [field]: value } });
 		else set({ [field]: value });
 	}
 	$effect(() => () => {
@@ -84,30 +82,27 @@
 
 {#snippet slider(field: Field, max = 100, unit = '%')}
 	{@const factor = field === 'speed' ? 100 : 1}
-	{@const current =
-		field === 'intensity'
-			? Math.round(sampleCurve(fx.keys, local, fx.intensity))
-			: field in fx
-				? Number(fx[field as keyof ScreenEffect])
-				: fx.controls[field as ScreenControl]!}
+	{@const base =
+		field in fx ? Number(fx[field as keyof ScreenEffect]) : fx.controls[field as ScreenControl]!}
 	{@const reset =
 		field in defaults
 			? Number(defaults[field as keyof ScreenEffect])
 			: defaults.controls[field as ScreenControl]!}
 	<EffectSetting
 		{field}
-		changed={current !== reset}
+		model={fx}
+		commit={set}
+		initial={reset}
 		historyLabel="edit screen"
 		name={$labels[field]()}
-		value={current}
+		value={base}
 		{factor}
 		{max}
 		unit={field === 'speed' ? '×' : unit}
 		time={local}
-		keys={field === 'intensity' ? fx.keys : undefined}
-		toggle={key}
+		{seek}
+		limit={(range?.endTime ?? duration) - start}
 		change={(n) => update(field, n)}
-		reset={() => update(field, reset)}
 	/>
 {/snippet}
 

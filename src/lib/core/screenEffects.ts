@@ -1,5 +1,5 @@
 import type { TimedOverlayRange } from './time';
-import { keyframeModes, type Keyframe } from './keyframes';
+import { keyframeModes, type EffectTracks, type Keyframe } from './keyframes';
 
 // Un seul calque réservé aux compositions, sans remplacer les effets ajoutés à la main.
 export const recitationScreenId = 'screen:recitation';
@@ -178,7 +178,8 @@ export type ScreenKind = keyof typeof screenCatalogue;
 export type ScreenControl = {
 	[K in ScreenKind]: keyof (typeof screenCatalogue)[K]['controls'];
 }[ScreenKind];
-export type ScreenEffect = {
+export type ScreenEffect = EffectTracks & {
+	keys: Keyframe<number>[];
 	kind: ScreenKind;
 	intensity: number;
 	opacity: number;
@@ -194,7 +195,6 @@ export type ScreenEffect = {
 	additionalRanges?: TimedOverlayRange[];
 	fadeIn: number;
 	fadeOut: number;
-	keys: Keyframe<number>[];
 	controls: Partial<Record<ScreenControl, number>>;
 };
 export const screenKinds = Object.keys(screenCatalogue) as ScreenKind[];
@@ -219,6 +219,7 @@ export function screenDefaults(kind: ScreenKind): ScreenEffect {
 		fadeIn: 0,
 		fadeOut: 0,
 		keys: [],
+		parameters: {},
 		controls: { ...controls }
 	};
 }
@@ -230,6 +231,21 @@ export function validScreen(fx: ScreenEffect): boolean {
 	const def = screenCatalogue[fx.kind];
 	/** @param {number} n Valeur. @returns {boolean} Pourcentage borné. */
 	const percent = (n: number) => Number.isFinite(n) && n >= 0 && n <= 100;
+	/** @param {Keyframe<number>[]} keys Courbe. @param {number} max Borne supérieure.
+	 * @returns {boolean} Valeurs finies et temps strictement croissants. */
+	const validKeys = (keys: Keyframe<number>[], max: number) =>
+		Array.isArray(keys) &&
+		keys.every(
+			(key, i) =>
+				key &&
+				Number.isFinite(key.time) &&
+				key.time >= 0 &&
+				(!i || key.time > keys[i - 1].time) &&
+				(key.easing === undefined || keyframeModes.includes(key.easing)) &&
+				Number.isFinite(key.value) &&
+				key.value >= 0 &&
+				key.value <= max
+		);
 	return (
 		[
 			fx.opacity,
@@ -259,14 +275,16 @@ export function validScreen(fx: ScreenEffect): boolean {
 						Number.isFinite(r.endTime) &&
 						r.endTime > r.startTime
 				))) &&
-		fx.keys.every(
-			(key, i) =>
-				key &&
-				Number.isFinite(key.time) &&
-				key.time >= 0 &&
-				(!i || key.time > fx.keys[i - 1].time) &&
-				(key.easing === undefined || keyframeModes.includes(key.easing)) &&
-				percent(key.value)
-		)
+		validKeys(fx.keys, 100) &&
+		(fx.parameters === undefined ||
+			(!!fx.parameters &&
+				typeof fx.parameters === 'object' &&
+				!Array.isArray(fx.parameters) &&
+				Object.entries(fx.parameters).every(
+					([field, keys]) =>
+						(Object.hasOwn(def.controls, field) ||
+							['speed', 'opacity', 'strength', 'margin'].includes(field)) &&
+						validKeys(keys, field === 'speed' ? 300 : 100)
+				)))
 	);
 }

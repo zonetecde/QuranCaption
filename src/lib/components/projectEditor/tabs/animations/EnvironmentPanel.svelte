@@ -24,7 +24,8 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import AnimationCard from './AnimationCard.svelte';
 	import { animationScope } from '$lib/editor/styles/animations';
-	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
+	import ParameterControl from './ParameterControl.svelte';
+
 	import { pickColor } from '../../colorPicker';
 	import { inputHistory } from '../../inputHistory';
 
@@ -124,7 +125,7 @@
 	function visible(k: keyof typeof fields): boolean {
 		const scene = env.kind !== 'staticScene';
 		const video = env.mode === 2;
-		const motion = scene || (video && env.parallax > 0);
+		const motion = scene || (video && (env.parallax > 0 || !!env.parameters?.parallax?.length));
 		switch (k) {
 			case 'ambientStrength':
 			case 'ambientSpeed':
@@ -132,7 +133,10 @@
 			case 'follow':
 				return motion;
 			case 'depth':
-				return (video && env.parallax > 0) || (scene && (env.dust > 0 || features.depth));
+				return (
+					(video && (env.parallax > 0 || !!env.parameters?.parallax?.length)) ||
+					(scene && (env.dust > 0 || features.depth))
+				);
 			case 'start':
 			case 'end':
 				return true;
@@ -398,34 +402,26 @@
 				{#if visible(k)}
 					<div class="setting">
 						<span>{label}</span>
-						<div class="grid grid-cols-[minmax(0,1fr)_67px] items-center gap-2">
-							<NumberControl
-								historyLabel="edit environment"
-								inspectorLabel={label}
-								style={{
-									valueMin: k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
-									valueMax: max,
-									step: 1
-								}}
-								sliderMax={max}
-								unit={ms ? 'ms' : k === 'seed' ? '' : '%'}
-								value={env[k] ?? duration}
-								onChange={(v) => {
-									if (v !== '' && Number.isFinite(+v)) {
-										const n = Math.max(
-											k === 'depth' ? 25 : k === 'zoom' ? 100 : 0,
-											Math.min(max, Math.round(+v))
-										);
-										if (
-											(k === 'start' && n >= (env.end ?? duration)) ||
-											(k === 'end' && n <= env.start)
-										)
-											return;
-										set({ [k]: k === 'end' && n === duration ? null : n });
-									}
-								}}
-							/>
-						</div>
+						<ParameterControl
+							model={env}
+							field={k}
+							animate={!ms && k !== 'seed'}
+							commit={set}
+							historyLabel="edit environment"
+							name={label}
+							min={k === 'depth' ? 25 : k === 'zoom' ? 100 : 0}
+							{max}
+							unit={ms ? 'ms' : k === 'seed' ? '' : '%'}
+							value={env[k] ?? duration}
+							change={(n) => {
+								if (
+									(k === 'start' && n >= (env.end ?? duration)) ||
+									(k === 'end' && n <= env.start)
+								)
+									return;
+								set({ [k]: k === 'end' && n === duration ? null : n });
+							}}
+						/>
 					</div>{/if}{/each}<button
 				class="btn w-full my-2"
 				onclick={() => set(environmentDefaults(env.kind))}>{$common.reset()}</button

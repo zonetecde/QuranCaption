@@ -3,6 +3,7 @@ import type {
 	VisualMergeGroup,
 	TimedSubtitle
 } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+import { nativeParameter } from '$lib/core/keyframes';
 import { nativeEnvironment } from '$lib/core/cameraMotion';
 import { continuesVerse } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
@@ -853,9 +854,10 @@ export function nativePilot(
 	const env = preview?.camera?.environment ?? project.content.environment;
 	const { videoStyle, layerFlags, timeline } = project.content;
 	if (
-		(env.kind === 'staticScene' && (env.mode !== 2 || !env.parallax)) ||
-		(env.mode === 1 && !env.opacity) ||
-		!env.follow ||
+		(env.kind === 'staticScene' &&
+			(env.mode !== 2 || (!env.parallax && !env.parameters?.parallax?.length))) ||
+		(env.mode === 1 && !env.opacity && !env.parameters?.opacity?.length) ||
+		(!env.follow && !env.parameters?.follow?.length) ||
 		layerFlags[env.pilot]?.hidden ||
 		(env.pilot === 'arabic'
 			? timeline.getSubtitleTrack().hidden
@@ -1081,7 +1083,7 @@ export function nativeCaptions(
 	const environment =
 		!pilotOnly &&
 		(env.kind !== 'staticScene' || env.mode === 2) &&
-		(env.mode !== 1 || env.opacity > 0)
+		(env.mode !== 1 || env.opacity > 0 || env.parameters?.opacity?.length)
 			? { ...nativeEnvironment(env), preview: !!preview?.camera?.environment }
 			: undefined;
 	const path = environment && range ? (pilot ?? nativePilot(project, preview)) : undefined;
@@ -1117,19 +1119,24 @@ export function nativeCaptions(
 				return spans.map(({ startTime, endTime }) => ({
 					...fx,
 					curves: undefined,
-					x: fx.curves?.x ?? fx.x,
-					y: fx.curves?.y ?? fx.y,
+					parameters: undefined,
+					speed: nativeParameter(fx, 'speed', fx.speed),
+					hold: nativeParameter(fx, 'hold', fx.hold),
+					damping: nativeParameter(fx, 'damping', fx.damping),
+					direction: nativeParameter(fx, 'direction', fx.direction),
+					x: fx.curves?.x ?? nativeParameter(fx, 'x', fx.x),
+					y: fx.curves?.y ?? nativeParameter(fx, 'y', fx.y),
 					z: fx.curves?.z ?? fx.z,
 					pitch: fx.curves?.pitch ?? fx.pitch,
 					yaw: fx.curves?.yaw ?? fx.yaw,
 					fov: fx.curves?.fov ?? fx.fov,
 					zoom: fx.curves?.zoom ?? fx.zoom,
-					rotation: fx.curves?.rotation ?? fx.rotation,
+					rotation: fx.curves?.rotation ?? nativeParameter(fx, 'rotation', fx.rotation),
 					...(pause ? { zoom_ranges: ranges.map((r) => [r.startTime, r.endTime]) } : {}),
 					...(audition ? { preview: true } : {}),
-					pivot_x: fx.curves?.pivotX ?? fx.pivotX,
-					pivot_y: fx.curves?.pivotY ?? fx.pivotY,
-					edge_blur: fx.edgeBlur / 100,
+					pivot_x: fx.curves?.pivotX ?? nativeParameter(fx, 'pivotX', fx.pivotX),
+					pivot_y: fx.curves?.pivotY ?? nativeParameter(fx, 'pivotY', fx.pivotY),
+					edge_blur: nativeParameter(fx, 'edgeBlur', fx.edgeBlur, 100),
 					start: startTime,
 					end: endTime,
 					intensity: fx.keys.length ? fx.keys : fx.intensity

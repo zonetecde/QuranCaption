@@ -1098,8 +1098,8 @@ impl Gpu {
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
         let atlas = self.atlas.clone();
-        let env = atlas
-            .environment(time_ms)
+        let sampled = atlas.environment(time_ms).map(|e| e.sampled(time_ms));
+        let env = sampled.as_deref()
             .filter(|e| !self.alpha && card < 1. && (e.mode != 1 || e.opacity > 0.));
         // Sans média, le plan vidéo seul renverrait du noir opaque, y compris aux bords.
         let empty_plate = !layers.has_background && env.is_some_and(|e| e.kind == 0);
@@ -1913,6 +1913,13 @@ fn preview_geometry_matches_export() {
             "fr",
             json!({"animation-11":r#"{"variant":6,"sync":"word"}"#}),
             [0, 1, 1, 2, 3],
+        ),
+        // Révéler les styles conserve les trois lignes et leurs trois fonds, même en silence.
+        (
+            "fr",
+            json!({"animation-11":r#"{"variant":11,"sync":"word","appearance":{"keep":false}}"#,
+                "line-background-enable":true,"line-background-color":"#ff0","line-background-height":16}),
+            [6; 5],
         ),
         (
             "arabic",

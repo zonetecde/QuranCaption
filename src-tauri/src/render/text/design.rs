@@ -8,7 +8,7 @@ fn ink<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Color, D::Error> {
     Ok(color(&String::deserialize(d)?))
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Design {
     #[serde(deserialize_with = "ink")]
@@ -38,7 +38,7 @@ pub(super) struct Design {
 pub(super) struct Effect<'a> {
     pub id: usize,
     pub a: Sample,
-    d: &'a Design,
+    d: std::borrow::Cow<'a, Design>,
 }
 
 /// Les appels sans réglages utilisent le même catalogue que l’inspecteur.
@@ -72,13 +72,35 @@ impl<'a> Effect<'a> {
         Some(Self {
             id: family * 100 + a.variant,
             a,
-            d: design.unwrap_or(defaults),
+            d: std::borrow::Cow::Borrowed(design.unwrap_or(defaults)),
         })
+    }
+
+    /// Ne copie le modèle que pour les réglages animés.
+    pub fn sampled(mut self, parameters: &super::super::media::Parameters, ms: f64) -> Self {
+        for (key, curve) in &parameters.0 {
+            let field = match key.as_str() {
+                "weight" => &mut self.d.to_mut().weight,
+                "opacity" => &mut self.d.to_mut().opacity,
+                "offset" => &mut self.d.to_mut().offset,
+                "reach" => &mut self.d.to_mut().reach,
+                "radius" => &mut self.d.to_mut().radius,
+                "softness" => &mut self.d.to_mut().softness,
+                "padX" => &mut self.d.to_mut().pad_x,
+                "padY" => &mut self.d.to_mut().pad_y,
+                "stretch" => &mut self.d.to_mut().stretch,
+                "borderWidth" => &mut self.d.to_mut().border_width,
+                "borderOpacity" => &mut self.d.to_mut().border_opacity,
+                _ => continue,
+            };
+            *field = curve.at(ms);
+        }
+        self
     }
 
     /// Envoie les paramètres du motif dans les emplacements réservés aux effets de la boîte.
     pub fn panel(&self, q: &mut Instance, em: f32, rtl: bool) {
-        let d = self.d;
+        let d = &*self.d;
         q[3] = alpha(d.color, q[3][3] * d.opacity * 0.01);
         q[4][2] = d.radius * em;
         q[5] = [0.; 4];
@@ -95,7 +117,7 @@ impl<'a> Effect<'a> {
 
     /// Produit un repère de lecture continu pour les traductions, les groupes et les silences.
     pub fn phase(&self, s: &State, r: &Run) -> Phase {
-        let d = self.d;
+        let d = &*self.d;
         let mut phase = Phase::default();
         if r.verse {
             return phase;
@@ -147,7 +169,7 @@ impl<'a> Effect<'a> {
         planes: bool,
         mut draw: impl FnMut(Color, Color, f32, f32),
     ) {
-        let d = self.d;
+        let d = &*self.d;
         let em = layout.size * 0.01;
         let Some([l, w]) = s.line_span(words, 0., false) else {
             return;
@@ -425,7 +447,7 @@ impl Effect<'_> {
         rtl: bool,
         line_y: f32,
     ) {
-        let d = self.d;
+        let d = &*self.d;
         let t = self.a.progress;
         let f = smooth(t * 3.4 - order * 1.14);
         let peak = (t * TAU * 0.5).sin().max(0.);

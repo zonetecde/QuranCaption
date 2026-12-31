@@ -3,6 +3,7 @@
 	import Select from '$lib/components/shared/Select.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import ColorControl from '../styleEditor/controls/ColorControl.svelte';
+	import ParameterControl from './ParameterControl.svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
@@ -94,21 +95,21 @@
 	{@const label = $labels[name]()}
 	<div class="field" data-field={key}>
 		{@render caption(key, label, $labels[(name + 'Help') as keyof typeof $labels]())}
-		<div class="numeric">
-			<NumberControl
-				id={prefix + '-' + key}
-				inspectorLabel={label}
-				style={{ valueMin: min, valueMax: max, step: 1 }}
-				{sliderMax}
-				unit={percent ? '%' : key === 'repeat' ? '' : $labels.ms()}
-				value={percent ? Number((value * 100).toFixed(8)) : value}
-				onChange={(v) => {
-					if (v === '' || !Number.isFinite(Number(v))) return;
-					const n = Math.max(min, Math.min(max, Number(v)));
-					change({ [key]: percent ? n / 100 : key === 'repeat' ? Math.round(n) : n });
-				}}
-			/>
-		</div>
+		<ParameterControl
+			model={a}
+			field={key}
+			animate={percent}
+			commit={change}
+			change={(n) => change({ [key]: n })}
+			id={prefix + '-' + key}
+			name={label}
+			{min}
+			{max}
+			{sliderMax}
+			unit={percent ? '%' : key === 'repeat' ? '' : $labels.ms()}
+			{value}
+			factor={percent ? 0.01 : 1}
+		/>
 	</div>
 {/snippet}
 {#snippet toggle(
@@ -160,25 +161,19 @@
 						/>
 					{:else}
 						{@const bounds = designBounds[key as keyof typeof designBounds]}
-						<div class="numeric">
-							<NumberControl
-								id={prefix + '-' + key}
-								inspectorLabel={label}
-								style={{ valueMin: bounds[0], valueMax: bounds[1], step: 1 }}
-								unit={key === 'travel' ? $labels.ms() : key === 'count' ? '' : '%'}
-								{value}
-								onChange={(v) => {
-									if (v !== '' && Number.isFinite(Number(v)))
-										change({
-											design: {
-												...defaultsDesign,
-												...a.design,
-												[key]: Math.max(bounds[0], Math.min(bounds[1], Math.round(Number(v))))
-											}
-										});
-								}}
-							/>
-						</div>
+						<ParameterControl
+							model={a}
+							field={key}
+							animate={key !== 'travel' && key !== 'count'}
+							commit={change}
+							change={(n) => change({ design: { ...defaultsDesign, ...a.design, [key]: n } })}
+							id={prefix + '-' + key}
+							name={label}
+							min={bounds[0]}
+							max={bounds[1]}
+							unit={key === 'travel' ? $labels.ms() : key === 'count' ? '' : '%'}
+							{value}
+						/>
 					{/if}
 				</div>
 			{/each}
@@ -495,7 +490,7 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	@container (width < 340px) {
-		.field:has(.numeric) {
+		.field:has(.numeric, :global([data-parameter])) {
 			grid-template-columns: 1fr;
 			gap: 3px;
 		}

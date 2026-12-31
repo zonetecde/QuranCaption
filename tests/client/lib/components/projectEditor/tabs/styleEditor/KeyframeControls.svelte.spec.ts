@@ -31,6 +31,21 @@ describe('keyframe controls', () => {
 		expect(onNext).toHaveBeenCalledOnce();
 	});
 
+	test('keeps both arrows visible and disables unavailable directions on a lone key', () => {
+		const component = render(KeyframeControls, {
+			active: true,
+			hasPrevious: false,
+			hasNext: false,
+			onPrevious: vi.fn(),
+			onToggle: vi.fn(),
+			onNext: vi.fn()
+		});
+		const arrows = component.container.querySelectorAll('.keyframe-nav');
+		expect(arrows).toHaveLength(2);
+		expect(arrows[0]).toBeDisabled();
+		expect(arrows[1]).toBeDisabled();
+	});
+
 	test('hides unavailable navigation and renders a geometric lozenge', () => {
 		const component = render(KeyframeControls, {
 			active: false,

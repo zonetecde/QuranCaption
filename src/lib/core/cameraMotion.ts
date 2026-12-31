@@ -1,3 +1,4 @@
+import type { EffectTracks } from '$lib/core/keyframes';
 import type { ScreenEffect } from './screenEffects';
 import { keyframeModes, writeKey, type Keyframe } from './keyframes';
 import { clipParameters } from './clipParameters';
@@ -47,6 +48,7 @@ export type CameraMotion = Pick<
 	| 'fadeIn'
 	| 'fadeOut'
 	| 'keys'
+	| 'parameters'
 	| 'intensity'
 	| 'speed'
 	| 'seed'
@@ -99,6 +101,7 @@ export function cameraDefaults(kind: CameraKind, time = 0): CameraMotion {
 		fadeIn: free ? 0 : kind === 'impact' ? 12 : burst ? 60 : 500,
 		fadeOut: free ? 0 : burst ? 240 : 500,
 		keys: [],
+		parameters: {},
 		intensity: free || kind === 'spin' ? 100 : kind === 'handheld' ? 45 : 70,
 		speed: 100,
 		seed: 123,
@@ -204,6 +207,23 @@ export function readCamera(data: unknown): CameraMotion[] {
 					: []
 			);
 		motion.keys = readKeys(fx.keys, 0, 100);
+		if (fx.parameters) {
+			for (const field of [
+				'speed',
+				'direction',
+				'damping',
+				'hold',
+				'edgeBlur',
+				'x',
+				'y',
+				'rotation',
+				'pivotX',
+				'pivotY'
+			]) {
+				const keys = readKeys(fx.parameters[field], 0, field === 'speed' ? 300 : 100);
+				if (keys.length) (motion.parameters ??= {})[field] = keys;
+			}
+		}
 		if (motion.curves) {
 			for (const field of freeFields) {
 				const [initial, min, max] = freeCameraFields[field];
@@ -345,6 +365,7 @@ export function sceneCapabilities(kind: EnvironmentKind) {
 export function environmentDefaults(kind: EnvironmentKind) {
 	return {
 		kind,
+		parameters: undefined as EffectTracks['parameters'],
 		mode: 0,
 		blend: 0,
 		opacity: 85,
@@ -409,26 +430,29 @@ export function readEnvironment(value: unknown): Environment {
 		'reflection',
 		'seed',
 		'start'
-	] as const)
-		if (Number.isFinite(input[k]))
-			e[k] = Math.max(
-				k === 'depth' ? 25 : 0,
-				Math.min(
-					input[k],
-					k === 'seed'
-						? 9999
-						: k === 'start'
-							? 2147483647
-							: ['follow', 'depth', 'light', 'brightness', 'zoom'].includes(k)
-								? 200
-								: 100
-				)
-			);
+	] as const) {
+		const min = k === 'depth' ? 25 : k === 'zoom' ? 100 : 0;
+		const max =
+			k === 'seed'
+				? 9999
+				: k === 'start'
+					? 2147483647
+					: ['follow', 'depth', 'light', 'brightness', 'zoom'].includes(k)
+						? 200
+						: 100;
+		if (Number.isFinite(input[k])) e[k] = Math.max(min, Math.min(input[k], max));
+		if (
+			input.parameters?.[k] &&
+			!['mode', 'blend', 'edge', 'ambient', 'seed', 'start'].includes(k)
+		) {
+			const keys = readKeys(input.parameters[k], min, max);
+			if (keys.length) (e.parameters ??= {})[k] = keys;
+		}
+	}
 	e.ambient = Math.min(2, Math.round(e.ambient));
 	e.mode = Math.min(2, Math.round(e.mode));
 	e.blend = Math.min(1, Math.round(e.blend));
 	e.edge = Math.min(5, Math.round(e.edge));
-	e.zoom = Math.max(100, e.zoom);
 	if (!environments.includes(input.kind)) e.mode = 0;
 	if (typeof input.pilot === 'string' && !/[\\/]/.test(input.pilot)) e.pilot = input.pilot;
 	if (typeof input.tint === 'string' && /^#[0-9a-f]{6}$/i.test(input.tint)) e.tint = input.tint;

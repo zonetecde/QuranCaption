@@ -440,6 +440,10 @@
 			</label>
 		{/if}
 		<div class="row-actions">
+			{@render resetButton(
+				(local ? $LL.editor.resetOverrideSelection() : $LL.common.reset()) + ' · ' + label,
+				[id]
+			)}
 			<div class="keys" class:animated={!!times.length}>
 				<KeyframeControls
 					{active}
@@ -451,10 +455,6 @@
 					onToggle={() => toggleKey(id, style, active)}
 				/>
 			</div>
-			{@render resetButton(
-				(local ? $LL.editor.resetOverrideSelection() : $LL.common.reset()) + ' · ' + label,
-				[id]
-			)}
 		</div>
 	</div>
 	{#if blocked}

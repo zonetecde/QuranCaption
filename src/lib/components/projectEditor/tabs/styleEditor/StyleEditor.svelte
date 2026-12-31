@@ -1028,13 +1028,6 @@
 		opacity: 0;
 		pointer-events: none;
 	}
-	.style-editor:not(.compact)
-		:global(
-			.style-control-direct:not(:hover, :focus-within)
-				.keyframe-controls:not(:has(.keyframe-nav, [aria-pressed='true']))
-		) {
-		opacity: 0.25;
-	}
 	.style-editor:not(.compact) :global(.inspector .embedded > details) {
 		margin-inline: 16px;
 	}

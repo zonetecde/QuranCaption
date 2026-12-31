@@ -6749,6 +6749,20 @@ it.each([1440, 390])(
 			expect(screenPreview.effect).toBeUndefined();
 			await pressPanel(root, '.library header button[aria-label="Back"]');
 		}
+		const timeline = project.projectEditorState.timeline;
+		const speed = '[data-screen-field="speed"]';
+		const start = timeline.cursorPosition;
+		await pressPanel(root, speed + ' .keyframe-toggle');
+		expect(root.querySelectorAll(speed + ' .keyframe-nav')).toHaveLength(2);
+		timeline.cursorPosition = start + 500;
+		await tick();
+		await pressPanel(root, speed + ' .keyframe-toggle');
+		expect(project.content.screenEffects[id].parameters?.speed).toHaveLength(2);
+		await pressPanel(root, speed + ' .keyframe-nav');
+		expect(timeline.cursorPosition).toBe(start);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		await tick();
 		await pressPanel(root, '.screen-inspector details:first-of-type input[type=checkbox]');
 		await tick();
 		expect(project.content.screenEffects[id].protect).toBe(true);

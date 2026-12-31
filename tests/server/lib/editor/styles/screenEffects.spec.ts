@@ -1,3 +1,4 @@
+import { effectKeyPatch } from '$lib/core/keyframes';
 import { beforeAll, expect, it } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Project } from '$lib/classes/project/Project';
@@ -172,4 +173,26 @@ it('keeps multiple appearances on one screen layer and renders overlaps only onc
 	expect(nativeMedia(p).screen).toMatchObject([{ start: 1000, end: 6000 }]);
 	expect(getProjectSession(p).history.undo()).toBe(true);
 	expect(nativeMedia(p).screen).toEqual(out);
+});
+
+it('keeps independent speed, opacity and appearance curves across edits and project reloads', () => {
+	const project = decodeProject(tutorial);
+	const id = addScreens(project.content, [screenDefaults('fireflies')]);
+	const fx = project.content.screenEffects[id];
+	for (const [field, value] of [
+		['speed', 250],
+		['opacity', 50],
+		['glow', 30]
+	] as const) {
+		editScreen(project.content, id, effectKeyPatch(fx, field, 500, value));
+	}
+	expect(validScreen(fx)).toBe(true);
+	expect(validScreen({ ...fx, parameters: { speed: [{ time: 0, value: 301 }] } })).toBe(false);
+	const scene = nativeMedia(decodeProject(encodeProject(project))).screen.at(-1)!;
+	expect(scene.speed).toEqual([{ time: 500, value: 2.5 }]);
+	expect(scene.opacity).toEqual([{ time: 500, value: 0.5 }]);
+	expect(scene.knobs[2]).toEqual([{ time: 500, value: 0.3 }]);
+	editScreen(project.content, id, effectKeyPatch(fx, 'glow', 500));
+	expect(nativeMedia(project).screen.at(-1)?.knobs[2]).toBe(0.62);
+	expect(fx.parameters?.speed).toHaveLength(1);
 });

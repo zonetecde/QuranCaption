@@ -67,3 +67,69 @@ export function sampleCurve<T>(
 		return color(a.value, b.value, t) as T;
 	return a.value;
 }
+
+export type EffectTracks = {
+	keys?: Keyframe<number>[];
+	parameters?: Record<string, Keyframe<number>[]>;
+};
+
+/** @param {EffectTracks} fx Effet ou mouvement. @param {string} field Réglage.
+ * @returns {Keyframe<number>[] | undefined} Courbe locale, sauf pour les durées et la graine. */
+export function effectKeys(fx: EffectTracks, field: string): Keyframe<number>[] | undefined {
+	if (field === 'fadeIn' || field === 'fadeOut' || field === 'seed') return;
+	return field === 'intensity' && fx.keys ? fx.keys : (fx.parameters?.[field] ?? []);
+}
+
+/** @param {EffectTracks} fx Effet ou mouvement. @param {string} field Réglage.
+ * @param {number} time Temps local en ms. @param {number} [value] Valeur ou suppression.
+ * @returns {Partial<EffectTracks>} Modification à enregistrer dans l’historique. */
+export function effectKeyPatch(
+	fx: EffectTracks,
+	field: string,
+	time: number,
+	value?: number
+): Partial<EffectTracks> {
+	const keys = effectKeys(fx, field)?.map((k) => ({ ...k }));
+	if (!keys) return {};
+	writeKey(keys, time, value);
+	if (field === 'intensity' && fx.keys) return { keys };
+	const parameters = { ...fx.parameters };
+	if (keys.length) parameters[field] = keys;
+	else delete parameters[field];
+	return { parameters };
+}
+
+/** @param {EffectTracks} fx Effet ou mouvement. @param {string} field Réglage.
+ * @param {number} base Valeur fixe. @param {number} divisor Conversion vers les unités natives.
+ * @returns {number | Keyframe<number>[]} Valeur ou courbe dans les unités du moteur. */
+export function nativeParameter(
+	fx: EffectTracks,
+	field: string,
+	base: number,
+	divisor = 1
+): number | Keyframe<number>[] {
+	const keys = effectKeys(fx, field);
+	return keys?.length ? keys.map((k) => ({ ...k, value: k.value / divisor })) : base / divisor;
+}
+
+/** @param {EffectTracks['parameters']} tracks Courbes importées. @returns {boolean} Temps ordonnés et valeurs numériques utilisables. */
+export function validParameters(tracks: EffectTracks['parameters']): boolean {
+	return (
+		tracks === undefined ||
+		(!!tracks &&
+			typeof tracks === 'object' &&
+			!Array.isArray(tracks) &&
+			Object.values(tracks).every(
+				(keys) =>
+					Array.isArray(keys) &&
+					keys.every(
+						(k, i) =>
+							Number.isFinite(k?.time) &&
+							k.time >= 0 &&
+							(!i || keys[i - 1].time < k.time) &&
+							Number.isFinite(k.value) &&
+							(k.easing === undefined || keyframeModes.includes(k.easing))
+					)
+			))
+	);
+}

@@ -66,6 +66,8 @@ enum MaddEnd {
 #[serde(rename_all = "camelCase")]
 pub(super) struct Animation {
     #[serde(default)]
+    parameters: super::super::media::Parameters,
+    #[serde(default)]
     additional: Vec<Animation>,
     #[serde(default)]
     appearance: super::WordAppearance,
@@ -538,9 +540,17 @@ impl State<'_> {
             .easing
             .unwrap_or(Easing::Named(Curve::Linear))
             .apply(progress);
-        let length = (duration as f32 * 0.001 * a.intensity.unwrap_or(1.).clamp(0., 5.))
-            .min(a.madd_max.unwrap_or(3.).clamp(0., 10.))
-            .min(room);
+        let length = (duration as f32
+            * 0.001
+            * a.parameters
+                .value("intensity", self.time, a.intensity.unwrap_or(1.))
+                .clamp(0., 5.))
+        .min(
+            a.parameters
+                .value("maddMax", self.time, a.madd_max.unwrap_or(3.))
+                .clamp(0., 10.),
+        )
+        .min(room);
         let [reveal_at, fade] = a.madd_window(end, &self.r.ranges);
         let reveal = if a.madd_visible == Some(true) {
             1.
@@ -580,6 +590,7 @@ impl State<'_> {
             })
             .filter_map(move |a| {
                 super::design::Effect::new(i, self.sample(i, a)?, a.design.as_deref())
+                    .map(|effect| effect.sampled(&a.parameters, self.time))
             })
     }
 
@@ -673,13 +684,18 @@ impl State<'_> {
             },
             raw,
             easing,
-            intensity: anim.intensity.unwrap_or(1.),
+            intensity: anim
+                .parameters
+                .value("intensity", self.time, anim.intensity.unwrap_or(1.)),
             origin: anim.origin.unwrap_or(if edge && anim.variant == 11 {
                 [0., 0.5]
             } else {
                 [0.5; 2]
             }),
-            stagger: anim.stagger.unwrap_or(0.6).clamp(0., 0.99),
+            stagger: anim
+                .parameters
+                .value("stagger", self.time, anim.stagger.unwrap_or(0.6))
+                .clamp(0., 0.99),
             unit: match anim
                 .unit
                 .unwrap_or(if word { Unit::Word } else { Unit::Block })
@@ -964,6 +980,18 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Les clés utilisent le temps du projet, y compris après un retour en arrière.
+    #[test]
+    fn animation_parameters() {
+        let a = json!({"variant":10,"parameters":{"intensity":[{"time":1000,"value":0.},{"time":2000,"value":2.}],"stagger":[{"time":1200,"value":0.4}]}});
+        let r = row(json!({"ranges":[[1000,2000]],"styles":{"animation-2":a.to_string()}}));
+        for (ms, expected) in [(1750., 1.5), (1250., 0.5)] {
+            let frame = State::new(&r, ms, 0.).animation(2).unwrap();
+            assert_eq!(frame.intensity, expected);
+            assert_eq!(frame.stagger, 0.4);
         }
     }
 

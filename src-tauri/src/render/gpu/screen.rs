@@ -8,15 +8,15 @@ pub(in crate::render) struct Effect {
     code: u32,
     start: f64,
     end: f64,
-    speed: f64,
+    speed: media::Curve,
     seed: u32,
     intensity: media::Curve,
-    opacity: f32,
+    opacity: media::Curve,
     tint: [f32; 3],
     blend: u32,
-    protection: f32,
-    margin: f32,
-    knobs: [f32; 8],
+    protection: media::Curve,
+    margin: media::Curve,
+    knobs: [media::Curve; 8],
     #[serde(flatten)]
     fades: media::ClipFades,
     #[serde(default)]
@@ -399,18 +399,19 @@ impl Passes {
             if !hover && (local < 0. || ms >= e.end) {
                 continue;
             }
-            let t = local / 1000.;
-            let opacity = e.opacity * e.fades.at(local, e.end - e.start);
+            let t = e.speed.integral(local) / 1000.;
+            let opacity = e.opacity.at(local) * e.fades.at(local, e.end - e.start);
             let strength = e.intensity.at(local);
             if opacity <= 0. || strength <= 0. {
                 continue;
             }
             let mut u = Params::default();
-            u[3] = [e.code as f32, (t * e.speed) as f32, opacity, e.seed as f32];
+            u[3] = [e.code as f32, t as f32, opacity, e.seed as f32];
             u[4] = [e.tint[0], e.tint[1], e.tint[2], strength];
-            u[5].copy_from_slice(&e.knobs[..4]);
-            u[6].copy_from_slice(&e.knobs[4..]);
-            u[7] = [e.blend as f32, e.protection, e.margin, 0.];
+            for (i, knob) in e.knobs.iter().enumerate() {
+                u[5 + i / 4][i % 4] = knob.at(local);
+            }
+            u[7] = [e.blend as f32, e.protection.at(local), e.margin.at(local), 0.];
             active.push((e.z, u));
         }
         active.sort_by_key(|e| e.0);
@@ -683,4 +684,23 @@ fn paused_hover_advances_fade_and_intensity() {
     assert_eq!(params[3][2], seconds.min(1.));
     assert_eq!(params[4][3], (seconds / 2.).min(1.));
     assert!(passes.prepare(&effects, 0., false, false).is_empty());
+}
+
+/// Les paramètres évoluent en temps local, même après un saut arrière ou une pause de la vitesse.
+#[test]
+fn keyed_screen_parameters() {
+    let effect: Effect = serde_json::from_value(serde_json::json!({
+        "z": 1, "code": 0, "start": 1000, "end": 5000, "seed": 1,
+        "speed": [{"time": 0, "value": 2}, {"time": 2000, "value": 0}],
+        "intensity": 1, "opacity": [{"time": 0, "value": 0}, {"time": 2000, "value": 1}],
+        "tint": [1, 1, 1], "blend": 0, "protection": 0, "margin": 0,
+        "knobs": [[{"time": 0, "value": 1}, {"time": 2000, "value": 0}], 0, 0, 0, 0, 0, 0, 0]
+    })).unwrap();
+    let mut passes = Passes::default();
+    let effects = [effect];
+    assert_eq!(passes.prepare(&effects, 4000., false, false)[0].1[3][1], 2.);
+    let u = passes.prepare(&effects, 2000., false, false)[0].1;
+    assert_eq!(u[3][1], 1.5);
+    assert_eq!(u[3][2], 0.5);
+    assert_eq!(u[5][0], 0.5);
 }

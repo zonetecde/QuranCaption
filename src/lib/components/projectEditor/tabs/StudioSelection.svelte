@@ -103,6 +103,10 @@
 </div>
 
 <style>
+	.selection > :global([data-style]:has([data-keyframe-controls])) {
+		order: 1;
+	}
+
 	.selection {
 		display: flex;
 		align-items: center;

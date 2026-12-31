@@ -19,7 +19,8 @@
 		type FreeField,
 		type CameraMotion
 	} from '$lib/core/cameraMotion';
-	import { sampleCurve, writeKey } from '$lib/core/keyframes';
+
+	import { sampleCurve } from '$lib/core/keyframes';
 	import { screenRanges, screenTiming } from '$lib/services/styles/TimedOverlayRanges';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
@@ -151,12 +152,6 @@
 			preferences.cameraIndex = Math.min(index > from ? index - 1 : index, stack.length - 1);
 		}
 	}
-	/** @param {number} [value] New intensity or removal. @returns {void} */
-	function key(value?: number): void {
-		const keys = fx.keys.slice();
-		writeKey(keys, local, value);
-		set({ keys });
-	}
 </script>
 
 {#snippet slider(
@@ -178,26 +173,20 @@
 	name: string,
 	max = 100
 )}
-	{@const value =
-		field === 'intensity' ? Math.round(sampleCurve(fx.keys, local, fx.intensity)) : fx[field]}
 	<EffectSetting
-		changed={value !== defaults[field]}
+		model={fx}
+		{field}
+		commit={set}
+		initial={defaults[field]}
+		value={fx[field]}
 		historyLabel="edit camera"
 		{name}
-		{value}
 		{max}
 		unit={field.startsWith('fade') ? 'ms' : field === 'seed' ? '' : '%'}
 		time={local}
-		keys={field === 'intensity' ? fx.keys : undefined}
-		toggle={key}
-		change={(n) => {
-			if (field === 'intensity' && fx.keys.length) key(n);
-			else set({ [field]: n });
-		}}
-		reset={() =>
-			field === 'intensity' && fx.keys.length
-				? key(defaults.intensity)
-				: set({ [field]: defaults[field] })}
+		{seek}
+		limit={(range?.endTime ?? duration) - start}
+		change={(n) => set({ [field]: n })}
 	/>
 {/snippet}
 
@@ -240,6 +229,12 @@
 						<EasingIcon mode={keys[0].easing ?? 'linear'} />
 					</button>
 				{/if}
+				<button
+					class="material-icons-outlined"
+					title={$common.reset() + ' ' + name}
+					disabled={!inside}
+					onclick={() => edit(field, initial)}>restart_alt</button
+				>
 				<KeyframeControls
 					{active}
 					curves={[keys]}
@@ -250,12 +245,6 @@
 					onNext={() => next && seek(next.time)}
 					onToggle={() => edit(field, active ? undefined : value, true)}
 				/>
-				<button
-					class="material-icons-outlined"
-					title={$common.reset() + ' ' + name}
-					disabled={!inside}
-					onclick={() => edit(field, initial)}>restart_alt</button
-				>
 			</div>
 			<fieldset
 				disabled={!inside}

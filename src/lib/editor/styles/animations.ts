@@ -1,3 +1,4 @@
+import { effectKeyPatch, type Keyframe } from '$lib/core/keyframes';
 import {
 	type Environment,
 	environmentDefaults,
@@ -1099,11 +1100,12 @@ export function wordEffectTiming(a: Animation) {
  * @returns {string|undefined} Compare active controls in a stable order without rewriting stored overrides. */
 function animationSignature(scope: EffectScope, family: number, a?: Animation): string | undefined {
 	if (!a) return;
-	if (family === 13) return JSON.stringify([a.variant, a.enabled ?? true, a.camera]);
+	if (family === 13) return JSON.stringify([a.variant, a.enabled ?? true, a.camera, a.parameters]);
 	const fields = animationFields(scope, family, a);
 	const edge = family < 2;
 	return JSON.stringify({
 		variant: a.variant,
+		parameters: a.parameters,
 		appearance: a.appearance,
 		maddMin: a.maddMin,
 		maddMax: a.maddMax,
@@ -1408,23 +1410,45 @@ export function cameraScene(current: Animation | undefined | null, variant: numb
 	const views = { ...current.views, [current.variant]: current.camera ?? {} };
 	const camera = views[variant] ?? { rhythm: current.camera?.rhythm, count: current.camera?.count };
 	delete views[variant];
-	return { variant, camera, views };
+	return { variant, camera, views, parameters: current.parameters };
 }
 
 /** @param {EffectScope} scope Edited selection. @param {CameraSettings|null} patch Changed controls, or reset.
+ * @param {object} [track] Edited property and its replacement curve.
  * @returns {void} Keep independent values even when several clips have different scenes. */
-export function changeCamera(scope: EffectScope, patch: CameraSettings | null): void {
+export function changeCamera(
+	scope: EffectScope,
+	patch: CameraSettings | null,
+	track?: { key: string; keys?: Keyframe<number>[] }
+): void {
 	const targets = effectTargets(scope).flatMap((target) =>
 		target.clips.length ? target.clips.map((id) => ({ ...target, clips: [id] })) : [target]
 	);
 	getProjectSession(scope.project).history.track('adjust camera', () => {
 		for (const target of targets) {
 			const current = getAnimation(target, 13);
-			if (current)
-				updateAnimation(target, 13, {
-					...current,
-					camera: patch ? { ...current.camera, ...patch } : {}
-				});
+			if (!current) continue;
+			const camera = { ...current.camera };
+			let parameters = patch ? { ...current.parameters } : {};
+			// Reset or edit an animated field at the playhead without dropping its other keys.
+			for (const [key, value] of Object.entries(patch ?? {})) {
+				if (parameters[key]?.length && typeof value === 'number') {
+					parameters =
+						effectKeyPatch(
+							{ parameters },
+							key,
+							scope.project.projectEditorState.timeline.cursorPosition,
+							value
+						).parameters ?? {};
+				} else Object.assign(camera, { [key]: value });
+			}
+			if (track?.keys) parameters[track.key] = track.keys;
+			else if (track) delete parameters[track.key];
+			updateAnimation(target, 13, {
+				...current,
+				parameters: Object.keys(parameters).length ? parameters : undefined,
+				camera: patch ? camera : {}
+			});
 		}
 	});
 }

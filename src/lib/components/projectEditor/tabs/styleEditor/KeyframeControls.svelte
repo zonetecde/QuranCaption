@@ -1,13 +1,15 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { Keyframe } from '$lib/core/keyframes';
+	import type { Keyframe, KeyframeMode } from '$lib/core/keyframes';
 	import KeyframeMenu from './KeyframeMenu.svelte';
 
 	let menu: ReturnType<typeof KeyframeMenu>;
 
 	let {
 		active,
+		label,
 		curves = [],
+		onEasing,
 		hasPrevious,
 		hasNext,
 		disabled = false,
@@ -17,7 +19,9 @@
 		onNext
 	}: {
 		active: boolean;
+		label?: string;
 		curves?: Keyframe<unknown>[][];
+		onEasing?: (mode: KeyframeMode) => void;
 		hasPrevious: boolean;
 		hasNext: boolean;
 		disabled?: boolean;
@@ -26,18 +30,20 @@
 		onToggle: () => void;
 		onNext: () => void;
 	} = $props();
+	const animated = $derived(active || hasPrevious || hasNext);
 </script>
 
 <div
 	class="keyframe-controls"
-	class:keyframe-controls-empty={!active && !hasPrevious && !hasNext}
+	dir="ltr"
+	class:keyframe-controls-empty={!animated}
 	data-keyframe-controls
 >
-	{#if hasPrevious}
+	{#if animated}
 		<button
 			type="button"
 			class="keyframe-nav"
-			{disabled}
+			disabled={disabled || !hasPrevious}
 			title={$LL.style.previousKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
@@ -53,6 +59,7 @@
 		class:keyframe-toggle-active={active}
 		disabled={disabled || toggleDisabled}
 		aria-pressed={active}
+		aria-label={label}
 		oncontextmenu={(event) => menu.show(event, curves)}
 		title={active ? $LL.style.removeKeyframe() : $LL.style.addKeyframe()}
 		onclick={(event) => {
@@ -62,11 +69,11 @@
 	>
 		<span class="keyframe-lozenge" aria-hidden="true"></span>
 	</button>
-	{#if hasNext}
+	{#if animated}
 		<button
 			type="button"
 			class="keyframe-nav"
-			{disabled}
+			disabled={disabled || !hasNext}
 			title={$LL.style.nextKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
@@ -77,7 +84,7 @@
 		</button>
 	{/if}
 </div>
-<KeyframeMenu bind:this={menu} />
+<KeyframeMenu {onEasing} bind:this={menu} />
 
 <style>
 	.keyframe-controls {
@@ -121,6 +128,10 @@
 
 	.keyframe-controls-empty {
 		border-color: transparent;
+	}
+
+	.keyframe-controls-empty:not(:hover, :focus-within) {
+		opacity: 0.4;
 	}
 
 	.keyframe-controls-empty .keyframe-toggle {

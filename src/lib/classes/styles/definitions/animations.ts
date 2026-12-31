@@ -1,3 +1,4 @@
+import { validParameters, type EffectTracks } from '$lib/core/keyframes';
 import designs from './animationDesigns.json';
 import { validWordAppearance, type WordAppearance } from '$lib/core/wordAppearance';
 /** Native slots are shared by the style catalogue, renderer and personal compositions. */
@@ -370,6 +371,7 @@ function validDesign(value: AnimationDesign, defaults?: AnimationDesign): boolea
 }
 
 export type Animation = {
+	parameters?: EffectTracks['parameters'];
 	maddMin?: number;
 	maddMax?: number;
 	maddReveal?: number;
@@ -435,7 +437,8 @@ export function validAnimation(key: string, value: string): boolean {
 	const family = animationKeys.findIndex((id) => id === key);
 	try {
 		const a = parseAnimation(value);
-		if (!a || !(a.variant < animationVariantCounts[family])) return false;
+		if (!a || !validParameters(a.parameters) || !(a.variant < animationVariantCounts[family]))
+			return false;
 		if (a.design !== undefined && !validDesign(a.design, animationDesign(family, a.variant)))
 			return false;
 		if (family === 13)

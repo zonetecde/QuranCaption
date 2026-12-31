@@ -18,7 +18,7 @@ pub(super) struct Motion {
     #[serde(default)]
     zoom_ranges: Vec<[f64; 2]>,
     intensity: media::Curve,
-    speed: f32,
+    speed: media::Curve,
     seed: f32,
     x: media::Curve,
     y: media::Curve,
@@ -29,14 +29,14 @@ pub(super) struct Motion {
     yaw: Option<media::Curve>,
     fov: Option<media::Curve>,
     edge: u32,
-    edge_blur: f32,
+    edge_blur: media::Curve,
     #[serde(skip)]
     spin: std::sync::OnceLock<Vec<[f64; 2]>>,
     pivot_x: media::Curve,
     pivot_y: media::Curve,
-    damping: f32,
-    hold: f32,
-    direction: f32,
+    damping: media::Curve,
+    hold: media::Curve,
+    direction: media::Curve,
     #[serde(flatten)]
     fades: media::ClipFades,
 }
@@ -209,7 +209,7 @@ impl Motion {
                         || m.intensity.at(local) > 0.
                             && m.fades.camera(local, m.end - m.start) > 0.)
             })
-            .map_or([0., 0.], |m| [m.edge as f32, m.edge_blur])
+            .map_or([0., 0.], |m| [m.edge as f32, m.edge_blur.at(m.local(ms))])
     }
 
     /// Intègre une vitesse positive sur des intervalles fixes, y compris les clés très rapprochées.
@@ -249,7 +249,7 @@ impl Motion {
         let p = ((u + (v - u) * (local - a) / (b - a)) / total) as f32;
         // À faible intensité, la vitesse se rapproche d'une rotation uniforme.
         let strength = (total / duration * 0.01).min(1.) as f32;
-        let progress = p.powf(2_f32.powf((100. - self.speed) / 150.));
+        let progress = p.powf(2_f32.powf((100. - self.speed.at(local)) / 150.));
         progress + strength * progress * (1. - progress) * (2. * progress - 1.)
     }
 
@@ -295,7 +295,11 @@ impl Motion {
             *budget /= crop;
             return Pose([crop, 0., (1. - crop) * w * 0.5, (1. - crop) * h * 0.5]).then(pose);
         }
-        let t = local as f32 * 0.001 * self.speed * 0.01;
+        let speed = self.speed.at(local);
+        let t = match self.speed {
+            media::Curve::Constant(_) => local as f32 * 0.001 * speed * 0.01,
+            _ => (self.speed.integral(local) / 100_000.) as f32,
+        };
         let s = self.seed * 0.017;
         let wave = |x: f32| (x + s).sin() * 0.72 + (x * 2.37 - s).sin() * 0.28;
         let p = if one_way {
@@ -304,9 +308,10 @@ impl Motion {
             (local / duration) as f32
         };
         let ease = |v: f32| v * v * (3. - 2. * v);
-        let u = ease(p.powf(2_f32.powf((self.speed - 100.) / -100.)));
-        let f = self.direction * std::f32::consts::TAU / 100.;
-        let damp = (1. - p).powf(1. + self.damping * 0.055);
+        let u = ease(p.powf(2_f32.powf((speed - 100.) / -100.)));
+        let f = self.direction.at(local) * std::f32::consts::TAU / 100.;
+        let hold = self.hold.at(local);
+        let damp = (1. - p).powf(1. + self.damping.at(local) * 0.055);
         let mut zoom = 0.;
         let (x, y, angle, dx, dy, da) = match self.kind.as_str() {
             "handheld" => (
@@ -362,10 +367,10 @@ impl Motion {
                     "zoomIn" => 0.38 * u,
                     "zoomOut" => 0.38 * (1. - u),
                     _ => {
-                        0.54 * ease((p * (5.6 + self.speed.powi(2) * 0.00004)).min(1.))
+                        0.54 * ease((p * (5.6 + speed.powi(2) * 0.00004)).min(1.))
                             * (1.
                                 - ease(
-                                    ((p - 0.18 - self.hold * 0.005) / (0.82 - self.hold * 0.005))
+                                    ((p - 0.18 - hold * 0.005) / (0.82 - hold * 0.005))
                                         .clamp(0., 1.),
                                 ))
                     }
@@ -404,7 +409,7 @@ impl Motion {
             "wobble" => (0., 0., wave(t * 4.3) * 0.09, 0., 0., 0.09),
             "spin" => {
                 let turns = (self.rotation.at(local) * 0.05).ceil()
-                    * if self.direction >= 50. { -1. } else { 1. };
+                    * if self.direction.at(local) >= 50. { -1. } else { 1. };
                 (
                     0.,
                     0.,

@@ -7,6 +7,7 @@
 	import EasingIcon from '../animations/EasingIcon.svelte';
 	import { animationLabels as labels } from '../animations/animationLabels';
 
+	let { onEasing }: { onEasing?: (mode: KeyframeMode) => void } = $props();
 	let menu: ReturnType<typeof ContextMenu>;
 	let selected = $state.raw<Keyframe<unknown>[]>([]);
 
@@ -26,12 +27,14 @@
 	 * @returns {void}
 	 */
 	function choose(mode: KeyframeMode): void {
-		ProjectHistoryManager.track('change keyframe interpolation', () => {
-			for (const first of selected) {
-				if (mode === 'linear') delete first.easing;
-				else first.easing = mode;
-			}
-		});
+		if (onEasing) onEasing(mode);
+		else
+			ProjectHistoryManager.track('change keyframe interpolation', () => {
+				for (const first of selected) {
+					if (mode === 'linear') delete first.easing;
+					else first.easing = mode;
+				}
+			});
 		globalState.updateVideoPreviewUI();
 	}
 </script>

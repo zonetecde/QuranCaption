@@ -101,6 +101,37 @@ function target(): EffectScope {
 	return { project, layer, clips: [], styles: project.content.videoStyle.getStylesOfTarget(layer) };
 }
 
+it('retains independent animation curves after reopening and preparing a native scene', () => {
+	const scope = target();
+	const keys = [
+		{ time: 500, value: 0.25 },
+		{ time: 1500, value: 1.5 }
+	];
+	applyAnimation(scope, 2, { variant: 10, parameters: { intensity: keys } });
+	applyAnimation(scope, 13, { variant: 2 });
+	changeCamera(scope, {}, { key: 'strength', keys });
+	changeCamera(scope, { tilt: 15 });
+	scope.project.projectEditorState.timeline.cursorPosition = 1000;
+	changeCamera(scope, { strength: 80 });
+	const copy = decodeProject(encodeProject(scope.project));
+	const row = nativeCaptions(copy, 30, [1000, 1100])[0].rows.find((r) => r.id === 'arabic')!;
+	expect(parseAnimation(row.styles['animation-2'])?.parameters?.intensity).toEqual(keys);
+	expect(parseAnimation(row.styles['animation-13'])?.parameters?.strength).toEqual([
+		keys[0],
+		{ time: 1000, value: 80 },
+		keys[1]
+	]);
+	expect(
+		validAnimation(
+			'animation-2',
+			JSON.stringify({
+				variant: 10,
+				parameters: { intensity: [...keys].reverse() }
+			})
+		)
+	).toBe(false);
+});
+
 it('uses a continuous word sweep only for Progressive Ink on both edges', () => {
 	const scope = target();
 	for (const family of [0, 1]) {

@@ -314,6 +314,7 @@
 	{@const next = visible.find((t) => t > local)}
 	{@const active = times.includes(local)}
 	<div class="row-actions">
+		{@render resetButton($LL.common.reset() + ' · ' + label, () => reset(ids))}
 		<div
 			class="keys"
 			class:animated={!!times.length}
@@ -331,7 +332,6 @@
 				onToggle={() => toggleKey(ids, active)}
 			/>
 		</div>
-		{@render resetButton($LL.common.reset() + ' · ' + label, () => reset(ids))}
 	</div>
 {/snippet}
 

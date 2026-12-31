@@ -28,8 +28,32 @@ export function subtitleEchoLayers(row: Layer): Layer[] {
 		} = effect;
 		return design.layers.map(({ offset, color }, index) => {
 			const custom = echoColors?.[index];
+			const curves: NonNullable<Layer['curves']> = {};
+			for (const [field, style, base, multiplier] of [
+				['echoSize', 'scale', 0, Number(s.scale ?? 100)],
+				['echoX', 'horizontal-position', Number(s['horizontal-position'] ?? 0), size * offset],
+				['echoY', 'vertical-position', Number(s['vertical-position'] ?? 0), size * offset],
+				['echoOpacity', 'group-opacity', 0, 1 / Math.abs(offset)]
+			] as const) {
+				const keys = effect.parameters?.[field];
+				if (keys?.length)
+					curves[style] = keys.map((k) => [
+						k.time,
+						base + multiplier * k.value,
+						k.easing ?? 'linear'
+					]);
+			}
 			const loop = {
 				...motion,
+				parameters: motion.parameters?.intensity
+					? {
+							...motion.parameters,
+							intensity: motion.parameters.intensity.map((k) => ({
+								...k,
+								value: k.value * Math.abs(offset)
+							}))
+						}
+					: motion.parameters,
 				variant: design.loop,
 				intensity: intensity * Math.abs(offset),
 				reverse: offset < 0 ? !motion.reverse : motion.reverse
@@ -40,7 +64,7 @@ export function subtitleEchoLayers(row: Layer): Layer[] {
 				subtitle: false,
 				runs: custom ? row.runs.map((run) => ({ ...run, color: custom })) : row.runs,
 				background: undefined,
-				curves: undefined,
+				curves: Object.keys(curves).length ? curves : undefined,
 				styles: {
 					...s,
 					'text-direction': (row.id === 'arabic' && !s.speech) || s['text-direction'],

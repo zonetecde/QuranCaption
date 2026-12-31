@@ -74,7 +74,11 @@ export async function runExport(exportData: Exportation): Promise<void> {
 						if (/^animation-[0-9]+$/.test(k)) animations.add(k.slice(10));
 				}
 			}
-			const effects = media.screen.filter((e) => e.opacity > 0 && active(e.start, e.end));
+			const effects = media.screen.filter(
+				(e) =>
+					(typeof e.opacity === 'number' ? e.opacity > 0 : e.opacity.some((k) => k.value > 0)) &&
+					active(e.start, e.end)
+			);
 			Object.assign(metrics, {
 				animated: animations.size > 0,
 				animation_types: [...animations].sort().join(','),

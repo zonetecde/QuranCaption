@@ -3,6 +3,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid, isIOS, isMobile } from '$lib/platform/capabilities';
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
+	import { onExportNotificationClick } from '$lib/platform/android/exportNotifications';
 	import Home from '$lib/components/home/Home.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
@@ -46,6 +47,12 @@
 	onMount(() => display.observeViewport());
 	onMount(() => {
 		if (isAndroid) return setupAndroidBackGuard();
+	});
+	onMount(() => {
+		if (!isAndroid) return;
+		return onExportNotificationClick(() => {
+			globalState.uiState.showExportMonitor = true;
+		});
 	});
 	let desktopZoom = 0;
 	$effect(() => {

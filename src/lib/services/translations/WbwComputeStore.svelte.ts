@@ -56,6 +56,7 @@ export async function runWbwCompute(params: {
 		// `skipWhenFocused` : notif système seulement si l'utilisateur est parti — sinon
 		// il voit déjà le résultat en direct (spinner + décompte à l'écran).
 		await notifyLongTaskCompletion({
+			task: 'timing',
 			title: outcome.title,
 			body: outcome.body,
 			level: outcome.level ?? 'success',
@@ -64,6 +65,7 @@ export async function runWbwCompute(params: {
 	} catch (error) {
 		console.error('WBW compute error:', error);
 		await notifyLongTaskCompletion({
+			task: 'timing',
 			title: params.errorTitle,
 			body: String(error),
 			level: 'error',

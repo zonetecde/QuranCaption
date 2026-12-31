@@ -1,5 +1,6 @@
 import { getExportStateLabels } from '$lib/services/export/ExportService';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { ExportState } from '$lib/classes/export/Exportation.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -11,6 +12,29 @@ let notificationCancellationCheckRunning: Promise<void> | undefined;
 let pendingNotificationUpdate: { progress: number; state: ExportState } | null = null;
 let cancellationPoll: number | undefined;
 let exportId: string;
+
+/**
+ * Traite le clic sur la notification de fin, au démarrage comme à la reprise.
+ * @param {() => void} openMonitor Affiche le moniteur d'export.
+ * @returns {() => void} Désinscription à la fermeture de la page.
+ */
+export function onExportNotificationClick(openMonitor: () => void): () => void {
+	let active = true;
+	/** @param {string[] | null} urls Liens reçus par Android. @returns {void} */
+	function handle(urls: string[] | null): void {
+		if (active && urls?.includes('qurancaption://export-monitor')) openMonitor();
+	}
+	const listener = onOpenUrl(handle);
+	// Écouter avant de lire le lien initial pour couvrir un clic pendant le démarrage.
+	void listener
+		.then(() => getCurrent())
+		.then(handle)
+		.catch(console.error);
+	return () => {
+		active = false;
+		void listener.then((unlisten) => unlisten()).catch(console.error);
+	};
+}
 
 /**
  * Démarre le service au premier plan avant la préparation de la composition.

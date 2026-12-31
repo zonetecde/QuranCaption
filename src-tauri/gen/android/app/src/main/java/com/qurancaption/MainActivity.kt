@@ -1,6 +1,7 @@
 package com.qurancaption
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
@@ -321,6 +322,14 @@ class MainActivity : TauriActivity(), com.qurancaption.androidmedia.PreviewSurfa
         protection.refresh()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         NativeAudioPlayer.initialize(this)
+    }
+
+    /** Conserve le lien si Android restaure l'activité avant le chargement du plugin Tauri. */
+    override fun onNewIntent(intent: Intent) {
+        if (intent.dataString == com.qurancaption.androidmedia.ExportForegroundService.MONITOR_URL) {
+            setIntent(intent)
+        }
+        super.onNewIntent(intent)
     }
 
     /** Installe le flux natif des médias locaux sur la WebView créée par Tauri. */

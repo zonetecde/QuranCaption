@@ -96,6 +96,7 @@ export async function runAudioDownload(params: {
 		// Skip la notif système si la fenêtre est focus : la progression + fin sont déjà
 		// visibles dans le bouton. Utile surtout quand l'utilisateur est parti ailleurs.
 		await notifyLongTaskCompletion({
+			task: 'audio',
 			title: done.title,
 			body: done.body,
 			level: 'success',
@@ -105,6 +106,7 @@ export async function runAudioDownload(params: {
 		AnalyticsService.diagnose('recitation', 'download', error);
 		console.error('Audio download error:', error);
 		await notifyLongTaskCompletion({
+			task: 'audio',
 			title: params.errorTitle,
 			body: String(error),
 			level: 'error',

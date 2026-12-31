@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -20,6 +22,7 @@ import org.json.JSONObject
  * Maintient l'export natif actif et expose sa progression dans une notification Android.
  */
 class ExportForegroundService : Service() {
+    private val logo by lazy { Icon.createWithResource(this, applicationInfo.icon) }
     private var exportId = ""
     private var fileName = ""
     private var state = ""
@@ -255,7 +258,9 @@ class ExportForegroundService : Service() {
         }
 
         builder
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.qc_export)
+            .setLargeIcon(logo)
+            .setColor(NOTIFICATION_COLOR)
             .setContentTitle(fileName)
             .setContentText(contentText)
             .setSubText(hint)
@@ -279,7 +284,7 @@ class ExportForegroundService : Service() {
     /**
      * Construit la notification finale conservée après l'arrêt du service.
      *
-     * @return Notification de réussite ouvrant Quran Caption.
+     * @return Notification de réussite ouvrant le moniteur d'export.
      */
     private fun buildCompletionNotification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -289,7 +294,9 @@ class ExportForegroundService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.qc_export_done)
+            .setLargeIcon(logo)
+            .setColor(NOTIFICATION_COLOR)
             .setContentTitle(stateLabels.optString(state, state))
             .setContentText(completionHint)
             .setSubText(fileName)
@@ -298,7 +305,7 @@ class ExportForegroundService : Service() {
             .setOnlyAlertOnce(false)
             .setOngoing(false)
             .setCategory(Notification.CATEGORY_STATUS)
-            .setContentIntent(openApplicationIntent())
+            .setContentIntent(openApplicationIntent(openMonitor = true))
             .build()
     }
 
@@ -315,10 +322,15 @@ class ExportForegroundService : Service() {
     /**
      * Construit l'action qui rouvre l'activité principale existante.
      *
+     * @param openMonitor Cible le moniteur uniquement après un export réussi.
      * @return PendingIntent vers l'application.
      */
-    private fun openApplicationIntent(): PendingIntent? {
+    private fun openApplicationIntent(openMonitor: Boolean = false): PendingIntent? {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            if (openMonitor) {
+                action = Intent.ACTION_VIEW
+                data = Uri.parse(MONITOR_URL)
+            }
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         } ?: return null
         return PendingIntent.getActivity(
@@ -379,6 +391,8 @@ class ExportForegroundService : Service() {
         }
 
     companion object {
+        const val MONITOR_URL = "qurancaption://export-monitor"
+        private val NOTIFICATION_COLOR = 0xFF2878C6.toInt()
         const val ACTION_START = "com.qurancaption.export.START"
         const val ACTION_UPDATE = "com.qurancaption.export.UPDATE"
         const val ACTION_BACKGROUND_READY = "com.qurancaption.export.BACKGROUND_READY"

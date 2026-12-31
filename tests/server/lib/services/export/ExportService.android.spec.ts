@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { Quran } from '$lib/classes/quran/Quran';
 import { prepareRender } from '$lib/services/export/prepareRender';
 import * as notifications from '$lib/platform/android/exportNotifications';
@@ -10,6 +11,7 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import ExportService, { applyExportProgress } from '$lib/services/export/ExportService';
 
 vi.mock('$lib/services/export/prepareRender', () => ({ prepareRender: vi.fn() }));
+vi.mock('@tauri-apps/plugin-deep-link', () => ({ getCurrent: vi.fn(), onOpenUrl: vi.fn() }));
 vi.mock('$lib/services/app/UserAttentionService', () => ({ notifyLongTaskCompletion: vi.fn() }));
 vi.mock('@tauri-apps/api/core', async (original) => ({
 	...(await original<typeof import('@tauri-apps/api/core')>()),
@@ -32,6 +34,24 @@ afterEach(() => {
 });
 
 describe('Android export coordination', () => {
+	it('opens the monitor on launch and on subsequent completion taps only', async () => {
+		const open = vi.fn();
+		const unlisten = vi.fn();
+		const link = 'qurancaption://export-monitor';
+		vi.mocked(onOpenUrl).mockResolvedValue(unlisten);
+		vi.mocked(getCurrent).mockResolvedValue([link]);
+		const stop = notifications.onExportNotificationClick(open);
+		await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+		const handle = vi.mocked(onOpenUrl).mock.calls[0][0];
+		handle(['qurancaption://other']);
+		expect(open).toHaveBeenCalledOnce();
+		handle([link]);
+		expect(open).toHaveBeenCalledTimes(2);
+		stop();
+		await Promise.resolve();
+		expect(unlisten).toHaveBeenCalledOnce();
+	});
+
 	it('keeps the activity screen awake when export can run in the background', async () => {
 		vi.useFakeTimers();
 		vi.stubGlobal('window', globalThis);

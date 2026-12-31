@@ -2,6 +2,7 @@ import { resolveResource } from '@tauri-apps/api/path';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { getCurrentWindow, UserAttentionType } from '@tauri-apps/api/window';
 import { globalState } from '$lib/runes/globalState.svelte';
+import { isAndroid } from '$lib/platform/capabilities';
 import {
 	isPermissionGranted,
 	requestPermission,
@@ -10,6 +11,7 @@ import {
 import { Howl } from 'howler';
 
 type AttentionLevel = 'success' | 'error';
+type NotificationTask = 'audio' | 'segmentation' | 'timing' | 'trim';
 
 let notificationIconPathPromise: Promise<string | undefined> | null = null;
 let notificationSoundPathPromise: Promise<string | undefined> | null = null;
@@ -96,9 +98,14 @@ async function requestWindowAttention(level: AttentionLevel): Promise<void> {
  *
  * @param {string} title Titre de la notification.
  * @param {string} body Contenu principal de la notification.
+ * @param {NotificationTask} [task] Pictogramme de la tâche sur Android.
  * @returns {Promise<void>} Promise résolue après la tentative d'envoi.
  */
-async function showDesktopNotification(title: string, body: string): Promise<void> {
+async function showDesktopNotification(
+	title: string,
+	body: string,
+	task?: NotificationTask
+): Promise<void> {
 	if (globalState.settings?.persistentUiState.desktopNotificationsEnabled === false) return;
 
 	try {
@@ -113,7 +120,9 @@ async function showDesktopNotification(title: string, body: string): Promise<voi
 			sendNotification({
 				title,
 				body,
-				icon: await getNotificationIconPath(),
+				...(isAndroid
+					? { icon: task && `qc_${task}`, largeIcon: 'mipmap/ic_launcher', iconColor: '#2878C6' }
+					: { icon: await getNotificationIconPath() }),
 				autoCancel: true
 			});
 		}
@@ -129,6 +138,7 @@ async function showDesktopNotification(title: string, body: string): Promise<voi
  * @param {string} params.title Titre de la notification.
  * @param {string} params.body Message de détail.
  * @param {'success' | 'error'} params.level Niveau de résultat.
+ * @param {NotificationTask} [params.task] Tâche affichée dans la notification Android.
  * @param {boolean} [params.skipWhenFocused] N'affiche pas la notification système si la
  *   fenêtre est déjà au premier plan (l'utilisateur voit déjà le résultat à l'écran).
  *   La demande d'attention fenêtre reste envoyée (no-op quand focus). Défaut : false.
@@ -138,6 +148,7 @@ export async function notifyLongTaskCompletion(params: {
 	title: string;
 	body: string;
 	level: AttentionLevel;
+	task?: NotificationTask;
 	skipWhenFocused?: boolean;
 }): Promise<void> {
 	if (typeof window === 'undefined') return;
@@ -155,6 +166,8 @@ export async function notifyLongTaskCompletion(params: {
 
 	await Promise.allSettled([
 		requestWindowAttention(params.level),
-		showNotification ? showDesktopNotification(params.title, params.body) : Promise.resolve()
+		showNotification
+			? showDesktopNotification(params.title, params.body, params.task)
+			: Promise.resolve()
 	]);
 }

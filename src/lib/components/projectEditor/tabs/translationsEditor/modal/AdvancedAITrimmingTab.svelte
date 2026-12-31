@@ -560,6 +560,7 @@
 			if (reportLines.length === 0) {
 				if (!task.minimized) toast.success(`${latestSummary} ${getActualUsageSummary()}.`);
 				await notifyLongTaskCompletion({
+					task: 'trim',
 					title: $LL.editor.aiTrimmingFinished(),
 					body: latestSummary,
 					level: 'success'
@@ -569,6 +570,7 @@
 					duration: 6000
 				});
 				await notifyLongTaskCompletion({
+					task: 'trim',
 					title: $LL.editor.aiTrimmingFinishedWithErrors(),
 					body: latestSummary,
 					level: 'error'

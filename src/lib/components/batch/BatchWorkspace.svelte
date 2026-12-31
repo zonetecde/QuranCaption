@@ -1509,6 +1509,7 @@
 				replaceExistingSubtitles || alignExisting
 			);
 			await notifyLongTaskCompletion({
+				task: 'segmentation',
 				title: batchMessage('segmentationCompletedTitle'),
 				body: batchMessage('segmentationCompletedBody', {
 					completed: segmentationProgress.completed,

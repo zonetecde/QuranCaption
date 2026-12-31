@@ -4512,7 +4512,7 @@ dependencies = [
 
 [[package]]
 name = "qurancaption"
-version = "4.1.8"
+version = "4.1.9"
 dependencies = [
  "base64 0.22.1",
  "bytemuck",

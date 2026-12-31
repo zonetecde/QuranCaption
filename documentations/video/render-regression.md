@@ -8,6 +8,9 @@ workflow. Changing versions can alter encoded outlines and the colors of transpa
 ## Run and review
 
 - `python scripts/render-regression.py list` reads the editor catalogues without encoding.
+- CI splits the full catalogue across four Windows runners by exported frame count. Use
+  `python scripts/render-regression.py list --shard 2 4` to see the second group or replace `list`
+  with `check` to reproduce it. If that group fails, inspect the `video-differences-2` artifact.
 - `python scripts/render-regression.py check video image layers transitions` exports just these
   projects and checks every frame. Choose the smallest directly affected subset by name.
 - `python scripts/render-regression.py render verse-portrait` creates a candidate in

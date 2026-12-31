@@ -536,7 +536,12 @@ def controls(row):
     return alternatives
 
 
-def export(names, render):
+def frame_count(project):
+    """Count exported frames across all selected ranges, including cuts."""
+    return round(sum(r['end'] - r['start'] for r in project['output']['ranges']) * FPS / 1000)
+
+
+def export(names, render, shard=None):
     """Regenerate the production catalogue and render only the selected inputs."""
     OUT.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, QC_RENDER_CATALOG=str(OUT / 'catalog.json'),
@@ -560,6 +565,18 @@ def export(names, render):
     unknown = set(names) - inputs.keys()
     if unknown:
         sys.exit(f'Unknown projects: {sorted(unknown)}')
+    if shard:
+        index, total = shard
+        if not 1 <= index <= total <= len(inputs):
+            sys.exit('--shard requires 1 <= index <= total <= number of projects')
+        # Place the longest exports first, using the catalogue so missing references still fail.
+        loads = [0] * total
+        sizes = [(frame_count(project), name) for name, project in inputs.items()]
+        for count, name in sorted(sizes, reverse=True):
+            slot = loads.index(min(loads))
+            loads[slot] += count
+            if slot + 1 != index:
+                del inputs[name]
     if not render:
         return inputs
     sources(inputs)
@@ -719,7 +736,7 @@ def validate(name, project, check):
     output = project['output']
     path = Path(output['path'])
     reference = REF / path.name
-    count = round(sum(r['end'] - r['start'] for r in output['ranges']) * FPS / 1000)
+    count = frame_count(project)
     audio = bool(project['media']['audios'])
     args = project['captions'][0]['output'], count, audio
     if check and not reference.exists():
@@ -845,14 +862,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['list', 'check', 'render', 'approve'])
     parser.add_argument('projects', nargs='*')
+    parser.add_argument('--shard', type=int, nargs=2, metavar=('INDEX', 'TOTAL'),
+                        help='list or check one balanced group of projects (1-based)')
     parser.add_argument('--all', action='store_true', help='approve the full reviewed suite')
     args = parser.parse_args()
     approving = args.action == 'approve'
+    if args.shard and args.action not in ('list', 'check'):
+        parser.error('--shard is only for list and check')
     if args.all and (not approving or args.projects):
         parser.error('--all is only for approving the complete suite')
     if approving and (not (args.projects or args.all) or os.getenv('CI')):
         parser.error('approve requires explicit project names or --all outside CI')
-    inputs = export(args.projects, args.action in ('check', 'render'))
+    inputs = export(args.projects, args.action in ('check', 'render'), args.shard)
     if args.action == 'list':
         print(*inputs, sep='\n')
         print(f'{len(inputs)} projects')

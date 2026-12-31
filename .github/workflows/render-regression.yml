@@ -10,6 +10,10 @@ permissions:
 
 jobs:
   compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -35,8 +39,10 @@ jobs:
           workspaces: src-tauri
           cache-bin: false
           key: visual
+          save-if: ${{ matrix.shard == 1 }}
       - run: ./scripts/distribution/windows-warp.ps1
       - name: Check DirectX device lifetime and diagnostics on Windows
+        if: matrix.shard == 1
         run:
           cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
           render::gpu::diagnostics::tests -- --include-ignored --test-threads=1
@@ -50,14 +56,18 @@ jobs:
           7z e $archive -o"$env:RUNNER_TEMP/qc-ffmpeg" -r ffmpeg.exe ffprobe.exe -y
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "$env:RUNNER_TEMP/qc-ffmpeg" >> $env:GITHUB_PATH
-      - name: Compare all reviewed exports
-        run: python -u scripts/render-regression.py check
+      - name: Compare reviewed exports
+        run: |
+          python -u scripts/render-regression.py check --shard ${{ matrix.shard }} ${{ strategy.job-total }}
       - name: Check preview drag, collision warnings and release against export
+        if: matrix.shard == 1
         run:
           cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
           render::gpu::preview_geometry_matches_export -- --ignored --exact
       - run: npx playwright install chromium
+        if: matrix.shard == 1
       - name: Check inspector suggestions, underline controls and drag gestures
+        if: matrix.shard == 1
         run: >-
           npm run test:browser -- --run --browser.connectTimeout=240000
           tests/client/lib/components/projectEditor/V4Flow.svelte.spec.ts
@@ -67,7 +77,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:
-          name: video-differences
+          name: video-differences-${{ matrix.shard }}
           path: |
             src-tauri/target/visual/candidates/*-diff.png
             src-tauri/target/visual/candidates/*.mp4

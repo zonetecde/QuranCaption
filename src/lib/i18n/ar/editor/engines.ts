@@ -29,6 +29,9 @@ export default {
 		acceptIssue: 'قبول «{issue}»',
 		advanced: 'خيارات متقدمة',
 		showAdvanced: 'إظهار الخيارات المتقدمة',
+		fillSilenceGaps: 'ملء فترات الصمت',
+		fillSilenceGapsHint:
+			'إبقاء كل ترجمة على الشاشة حتى تبدأ التالية، حتى أثناء فترات الصمت الطويلة.',
 		hideAdvanced: 'إخفاء الخيارات المتقدمة',
 		before: 'هامش البداية (مللي ثانية)',
 		after: 'هامش النهاية (مللي ثانية)',

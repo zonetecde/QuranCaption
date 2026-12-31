@@ -29,6 +29,9 @@ export default {
 		acceptIssue: 'Accept “{issue}”',
 		advanced: 'Advanced options',
 		showAdvanced: 'Show advanced options',
+		fillSilenceGaps: 'Fill silence gaps',
+		fillSilenceGapsHint:
+			'Keep each subtitle on screen until the next one starts, even during long pauses.',
 		hideAdvanced: 'Hide advanced options',
 		before: 'Leading margin (ms)',
 		after: 'Trailing margin (ms)',

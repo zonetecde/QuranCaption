@@ -1,3 +1,4 @@
+import type { SegmentationDraft } from '$lib/services/segmentation/types';
 import * as audioSources from '$lib/services/segmentation/audio';
 import { applyPreloadSegmentsToProject } from '$lib/services/segmentation/run-preload';
 import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
@@ -118,6 +119,46 @@ describe('importing consecutive aligner JSON files', () => {
 		vi.restoreAllMocks();
 	});
 
+	it.each(['api', 'local', 'import', 'default'] as const)(
+		'handles long and short silence gaps before preview without moving words (%s)',
+		async (mode) => {
+			const project = globalState.currentProject!;
+			const segments = [1, 7, 9.125].map((time_from, segment) => ({
+				...structuredClone(payload.segments[0]),
+				segment,
+				time_from,
+				time_to: time_from + 2
+			}));
+			const confirmDraft = vi.fn(async (_draft: SegmentationDraft) => true);
+			const options = { confirmDraft, fillSilenceGaps: true, padLeftMs: 0, padRightMs: 0 };
+			const result =
+				mode === 'import' || mode === 'default'
+					? await runAutoSegmentationFromImportedJson(
+							project,
+							{ segments },
+							mode === 'default' ? { confirmDraft } : options
+						)
+					: await runAutoSegmentationForProject(project, options, mode, {
+							providers: { [mode]: async () => ({ segments }) }
+						});
+			expect(result?.status).toBe('completed');
+			const end = mode === 'default' ? 3000 : 7000;
+			const expected = [
+				{
+					startTime: 1000,
+					endTime: end,
+					duration: end - 1000,
+					alignmentMetadata: { timeTo: end / 1000, words: payload.segments[0].words }
+				},
+				{ startTime: 7000, endTime: mode === 'default' ? 9000 : 9125 },
+				{ startTime: 9125, endTime: 11125 }
+			];
+			expect(confirmDraft.mock.calls[0][0].clips).toMatchObject(expected);
+			expect(globalState.getSubtitleTrack.clips).toMatchObject(expected);
+			expect(project.content.segmentationContext.alignedSegments[0].endMs).toBe(end);
+		}
+	);
+
 	it.each(['api', 'local'] as const)(
 		'keeps 100 subtitles when one %s word falls outside its segment',
 		async (mode) => {
@@ -225,6 +266,37 @@ describe('importing consecutive aligner JSON files', () => {
 		});
 		expect(globalState.getSubtitleTrack.clips).toMatchObject([
 			{ needsWbwTimestampReview: true, alignmentMetadata: { words: [] } }
+		]);
+	});
+
+	it('fills gaps when retiming existing subtitles from JSON', async () => {
+		const track = globalState.getSubtitleTrack;
+		track.clips.push(new SubtitleClip(5000, 8000, 1, 2, 0, 1, 'second', [], true, true));
+		const first = track.clips[0] as SubtitleClip;
+		const segment = payload.segments[0];
+		const segments = [
+			{
+				...segment,
+				time_from: 0,
+				time_to: 4.999,
+				ref_from: '1:1:1',
+				ref_to: '1:1:2',
+				words: first.alignmentMetadata!.words
+			},
+			{ ...segment, segment: 1, time_from: 7, time_to: 9 }
+		];
+		const result = await runAutoSegmentationFromImportedJson(
+			globalState.currentProject!,
+			{ segments },
+			{
+				subtitleApplicationMode: 'align',
+				fillSilenceGaps: true
+			}
+		);
+		expect(result?.status).toBe('completed');
+		expect(track.clips).toMatchObject([
+			{ id: first.id, startTime: 0, endTime: 7000 },
+			{ startTime: 7000, endTime: 9000 }
 		]);
 	});
 

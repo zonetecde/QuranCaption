@@ -3685,6 +3685,14 @@ type RootTranslation = {
 			 */
 			showAdvanced: string;
 			/**
+			 * F​i​l​l​ ​s​i​l​e​n​c​e​ ​g​a​p​s
+			 */
+			fillSilenceGaps: string;
+			/**
+			 * K​e​e​p​ ​e​a​c​h​ ​s​u​b​t​i​t​l​e​ ​o​n​ ​s​c​r​e​e​n​ ​u​n​t​i​l​ ​t​h​e​ ​n​e​x​t​ ​o​n​e​ ​s​t​a​r​t​s​,​ ​e​v​e​n​ ​d​u​r​i​n​g​ ​l​o​n​g​ ​p​a​u​s​e​s​.
+			 */
+			fillSilenceGapsHint: string;
+			/**
 			 * H​i​d​e​ ​a​d​v​a​n​c​e​d​ ​o​p​t​i​o​n​s
 			 */
 			hideAdvanced: string;
@@ -25701,6 +25709,14 @@ export type TranslationFunctions = {
 			 * Show advanced options
 			 */
 			showAdvanced: () => LocalizedString;
+			/**
+			 * Fill silence gaps
+			 */
+			fillSilenceGaps: () => LocalizedString;
+			/**
+			 * Keep each subtitle on screen until the next one starts, even during long pauses.
+			 */
+			fillSilenceGapsHint: () => LocalizedString;
 			/**
 			 * Hide advanced options
 			 */

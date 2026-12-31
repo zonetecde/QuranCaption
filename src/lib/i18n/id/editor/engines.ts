@@ -29,6 +29,9 @@ export default {
 		acceptIssue: 'Terima “{issue}”',
 		advanced: 'Opsi lanjutan',
 		showAdvanced: 'Tampilkan opsi lanjutan',
+		fillSilenceGaps: 'Isi jeda hening',
+		fillSilenceGapsHint:
+			'Tampilkan setiap takarir hingga takarir berikutnya dimulai, bahkan saat jeda panjang.',
 		hideAdvanced: 'Sembunyikan opsi lanjutan',
 		before: 'Jeda awal (md)',
 		after: 'Jeda akhir (md)',

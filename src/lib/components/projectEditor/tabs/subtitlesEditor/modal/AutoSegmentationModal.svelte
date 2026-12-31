@@ -61,6 +61,7 @@
 	const reading = $derived(mode === 'local' ? 'hafs' : cloudReading);
 	let left = $state(saved.padLeftMs ?? 100),
 		right = $state(saved.padRightMs ?? 200);
+	let fillSilenceGaps = $state(false);
 	let split = $state(false),
 		maxWords = $state(10),
 		stop = $state(false);
@@ -72,6 +73,8 @@
 		$LL.editor.recitationAI as typeof $LL.editor.recitationAI & {
 			showAdvanced: () => string;
 			hideAdvanced: () => string;
+			fillSilenceGaps: () => string;
+			fillSilenceGapsHint: () => string;
 		}
 	);
 	let advanced = $state(false);
@@ -280,6 +283,7 @@
 						};
 					}),
 				audioTrackId: trackId,
+				fillSilenceGaps,
 				subtitleApplicationMode: application
 			};
 			if (!importing) {
@@ -734,36 +738,46 @@
 					}}>{importing ? $LL.common.back() : $LL.editor.importHuggingFaceJson()}</button
 				>
 			{/if}
-			{#if mobile && !importing}{@render advancedToggle()}{/if}
-			{#if advanced && !importing}
+			{#if mobile}{@render advancedToggle()}{/if}
+			{#if advanced}
 				<fieldset
 					class="advanced border border-color rounded-xl"
 					aria-label={copy.advanced()}
 					use:revealOptions
 				>
-					<div class="columns">
-						<label
-							>{copy.before()}<input type="number" min="0" max="1000" bind:value={left} /></label
-						>
-						<label
-							>{copy.after()}<input type="number" min="0" max="1000" bind:value={right} /></label
-						>
-					</div>
-					{#if application !== 'align'}
-						<div class="columns split-options border-color">
-							<div class="flex items-center justify-between gap-2">
-								<label><input type="checkbox" bind:checked={split} />{copy.split()}</label>
+					{#if !importing}
+						<div class="columns">
+							<label
+								>{copy.before()}<input type="number" min="0" max="1000" bind:value={left} /></label
+							>
+							<label
+								>{copy.after()}<input type="number" min="0" max="1000" bind:value={right} /></label
+							>
+						</div>
+						{#if application !== 'align'}
+							<div class="columns split-options border-color">
+								<div class="flex items-center justify-between gap-2">
+									<label><input type="checkbox" bind:checked={split} />{copy.split()}</label>
+									{#if split}
+										<input type="number" aria-label={copy.split()} min="1" bind:value={maxWords} />
+									{/if}
+								</div>
 								{#if split}
-									<input type="number" aria-label={copy.split()} min="1" bind:value={maxWords} />
+									<label use:revealOptions
+										><input type="checkbox" bind:checked={stop} />{copy.stop()}</label
+									>
 								{/if}
 							</div>
-							{#if split}
-								<label use:revealOptions
-									><input type="checkbox" bind:checked={stop} />{copy.stop()}</label
-								>
-							{/if}
-						</div>
+						{/if}
 					{/if}
+					<label class="cursor-pointer border-color" class:split-options={!importing}>
+						<input type="checkbox" bind:checked={fillSilenceGaps} />
+						<span
+							>{copy.fillSilenceGaps()}<small class="block text-secondary"
+								>{copy.fillSilenceGapsHint()}</small
+							></span
+						>
+					</label>
 				</fieldset>
 			{/if}
 		{/if}
@@ -808,7 +822,7 @@
 				{$LL.editor.retrySegmentation()}
 			</button>
 		{:else}
-			<button class:me-auto={draft || running || importing} disabled={cancelling} onclick={back}
+			<button class:me-auto={draft || running} disabled={cancelling} onclick={back}
 				>{cancelling ? copy.cancelling() : draft ? $LL.common.back() : $LL.common.cancel()}</button
 			>
 		{/if}
@@ -824,7 +838,7 @@
 					}}>{copy.review()}</button
 				>{/if}
 		{:else if !running && !failure}
-			{#if !importing && !mobile}{@render advancedToggle()}{/if}
+			{#if !mobile}{@render advancedToggle()}{/if}
 			<button
 				class="btn-accent start"
 				disabled={!reading ||

@@ -134,6 +134,7 @@ export async function runAutoSegmentationForProject(
 			project,
 			headless: executionOptions.headless,
 			confirmDraft: options.confirmDraft,
+			fillSilenceGaps: options.fillSilenceGaps,
 			mix:
 				cloud && response.audio_id
 					? { trackId: audioTrackId, digest: await mixDigest(plan.audios) }

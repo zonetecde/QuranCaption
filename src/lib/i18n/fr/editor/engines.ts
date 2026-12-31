@@ -30,6 +30,9 @@ export default {
 		acceptIssue: 'Accepter « {issue} »',
 		advanced: 'Options avancées',
 		showAdvanced: 'Afficher les options avancées',
+		fillSilenceGaps: 'Combler les silences',
+		fillSilenceGapsHint:
+			'Prolonger chaque sous-titre jusqu’au début du suivant, même pendant les longues pauses.',
 		hideAdvanced: 'Masquer les options avancées',
 		before: 'Marge avant (ms)',
 		after: 'Marge après (ms)',

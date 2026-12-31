@@ -1,3 +1,4 @@
+import { durationBetweenMs, timelineMsToSeconds } from '$lib/core/time';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 
 /**
@@ -20,5 +21,21 @@ export function resolveSubtitleOverlaps(
 			if (start >= next.endTime) next.setEndTime(start + next.duration);
 			next.setStartTime(start);
 		}
+	}
+}
+
+/**
+ * Prolonge chaque sous-titre jusqu'au suivant sans décaler les mots de la récitation.
+ * @param {readonly (SubtitleClip | PredefinedSubtitleClip)[]} clips Sous-titres triés du brouillon.
+ * @returns {void}
+ */
+export function fillSilenceGaps(clips: readonly (SubtitleClip | PredefinedSubtitleClip)[]): void {
+	for (let i = 1; i < clips.length; i++) {
+		const previous = clips[i - 1];
+		const end = clips[i].startTime;
+		if (previous.endTime >= end) continue;
+		previous.endTime = end;
+		previous.duration = durationBetweenMs(previous.startTime, end);
+		if (previous.alignmentMetadata) previous.alignmentMetadata.timeTo = timelineMsToSeconds(end);
 	}
 }

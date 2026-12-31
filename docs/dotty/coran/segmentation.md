@@ -34,6 +34,11 @@ clipped sounds more room. When generating new captions, enable **Maximum words p
 limit the length. Enable **Respect stop signs** with that limit when you want the splits to take the
 recitation stops into account.
 
+For cloud, on-device or Hugging Face JSON results, open **Show advanced options** and enable **Fill
+silence gaps** to keep each subtitle visible until the next one starts, even across long pauses.
+This affects only gaps within the current result. Word timings, the first start and the last end
+stay unchanged. The option is off each time you open **Auto-segment**.
+
 ### Run and review
 
 Choose **Start Segmentation**. During **Analysis**, the engine finds pauses, identifies verses and

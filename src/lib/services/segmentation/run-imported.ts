@@ -19,7 +19,12 @@ import { normalizeRiwayahSegmentationResponse } from './riwayah';
 
 type ImportedOptions = Pick<
 	AutoSegmentationOptions,
-	'signal' | 'confirmDraft' | 'audioLaneIndex' | 'audioTrackId' | 'subtitleApplicationMode'
+	| 'signal'
+	| 'confirmDraft'
+	| 'audioLaneIndex'
+	| 'audioTrackId'
+	| 'subtitleApplicationMode'
+	| 'fillSilenceGaps'
 > &
 	Pick<AutoSegmentationExecutionOptions, 'onApplying'>;
 
@@ -90,6 +95,7 @@ async function runAutoSegmentationFromImportedJsonCore(
 			project,
 			headless,
 			confirmDraft: options.confirmDraft,
+			fillSilenceGaps: options.fillSilenceGaps,
 			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId])),
 			audioTrackId
 		});

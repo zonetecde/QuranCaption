@@ -47,7 +47,7 @@ import {
 	getSegmentWords,
 	splitWordsAtReferenceReset
 } from './context';
-import { resolveSubtitleOverlaps } from './timeline';
+import { fillSilenceGaps, resolveSubtitleOverlaps } from './timeline';
 import { padLocalDraft } from './padding';
 import { splitLocalTemplate } from './split';
 import { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
@@ -638,6 +638,7 @@ export async function applySegmentationResponseToProject(
 				c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
 		);
 		padLocalDraft(clips, alignedResult.storedAlignedSegments, params.localOptions);
+		if (params.fillSilenceGaps) fillSilenceGaps(clips);
 		if (
 			!isCurrent() ||
 			(params.confirmDraft &&
@@ -845,6 +846,7 @@ export async function applySegmentationResponseToProject(
 	builtClips.sort((a, b) => a.startTime - b.startTime);
 	resolveSubtitleOverlaps(builtClips);
 	padLocalDraft(builtClips, storedAlignedSegments, params.localOptions);
+	if (params.fillSilenceGaps) fillSilenceGaps(builtClips);
 	if (segmentationSource !== 'import') bindAnalyzedSubtitles(builtClips, sources);
 	if (appendOffsetMs > 0) {
 		for (const clip of builtClips) {

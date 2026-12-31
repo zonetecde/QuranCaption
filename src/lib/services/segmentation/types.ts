@@ -153,6 +153,7 @@ export type AutoSegmentationOptions = {
 	riwayah?: SegmentationRiwayah;
 	includeWbwTimestamps?: boolean;
 	subtitleApplicationMode?: SubtitleApplicationMode;
+	fillSilenceGaps?: boolean;
 	/** Appelé une fois après la confirmation de l'écrasement. */
 	onRunConfirmed?: (() => void | Promise<void>) | null;
 };
@@ -269,6 +270,7 @@ export type ApplySegmentationResponseParams = {
 	segmentationSource: 'api' | 'local' | 'import';
 	includeWbwTimestamps: boolean;
 	subtitleApplicationMode?: SubtitleApplicationMode;
+	fillSilenceGaps?: boolean;
 	modelName?: string | null;
 	device?: SegmentationDevice | null;
 	riwayah?: SegmentationRiwayah | null;

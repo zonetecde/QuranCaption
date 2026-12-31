@@ -39,15 +39,30 @@
 	let cpuAvailable = $state<boolean>();
 	let intelName = $state<string | null>(null);
 	let compatibility = $state<number>();
-	let modeError = $state(false);
+	let error = $state(false);
+	let saving = $state(false);
+	let status = $state<{
+		preference: number;
+		compatibility_rules: string;
+		compatibility_recovery: number;
+		compatibility_mode: number;
+		basic: boolean;
+	}>();
 
-	/** @param {number} [mode] Choix local du téléphone. @returns {Promise<void>} Lit ou enregistre le mode de l’aperçu. */
+	/** @param {number} [mode] Choix local du téléphone.
+	 * @returns {Promise<void>} Sépare la préférence des protections effectives de la session. */
 	async function previewMode(mode?: number): Promise<void> {
-		modeError = false;
+		if (saving) return;
+		saving = true;
+		error = false;
 		try {
-			compatibility = await invoke<number>('android_preview_mode', { mode });
+			if (mode !== undefined) await invoke('android_preview_mode', { mode });
+			status = await invoke<NonNullable<typeof status>>('android_compatibility');
+			compatibility = status.preference;
 		} catch {
-			modeError = true;
+			error = true;
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -148,17 +163,27 @@
 				<Select
 					label={$preferences.previewCompatibility()}
 					value={compatibility}
-					disabled={compatibility === undefined}
+					disabled={saving || compatibility === undefined}
 					options={[
+						{ value: 3, label: $preferences.rendererAuto() },
 						{ value: 0, label: 'Vulkan' },
 						{ value: 1, label: $preferences.previewLight() },
 						{ value: 2, label: $preferences.previewFull() }
 					]}
-					onChange={previewMode}
+					onChange={(mode) => previewMode(mode)}
 				/>
 			</div>
 			<p class="text-xs text-thirdly">{$preferences.previewCompatibilityHelp()}</p>
-			{#if modeError}<p role="alert">{$preferences.previewModeError()}</p>{/if}
+			{#if status?.compatibility_recovery}
+				<p class="text-xs text-secondary">
+					{status.compatibility_recovery === 2
+						? $preferences.previewFullNotice()
+						: $preferences.previewLightNotice()}
+				</p>
+			{:else if status?.compatibility_rules || status?.basic}
+				<p class="text-xs text-secondary">{$preferences.deviceProtection()}</p>
+			{/if}
+			{#if error}<p role="alert">{$preferences.previewModeError()}</p>{/if}
 		</div>
 	{/if}
 

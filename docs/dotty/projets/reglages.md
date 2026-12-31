@@ -40,6 +40,13 @@ If a local preset preview is missing, search for **Generate local preset thumbna
 a bug**, **Suggest a feature**, **Leave a review** or **Support the project** to reach the
 corresponding form or page.
 
+### Telemetry
+
+Under **Quran Caption**, open **Telemetry** to manage
+[translation contributions](../traductions/decoupage.md) and
+[automatic crash reports](aide-et-retour.md). On Android, you can also turn stability statistics on
+or off. These settings do not change usage analytics.
+
 ## More information
 
 - [Install resources and connect useful accounts](../projets/comptes-et-ressources.md)

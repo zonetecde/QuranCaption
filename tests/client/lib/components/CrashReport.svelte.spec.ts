@@ -4,6 +4,7 @@ import CrashReport, {
 	automaticReports,
 	automaticAttachments
 } from '$lib/components/modals/CrashReport.svelte';
+import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
@@ -36,7 +37,7 @@ test('declining deletes only the current report and never opts in', async () => 
 	render(CrashReport);
 	await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeTruthy());
 	expect(invoke).toHaveBeenCalledTimes(1);
-	document.querySelector<HTMLInputElement>('dialog input.automatic')!.click();
+	expect(document.querySelector('dialog input.automatic')).toBeNull();
 	document.querySelector<HTMLButtonElement>('dialog .skip')!.click();
 	await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
 	expect(invoke).toHaveBeenLastCalledWith('resolve_crash', {
@@ -47,7 +48,9 @@ test('declining deletes only the current report and never opts in', async () => 
 	expect(localStorage.getItem('qc-send-crash-reports')).toBeNull();
 });
 
-test('automatic sending requires explicit consent and a successful send', async () => {
+test('a manual retry does not change automatic reporting or the saved attachment choice', async () => {
+	// Le navigateur peut conserver les diagnostics d’un autre scénario.
+	renderDiagnostics.set('');
 	invoke
 		.mockResolvedValueOnce([report])
 		.mockRejectedValueOnce('offline')
@@ -55,14 +58,21 @@ test('automatic sending requires explicit consent and a successful send', async 
 	render(CrashReport);
 	await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeTruthy());
 	document.querySelector<HTMLInputElement>('dialog section input')!.click();
-	document.querySelector<HTMLInputElement>('dialog input.automatic')!.click();
 	const send = document.querySelector<HTMLButtonElement>('dialog .send')!;
 	send.click();
 	await vi.waitFor(() => expect(document.querySelector('dialog [role=alert]')).toBeTruthy());
 	expect(localStorage.getItem('qc-send-crash-reports')).toBeNull();
 	send.click();
-	await vi.waitFor(() => expect(localStorage.getItem('qc-send-crash-reports')).toBe('summary'));
+	await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+	expect(invoke).toHaveBeenLastCalledWith('resolve_crash', {
+		id: report.id,
+		send: true,
+		attach: false
+	});
+	expect(localStorage.getItem('qc-send-crash-reports')).toBeNull();
 	await cleanup();
+	automaticAttachments.set(false);
+	automaticReports.set(true);
 	invoke.mockReset().mockResolvedValueOnce([report]).mockResolvedValueOnce(undefined);
 	render(CrashReport);
 	await vi.waitFor(() =>

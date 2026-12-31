@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "version": 0,
+  "rules": [
+    {
+      "id": "powervr-a04e",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "PowerVR shader compiler crash",
+      "match": {
+        "models": ["SM-A042F"],
+        "sdkMin": 34,
+        "sdkMax": 34
+      },
+      "actions": {
+        "basic": true,
+        "allowGles": false
+      }
+    },
+    {
+      "id": "webview-t509",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "WebView glBindTexture crash",
+      "match": {
+        "models": ["SM-T509"],
+        "sdkMin": 31,
+        "sdkMax": 31
+      },
+      "actions": {
+        "mode": 2
+      }
+    },
+    {
+      "id": "preview-oppo",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "Native preview crashes on this Android version",
+      "match": {
+        "models": ["CPH2239"],
+        "sdkMin": 29,
+        "sdkMax": 29
+      },
+      "actions": {
+        "mode": 1
+      }
+    },
+    {
+      "id": "preview-a20",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "Native preview crashes on this Android version",
+      "match": {
+        "models": ["SM-A205F", "SM-A205FN", "SM-A205G", "SM-A205GN", "SM-A205W", "SM-A205YN", "SM-A205U", "SM-A205U1", "SM-S205DL"],
+        "sdkMin": 30,
+        "sdkMax": 30
+      },
+      "actions": {
+        "mode": 1
+      }
+    },
+    {
+      "id": "preview-sdk31",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "Native preview crashes on this Android version",
+      "match": {
+        "models": ["M2101K7BL", "M2101K7BNY", "M2101K7BG", "M2101K7BI", "Infinix X6515"],
+        "sdkMin": 31,
+        "sdkMax": 31
+      },
+      "actions": {
+        "mode": 1
+      }
+    },
+    {
+      "id": "preview-sdk33",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "Native preview crashes on this Android version",
+      "match": {
+        "models": ["M2103K19G", "M2103K19PG", "M2103K19Y"],
+        "sdkMin": 33,
+        "sdkMax": 33
+      },
+      "actions": {
+        "mode": 1
+      }
+    },
+    {
+      "id": "preview-device33",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "Native preview crashes on this Android version",
+      "match": {
+        "devices": ["secret", "a32"],
+        "sdkMin": 33,
+        "sdkMax": 33
+      },
+      "actions": {
+        "mode": 1
+      }
+    },
+    {
+      "id": "preview-sdk34",
+      "enabled": true,
+      "priority": 0,
+      "rollout": 100,
+      "reason": "Native preview crashes on this Android version",
+      "match": {
+        "models": ["22101316UG", "22101316UP", "22101316UCP", "itel A6610L"],
+        "sdkMin": 34,
+        "sdkMax": 34
+      },
+      "actions": {
+        "mode": 1
+      }
+    }
+  ]
+}

@@ -111,7 +111,7 @@ class ExportForegroundService : Service() {
      * @param intent Intent contenant la progression courante.
      */
     private fun updateExport(intent: Intent) {
-        if (!matchesExport(intent)) return
+        if (!matchesExport(intent) || isCancellationRequested(this, exportId)) return
         val nextState = intent.getStringExtra(EXTRA_STATE).orEmpty().ifBlank { state }
         val nextProgress = intent.getIntExtra(EXTRA_PROGRESS, progress).coerceIn(0, 100)
         if (nextState == "Exported") {
@@ -133,7 +133,7 @@ class ExportForegroundService : Service() {
      * @param intent Intent identifiant l'export actif.
      */
     private fun markBackgroundReady(intent: Intent) {
-        if (!matchesExport(intent)) return
+        if (!matchesExport(intent) || isCancellationRequested(this, exportId)) return
         backgroundReady = true
         notifyProgress()
     }
@@ -156,19 +156,26 @@ class ExportForegroundService : Service() {
         stopSelf()
     }
 
+    /** Le moteur refuse l'annulation dès que la copie définitive est engagée. */
+    @androidx.annotation.Keep
+    private external fun nativeCancelExport(exportId: String): Boolean
+
     /**
      * Marque l'export comme annulé pour les boucles Rust et JavaScript.
      *
      * @param intent Intent identifiant l'export à annuler.
      */
     private fun cancelExport(intent: Intent) {
-        if (!matchesExport(intent)) return
-        preferences(this).edit().putBoolean(cancellationKey(exportId), true).apply()
+        if (!matchesExport(intent) || completed) return
+        val id = exportId
+        // Une WebView en veille peut différer son prochain contrôle de la notification.
+        if (!runCatching { nativeCancelExport(id) }.getOrDefault(true)) return
+        preferences(this).edit().putBoolean(cancellationKey(id), true).apply()
         state = cancellingLabel
         notifyProgress(cancellable = false)
         Handler(Looper.getMainLooper()).postDelayed(
             {
-                if (isCancellationRequested(this, exportId)) {
+                if (!completed && exportId == id && isCancellationRequested(this, id)) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
@@ -331,7 +338,7 @@ class ExportForegroundService : Service() {
     private fun serviceIntent(action: String): PendingIntent =
         PendingIntent.getService(
             this,
-            action.hashCode(),
+            exportId.hashCode(),
             Intent(this, ExportForegroundService::class.java).apply {
                 this.action = action
                 putExtra(EXTRA_EXPORT_ID, exportId)

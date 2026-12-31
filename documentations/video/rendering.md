@@ -417,23 +417,32 @@ cibles avant toute extrapolation à un montage vidéo long ou à un téléphone.
   `macOSPrivateApi`). Le décodage et l'audio suivent le chemin desktop.
 - **Android** — `src-tauri/plugins/android-media/` relie `src/mobile.rs` à
   `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`. Les callbacks
-  `SurfaceHolder` transmettent la `SurfaceView` à `render/android.rs` par JNI. `ANativeWindow` porte
-  la surface Vulkan ou OpenGL ES en mode de compatibilité. Les vignettes de presets suivent ce
-  choix. Seul le mode maximal applique le dessin logiciel à la WebView. Les modes de l’aperçu ne
-  modifient pas l’export. `PreviewMode.initial` cible les couples modèle ou nom de code et version
-  Android identifiés dans les rapports V4. Vérifier les identifiants dans le
+  `SurfaceHolder` transmettent la `Surface` par Binder au service privé `:preview`. Le moteur,
+  Media3, les vignettes et les codecs de lecture s’exécutent dans ce processus. `render/service.rs`
+  sépare les commandes du lecteur, les demandes de vignettes et les requêtes vers l’éditeur sur
+  trois sockets locales. Les pixels restent dans les tampons Android. La perte du canal provoque une
+  seule relance automatique de la scène au curseur courant. En cas de nouvel échec, le projet reste
+  ouvert et propose une relance manuelle. Cette séparation ne protège pas la WebView d’un crash de
+  son propre processus. `ANativeWindow` porte la surface Vulkan ou OpenGL ES. Le mode maximal réduit
+  les effets et applique le dessin logiciel à la WebView. Les vignettes gardent les effets sur les
+  pilotes compatibles et masquent toujours les pistes remplacées par un décor. Les modes de l’aperçu
+  ne modifient pas l’export. Le
+  [catalogue embarqué](../../src-tauri/gen/android/app/src/main/res/raw/android_compatibility.json)
+  reprend les couples modèle ou nom de code et version Android identifiés dans les rapports V4.
+  Vérifier les identifiants dans le
   [catalogue Google Play](https://storage.googleapis.com/play_public/supported_devices.csv) avant
-  d’ajouter une règle. Sur Android 11+, `recoverPreview` vérifie le processus et l’heure de l’arrêt
-  avant de passer au niveau suivant pour un crash natif de signal 6, 7 ou 11. Le lecteur détache la
-  surface avant de recycler ses programmes et attend la fin du travail GPU avant de relâcher la
+  d’ajouter une règle. Sur Android 11+, `RenderLink` vérifie le processus et l’heure de l’arrêt
+  avant de passer au niveau suivant sur un crash natif confirmé (statut 0, 6, 7 ou 11).
+  `recoverPreview` couvre encore l’arrêt du processus principal pendant l’aperçu. Le lecteur détache
+  la surface avant de recycler ses programmes et attend la fin du travail GPU avant de relâcher la
   fenêtre. La disparition du holder suspend la présentation tout en conservant le périphérique et
   les textures. Le rectangle est recalé sur la partie visible. `android/media.rs` pilote une session
   ExoPlayer par clip audio actif dans
   `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première source de
   lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position après
   leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un exécuteur
-  distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour l'application.
-  Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
+  distinct des conversions ordinaires et sont limités à 24 sessions simultanées par processus. Les
+  fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
 
 Le lecteur partage la pagination par tranches de 10 s et attend la révision `presented` avant
 d'actualiser le curseur. Le registre conserve une entrée par fenêtre desktop et une seule pour
@@ -466,6 +475,40 @@ Android utilise Java 17, le SDK 36, `NDK_HOME` (27.2.12479018 sur le poste Xiaom
 `aarch64-linux-android`. Utiliser `com.qurancaption` sans suffixe sur Android et ordinateur pour
 retrouver les dossiers historiques. Sur Android, la mise à jour nécessite une signature compatible
 avec celle de la version installée. Conserver la V3 et ses données en cas de refus d’installation.
+
+### Compatibilité Android
+
+L’activité démarre hors ligne avec le catalogue embarqué et la dernière publication vérifiée. Elle
+télécharge en arrière-plan au plus une fois par heure
+`https://api.qurancaption.com/android/compatibility.json`. Le serveur répond 204 avant la première
+publication. La signature SHA256withRSA couvre les octets UTF-8 de `payload`.
+`CompatibilityRules.kt` vérifie la clé publique intégrée, le schéma, la taille et les bornes. Une
+version supérieure prend effet au prochain lancement du processus principal. Deux échecs au
+démarrage ou deux crashs confirmés du moteur déclenchent un retour local au catalogue précédent. Une
+republication depuis **Device Compatibility** conserve une numérotation croissante.
+
+La cohorte locale est un entier de 0 à 99. Une règle s’applique si son pourcentage est supérieur à
+cet entier et si tous les critères correspondent. Les modèles sont exacts et les noms de GPU et
+pilotes acceptent un fragment insensible à la casse. Le moteur mémorise les adaptateurs ouverts par
+wgpu pour le lancement suivant, sans lancer de sonde graphique au démarrage. Toute mise à jour du
+système invalide ces mesures. Les règles distantes se superposent au catalogue intégré par priorité
+et identifiant croissants, champ par champ. Un même identifiant remplace la règle intégrée dans sa
+cible. Une protection de pilote fatale intégrée reste prioritaire.
+
+Dans les paramètres d’édition, **Automatique** suit le catalogue. Le choix explicite de
+l’utilisateur est conservé séparément du mode de secours. Changer de préférence réinitialise ce
+dernier. Les restrictions de pilote continuent de s’appliquer. La pression mémoire et thermique et
+les temps de trame ajustent la cadence et la définition en lecture sans modifier le projet ou la
+résolution exportée. La tentative de décodage matériel exige une règle explicite et une sonde
+MediaCodec compatible. En cas d’échec, le décodeur logiciel reste disponible.
+
+Le partage des statistiques de stabilité est activé par défaut, sauf si l’utilisateur l’a désactivé
+dans **Paramètres → Télémétrie → Partager les statistiques de stabilité Android**. Les événements
+sont envoyés en arrière-plan à l’API de Quran Caption avec le profil technique à chaque démarrage du
+processus principal, au premier chargement de l’aperçu, à sa première erreur, au résultat d’un
+export vidéo non annulé et lors d’une récupération réussie. Les envois échoués ne sont pas
+conservés. L’application n’envoie ni projet, ni identifiant d’installation, ni numéro de cohorte
+avec ces compteurs. Les rapports de plantage conservent leur propre consentement.
 
 ### Première validation sur Xiaomi 12, Android 15
 
@@ -539,11 +582,13 @@ complète. Refaire une comparaison à charge contrôlée avant de conclure sur c
 
 Les traductions partagent les limites de leur segment source. Le décodage et le transfert des pixels
 à l'encodeur utilisent encore la mémoire CPU. Le moteur ferme les décodeurs vidéo qui ne sont plus
-actifs. Le budget estimé des trames et textures actives est de 384 Mio sur Android et 1 Gio sur
-desktop. Une limite de ressources signalée par le rendu interrompt la prévisualisation ou l'export
-et consigne le motif précis dans le journal natif. L'interface dépend du WebView de chaque système.
-Vérifier les gros projets, la mémoire et la reprise après interruption sur matériel réel. Linux ne
-dispose pas des commandes natives V4 dans `src-tauri/src/lib.rs` et `src-tauri/src/app/invoke.rs`.
+actifs. Sur Android, le plafond estimé des trames et textures du décodeur tient compte de la RAM et
+du catalogue, jusqu’à 384 Mio. Sous ce seuil, l’export fonctionne sans image d’avance pour conserver
+la définition des sources. Le plafond reste de 1 Gio sur ordinateur. Une limite de ressources
+signalée par le rendu interrompt la prévisualisation ou l'export et consigne le motif précis dans le
+journal natif. L'interface dépend du WebView de chaque système. Vérifier les gros projets, la
+mémoire et la reprise après interruption sur matériel réel. Linux ne dispose pas des commandes
+natives V4 dans `src-tauri/src/lib.rs` et `src-tauri/src/app/invoke.rs`.
 
 Pour retrouver le comportement historique des composants Svelte de V3, consulter
 `git show 57963379:documentations/rendering.md`. Les validations déjà effectuées et les diagnostics

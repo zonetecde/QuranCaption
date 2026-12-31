@@ -64,6 +64,9 @@ export default {
 	recovered:
 		'La vidéo a été encodée, mais son enregistrement à la destination choisie a échoué. Conservez ce fichier de secours.',
 	gpu: 'Connexion au GPU perdue. Vérifiez le pilote graphique.',
+	unsupportedEffects:
+		'Le pilote graphique de cet appareil ne peut pas exporter certains effets ou mouvements de caméra de ce projet.',
+	processStopped: 'Le moteur d’export s’est arrêté. Réessayez avec une résolution plus faible.',
 	encoding: 'Erreur d’encodage. Vérifiez les paramètres du codec.',
 	unknown: 'L’export a échoué. Consultez le journal technique.',
 

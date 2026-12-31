@@ -1,5 +1,6 @@
 export default {
 	nativePreview: {
+		enableCompatibility: 'Enable compatibility mode',
 		renderer: 'Starting the player',
 		guides: 'Preparing text',
 		captions: 'Laying out captions',
@@ -7,6 +8,7 @@ export default {
 		frame: 'Rendering the first frame',
 		updating: 'Updating preview',
 		retry: 'Retry',
+		processStopped: 'The preview stopped. Your project is still open.',
 		playbackQuality: 'Scene quality during playback',
 		automatic: 'Automatic',
 		key: 'Chroma key',

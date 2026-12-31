@@ -9,6 +9,8 @@ use std::time::SystemTime;
 struct Source {
     original: [u32; 2],
     size: [u32; 2],
+    #[cfg(target_os = "android")]
+    decoder: Option<&'static str>,
     start: f64,
     end: Option<f64>,
 }
@@ -45,6 +47,40 @@ impl Source {
         Ok(source)
     }
 
+    /// Interroge le téléphone une fois par version de fichier, avant la rotation du flux.
+    #[cfg(target_os = "android")]
+    fn decoder(stream: &serde_json::Value) -> Option<&'static str> {
+        use jni::objects::JValue;
+        if !compatibility().hardware_decode || stream["pix_fmt"] != "yuv420p" {
+            return None;
+        }
+        let (codec, mime) = match stream["codec_name"].as_str()? {
+            "h264" => ("h264_mediacodec", "video/avc"),
+            "hevc" => ("hevc_mediacodec", "video/hevc"),
+            _ => return None,
+        };
+        let vm =
+            unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) }.ok()?;
+        let mut env = vm.attach_current_thread().ok()?;
+        let mime = env.auto_local(env.new_string(mime).ok()?);
+        let profile = env.auto_local(env.new_string(stream["profile"].as_str()?).ok()?);
+        let supported = crate::android::media::call_activity(
+            &mut env,
+            "nativeCanDecode",
+            "(Ljava/lang/String;Ljava/lang/String;II)Z",
+            &[
+                JValue::Object(&mime),
+                JValue::Object(&profile),
+                JValue::Int(stream["width"].as_i64()? as i32),
+                JValue::Int(stream["height"].as_i64()? as i32),
+            ],
+        )
+        .ok()?
+        .z()
+        .ok()?;
+        supported.then_some(codec)
+    }
+
     /// Détermine le format réel après rotation automatique de la vidéo par FFmpeg.
     fn probe(clip: &Clip) -> Result<Self, String> {
         let data: serde_json::Value = serde_json::from_str(&platform::probe(
@@ -52,7 +88,7 @@ impl Source {
                 "-v",
                 "error",
                 "-show_entries",
-                "stream=codec_type,width,height,start_time,duration:stream_side_data=rotation:format=start_time,duration",
+                "stream=codec_type,codec_name,profile,pix_fmt,width,height,start_time,duration:stream_side_data=rotation:format=start_time,duration",
                 "-of",
                 "json",
                 &clip.path,
@@ -100,6 +136,8 @@ impl Source {
         Ok(Self {
             original: size,
             size,
+            #[cfg(target_os = "android")]
+            decoder: Self::decoder(stream),
             start,
             end,
         })
@@ -113,6 +151,28 @@ impl Source {
         }
         self.original
             .map(|n| ((n * limit + longest) / (2 * longest)).max(1) * 2)
+    }
+
+    /// Répartit la mémoire de l'aperçu entre sources simultanées, y compris les images fixes.
+    #[cfg(any(target_os = "android", test))]
+    fn preview_size(&self, limit: u32, bytes: usize, still: bool) -> [u32; 2] {
+        let pixels = bytes / (4 * frame_slots(still, QUEUE_DEPTH));
+        let [w, h] = self.scaled_size(limit);
+        if w as usize * h as usize <= pixels {
+            return [w, h];
+        }
+        // Vérifier la taille après l'arrondi pair du filtre, même pour les images très étroites.
+        let (mut low, mut high) = (2, w.max(h));
+        while low < high {
+            let side = (low + high).div_ceil(2);
+            let [w, h] = self.scaled_size(side);
+            if w as usize * h as usize > pixels {
+                high = side - 1;
+            } else {
+                low = side;
+            }
+        }
+        self.scaled_size(low)
     }
 
     /// Maps the timeline to a container-relative seek and an optional delayed-stream loop cycle.
@@ -140,6 +200,13 @@ fn frame_slots(still: bool, depth: usize) -> usize {
     }
 }
 
+/// Réduit la file hors écran sur les petits budgets sans toucher aux pixels de la source.
+#[cfg(any(target_os = "android", test))]
+fn android_decoder_budget(preview: bool, mb: u32) -> (usize, usize) {
+    let mb = mb.clamp(32, 384) as usize;
+    (mb * 1024 * 1024, usize::from(preview || mb == 384))
+}
+
 struct Decoder {
     pipe: Option<Pipe>,
     frames: Option<mpsc::Receiver<Vec<u8>>>,
@@ -165,6 +232,7 @@ impl Decoder {
         time: f64,
         frame: u64,
         fps: FrameRate,
+        depth: usize,
     ) -> Result<Self, String> {
         let (position, cycle) = source.position(clip, time);
         let (recycle, pool) = mpsc::channel();
@@ -187,13 +255,22 @@ impl Decoder {
         let mut args = ["-v", "error", "-nostdin", "-threads", "3"]
             .map(String::from)
             .to_vec();
+        #[cfg(target_os = "android")]
+        if let Some(decoder) = source.decoder {
+            args.extend(["-c:v", decoder].map(String::from));
+        }
         // Garder l'image dont la durée couvre la coupe. Le filtre élimine le préroulage
         // au temps zéro, sans avancer à l'image suivante entre deux PTS.
         let mut filter =
             format!("fps={fps}:start_time=0:round=up,tpad=stop_mode=clone:stop_duration=0.25");
         if source.size != source.original {
             let [w, h] = source.size;
-            filter.push_str(&format!(",scale={w}:{h}:flags=bilinear"));
+            if clip.image {
+                filter.clear();
+            } else {
+                filter.push(',');
+            }
+            filter.push_str(&format!("scale={w}:{h}:flags=bilinear"));
         }
         if !clip.image {
             if clip.repeat && cycle.is_none() {
@@ -215,7 +292,11 @@ impl Decoder {
                 "-filter_threads",
                 "2",
                 "-vf",
-                if clip.image { "null" } else { &filter },
+                if clip.image && source.size == source.original {
+                    "null"
+                } else {
+                    &filter
+                },
                 "-pix_fmt",
                 "rgba",
                 "-threads",
@@ -227,7 +308,7 @@ impl Decoder {
             .map(String::from),
         );
         let (pipe, mut input) = Pipe::reader(args)?;
-        let (tx, rx) = mpsc::sync_channel(if clip.image { 1 } else { QUEUE_DEPTH });
+        let (tx, rx) = mpsc::sync_channel(if clip.image { 1 } else { depth });
 
         let length = decoder.bytes;
 
@@ -304,14 +385,22 @@ pub struct Layers {
     pub(in crate::render) seek: bool,
     current: HashMap<usize, Decoder>,
     video_limit: u32,
+    #[cfg(target_os = "android")]
+    software: std::collections::HashSet<usize>,
     pub(in crate::render) has_background: bool,
     pub(in crate::render) picture: Vec<Layer>,
 }
 impl Layers {
-    /// Ne rouvre que les vidéos dont la résolution change au passage en plein écran.
-    pub(in crate::render) fn resize_video(&mut self, view: &View, quality: u8) -> bool {
+    /// Ne rouvre les décodeurs que si leur taille ou la cadence du flux change.
+    pub(in crate::render) fn resize_video(
+        &mut self,
+        view: &View,
+        quality: u8,
+        scale: u8,
+        rate_changed: bool,
+    ) -> bool {
         let side = view.rect[2].max(view.rect[3]);
-        let limit = if quality == 100 || cfg!(desktop) && side > 1920. {
+        let limit = if quality == 100 && scale == 100 || cfg!(desktop) && side > 1920. {
             0
         } else if side <= 960. {
             960
@@ -320,13 +409,16 @@ impl Layers {
         } else {
             1920
         };
-        if self.video_limit == limit {
+        let limit = limit * u32::from(scale) / 100;
+        if self.video_limit == limit && !rate_changed {
             return false;
         }
         self.video_limit = limit;
         let count = self.current.len();
-        self.current
-            .retain(|_, d| d.still || d.source.size == d.source.scaled_size(limit));
+        self.current.retain(|_, d| {
+            d.still && cfg!(desktop)
+                || (d.still || !rate_changed) && d.source.size == d.source.scaled_size(limit)
+        });
         self.current.len() != count
     }
 
@@ -383,6 +475,7 @@ impl Layers {
         fps: FrameRate,
     ) -> Result<bool, String> {
         let ms = time::from_seconds(time) as f64 / 1000.;
+        // Un décor de remplacement indisponible ne doit jamais révéler la piste masquée.
         let replace = !gpu.alpha
             && gpu
                 .atlas
@@ -398,16 +491,28 @@ impl Layers {
         let active: std::collections::HashSet<_> = choices.clone().map(|(id, _)| id).collect();
         self.current.retain(|id, _| active.contains(id));
 
-        let budget = if cfg!(target_os = "android") {
-            384
-        } else {
-            1024
-        } * 1024
-            * 1024;
+        #[cfg(desktop)]
+        let (budget, depth) = (1024 * 1024 * 1024, QUEUE_DEPTH);
+        #[cfg(target_os = "android")]
+        let (budget, depth, share) = {
+            let settings = gpu.profile.unwrap_or_else(compatibility);
+            let (budget, depth) = android_decoder_budget(gpu.preview, settings.decoder_budget_mb);
+            let pressure = if gpu.preview {
+                memory_pressure().min(2)
+            } else {
+                0
+            };
+            let share = (budget >> pressure) / active.len().max(1);
+            if gpu.preview {
+                self.current
+                    .retain(|_, d| d.bytes * frame_slots(d.still, depth) <= share);
+            }
+            (budget, depth, share)
+        };
         let mut bytes: usize = self
             .current
             .values()
-            .map(|decoder| decoder.bytes * frame_slots(decoder.still, QUEUE_DEPTH))
+            .map(|decoder| decoder.bytes * frame_slots(decoder.still, depth))
             .sum();
         for (id, transitioning) in choices.clone() {
             let clip = &media.videos[id];
@@ -421,19 +526,37 @@ impl Layers {
                     || decoder.cycle.is_some()
                         && decoder.cycle != decoder.source.position(clip, time).1
                 {
-                    bytes -= decoder.bytes * frame_slots(false, QUEUE_DEPTH);
+                    bytes -= decoder.bytes * frame_slots(false, depth);
                     reuse = decoder.texture.take();
                     self.current.remove(&id);
                 }
             }
             if let std::collections::hash_map::Entry::Vacant(slot) = self.current.entry(id) {
                 let mut source = Source::open(clip)?;
+                #[cfg(desktop)]
                 if !clip.image {
                     source.size = source.scaled_size(self.video_limit);
                 }
+                #[cfg(target_os = "android")]
+                {
+                    if gpu.preview {
+                        let max = gpu.device.limits().max_texture_dimension_2d;
+                        let limit = if self.video_limit == 0 {
+                            max
+                        } else {
+                            max.min(self.video_limit)
+                        };
+                        source.size = source.preview_size(limit, share, clip.image);
+                    }
+                    if clip.image
+                        || !gpu.profile.is_some_and(|p| p.hardware_decode)
+                        || self.software.contains(&id)
+                    {
+                        source.decoder = None;
+                    }
+                }
                 let [width, height] = source.size;
-                bytes +=
-                    width as usize * height as usize * 4 * frame_slots(clip.image, QUEUE_DEPTH);
+                bytes += width as usize * height as usize * 4 * frame_slots(clip.image, depth);
                 if bytes > budget {
                     log::error!("Video compositor: {bytes} bytes required (limit {budget})");
                     return Err("MULTITRACK_RESOURCE_LIMIT:video_memory".into());
@@ -446,7 +569,15 @@ impl Layers {
                     }
                     _ => gpu.source(source.size)?.create_view(&Default::default()),
                 };
-                let mut decoder = Decoder::new(clip, source, time, frame, fps)?;
+                let mut decoder = match Decoder::new(clip, source, time, frame, fps, depth) {
+                    #[cfg(target_os = "android")]
+                    Err(_) if source.decoder.is_some() => {
+                        self.software.insert(id);
+                        source.decoder = None;
+                        Decoder::new(clip, source, time, frame, fps, depth)?
+                    }
+                    result => result?,
+                };
                 decoder.texture = Some(texture);
                 slot.insert(decoder);
             }
@@ -476,9 +607,21 @@ impl Layers {
             {
                 continue;
             }
-            let Some(bytes) = decoder.at(frame, gpu.preview)? else {
-                ready = false;
-                continue;
+            let bytes = match decoder.at(frame, gpu.preview) {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => {
+                    ready = false;
+                    continue;
+                }
+                // MediaCodec peut accepter l'ouverture puis refuser le profil ou le premier paquet.
+                #[cfg(target_os = "android")]
+                Err(_) if decoder.source.decoder.is_some() => {
+                    self.software.insert(id);
+                    self.current.remove(&id);
+                    ready = false;
+                    break;
+                }
+                Err(error) => return Err(error),
             };
             gpu.upload(decoder.texture.as_ref().unwrap().texture(), &bytes);
             wrote = true;
@@ -517,12 +660,30 @@ fn preview_video_size() {
     let source = Source {
         original: [3840, 2160],
         size: [3840, 2160],
+        #[cfg(target_os = "android")]
+        decoder: None,
         start: 0.,
         end: None,
     };
     assert_eq!(source.scaled_size(0), source.original);
     assert_eq!(source.scaled_size(960), [960, 540]);
+    for still in [true, false] {
+        let [w, h] = source.preview_size(0, 8 * 1024 * 1024, still);
+        assert!(w as usize * h as usize * 4 * frame_slots(still, QUEUE_DEPTH) <= 8 * 1024 * 1024);
+        assert!(w % 2 == 0 && h % 2 == 0);
+        let [next_w, next_h] = source.scaled_size(w + 2);
+        assert!(
+            next_w as usize * next_h as usize * 4 * frame_slots(still, QUEUE_DEPTH)
+                > 8 * 1024 * 1024
+        );
+    }
     assert_eq!(source.scaled_size(1920), [1920, 1080]);
+    let narrow = Source {
+        original: [1, 8192],
+        ..source
+    };
+    let [w, h] = narrow.preview_size(0, 4096, false);
+    assert!(w as usize * h as usize * 4 * frame_slots(false, QUEUE_DEPTH) <= 4096);
     let portrait = Source {
         original: [1079, 1920],
         ..source
@@ -536,12 +697,17 @@ fn preview_video_size() {
         rect: [0., 0., 960., 540.],
         clip: [0., 0., 960., 540.],
     };
-    layers.resize_video(&view, 0);
+    layers.resize_video(&view, 0, 100, false);
     assert_eq!(layers.video_limit, 960);
-    layers.resize_video(&view, 100);
+    layers.resize_video(&view, 0, 50, false);
+    assert_eq!(layers.video_limit, 480);
+    view.rect[2] = 1920.;
+    layers.resize_video(&view, 100, 25, false);
+    assert_eq!(layers.video_limit, 480);
+    layers.resize_video(&view, 100, 100, false);
     assert_eq!(layers.video_limit, 0);
     view.rect[2] = 3840.;
-    layers.resize_video(&view, 0);
+    layers.resize_video(&view, 0, 100, false);
     assert_eq!(layers.video_limit, if cfg!(desktop) { 0 } else { 1920 });
 }
 
@@ -553,6 +719,23 @@ fn transition_memory() {
     assert!(both * frame_slots(false, 1) <= 384 * 1024 * 1024);
     assert!(both * frame_slots(false, 3) > 384 * 1024 * 1024);
     assert_eq!(frame_slots(true, 1), 2);
+}
+
+/// Une vidéo UHD tient dans 96 Mio et deux vidéos DCI 4K dans 256 Mio sans réduction.
+#[cfg(test)]
+#[test]
+fn android_export_memory() {
+    let mib = 1024 * 1024;
+    for (mb, width, count) in [(96, 3840, 1), (128, 4096, 1), (256, 4096, 2)] {
+        let (budget, depth) = android_decoder_budget(false, mb);
+        let rgba = width * 2160 * 4 * count;
+        assert_eq!(budget, mb as usize * mib);
+        assert!(rgba * frame_slots(false, depth) <= budget);
+        assert!(rgba * frame_slots(false, 1) > budget);
+        assert!(2 * rgba * frame_slots(false, depth) > budget);
+    }
+    assert_eq!(android_decoder_budget(true, 96), (96 * mib, 1));
+    assert_eq!(android_decoder_budget(false, 384), (384 * mib, 1));
 }
 
 /// Le plan entrant et le plan sortant conservent leurs cadrages au même instant du fondu.
@@ -680,7 +863,7 @@ fn seek_between_fractional_frames() {
     };
     let rate = serde_json::from_str(r#"{"fps":30000,"fpsDenominator":1001}"#).unwrap();
     let mut decoder =
-        Decoder::new(&clip, Source::open(&clip).unwrap(), 5.033417, 150, rate).unwrap();
+        Decoder::new(&clip, Source::open(&clip).unwrap(), 5.033417, 150, rate, 0).unwrap();
     assert!(decoder.at(150, false).unwrap().unwrap()[0] > 230);
     decoder.uploaded = Some(150);
     assert!(!decoder.needs_seek(5.033417, 150, rate, true));
@@ -771,6 +954,7 @@ fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
         6.4,
         64,
         media.rate,
+        QUEUE_DEPTH,
     )
     .unwrap();
     let frame = seek.at(64, false).unwrap().unwrap();
@@ -838,6 +1022,7 @@ fn macos_media() {
             0.25,
             0,
             serde_json::from_str(r#"{"fps":24}"#).unwrap(),
+            QUEUE_DEPTH,
         )
         .unwrap();
         let rgba = decoder.at(0, false).unwrap().unwrap();

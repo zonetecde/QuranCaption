@@ -250,7 +250,11 @@
 							previous.outputPath &&
 							(isAndroid && previous.outputPath.startsWith('content://')
 								? await invoke<string>('android_export_name', { uri: previous.outputPath }).catch(
-										() => ''
+										(error) => {
+											// Une réponse lente ne prouve pas que le fichier publié a disparu.
+											if (String(error).includes('Android export provider timeout')) throw error;
+											return '';
+										}
 									)
 								: await exists(previous.outputPath))
 						) {

@@ -1,4 +1,6 @@
 use super::{err, fonts, gpu, media, text, time, Job, View};
+#[cfg(target_os = "android")]
+use super::service;
 use std::{
     path::PathBuf,
     sync::{atomic::Ordering, mpsc, Arc},
@@ -64,6 +66,7 @@ pub(super) fn create_with_renderer(
         && width % 8 == 0
         && height >= 8
         && height % 2 == 0
+        && gpu.device.limits().max_storage_buffers_per_shader_stage > 0
         && yuv_size <= u64::from(gpu.device.limits().max_storage_buffer_binding_size);
     let image = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: None,
@@ -152,9 +155,12 @@ pub(in crate::render) fn wait(
     submission: wgpu::SubmissionIndex,
     rx: Mapped,
 ) -> Result<(), String> {
-    device
-        .poll(wgpu::PollType::WaitForSubmissionIndex(submission))
-        .map_err(err)?;
+    let result = device.poll(wgpu::PollType::WaitForSubmissionIndex(submission));
+    #[cfg(target_os = "android")]
+    if let Err(wgpu::PollError::Timeout) = result {
+        return Err("GPU_SUBMISSION_TIMEOUT".into());
+    }
+    result.map_err(err)?;
     rx.recv().map_err(err)?.map_err(err)?;
 
     Ok(())
@@ -248,8 +254,7 @@ pub(super) fn images(
         scene.still(media, &buffer, time_ms, |pixels, width, height| {
             image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8).map_err(err)
         })?;
-        job.done
-            .store(((n + 1) * 990 / times.len()) as u32, Ordering::Release);
+        job.progress(((n + 1) * 990 / times.len()) as u32);
     }
     phase.stage.set(Some("publish"));
     job.begin_publication()?;
@@ -261,7 +266,7 @@ pub(super) fn images(
 }
 
 /// Encode directement la composition à sa résolution d'origine, y compris les dimensions impaires.
-fn preset(
+pub(in crate::render) fn preset(
     mut media: media::ProjectMedia,
     caption: text::Caption,
     times: &[f64],
@@ -281,6 +286,11 @@ fn preset(
     media.audios.clear();
     media.resolve(false)?;
     let mut scene = create(Arc::new(atlas), size, false, false)?;
+    #[cfg(target_os = "android")]
+    {
+        // Les vignettes publiées gardent les effets, sauf si le pilote plante à la compilation.
+        scene.gpu.basic_preview = super::super::limited_driver();
+    }
     let buffer = scene.gpu.device.create_buffer(&scene.descriptor);
     let mut jpeg = Vec::new();
     // Empile les images d'une animation en une bande JPEG avec une seule scène GPU.
@@ -309,17 +319,25 @@ fn preset(
     Ok(jpeg)
 }
 
+#[cfg(desktop)]
+type InputCaption = text::Caption;
+#[cfg(target_os = "android")]
+type InputCaption = serde_json::Value;
+
 /// Retourne un JPEG binaire sans fenêtre, session de lecture, encodeur vidéo ni fichier de sortie.
 #[tauri::command]
 pub async fn render_preset_preview(
     app: tauri::AppHandle,
-    media: media::ProjectMedia,
-    caption: text::Caption,
+    media: super::InputMedia,
+    caption: InputCaption,
     time_ms: f64,
     frame_times: Option<Vec<f64>>,
 ) -> Result<tauri::ipc::Response, String> {
     fonts::init(&app);
     tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        return service::call(&service::Task::Preset(media, caption, frame_times.unwrap_or_else(|| vec![time_ms])));
+        #[cfg(desktop)]
         preset(media, caption, frame_times.as_deref().unwrap_or(&[time_ms]))
     })
     .await

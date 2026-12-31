@@ -32,7 +32,7 @@ export default {
 	controlExportPerformance: 'Atur filter tilawah, latar belakang, codec, dan performa.',
 	shareTranslationSplits: 'Bagikan potongan terjemahan saya',
 	shareTranslationSplitsHelp:
-		'Setelah ekspor berhasil, Quran Caption menerima kutipan Arab, teks edisi publik, pilihan kata dan waktunya beserta ID instalasi. Media dan teks bebas tidak dikirim.',
+		'Setelah video tilawah berhasil diekspor, Quran Caption menerima kutipan Arab, teks edisi publik, pilihan kata dan waktunya beserta ID instalasi. Media dan teks bebas tidak dikirim.',
 	exportOnlyRecitation: 'Ekspor hanya tilawah',
 	exportOnlyRecitationDescription:
 		"Mengekspor tilawah dengan tetap menyertakan basmala, isti'adha, dan Amin, serta melewati takbir, taslim, bagian non-Qur’an lainnya, dan jeda panjang.",

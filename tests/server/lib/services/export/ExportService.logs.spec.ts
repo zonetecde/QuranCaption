@@ -88,7 +88,9 @@ describe('export log files', () => {
 			{ incident: 'encoder_stall', attempt: 1, stallMs: 60012 },
 			{ incident: 'export_retry', attempt: 1, reason: 'timeout', progressPermille: 732 },
 			{ incident: 'export_retry', attempt: 2, reason: 'gpu', progressPermille: 105 },
-			{ incident: 'encoder_stall', attempt: 3, stallMs: 8200 }
+			{ incident: 'encoder_stall', attempt: 3, stallMs: 8200 },
+			{ incident: 'export_retry', attempt: 3, reason: 'process_exit', progressPermille: 205 },
+			{ incident: 'export_retry', attempt: 4, reason: 'encoder_reopen', progressPermille: 0 }
 		]) {
 			listener({
 				event: 'export-log-main',
@@ -105,7 +107,19 @@ describe('export log files', () => {
 			{ diagnostic_code: 'encoder_fallback', reason: 'timeout', encoder: 'software' },
 			{ diagnostic_code: 'export_retry', progress_permille: 732, diagnostic_step: 'encode' },
 			{ diagnostic_code: 'export_retry', reason: 'gpu', diagnostic_step: 'render', attempt: 2 },
-			{ diagnostic_code: 'encoder_stall', duration_ms: 8200, attempt: 3 }
+			{ diagnostic_code: 'encoder_stall', duration_ms: 8200, attempt: 3 },
+			{
+				diagnostic_code: 'export_retry',
+				reason: 'process_exit',
+				diagnostic_step: 'restart',
+				attempt: 3
+			},
+			{
+				diagnostic_code: 'export_retry',
+				reason: 'encoder_reopen',
+				diagnostic_step: 'restart',
+				attempt: 4
+			}
 		]);
 		for (const diagnostic of diagnostics) {
 			expect(diagnostic).toMatchObject({

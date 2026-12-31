@@ -7777,10 +7777,10 @@ it.each([
 			}
 			globalState.uiState.isSettingsOpen = false;
 			await tick();
-			await ask('GPU panic', 'setting:bug:render-log');
+			await ask('report a bug', 'settings.preferences.bug');
 			await userEvent.keyboard('{Enter}');
 			await expect
-				.poll(() => document.querySelector('details[data-setting="render-log"][open]'))
+				.poll(() => document.querySelector('[data-settings-content] form textarea'))
 				.toBeTruthy();
 			globalState.uiState.isSettingsOpen = false;
 			await tick();

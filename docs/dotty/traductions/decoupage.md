@@ -26,10 +26,10 @@ other subtitles available for editing. When you trim an incomplete verse with AI
 reconsiders community matches together with the missing passages. Your reviewed selections stay
 protected unless you include them.
 
-In **Export → Video**, turn off **Share my translation splits** to disable contributions for this
-installation. When enabled, a successful video export shares the public edition text, Arabic
-excerpts, selected word ranges, timings and an installation identifier. Free text, private editions,
-unchanged AI and community results, and media are excluded.
+In **Settings → Telemetry**, turn off **Share my translation splits** to disable contributions for
+this installation. When enabled, a successful recitation video export shares the public edition
+text, Arabic excerpts, selected word ranges, timings and an installation identifier. Free text,
+private editions, unchanged AI and community results, and media are excluded.
 
 ### Trim translations with Community AI, an API key, or a copied prompt
 
@@ -103,6 +103,7 @@ differs. These tools change emphasis or links independently of subtitle timing.
 - [Link translated words to the Arabic rhythm](../traductions/lier-les-mots.md)
 
 **V4 references** —
+[TelemetrySettings.svelte](../../../src/lib/components/settings/TelemetrySettings.svelte),
 [AdvancedAITrimmingTab.svelte](../../../src/lib/components/projectEditor/tabs/translationsEditor/modal/AdvancedAITrimmingTab.svelte),
 [WordsSelector.svelte](../../../src/lib/components/projectEditor/selection/WordsSelector.svelte),
 [AiTranslationReviewModal.svelte](../../../src/lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte).

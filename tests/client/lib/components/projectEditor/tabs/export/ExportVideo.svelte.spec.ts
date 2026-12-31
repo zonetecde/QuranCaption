@@ -5,6 +5,7 @@ import { userEvent } from 'vitest/browser';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import ExportPreview from '$lib/components/projectEditor/tabs/export/ExportPreview.svelte';
+import SettingsModal from '$lib/components/settings/Settings.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import ExportImages from '$lib/components/projectEditor/tabs/export/ExportImages.svelte';
@@ -42,6 +43,15 @@ import { videoEncoding } from '$lib/services/export/videoEncoding';
 
 const androidInvoke = vi.hoisted(() => vi.fn());
 
+vi.mock('@tauri-apps/api/window', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/window')>()),
+	getCurrentWindow: vi.fn().mockReturnValue({
+		label: 'main',
+		isMaximized: vi.fn().mockResolvedValue(false),
+		onResized: vi.fn().mockResolvedValue(vi.fn()),
+		requestUserAttention: vi.fn().mockResolvedValue(undefined)
+	})
+}));
 vi.mock('@tauri-apps/api/core', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/core')>()),
 	...(import.meta.env.TAURI_ENV_PLATFORM === 'android' ? { invoke: androidInvoke } : {}),
@@ -138,17 +148,42 @@ test('finds the community sharing switch and preserves an explicit opt-out acros
 	const [hit] = rank('share translation splits', entries, index);
 	expect(hit.id).toBe('export.shareTranslationSplits');
 	Object.assign(globalState.currentProject!, { kind: 'recitation' });
-	const view = render(ExportVideo);
-	expect(await reveal(hit)).toBe(true);
-	const toggle = view.getByRole('switch', { name: 'Share my translation splits' });
-	await expect.element(toggle).toBeChecked();
-	await toggle.click();
-	expect(globalState.settings!.exportSettings.shareTranslationSplits).toBe(false);
-	await openProject();
-	await expect.element(toggle).not.toBeChecked();
-	Object.assign(globalState.currentProject!, { kind: 'speech' });
-	await expect.element(toggle).not.toBeInTheDocument();
-	expect(await reveal(hit)).toBe(false);
+	const video = render(ExportVideo);
+	await expect
+		.element(video.getByRole('switch', { name: 'Share my translation splits' }))
+		.not.toBeInTheDocument();
+	await cleanup();
+	const ui = globalState.uiState;
+	const {
+		settingsTab,
+		isSettingsOpen,
+		openSettingsSectionDirectly,
+		searchPanel,
+		showExportMonitor
+	} = ui;
+	try {
+		const save = vi.spyOn(Settings, 'save').mockResolvedValue();
+		const view = render(SettingsModal, { resolve: vi.fn() });
+		expect(await reveal(hit)).toBe(true);
+		expect(ui.settingsTab).toBe('telemetry');
+		const toggle = view.getByRole('switch', { name: 'Share my translation splits' });
+		await expect.element(toggle).toBeChecked();
+		await toggle.click();
+		expect(save).toHaveBeenCalledOnce();
+		expect(globalState.settings!.exportSettings.shareTranslationSplits).toBe(false);
+		await openProject();
+		Object.assign(globalState.currentProject!, { kind: 'speech' });
+		expect(await reveal(hit)).toBe(true);
+		await expect.element(toggle).not.toBeChecked();
+	} finally {
+		Object.assign(ui, {
+			settingsTab,
+			isSettingsOpen,
+			openSettingsSectionDirectly,
+			searchPanel,
+			showExportMonitor
+		});
+	}
 });
 
 test('records only confirmed batch export choices and keeps numeric values', async () => {

@@ -99,6 +99,10 @@ pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> 
 
 /// Accède aux fichiers statiques de la WebView, y compris dans l'APK.
 pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
+    #[cfg(target_os = "android")]
+    if super::service::worker() {
+        return super::service::host(super::service::Host::Asset(path.into()));
+    }
     if let Some(asset) = APP
         .get()
         .and_then(|app| app.asset_resolver().get(path.to_owned()))
@@ -194,7 +198,15 @@ fn page_number(value: &str) -> Result<u16, String> {
 }
 
 /// Reprend les familles déclarées dans app.css et les noms de pages des packs QPC.
-fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
+pub(super) fn source(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
+    #[cfg(target_os = "android")]
+    if super::service::worker() {
+        let mut bytes = super::service::host(super::service::Host::Font(name.into(), weight, italic))?;
+        let len = bytes.len().checked_sub(4).ok_or("font index")?;
+        let index = u32::from_le_bytes(bytes[len..].try_into().map_err(err)?);
+        bytes.truncate(len);
+        return Ok((bytes, index));
+    }
     let lower = name.to_ascii_lowercase();
     let mut index = 0;
     let data = match lower.as_str() {
@@ -256,6 +268,12 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
             bytes
         }
     };
+    Ok((data, index))
+}
+
+/// Décode et valide les octets dans le processus qui compose la scène.
+fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
+    let (data, index) = source(name, weight, italic)?;
     let bytes = decode(data)?;
     let face = Face::from_slice(&bytes, index).ok_or_else(|| format!("font: {name}"))?;
     let mut synthetic_bold = weight >= 600 && !face.is_bold() && face.weight().to_number() < 600;

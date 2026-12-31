@@ -19,23 +19,33 @@ the project type, and compact mode.
 4. If the time limit is exceeded, check the receipt message before sending again under a different
    reference to avoid duplicates.
 
-Open **Settings → Report a bug → Recent preview and export errors** or search for `diagnostics` with
-F1. Choose **Copy** to share errors separately. A bug report includes the last ten entries even when
-no project is open. They exclude raw messages and media paths.
+When you send a bug report, Quran Caption automatically includes up to ten recent preview and export
+errors in `qc-settings.json`, even when no project is open. These entries exclude raw messages and
+media paths.
 
 With analytics enabled, the app sends error codes and technical details, including GPU identifiers.
-The GPU name stays on your device until you share the summary or send a report.
+You can also share the GPU name in a diagnostic summary or crash report.
+
+On Android, **Settings → Telemetry → Share Android stability statistics** is on by default. Turning
+it off stops new statistics and your choice is saved. When enabled, Quran Caption receives the
+device model, memory, GPU, driver, system and app versions, and active protections at launch, when a
+preview loads or fails, when a video export succeeds or fails, and after successful recovery.
+Cancelled exports, installation IDs and project content are excluded. Crash reports have a separate
+setting.
 
 ## After a crash
 
-On Android, check **Settings → Editor & export → Preview compatibility mode**. Most devices start
-with **Vulkan**. Some models start with **Light** on affected Android versions. Light uses OpenGL ES
-for the preview. **Maximum** also draws the interface in software, which may slow it down. Reopen
-the project after changing the mode. Export settings stay the same.
+On Android, check **Settings → Editor & export → Preview compatibility mode**. **Automatic
+(recommended)** uses the protections for your device, including when you are offline. A downloaded
+update takes effect the next time the app starts. **Light** prefers OpenGL ES. **Maximum** also
+reduces effects and draws the interface in software, which may slow it down. Reopen the project
+after changing modes. The preview may reduce its frame rate and resolution during playback to stay
+responsive. Your project and export resolution stay the same.
 
-On Android 11 or later, if Android confirms a qualifying native crash while the preview was open,
-Quran Caption automatically advances one level on restart, from Vulkan to Light or from Light to
-Maximum. The message explains the change. Sending the crash report is optional.
+On Android 11 or later, a confirmed native preview crash can trigger a safer mode. The message
+explains the change. Your original preference is preserved. Choosing another mode resets this
+recovery setting. Device protections can still limit unsupported effects or rendering options.
+Sending the crash report is optional.
 
 On Windows, macOS, Linux and Android 11 or later, Quran Caption may offer a crash report the next
 time it opens. Choose **Send report** to help diagnose the problem or **Don’t send** to delete the
@@ -45,8 +55,9 @@ the technical summary. The attachment can contain file paths or text snippets. A
 only the exit reason.
 
 Automatic sending is off by default. Change **Automatically send future crash reports** in
-**Settings** → **Report a bug** at any time. Unsent reports expire after seven days. The service
-retains attachments for up to 30 days and diagnostic information for up to one year.
+**Settings → Telemetry**. When enabled, **Attach the diagnostic file** controls whether future
+reports include an attachment. Unsent reports expire after seven days. The service retains
+attachments for up to 30 days and diagnostic information for up to one year.
 
 ## An idea or opinion
 
@@ -58,6 +69,7 @@ installations.
 [Editing diagnostics](diagnostic.md) and [settings](reglages.md).
 
 **V4 reference** — [Settings.svelte](../../../src/lib/components/settings/Settings.svelte),
+[TelemetrySettings.svelte](../../../src/lib/components/settings/TelemetrySettings.svelte),
 [CrashReport.svelte](../../../src/lib/components/modals/CrashReport.svelte),
 [DefaultValuesSettings.svelte](../../../src/lib/components/settings/DefaultValuesSettings.svelte),
 [Feedback.svelte](../../../src/lib/components/settings/Feedback.svelte),

@@ -64,6 +64,9 @@ export default {
 	recovered:
 		'Video selesai dienkode, tetapi gagal disimpan di lokasi yang dipilih. Simpan berkas pemulihan ini.',
 	gpu: 'Koneksi GPU terputus. Periksa driver grafis.',
+	unsupportedEffects:
+		'Driver grafis perangkat ini tidak dapat mengekspor beberapa efek atau gerakan kamera dalam proyek ini.',
+	processStopped: 'Mesin ekspor berhenti. Coba lagi dengan resolusi lebih rendah.',
 	encoding: 'Kesalahan enkode. Periksa pengaturan kodek.',
 	unknown: 'Ekspor gagal. Periksa log teknis untuk detailnya.',
 

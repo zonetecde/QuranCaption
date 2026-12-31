@@ -4,6 +4,7 @@ import { Quran } from '$lib/classes/quran/Quran';
 import { prepareRender } from '$lib/services/export/prepareRender';
 import * as notifications from '$lib/platform/android/exportNotifications';
 import ExportQueue from '$lib/services/export/ExportQueue';
+import { runExport } from '$lib/services/export/runExport';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportService, { applyExportProgress } from '$lib/services/export/ExportService';
@@ -81,7 +82,7 @@ describe('Android export coordination', () => {
 		update.resolve(true);
 		await stopping;
 		expect(invoke).toHaveBeenCalledWith('cancel_export', { exportId: '22' });
-		expect(notifications.cancellationRequested).toBe(true);
+		expect(notifications.cancellationRequested).toBe(false);
 		await notifications.start('23', 'two.mp4');
 		try {
 			await notifications.backgroundReady();
@@ -93,6 +94,39 @@ describe('Android export coordination', () => {
 			await notifications.stop();
 		}
 	});
+
+	it.each(['quran', 'project'])(
+		'preserves a %s load error after notification cancellation',
+		async (step) => {
+			vi.stubGlobal('window', globalThis);
+			await notifications.start('24', 'a.mp4');
+			vi.mocked(invoke).mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+			notifications.update(10, ExportState.CreatingVideo);
+			await notifications.stop();
+			const item = new Exportation(
+				25,
+				'b.mp4',
+				'/temp/b.mp4',
+				{ width: 320, height: 180 },
+				0,
+				1000,
+				'',
+				ExportState.Initializing,
+				30
+			);
+			globalState.exportations = [item];
+			const terminal = vi.spyOn(item, 'trackAnalyticsTerminal').mockReturnValue(true);
+			const load = vi.spyOn(Quran, 'load').mockResolvedValue();
+			if (step === 'quran') load.mockRejectedValue(new Error('READ_FAILED'));
+			else vi.spyOn(ExportService, 'loadProject').mockRejectedValue(new Error('READ_FAILED'));
+			vi.spyOn(ExportService, 'cleanup').mockResolvedValue();
+			vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+			await runExport(item);
+			expect(item.currentState).toBe(ExportState.Error);
+			expect(terminal).toHaveBeenCalledTimes(1);
+			expect(invoke).not.toHaveBeenCalledWith('render_project', expect.anything());
+		}
+	);
 
 	it.each([
 		[false, true],

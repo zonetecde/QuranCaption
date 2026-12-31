@@ -22,6 +22,8 @@ const aliases: Record<string, string> = {
 		'wbw word by word mot par mot chronometrage horodatage synchroniser timing timestamps perkata per kata waktu توقيت كلمة بكلمة الكلمات',
 	'effect:word-by-word-highlight':
 		'wbw karaoke surligner surbrillance mot par mot highlight word by word تمييز الكلمات كلمة بكلمة sorot kata',
+	'settings.preferences.telemetry':
+		'privacy data sharing confidentialité partage données privées privasi data berbagi خصوصية مشاركة البيانات',
 	'export.shareTranslationSplits':
 		'community translation sharing partage traductions communauté désactiver envoi kontribusi terjemahan komunitas مشاركة تقطيع الترجمة مع المجتمع',
 	'export.desk.resolution':

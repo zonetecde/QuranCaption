@@ -1,5 +1,6 @@
 export default {
 	nativePreview: {
+		enableCompatibility: 'Aktifkan mode kompatibilitas',
 		renderer: 'Memulai pemutar',
 		guides: 'Menyiapkan teks',
 		captions: 'Menata takarir',
@@ -7,6 +8,7 @@ export default {
 		frame: 'Merender bingkai pertama',
 		updating: 'Memperbarui pratinjau',
 		retry: 'Coba lagi',
+		processStopped: 'Pratinjau berhenti. Proyek Anda tetap terbuka.',
 		playbackQuality: 'Kualitas latar saat diputar',
 		automatic: 'Otomatis',
 		key: 'Kunci kroma',

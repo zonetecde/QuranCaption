@@ -3,7 +3,6 @@ use super::{Job, Output, Range, Temp};
 use crate::render::{err, media, platform, time};
 use std::io::{BufWriter, Read, Write};
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
 
 const SAMPLE_RATE: u64 = 48_000;
 const CHANNELS: usize = 2;
@@ -22,8 +21,12 @@ struct AudioDecoder<'a> {
 }
 impl<'a> AudioDecoder<'a> {
     /// Ouvre uniquement la portion utilisée d'un clip et produit exactement ses échantillons.
-    fn open(span: AudioSpan<'a>) -> Result<Self, String> {
-        let (pipe, input) = platform::Pipe::reader(
+    fn open(span: AudioSpan<'a>, _job: &Job) -> Result<Self, String> {
+        #[cfg(target_os = "android")]
+        let reader = |args| platform::Pipe::audio_reader(args, _job.cancel.clone());
+        #[cfg(not(target_os = "android"))]
+        let reader = platform::Pipe::reader;
+        let (pipe, input) = reader(
             [
                 "-v",
                 "error",
@@ -144,7 +147,7 @@ fn write_mix(
                 log::error!("Audio compositor: more than {limit} simultaneous sources");
                 return Err("MULTITRACK_RESOURCE_LIMIT".into());
             }
-            active.push(AudioDecoder::open(pending.next().unwrap())?);
+            active.push(AudioDecoder::open(pending.next().unwrap(), job)?);
         }
         let next_end = active
             .iter()
@@ -158,6 +161,11 @@ fn write_mix(
         for decoder in &mut active {
             let bytes = &mut input[..count * 4];
             if let Err(e) = decoder.input.read_exact(bytes) {
+                #[cfg(target_os = "android")]
+                if e.kind() == std::io::ErrorKind::TimedOut {
+                    // Le décodeur ne répond plus. Drop annule la session sans attendre le muxage.
+                    return Err(err(e));
+                }
                 decoder.pipe.finish()?;
                 return Err(format!(
                     "Audio compositor: {} · {e}",
@@ -194,8 +202,7 @@ fn write_mix(
             }
         }
         start = end;
-        job.done
-            .store((start * 50 / total) as u32, Ordering::Release);
+        job.progress((start * 50 / total) as u32);
     }
     file.flush().map_err(err)
 }

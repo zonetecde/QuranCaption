@@ -1,10 +1,17 @@
+import { isTauri } from '@tauri-apps/api/core';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
 import type { globalState } from '$lib/runes/globalState.svelte';
 import { isAndroid, isIOS, isWindows } from '$lib/platform/capabilities';
 import type preferences from '$lib/i18n/en/settings/preferences';
 
 export type SettingTab = typeof globalState.uiState.settingsTab;
-export type Result = [SettingTab, string, string, string?];
+export type Result = [
+	tab: SettingTab,
+	label: string,
+	target: string,
+	keywords?: string,
+	id?: string
+];
 
 /** @param {TranslationFunctions} ll Langue des libellés. @param {boolean} compact Disposition tactile.
  * @returns {Result[]} Réglages communs aux deux recherches. */
@@ -33,6 +40,13 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 						t.previewCompatibility(),
 						'preview-compatibility',
 						'OpenGL ES Vulkan Mali'
+					],
+					[
+						'telemetry',
+						t.deviceStability(),
+						'device-stability',
+						'Android GPU diagnostics',
+						'setting:default-values:device-stability'
 					]
 				]
 			: []),
@@ -67,8 +81,24 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 		['support', 'PayPal  Ko-fi', ''],
 		['support', 'Discord', 'community'],
 		['backup', ll.settings.importBackup(), '', 'JSON'],
-		['bug', t.renderLog(), 'render-log', 'logs diagnostics crash GPU panic journaux'],
-		...(!isIOS ? [['bug', t.crashAuto(), 'automatic-crashes', 'crash dump diagnostic']] : []),
+		[
+			'telemetry',
+			ll.export.shareTranslationSplits(),
+			'translation-splits',
+			'export community communauté',
+			'export.shareTranslationSplits'
+		],
+		...(!isIOS && isTauri()
+			? [
+					[
+						'telemetry',
+						t.crashAuto(),
+						'automatic-crashes',
+						'crash dump diagnostic ' + t.crashAttach(),
+						'setting:bug:automatic-crashes'
+					]
+				]
+			: []),
 		['review', t.review(), '']
 	] as Result[];
 }

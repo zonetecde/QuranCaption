@@ -1,7 +1,8 @@
 use serde::Deserialize;
 
 /// Même fraction et même arrondi à la microseconde que dans core/time.ts.
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[cfg_attr(target_os = "android", derive(serde::Serialize))]
 #[serde(default, rename_all = "camelCase")]
 pub struct FrameRate {
     fps: u32,
@@ -30,6 +31,19 @@ impl FrameRate {
     pub fn valid(self) -> bool {
         (1..=1_000_000).contains(&self.fps_denominator)
             && (self.fps_denominator..=120 * self.fps_denominator).contains(&self.fps)
+    }
+
+    /// Plafonne la lecture mobile sans arrondir les cadences fractionnaires déjà compatibles.
+    #[cfg(any(target_os = "android", test))]
+    pub fn capped(self, limit: u32) -> Self {
+        if limit == 0 || self.fps <= limit.saturating_mul(self.fps_denominator) {
+            self
+        } else {
+            Self {
+                fps: limit,
+                fps_denominator: 1,
+            }
+        }
     }
 
     /// Valeur entière réservée au dimensionnement du débit et des groupes d'images.
@@ -79,6 +93,8 @@ fn fractional_frames() {
         fps: 30000,
         fps_denominator: 1001,
     };
+    assert!(rate.capped(0) == rate && rate.capped(30) == rate);
+    assert_eq!(rate.capped(20).time_us(20), 1_000_000);
     assert_eq!(rate.time_us(3_000_000), 100_100_000_000);
     // Deux plages non contiguës, avec une dernière image visible pendant 8,091 ms.
     let end = (2_785_750 - 768_125) + (6_833_208 - 4_805_375);

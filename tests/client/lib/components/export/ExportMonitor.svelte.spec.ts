@@ -19,8 +19,18 @@ import type { Batch, BatchProjectItem, BatchVariant } from '$lib/classes/project
 import ModalManager from '$lib/components/modals/ModalManager';
 import { promptSession } from '$lib/services/app/promptSession.svelte';
 import { exists } from '@tauri-apps/plugin-fs';
+import { isAndroid } from '$lib/platform/capabilities';
 import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 
+vi.mock('@tauri-apps/api/window', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/window')>()),
+	getCurrentWindow: vi.fn().mockReturnValue({
+		label: 'main',
+		isMaximized: vi.fn().mockResolvedValue(false),
+		onResized: vi.fn().mockResolvedValue(vi.fn()),
+		requestUserAttention: vi.fn().mockResolvedValue(undefined)
+	})
+}));
 vi.mock('$lib/platform/mediaRemoval', async (original) => ({
 	...(await original<typeof import('$lib/platform/mediaRemoval')>()),
 	deleteMediaFile: vi.fn()
@@ -147,13 +157,27 @@ test('shows the encoded recovery file in the failed export details without repla
 	const card = document.querySelector('.errorCard')!;
 	expect(card.textContent).toContain('Encoding finished');
 	expect(card.textContent).toContain(recoveryPath);
-	expect(card.textContent).toContain('Show in folder');
+	expect(card.textContent).toContain(isAndroid ? 'Share file' : 'Show in folder');
 	expect(item.finalFilePath).toBe('C:/test/1.mp4');
 	expect(item.currentState).toBe(E.Error);
 	vi.mocked(exists).mockClear();
 	vi.spyOn(ModalManager, 'errorModal').mockResolvedValue(undefined);
-	await openExportedFile(item, 'reveal');
-	expect(exists).toHaveBeenCalledWith(recoveryPath);
+	if (isAndroid) {
+		const invoke = vi.fn().mockResolvedValue(true);
+		vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+		try {
+			await openExportedFile(item, 'share');
+			expect(invoke.mock.calls[0]?.slice(0, 2)).toEqual([
+				'share_android_export',
+				{ uri: recoveryPath, mimeType: 'video/mp4' }
+			]);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	} else {
+		await openExportedFile(item, 'reveal');
+		expect(exists).toHaveBeenCalledWith(recoveryPath);
+	}
 });
 
 test('aligns mixed-direction filenames with the export metadata', async () => {

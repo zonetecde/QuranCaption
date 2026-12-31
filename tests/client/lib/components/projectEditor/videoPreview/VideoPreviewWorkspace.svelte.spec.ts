@@ -19,6 +19,7 @@ import { ToolTask } from '$lib/components/modals/background.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { display } from '$lib/runes/display.svelte';
+import { capabilities, desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
@@ -96,6 +97,18 @@ function previewRequests() {
 		.map(([, args]) => (args as { request: { action: string } }).request);
 }
 
+/** Vérifie le raccourci bureau ou le bouton tactile sans double bascule. @returns {Promise<void>} */
+async function expectPlaybackToggle(): Promise<void> {
+	if (!desktopShortcuts) {
+		await new Promise(requestAnimationFrame);
+		expect(previewRequests().some((r) => r.action === 'toggle')).toBe(false);
+		document.querySelector<HTMLButtonElement>('[data-command="PLAY_PAUSE"]')!.click();
+	}
+	await expect
+		.poll(() => previewRequests().filter((r) => r.action === 'toggle'))
+		.toEqual([{ action: 'toggle' }]);
+}
+
 /** Prépare un projet avec un MKV sur la piste audio, sans charger de fichier. @returns {Project} Projet testé. */
 function createProject(): Project {
 	const asset = new Asset();
@@ -148,10 +161,10 @@ afterEach(() => {
 	globalState.settings = originalSettings;
 });
 
-test('returns Space to the player when segmentation is minimized, even if its animation is cancelled', async () => {
+test('respects platform shortcuts when segmentation is minimized, even if its animation is cancelled', async () => {
 	const project = createProject();
 	project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
-	render(VideoPreviewWorkspace, { showControls: false });
+	render(VideoPreviewWorkspace, { showControls: !desktopShortcuts });
 	await expect.poll(() => previewRequests().some((r) => r.action === 'load')).toBe(true);
 	const host = document.body.appendChild(document.createElement('div'));
 	host.className = 'modal-wrapper';
@@ -176,7 +189,7 @@ test('returns Space to the player when segmentation is minimized, even if its an
 		const [motion] = panel.getAnimations();
 		motion.pause();
 		await userEvent.keyboard(' ');
-		await expect.poll(() => previewRequests().some((r) => r.action === 'toggle')).toBe(true);
+		await expectPlaybackToggle();
 		motion.cancel();
 		await expect.poll(() => host.isConnected, { timeout: 1000 }).toBe(false);
 	} finally {
@@ -221,6 +234,29 @@ test('only shows the notice in Style and disables anti-collision without dismiss
 	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
 	await tick();
 	expect(container.querySelector('#anti-collision-help')).toBeNull();
+});
+
+test('restarts a lost video process once and waits for Retry after another exit', async () => {
+	const project = createProject();
+	project.projectEditorState.timeline.cursorPosition = 1250;
+	let failures = 0;
+	vi.mocked(invoke).mockImplementation(async (command, args) => {
+		const request = (args as { request?: { action: string } })?.request;
+		if (command === 'native_preview' && request?.action === 'status' && failures < 2) {
+			failures++;
+			return Promise.reject('PREVIEW_PROCESS_EXIT');
+		}
+		return { error: '' };
+	});
+	const { container } = render(VideoPreviewWorkspace, { showControls: false });
+	await expect.poll(() => container.querySelector('output button')).toBeTruthy();
+	expect(previewRequests().filter((r) => r.action === 'view')).toHaveLength(2);
+	expect(globalState.currentProject).toBe(project);
+	expect(globalState.getVideoPreviewState.isPlaying).toBe(false);
+	container.querySelector<HTMLButtonElement>('output button')!.click();
+	await expect.poll(() => previewRequests().filter((r) => r.action === 'view')).toHaveLength(3);
+	await expect.poll(() => container.querySelector('output button')).toBeNull();
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(1250);
 });
 
 test('retries the preview once on CPU at the cursor and honors a later forced GPU choice', async () => {
@@ -928,18 +964,25 @@ test('updates mobile quick actions for the playhead, selection and track lock', 
 			'[data-command="SPLIT_SELECTION"]'
 		)!;
 		expect(scissors.disabled).toBe(true);
-		const shortcut = container.querySelector<HTMLButtonElement>(
-			'.timeline-toolbar [data-command="SPLIT_SUBTITLE"]'
+		const quick = container.querySelector<HTMLButtonElement>('[aria-label="Quick actions"]')!;
+		// Android regroupe le découpage des sous-titres et la sélection multiple dans la feuille.
+		if (isAndroid) {
+			quick.click();
+			await tick();
+		}
+		const actions = container.querySelector(
+			isAndroid ? '.quick-actions' : '.timeline-toolbar.mobileVideo:not(nav)'
+		)!;
+		const shortcut = actions.querySelector<HTMLButtonElement>(
+			isAndroid ? '[data-command="SPLIT_SUBTITLE_EXACT"]' : '[data-command="SPLIT_SUBTITLE"]'
 		)!;
 		expect(shortcut.disabled).toBe(true);
-		const multiple = container.querySelector<HTMLButtonElement>(
-			'.timeline-toolbar [aria-label="Multiple selection"]'
-		)!;
+		const multiple = actions.querySelector<HTMLButtonElement>('[aria-label="Multiple selection"]')!;
 		multiple.click();
 		await tick();
 		expect(multiple.getAttribute('aria-pressed')).toBe('true');
 		multiple.click();
-		container.querySelector<HTMLButtonElement>('[aria-label="Quick actions"]')!.click();
+		if (!isAndroid) quick.click();
 		await tick();
 		const dialog = container.querySelector('[role="dialog"]')!;
 		const split = dialog.querySelector<HTMLButtonElement>('[data-command="SPLIT_SUBTITLE"]')!;
@@ -1003,7 +1046,8 @@ test('fits both mobile video toolbars without scrolling and keeps the timeline s
 			const audio = project.content.timeline.getFirstTrack(TrackType.Audio);
 			selectTimelineClip(audio, audio.clips[0].id);
 			await tick();
-			if (width < 400) expect(bars[0].querySelector('.asset-switch span')).toBeNull();
+			if (isAndroid) expect(container.querySelector('nav.mobileVideo .asset-switch')).toBeTruthy();
+			else if (width < 400) expect(bars[0].querySelector('.asset-switch span')).toBeNull();
 			const row = bars[0].firstElementChild!;
 			expect(row.scrollWidth, String(width)).toBeLessThanOrEqual(row.clientWidth + 1);
 			selectTimelineClip(audio, null);
@@ -1016,7 +1060,13 @@ test('fits both mobile video toolbars without scrolling and keeps the timeline s
 			expect(getComputedStyle(tracks).scrollbarWidth).toBe('none');
 			expect(getComputedStyle(tracks).overflowX).toBe('auto');
 		}
-		const more = container.querySelector<HTMLButtonElement>('nav.mobileVideo .more')!;
+		if (isAndroid) {
+			container.querySelector<HTMLButtonElement>('[aria-label="Quick actions"]')!.click();
+			await tick();
+		}
+		const more = container.querySelector<HTMLButtonElement>(
+			isAndroid ? '.quick-actions .commands button' : 'nav.mobileVideo .more'
+		)!;
 		expect(more.textContent).toContain('Ayah 1');
 		more.click();
 		await tick();
@@ -1209,10 +1259,8 @@ test('routes Space from the timeline ruler and tracks while preserving nested bu
 				cancelable: true
 			});
 			surface.dispatchEvent(space);
-			expect(space.defaultPrevented).toBe(true);
-			await expect
-				.poll(() => vi.mocked(invoke).mock.calls)
-				.toContainEqual(['native_preview', { request: { action: 'toggle' } }]);
+			expect(space.defaultPrevented).toBe(desktopShortcuts);
+			await expectPlaybackToggle();
 		}
 		const button = container.querySelector<HTMLButtonElement>('.ruler-content button')!;
 		const press = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
@@ -1238,7 +1286,7 @@ test('holds a mobile transition, previews a full-clip overlap and undoes both ed
 		ProjectHistoryManager.resetForCurrentProject();
 		const { container } = render(VideoEditor);
 		container.style.cssText = 'width:100%;height:90vh';
-		container.querySelectorAll<HTMLButtonElement>('nav.mobileVideo button')[1].click();
+		await page.getByRole('button', { name: 'Transitions', exact: true }).click();
 		await tick();
 		const item = container.querySelector('[data-transition-effect="cross-dissolve"]')!;
 		const touch = { pointerType: 'touch', isPrimary: true, pointerId: 7, bubbles: true };
@@ -1511,7 +1559,7 @@ test('hides recitation imports when moving from a recitation to a speech project
 			.poll(() =>
 				Array.from(document.querySelectorAll('[role=menuitem]'), (node) => node.textContent?.trim())
 			)
-			.toEqual(['Local files', 'From link']);
+			.toEqual(capabilities.youtubeDownload ? ['Local files', 'From link'] : ['Local files']);
 	} finally {
 		await page.viewport(initial[0], initial[1]);
 	}
@@ -1554,8 +1602,14 @@ test('shares the library split and timeline height across projects', async () =>
 					Math.abs(rows[1].getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom)
 				)
 				.toBeLessThan(1);
-			// Only the resizable lane has a bottom border.
-			expect(rows[0].clientHeight).toBe(rows[1].clientHeight);
+			// Android reserves extra height for the subtitle lane while the video lane is empty.
+			if (isAndroid && pane.dataset.pane === 'picture') {
+				expect(rows[1].classList.contains('emptyVideo')).toBe(true);
+				expect(rows[1].clientHeight).toBe(36);
+				expect(rows[1].clientHeight).toBeLessThan(rows[0].clientHeight);
+			} else {
+				expect(rows[0].clientHeight).toBe(rows[1].clientHeight);
+			}
 		}
 		project.content.timeline.getSubtitleTrack().height = 60;
 		project.content.timeline.getFirstTrack(TrackType.Video).height = 140;

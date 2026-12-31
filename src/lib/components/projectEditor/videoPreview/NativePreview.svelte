@@ -50,6 +50,19 @@
 	let retry = $state<() => void>();
 	const renderer = $derived(globalState.settings?.exportSettings?.renderer ?? 'auto');
 	let fallback = false;
+	let restarted = false;
+	let compatibilityAvailable = $state(false);
+
+	/** @returns {Promise<void>} Relance le lecteur avec les effets réduits sur demande. */
+	async function retryCompatible(): Promise<void> {
+		const session = generation;
+		try {
+			await invoke('android_preview_mode', { mode: 2 });
+			if (generation === session) retry?.();
+		} catch (cause) {
+			AnalyticsService.diagnose('preview', 'initialize', cause);
+		}
+	}
 	type PreviewStatus = {
 		retryCpu?: boolean;
 		software?: boolean;
@@ -611,6 +624,26 @@
 					return;
 				}
 				AnalyticsService.diagnose('preview', action === 'load' ? 'initialize' : 'render', e);
+				if (String(e) === 'PREVIEW_PROCESS_EXIT') {
+					// Invalider les commandes de l'ancien lecteur avant de reconstruire la scène.
+					generation++;
+					status = undefined;
+					ready = mounted = false;
+					if (globalState.currentProject) globalState.getVideoPreviewState.isPlaying = false;
+					if (!restarted) {
+						restarted = true;
+						retry?.();
+						return;
+					}
+					void send('stop');
+					error = String(e);
+					if (isAndroid) {
+						const failedSession = generation;
+						const mode = await invoke<number>('android_preview_mode').catch(() => 2);
+						if (failedSession !== generation) return;
+						compatibilityAvailable = mode < 2;
+					}
+				}
 				error = String(e);
 				loading = starting = false;
 				invalidateGeometry();
@@ -724,7 +757,7 @@
 			viewBusy = false;
 		/** Suit aussi les transformations CSS sans reboucler sur les notifications du ResizeObserver. @returns {void} */
 		function update(): void {
-			if (!globalState.currentProject) return;
+			if (!globalState.currentProject || error === 'PREVIEW_PROCESS_EXIT') return;
 			lastMeasure = performance.now();
 			const d = window.devicePixelRatio;
 			const r = preview.getBoundingClientRect();
@@ -923,10 +956,11 @@
 			update();
 		}
 		retry = () => {
+			error = '';
 			status = undefined;
 			starting = false;
 			if (globalState.currentProject) globalState.getVideoPreviewState.isPlaying = false;
-			void send('stop');
+			void send('stop', isAndroid ? { retry: true } : {});
 			restoreViewportAt = undefined;
 			surfaceChanged();
 		};
@@ -976,6 +1010,14 @@
 		<button class="pointer-events-auto ms-2 underline" onclick={loadCalligraphy}
 			>{$previewLabels.retry()}</button
 		>
+	</output>
+{:else if error === 'PREVIEW_PROCESS_EXIT'}
+	<output class="interrupted">
+		<p>{$previewLabels.processStopped()}</p>
+		<button onclick={retry}>{$previewLabels.retry()}</button>
+		{#if compatibilityAvailable}
+			<button onclick={retryCompatible}>{$previewLabels.enableCompatibility()}</button>
+		{/if}
 	</output>
 {:else if error}
 	<output>
@@ -1067,5 +1109,22 @@
 		overflow-wrap: anywhere;
 		max-height: 30%;
 		pointer-events: none;
+	}
+	output.interrupted {
+		inset: 0;
+		margin: auto;
+		height: fit-content;
+		max-height: 100%;
+		overflow: auto;
+		pointer-events: auto;
+		text-align: center;
+		border-radius: 8px;
+		padding: 12px;
+	}
+	.interrupted button {
+		min-height: 44px;
+		padding-inline: 8px;
+		color: #9bd5ff;
+		text-decoration: underline;
 	}
 </style>

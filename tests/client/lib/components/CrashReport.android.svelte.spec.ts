@@ -25,6 +25,18 @@ afterEach(() => {
 	cleanup();
 });
 
+test.each([
+	['preview', 'The video preview stopped unexpectedly'],
+	['export', 'The export engine stopped unexpectedly'],
+	['main', 'Quran Caption closed unexpectedly']
+])('identifies the failed Android component %s', async (component, title) => {
+	invoke.mockResolvedValueOnce([{ ...report, component }]).mockResolvedValueOnce(0);
+	render(CrashReport);
+	await vi.waitFor(() =>
+		expect(document.querySelector('#crash-title')?.textContent?.trim()).toBe(title)
+	);
+});
+
 test('Android keeps ordinary restarts silent', async () => {
 	invoke.mockResolvedValueOnce([]).mockResolvedValueOnce(0);
 	render(CrashReport);

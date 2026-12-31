@@ -1,6 +1,79 @@
 use super::*;
 use media::{Layers, ProjectMedia};
 
+/// Réduit rapidement la charge, puis attend une marge durable avant de remonter d'un palier.
+#[cfg(any(test, target_os = "android"))]
+#[derive(Default)]
+struct PreviewLoad {
+    level: u8,
+    slow: u8,
+    fast: u8,
+}
+
+#[cfg(any(test, target_os = "android"))]
+impl PreviewLoad {
+    /// Compte seulement les trames présentées, y compris le temps passé à attendre le décodeur.
+    fn observe(&mut self, elapsed: f64, budget: f64, pressure: u8) {
+        self.slow = if elapsed > budget { self.slow + 1 } else { 0 };
+        self.fast = if pressure < self.level && elapsed < budget * 0.6 {
+            self.fast + 1
+        } else {
+            0
+        };
+        if self.slow >= 5 {
+            self.level = (self.level + 1).min(2);
+            self.slow = 0;
+        } else if self.fast >= 90 {
+            self.level -= 1;
+            self.fast = 0;
+        }
+    }
+
+    /// Une alerte mémoire s'applique immédiatement, même avant la première image.
+    fn limits(&mut self, pressure: u8, fps: u32, percent: u32) -> (u32, u8) {
+        if pressure > self.level {
+            self.level = pressure.min(2);
+            self.fast = 0;
+        }
+        let (cap, scale) = match self.level {
+            0 => return (fps, percent.clamp(25, 100) as u8),
+            1 => (24, 75),
+            _ => (15, 50),
+        };
+        let fps = if fps == 0 { cap } else { fps.min(cap) };
+        (fps, (percent.min(100) * scale / 100).max(25) as u8)
+    }
+}
+
+/// Vérifie les seuils de baisse, le retour progressif et le respect du plafond local.
+#[cfg(test)]
+#[test]
+fn preview_load_recovers_gradually() {
+    let mut load = PreviewLoad::default();
+    for _ in 0..4 {
+        load.observe(0.05, 0.033, 0);
+    }
+    assert_eq!(load.limits(0, 0, 100), (0, 100));
+    assert_eq!(load.limits(0, 0, 25), (0, 25));
+    load.observe(0.05, 0.033, 0);
+    assert_eq!(load.limits(0, 0, 100), (24, 75));
+    assert_eq!(load.limits(2, 0, 100), (15, 50));
+    for _ in 0..180 {
+        load.observe(0.01, 0.066, 2);
+    }
+    assert_eq!(load.limits(0, 12, 60), (12, 30));
+    for _ in 0..89 {
+        load.observe(0.01, 0.066, 0);
+    }
+    assert_eq!(load.limits(0, 0, 100), (15, 50));
+    load.observe(0.01, 0.066, 0);
+    assert_eq!(load.limits(0, 0, 100), (24, 75));
+    for _ in 0..90 {
+        load.observe(0.01, 0.042, 0);
+    }
+    assert_eq!(load.limits(0, 29, 90), (29, 90));
+}
+
 /// Horloge de lecture, indépendante des notifications de l'éditeur.
 #[derive(Default)]
 struct Playback {
@@ -140,6 +213,17 @@ pub fn run(
     let mut preparing = None;
     let mut pending_scrub = None;
     let mut quality = 0;
+    #[cfg(target_os = "android")]
+    let (profile, basic) = (compatibility(), gpu.basic_preview);
+    #[cfg(target_os = "android")]
+    let mut load = PreviewLoad::default();
+    #[cfg(target_os = "android")]
+    let mut last_rate = None;
+    #[cfg(target_os = "android")]
+    let mut waiting = None;
+    #[cfg(target_os = "android")]
+    let mut previous_pressure = 0;
+    #[cfg(desktop)]
     let mut slow = 0u8;
     let mut wake_ms = 5;
     let mut sources = None;
@@ -175,7 +259,24 @@ pub fn run(
                 gpu.recycle(renderer);
                 return Ok(());
             }
-            Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty && !hovering => continue,
+            Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty && !hovering => {
+                #[cfg(desktop)]
+                continue;
+                #[cfg(target_os = "android")]
+                {
+                    let pressure = memory_pressure();
+                    if pressure > 0 && gpu.target.lock().unwrap().is_none() {
+                        p.layers = Layers::default();
+                        p.frame = None;
+                        gpu.release_effects();
+                        continue;
+                    }
+                    if pressure == previous_pressure {
+                        continue;
+                    }
+                    dirty = true;
+                }
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Ok(r) => {
                 if let Some(received) = r.received {
@@ -189,7 +290,10 @@ pub fn run(
                 if let Some(percent) = r.quality {
                     if quality != percent {
                         quality = percent;
-                        slow = 0;
+                        #[cfg(desktop)]
+                        {
+                            slow = 0;
+                        }
                         gpu.preview_scale = 1.;
                         dirty = true;
                     }
@@ -345,7 +449,6 @@ pub fn run(
             // Le prochain message de géométrie redessinera la scène sans rouvrir les médias.
             if was_playing || playing {
                 gpu.preview_scale = 1.;
-                slow = 0;
                 p.seek(now);
                 playing = false;
                 audition_end = None;
@@ -358,9 +461,6 @@ pub fn run(
                 let _ = done.try_send(());
             }
             continue;
-        }
-        if dirty && p.layers.resize_video(&view, quality) {
-            p.frame = None;
         }
         let sampled = Instant::now();
         if now >= end {
@@ -386,26 +486,72 @@ pub fn run(
             p.frame = None;
             dirty |= gpu.software;
             gpu.preview_scale = 1.;
-            slow = 0;
+            #[cfg(desktop)]
+            {
+                slow = 0;
+            }
         }
+        #[cfg(desktop)]
+        let rate = media.rate;
+        #[cfg(desktop)]
+        if dirty && p.layers.resize_video(&view, quality, 100, false) {
+            p.frame = None;
+        }
+        #[cfg(target_os = "android")]
+        let pressure = memory_pressure();
+        #[cfg(target_os = "android")]
+        let rate = {
+            previous_pressure = pressure;
+            let percent = profile.preview_percent.min(match quality {
+                0 if gpu.software => 50,
+                0 => 100,
+                value => u32::from(value),
+            });
+            let (fps, scale) = load.limits(pressure, profile.preview_fps, percent);
+            let scale = if playing || pressure > 0 { scale } else { 100 };
+            let rate = if playing {
+                media.rate.capped(fps)
+            } else {
+                media.rate
+            };
+            let changed = last_rate.replace(rate) != Some(rate);
+            let reduced = basic || pressure >= 2 || playing && gpu.basic_preview && load.level == 2;
+            if reduced != gpu.basic_preview {
+                gpu.basic_preview = reduced;
+                if reduced {
+                    gpu.release_effects();
+                }
+                dirty = true;
+            }
+            gpu.preview_scale = f32::from(scale) / 100.;
+            if p.layers.resize_video(&view, quality, scale, changed) || changed {
+                p.frame = None;
+                p.pending_sample = None;
+                waiting = None;
+                dirty = true;
+            }
+            rate
+        };
         let us =
             time::from_seconds(now).min(time::from_seconds(playback_duration).saturating_sub(1));
         // Une ouverture de flux lente ne doit pas repousser indéfiniment l'image demandée.
         let sample_us = p.pending_sample.unwrap_or_else(|| {
             if playing {
-                media.rate.time_us(media.rate.frame(us))
+                rate.time_us(rate.frame(us))
             } else {
                 us
             }
         });
         super::FRAME_MS.set(Some(sample_us / 1000));
-        let frame = media.rate.frame(sample_us);
+        let frame = rate.frame(sample_us);
         let sample = time::seconds(sample_us);
         let mut presented = None;
         let result = (|| -> Result<(), String> {
             if p.frame != Some(frame) || restyle || p.pending_sample.is_some() {
                 dirty = true;
-                if !p.layers.upload(&gpu, media, sample, frame, media.rate)? {
+                if !p.layers.upload(&gpu, media, sample, frame, rate)? {
+                    #[cfg(target_os = "android")]
+                    waiting.get_or_insert(sampled);
                     p.pending_sample = Some(sample_us);
                     if playing && p.started.is_some() {
                         p.sync_audio(media, now, speed)?;
@@ -419,11 +565,13 @@ pub fn run(
                 }
             }
             if dirty || hovering && !playing {
+                #[cfg(desktop)]
                 if playing && quality != 0 {
                     gpu.preview_scale = quality.clamp(33, 100) as f32 / 100.;
                 } else if playing && gpu.software && !cfg!(target_os = "linux") {
                     gpu.preview_scale = 0.5;
                 }
+                #[cfg(desktop)]
                 let started = Instant::now();
                 #[cfg(target_os = "linux")]
                 let reduced = playing && (gpu.software || slow_frames >= 3);
@@ -448,7 +596,15 @@ pub fn run(
                     }
                 }
                 dirty = presented.is_none();
+                #[cfg(target_os = "android")]
+                if !dirty {
+                    let elapsed = waiting.take().unwrap_or(sampled).elapsed().as_secs_f64();
+                    if playing && p.started.is_some() && !restyle {
+                        load.observe(elapsed, time::seconds(rate.time_us(1)) / speed, pressure);
+                    }
+                }
                 // Mesurer uniquement le dessin en régime établi, hors initialisation et décodage.
+                #[cfg(desktop)]
                 if playing
                     && quality == 0
                     && p.started.is_some()
@@ -471,7 +627,7 @@ pub fn run(
                 p.sync_audio(media, now, speed)?;
                 p.started.get_or_insert_with(Instant::now);
                 // Dormir jusqu'à l'approche de l'image suivante. Toute commande réveille le lecteur.
-                let remaining = media.rate.time_us(frame + 1).saturating_sub(us);
+                let remaining = rate.time_us(frame + 1).saturating_sub(us);
                 wake_ms = ((remaining as f64 / speed / 1000.) as u64)
                     .saturating_sub(sampled.elapsed().as_millis() as u64 + 2)
                     .clamp(1, 25);
@@ -505,7 +661,10 @@ pub fn run(
             s.preparing = None;
             preparing = None;
             gpu.preview_scale = 1.;
-            slow = 0;
+            #[cfg(desktop)]
+            {
+                slow = 0;
+            }
             playing = false;
             dirty = false;
             p.layers = Layers::default();

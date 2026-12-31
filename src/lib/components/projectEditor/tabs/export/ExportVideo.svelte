@@ -69,8 +69,6 @@
 	);
 	let rangeCopy = $derived(
 		$LL.export as unknown as {
-			shareTranslationSplits: () => string;
-			shareTranslationSplitsHelp: () => string;
 			timeRangeMode: () => string;
 			verseRangeMode: () => string;
 			selectVerseRange: () => string;
@@ -1134,23 +1132,6 @@
 				</div>{/each}
 			<button class="add" onclick={addSkipRange}>＋ {skipCopy.addSkip()}</button>
 		</section>{/if}
-	{#if !speech}
-		<section>
-			<label class="pair">
-				<strong>{rangeCopy.shareTranslationSplits()}</strong>
-				<input
-					type="checkbox"
-					role="switch"
-					checked={pref.shareTranslationSplits !== false}
-					onchange={(event) => {
-						pref.shareTranslationSplits = event.currentTarget.checked;
-						void Settings.save();
-					}}
-				/>
-			</label>
-			<p>{rangeCopy.shareTranslationSplitsHelp()}</p>
-		</section>
-	{/if}
 	{#if !speech}<section>
 			<label class="pair"
 				><strong class="flex items-center gap-2"

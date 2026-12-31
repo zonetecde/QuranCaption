@@ -118,6 +118,7 @@ rust {
 
 dependencies {
     implementation(platform("com.fasterxml.jackson:jackson-bom:2.21.7"))
+    implementation("com.fasterxml.jackson.core:jackson-databind")
     constraints {
         implementation("com.google.guava:guava:33.7.2-android")
     }

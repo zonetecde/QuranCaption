@@ -1,3 +1,5 @@
+mod compatibility;
+use compatibility::*;
 #[cfg(desktop)]
 mod encoding;
 pub mod export;
@@ -17,6 +19,8 @@ mod motion;
 #[cfg_attr(target_os = "android", path = "android.rs")]
 mod platform;
 mod player;
+#[cfg(target_os = "android")]
+mod service;
 mod text;
 mod time;
 use time::FrameRate;
@@ -25,11 +29,45 @@ use time::FrameRate;
 /// Partage le mode de compatibilité entre la WebView et le prochain lecteur natif.
 #[tauri::command]
 pub fn android_preview_mode(mode: Option<u8>, notice: Option<bool>) -> Result<i32, String> {
+    // -1 lit le mode courant, -2 consomme uniquement le message de récupération.
+    preview_setting(if notice == Some(true) { -2 } else { mode.map_or(-1, i32::from) })
+}
+
+/// Expose uniquement les dimensions techniques autorisées aux diagnostics et aux préférences.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub fn android_compatibility(share: Option<bool>) -> Result<serde_json::Value, String> {
+    if let Some(enabled) = share {
+        let vm = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) }.map_err(err)?;
+        let mut env = vm.attach_current_thread().map_err(err)?;
+        crate::android::media::call_activity(
+            &mut env, "nativeStabilityConsent", "(Z)V", &[jni::objects::JValue::Bool(enabled.into())],
+        )?;
+    }
+    android_json("nativeCompatibility")
+}
+
+/// Interroge le profil du pilote indépendamment du réglage choisi pour la WebView.
+#[cfg(target_os = "android")]
+fn basic_preview() -> bool {
+    limited_driver() || android_preview_mode(None, None) == Ok(2)
+}
+
+/// Certains pilotes ne savent pas non plus compiler les shaders OpenGL.
+#[cfg(target_os = "android")]
+fn limited_driver() -> bool {
+    compatibility().basic
+}
+
+/// Accède aux réglages de l'activité depuis les threads du lecteur et des vignettes.
+#[cfg(target_os = "android")]
+fn preview_setting(change: i32) -> Result<i32, String> {
+    if service::worker() {
+        return service::host(service::Host::Mode(change))?.first().copied().map(i32::from).ok_or("mode".into());
+    }
     let context = ndk_context::android_context();
     let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) }.map_err(err)?;
     let mut env = vm.attach_current_thread().map_err(err)?;
-    // -1 lit le mode courant, -2 consomme uniquement le message de récupération.
-    let change = if notice == Some(true) { -2 } else { mode.map_or(-1, i32::from) };
     crate::android::media::call_activity(
         &mut env,
         "nativePreviewMode",
@@ -90,7 +128,7 @@ fn catch_render<T>(render: impl FnOnce() -> Result<T, String>) -> Result<T, Stri
     let adapter = ADAPTER.replace(previous_adapter);
     let site = SITE.replace(outer).filter(|s| !s.is_empty());
     if let Ok(Err(mut error)) = result {
-        if matches!(error.as_str(), "GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR")
+        if matches!(error.as_str(), "GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR" | "GPU_SUBMISSION_TIMEOUT")
             || (error.starts_with("Renderer ") && !error.contains("\nGraphics "))
         {
             let message = error.clone();
@@ -140,7 +178,7 @@ fn catch_render<T>(render: impl FnOnce() -> Result<T, String>) -> Result<T, Stri
     })
 }
 
-#[derive(Clone, Copy, Deserialize, Debug)]
+#[derive(Clone, Copy, Deserialize, Debug, Serialize)]
 pub struct View {
     size: [u32; 2],
     rect: [f32; 4],
@@ -297,21 +335,85 @@ pub async fn intel_renderer_name() -> Option<String> {
 /// Sonde le pilote logiciel hors du thread d’interface à l’ouverture des réglages.
 #[tauri::command]
 pub async fn cpu_renderer_available() -> bool {
+    #[cfg(target_os = "android")]
+    return tauri::async_runtime::spawn_blocking(|| service::call(&service::Task::Cpu) == Ok(vec![1]))
+        .await.unwrap_or(false);
+    #[cfg(desktop)]
     tauri::async_runtime::spawn_blocking(gpu::cpu_available).await.unwrap_or(false)
 }
 
+/// L'éditeur positionne la vue et conserve la propriété de la fenêtre Android.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn native_preview(
+    window: tauri::WebviewWindow,
+    mut request: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    use tauri::Manager;
+    if window.label() != "main" {
+        return Err("window".into());
+    }
+    fonts::init(window.app_handle());
+    tauri::async_runtime::spawn_blocking(move || {
+        if !request["view"].is_null() {
+            let mut view: View = serde_json::from_value(request["view"].take()).map_err(err)?;
+            platform::position(Some(&mut view))?;
+            request["view"] = serde_json::to_value(view).map_err(err)?;
+        }
+        use std::sync::atomic::{AtomicU8, Ordering};
+        // Une tentative par lecteur, même si plusieurs milliers de statuts sont demandés.
+        static ATTEMPT: AtomicU8 = AtomicU8::new(0);
+        let stop = request["action"] == "stop";
+        let retry = request["retry"] == true;
+        if request["action"] == "load" && ATTEMPT.compare_exchange(
+            0, 1, Ordering::Relaxed, Ordering::Relaxed,
+        ).is_ok() {
+            Stability::Opened.report();
+        }
+        let reply = service::call(&service::Task::Preview(request));
+        if stop {
+            if !retry {
+                ATTEMPT.store(0, Ordering::Relaxed);
+            }
+            platform::position(None)?;
+            return Ok(serde_json::json!({}));
+        }
+        let status = reply.and_then(|data| serde_json::from_slice::<serde_json::Value>(&data).map_err(err));
+        let failed = match &status {
+            Ok(data) => data["error"].as_str().is_some_and(|s| !s.is_empty()),
+            Err(e) => e != "viewport",
+        };
+        if failed {
+            if ATTEMPT.compare_exchange(1, 2, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+                Stability::Failed.report();
+            }
+        } else if status.as_ref().is_ok_and(|s| s["presented"].as_u64().unwrap_or(0) > 0)
+            && ATTEMPT.compare_exchange(2, 3, Ordering::Relaxed, Ordering::Relaxed).is_ok()
+        {
+            Stability::Recovered.report();
+        }
+        status
+    }).await.map_err(err)?
+}
+
 /// Transporte uniquement les commandes, les références et les statistiques.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn native_preview(
     window: tauri::WebviewWindow,
     request: Request,
 ) -> Result<Status, String> {
     let label = window.label().to_owned();
-    if !label.starts_with("main") || (cfg!(target_os = "android") && label != "main") {
+    if !label.starts_with("main") {
         return Err("window".into());
     }
     use tauri::Manager;
     fonts::init(window.app_handle());
+    dispatch(label, window, request).await
+}
+
+/// Pilote le lecteur dans le processus propriétaire du périphérique graphique.
+async fn dispatch(label: String, window: Window, request: Request) -> Result<Status, String> {
     if let Some(view) = &request.view {
         log::info!("preview {label}: {view:?}");
     }
@@ -324,17 +426,9 @@ pub async fn native_preview(
         tauri::async_runtime::spawn_blocking(move || stop(&label))
             .await
             .map_err(err)?;
-        #[cfg(target_os = "android")]
-        platform::position(None)?;
         return Ok(Status::default());
     }
     let mut request = request;
-    #[cfg(target_os = "android")]
-    if request.view.is_some() {
-        platform::position(request.view.as_mut())?;
-    }
-    #[cfg(target_os = "android")]
-    let window = 0;
     // La WebView attend que le lecteur prenne la scène avant d'en publier une autre.
     let mut received = (request.scrub
         || request.view.is_some()

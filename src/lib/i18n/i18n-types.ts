@@ -4733,6 +4733,10 @@ type RootTranslation = {
 		};
 		nativePreview: {
 			/**
+			 * E​n​a​b​l​e​ ​c​o​m​p​a​t​i​b​i​l​i​t​y​ ​m​o​d​e
+			 */
+			enableCompatibility: string;
+			/**
 			 * S​t​a​r​t​i​n​g​ ​t​h​e​ ​p​l​a​y​e​r
 			 */
 			renderer: string;
@@ -4760,6 +4764,10 @@ type RootTranslation = {
 			 * R​e​t​r​y
 			 */
 			retry: string;
+			/**
+			 * T​h​e​ ​p​r​e​v​i​e​w​ ​s​t​o​p​p​e​d​.​ ​Y​o​u​r​ ​p​r​o​j​e​c​t​ ​i​s​ ​s​t​i​l​l​ ​o​p​e​n​.
+			 */
+			processStopped: string;
 			/**
 			 * S​c​e​n​e​ ​q​u​a​l​i​t​y​ ​d​u​r​i​n​g​ ​p​l​a​y​b​a​c​k
 			 */
@@ -8107,7 +8115,23 @@ type RootTranslation = {
 			 */
 			previewFull: string;
 			/**
-			 * L​i​g​h​t​ ​u​s​e​s​ ​O​p​e​n​G​L​ ​E​S​ ​f​o​r​ ​t​h​e​ ​n​e​x​t​ ​p​r​e​v​i​e​w​.​ ​M​a​x​i​m​u​m​ ​a​l​s​o​ ​u​s​e​s​ ​s​o​f​t​w​a​r​e​ ​r​e​n​d​e​r​i​n​g​ ​f​o​r​ ​t​h​e​ ​i​n​t​e​r​f​a​c​e​,​ ​w​h​i​c​h​ ​m​a​y​ ​s​l​o​w​ ​i​t​ ​d​o​w​n​.​ ​E​x​p​o​r​t​s​ ​a​r​e​ ​u​n​c​h​a​n​g​e​d​.
+			 * D​e​v​i​c​e​ ​p​r​o​t​e​c​t​i​o​n​s​ ​a​r​e​ ​a​c​t​i​v​e​.​ ​S​o​m​e​ ​e​f​f​e​c​t​s​ ​o​r​ ​r​e​n​d​e​r​i​n​g​ ​o​p​t​i​o​n​s​ ​m​a​y​ ​b​e​ ​l​i​m​i​t​e​d​.
+			 */
+			deviceProtection: string;
+			/**
+			 * S​h​a​r​e​ ​A​n​d​r​o​i​d​ ​s​t​a​b​i​l​i​t​y​ ​s​t​a​t​i​s​t​i​c​s
+			 */
+			deviceStability: string;
+			/**
+			 * O​n​ ​b​y​ ​d​e​f​a​u​l​t​.​ ​A​t​ ​l​a​u​n​c​h​,​ ​d​u​r​i​n​g​ ​p​r​e​v​i​e​w​s​ ​a​n​d​ ​v​i​d​e​o​ ​e​x​p​o​r​t​s​,​ ​a​n​d​ ​a​f​t​e​r​ ​r​e​c​o​v​e​r​y​,​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​r​e​c​e​i​v​e​s​ ​t​h​e​ ​e​v​e​n​t​ ​a​n​d​ ​y​o​u​r​ ​d​e​v​i​c​e​ ​p​r​o​f​i​l​e​ ​(​m​o​d​e​l​,​ ​A​n​d​r​o​i​d​ ​a​n​d​ ​a​p​p​ ​v​e​r​s​i​o​n​s​,​ ​m​e​m​o​r​y​,​ ​G​P​U​,​ ​d​r​i​v​e​r​ ​a​n​d​ ​a​c​t​i​v​e​ ​p​r​o​t​e​c​t​i​o​n​s​)​.​ ​N​o​ ​p​r​o​j​e​c​t​ ​c​o​n​t​e​n​t​ ​o​r​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​I​D​ ​i​s​ ​s​e​n​t​.
+			 */
+			deviceStabilityHelp: string;
+			/**
+			 * C​o​u​l​d​n​’​t​ ​s​a​v​e​ ​y​o​u​r​ ​s​h​a​r​i​n​g​ ​p​r​e​f​e​r​e​n​c​e​.​ ​P​l​e​a​s​e​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			deviceStabilityError: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​ ​u​s​e​s​ ​t​h​e​ ​s​e​t​t​i​n​g​s​ ​f​o​r​ ​t​h​i​s​ ​d​e​v​i​c​e​.​ ​L​i​g​h​t​ ​p​r​e​f​e​r​s​ ​O​p​e​n​G​L​ ​E​S​.​ ​M​a​x​i​m​u​m​ ​a​l​s​o​ ​r​e​d​u​c​e​s​ ​e​f​f​e​c​t​s​ ​a​n​d​ ​u​s​e​s​ ​s​o​f​t​w​a​r​e​ ​r​e​n​d​e​r​i​n​g​ ​f​o​r​ ​t​h​e​ ​i​n​t​e​r​f​a​c​e​.​ ​D​r​i​v​e​r​ ​p​r​o​t​e​c​t​i​o​n​s​ ​s​t​i​l​l​ ​a​p​p​l​y​.
 			 */
 			previewCompatibilityHelp: string;
 			/**
@@ -8126,6 +8150,14 @@ type RootTranslation = {
 			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​c​l​o​s​e​d​ ​u​n​e​x​p​e​c​t​e​d​l​y
 			 */
 			crashTitle: string;
+			/**
+			 * T​h​e​ ​v​i​d​e​o​ ​p​r​e​v​i​e​w​ ​s​t​o​p​p​e​d​ ​u​n​e​x​p​e​c​t​e​d​l​y
+			 */
+			previewCrashTitle: string;
+			/**
+			 * T​h​e​ ​e​x​p​o​r​t​ ​e​n​g​i​n​e​ ​s​t​o​p​p​e​d​ ​u​n​e​x​p​e​c​t​e​d​l​y
+			 */
+			exportCrashTitle: string;
 			/**
 			 * S​e​n​d​i​n​g​ ​a​ ​r​e​p​o​r​t​ ​h​e​l​p​s​ ​u​s​ ​f​i​n​d​ ​t​h​e​ ​c​a​u​s​e​ ​a​n​d​ ​i​m​p​r​o​v​e​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
 			 */
@@ -8167,7 +8199,7 @@ type RootTranslation = {
 			 */
 			crashError: string;
 			/**
-			 * Y​o​u​ ​c​a​n​ ​c​h​a​n​g​e​ ​t​h​i​s​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​→​ ​R​e​p​o​r​t​ ​a​ ​b​u​g​.
+			 * M​a​n​a​g​e​ ​a​u​t​o​m​a​t​i​c​ ​r​e​p​o​r​t​s​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​→​ ​T​e​l​e​m​e​t​r​y​.
 			 */
 			crashSettings: string;
 			/**
@@ -8263,6 +8295,10 @@ type RootTranslation = {
 			 */
 			data: string;
 			/**
+			 * T​e​l​e​m​e​t​r​y
+			 */
+			telemetry: string;
+			/**
 			 * R​e​p​o​r​t​ ​a​ ​b​u​g
 			 */
 			bug: string;
@@ -8330,18 +8366,6 @@ type RootTranslation = {
 			 * N​o​ ​r​e​s​u​l​t​s
 			 */
 			none: string;
-			/**
-			 * R​e​c​e​n​t​ ​p​r​e​v​i​e​w​ ​a​n​d​ ​e​x​p​o​r​t​ ​e​r​r​o​r​s
-			 */
-			renderLog: string;
-			/**
-			 * N​o​ ​r​e​c​e​n​t​ ​e​r​r​o​r​s​ ​t​o​ ​r​e​p​o​r​t​.
-			 */
-			renderLogEmpty: string;
-			/**
-			 * T​h​e​s​e​ ​d​i​a​g​n​o​s​t​i​c​s​ ​a​r​e​ ​i​n​c​l​u​d​e​d​ ​i​n​ ​q​c​-​s​e​t​t​i​n​g​s​.​j​s​o​n​ ​w​h​e​n​ ​y​o​u​ ​s​e​n​d​ ​a​ ​b​u​g​ ​r​e​p​o​r​t​.
-			 */
-			renderLogHelp: string;
 			/**
 			 * D​e​s​c​r​i​b​e​ ​o​n​e​ ​p​r​o​b​l​e​m​ ​p​e​r​ ​r​e​p​o​r​t​.​ ​O​n​l​y​ ​m​a​n​u​a​l​ ​a​t​t​a​c​h​m​e​n​t​s​ ​a​r​e​ ​o​p​t​i​o​n​a​l​.
 			 */
@@ -12280,7 +12304,7 @@ type RootTranslation = {
 		 */
 		shareTranslationSplits: string;
 		/**
-		 * A​f​t​e​r​ ​a​ ​s​u​c​c​e​s​s​f​u​l​ ​e​x​p​o​r​t​,​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​r​e​c​e​i​v​e​s​ ​A​r​a​b​i​c​ ​e​x​c​e​r​p​t​s​,​ ​p​u​b​l​i​c​ ​e​d​i​t​i​o​n​ ​t​e​x​t​s​,​ ​y​o​u​r​ ​w​o​r​d​ ​s​e​l​e​c​t​i​o​n​s​ ​a​n​d​ ​t​i​m​i​n​g​s​ ​w​i​t​h​ ​a​n​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​I​D​.​ ​N​o​ ​m​e​d​i​a​ ​o​r​ ​f​r​e​e​ ​t​e​x​t​ ​i​s​ ​s​e​n​t​.
+		 * A​f​t​e​r​ ​a​ ​s​u​c​c​e​s​s​f​u​l​ ​r​e​c​i​t​a​t​i​o​n​ ​v​i​d​e​o​ ​e​x​p​o​r​t​,​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​r​e​c​e​i​v​e​s​ ​A​r​a​b​i​c​ ​e​x​c​e​r​p​t​s​,​ ​p​u​b​l​i​c​ ​e​d​i​t​i​o​n​ ​t​e​x​t​s​,​ ​y​o​u​r​ ​w​o​r​d​ ​s​e​l​e​c​t​i​o​n​s​ ​a​n​d​ ​t​i​m​i​n​g​s​ ​w​i​t​h​ ​a​n​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​I​D​.​ ​N​o​ ​m​e​d​i​a​ ​o​r​ ​f​r​e​e​ ​t​e​x​t​ ​i​s​ ​s​e​n​t​.
 		 */
 		shareTranslationSplitsHelp: string;
 		/**
@@ -21444,6 +21468,14 @@ type RootTranslation = {
 		 */
 		gpu: string;
 		/**
+		 * T​h​i​s​ ​d​e​v​i​c​e​’​s​ ​g​r​a​p​h​i​c​s​ ​d​r​i​v​e​r​ ​c​a​n​’​t​ ​e​x​p​o​r​t​ ​s​o​m​e​ ​e​f​f​e​c​t​s​ ​o​r​ ​c​a​m​e​r​a​ ​m​o​v​e​m​e​n​t​s​ ​i​n​ ​t​h​i​s​ ​p​r​o​j​e​c​t​.
+		 */
+		unsupportedEffects: string;
+		/**
+		 * T​h​e​ ​e​x​p​o​r​t​ ​e​n​g​i​n​e​ ​s​t​o​p​p​e​d​.​ ​T​r​y​ ​a​g​a​i​n​ ​a​t​ ​a​ ​l​o​w​e​r​ ​r​e​s​o​l​u​t​i​o​n​.
+		 */
+		processStopped: string;
+		/**
 		 * E​n​c​o​d​e​r​ ​e​r​r​o​r​.​ ​C​h​e​c​k​ ​t​h​e​ ​c​o​d​e​c​ ​s​e​t​t​i​n​g​s​.
 		 */
 		encoding: string;
@@ -26666,6 +26698,10 @@ export type TranslationFunctions = {
 		};
 		nativePreview: {
 			/**
+			 * Enable compatibility mode
+			 */
+			enableCompatibility: () => LocalizedString;
+			/**
 			 * Starting the player
 			 */
 			renderer: () => LocalizedString;
@@ -26693,6 +26729,10 @@ export type TranslationFunctions = {
 			 * Retry
 			 */
 			retry: () => LocalizedString;
+			/**
+			 * The preview stopped. Your project is still open.
+			 */
+			processStopped: () => LocalizedString;
 			/**
 			 * Scene quality during playback
 			 */
@@ -30038,7 +30078,23 @@ export type TranslationFunctions = {
 			 */
 			previewFull: () => LocalizedString;
 			/**
-			 * Light uses OpenGL ES for the next preview. Maximum also uses software rendering for the interface, which may slow it down. Exports are unchanged.
+			 * Device protections are active. Some effects or rendering options may be limited.
+			 */
+			deviceProtection: () => LocalizedString;
+			/**
+			 * Share Android stability statistics
+			 */
+			deviceStability: () => LocalizedString;
+			/**
+			 * On by default. At launch, during previews and video exports, and after recovery, Quran Caption receives the event and your device profile (model, Android and app versions, memory, GPU, driver and active protections). No project content or installation ID is sent.
+			 */
+			deviceStabilityHelp: () => LocalizedString;
+			/**
+			 * Couldn’t save your sharing preference. Please try again.
+			 */
+			deviceStabilityError: () => LocalizedString;
+			/**
+			 * Automatic uses the settings for this device. Light prefers OpenGL ES. Maximum also reduces effects and uses software rendering for the interface. Driver protections still apply.
 			 */
 			previewCompatibilityHelp: () => LocalizedString;
 			/**
@@ -30057,6 +30113,14 @@ export type TranslationFunctions = {
 			 * Quran Caption closed unexpectedly
 			 */
 			crashTitle: () => LocalizedString;
+			/**
+			 * The video preview stopped unexpectedly
+			 */
+			previewCrashTitle: () => LocalizedString;
+			/**
+			 * The export engine stopped unexpectedly
+			 */
+			exportCrashTitle: () => LocalizedString;
 			/**
 			 * Sending a report helps us find the cause and improve Quran Caption.
 			 */
@@ -30098,7 +30162,7 @@ export type TranslationFunctions = {
 			 */
 			crashError: () => LocalizedString;
 			/**
-			 * You can change this in Settings → Report a bug.
+			 * Manage automatic reports in Settings → Telemetry.
 			 */
 			crashSettings: () => LocalizedString;
 			/**
@@ -30194,6 +30258,10 @@ export type TranslationFunctions = {
 			 */
 			data: () => LocalizedString;
 			/**
+			 * Telemetry
+			 */
+			telemetry: () => LocalizedString;
+			/**
 			 * Report a bug
 			 */
 			bug: () => LocalizedString;
@@ -30261,18 +30329,6 @@ export type TranslationFunctions = {
 			 * No results
 			 */
 			none: () => LocalizedString;
-			/**
-			 * Recent preview and export errors
-			 */
-			renderLog: () => LocalizedString;
-			/**
-			 * No recent errors to report.
-			 */
-			renderLogEmpty: () => LocalizedString;
-			/**
-			 * These diagnostics are included in qc-settings.json when you send a bug report.
-			 */
-			renderLogHelp: () => LocalizedString;
 			/**
 			 * Describe one problem per report. Only manual attachments are optional.
 			 */
@@ -34142,7 +34198,7 @@ export type TranslationFunctions = {
 		 */
 		shareTranslationSplits: () => LocalizedString;
 		/**
-		 * After a successful export, Quran Caption receives Arabic excerpts, public edition texts, your word selections and timings with an installation ID. No media or free text is sent.
+		 * After a successful recitation video export, Quran Caption receives Arabic excerpts, public edition texts, your word selections and timings with an installation ID. No media or free text is sent.
 		 */
 		shareTranslationSplitsHelp: () => LocalizedString;
 		/**
@@ -43181,6 +43237,14 @@ export type TranslationFunctions = {
 		 * Graphics device lost. Check the graphics driver.
 		 */
 		gpu: () => LocalizedString;
+		/**
+		 * This device’s graphics driver can’t export some effects or camera movements in this project.
+		 */
+		unsupportedEffects: () => LocalizedString;
+		/**
+		 * The export engine stopped. Try again at a lower resolution.
+		 */
+		processStopped: () => LocalizedString;
 		/**
 		 * Encoder error. Check the codec settings.
 		 */

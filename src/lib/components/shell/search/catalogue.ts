@@ -717,7 +717,7 @@ export function catalogue(
 	);
 	section(
 		{ area: output, choice: 'video', group: 'range', kind: 'recitation' },
-		'export.verseRangeMode export.meaningRangeMode export.shareTranslationSplits export.exportOnlyRecitation export.recitationMinimumSilence export.recitationCutMargin',
+		'export.verseRangeMode export.meaningRangeMode export.exportOnlyRecitation export.recitationMinimumSilence export.recitationCutMargin',
 		'export.videoExportOption'
 	);
 	section(
@@ -740,12 +740,13 @@ export function catalogue(
 		'export.thumbnailTemplates export.blankCanvas export.thumbnailTranslationLanguage',
 		'export.desk.thumbnail'
 	);
-	for (const [setting, title, item, keywords] of settingTargets(ll, compact))
+	// Conserver les identifiants de recherche lors du déplacement d’un réglage.
+	for (const [setting, title, item, keywords, id] of settingTargets(ll, compact))
 		add(
 			{ area: 'settings', setting, item },
-			'setting:' + setting + ':' + item,
+			id ?? 'setting:' + setting + ':' + item,
 			title,
-			[],
+			setting === 'telemetry' ? [label('settings.preferences.telemetry')] : [],
 			keywords
 		);
 	for (const [setting, keys] of Object.entries({
@@ -753,6 +754,7 @@ export function catalogue(
 		'default-values': 'settings.preferences.edit',
 		'local-ai': 'settings.preferences.ai',
 		backup: 'settings.preferences.data settings.exportAllProjects',
+		telemetry: 'settings.preferences.telemetry',
 		bug: 'settings.preferences.bug',
 		idea: 'settings.preferences.idea',
 		about: 'settings.preferences.help home.migration.fillPreviews',

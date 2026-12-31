@@ -7,14 +7,22 @@ export default {
 		previewCompatibility: 'Preview compatibility mode',
 		previewLight: 'Light (OpenGL ES)',
 		previewFull: 'Maximum (OpenGL ES)',
+		deviceProtection:
+			'Device protections are active. Some effects or rendering options may be limited.',
+		deviceStability: 'Share Android stability statistics',
+		deviceStabilityHelp:
+			'On by default. At launch, during previews and video exports, and after recovery, Quran Caption receives the event and your device profile (model, Android and app versions, memory, GPU, driver and active protections). No project content or installation ID is sent.',
+		deviceStabilityError: 'Couldn’t save your sharing preference. Please try again.',
 		previewCompatibilityHelp:
-			'Light uses OpenGL ES for the next preview. Maximum also uses software rendering for the interface, which may slow it down. Exports are unchanged.',
+			'Automatic uses the settings for this device. Light prefers OpenGL ES. Maximum also reduces effects and uses software rendering for the interface. Driver protections still apply.',
 		previewLightNotice:
 			'After a crash during preview, Quran Caption switched to light compatibility mode (OpenGL ES). You can change it in Settings.',
 		previewFullNotice:
 			'After a crash during preview, Quran Caption switched to maximum compatibility mode. The interface may be slower. You can change this in Settings.',
 		previewModeError: 'Couldn’t change the preview mode. Please try again.',
 		crashTitle: 'Quran Caption closed unexpectedly',
+		previewCrashTitle: 'The video preview stopped unexpectedly',
+		exportCrashTitle: 'The export engine stopped unexpectedly',
 		crashHelp: 'Sending a report helps us find the cause and improve Quran Caption.',
 		crashReport: 'Crash report',
 		crashPrivacy:
@@ -26,7 +34,7 @@ export default {
 		crashSkip: 'Don’t send',
 		crashSending: 'Sending…',
 		crashError: 'Couldn’t send the report. Try again or choose Don’t send to delete it.',
-		crashSettings: 'You can change this in Settings → Report a bug.',
+		crashSettings: 'Manage automatic reports in Settings → Telemetry.',
 		renderer: 'Rendering engine',
 		rendererAuto: 'Automatic (recommended)',
 		rendererCpu: 'CPU (compatibility)',
@@ -53,6 +61,7 @@ export default {
 		reflect: 'Show QuranReflect during export',
 		reflectHelp: 'Read and write reflections on the verses you’re exporting.',
 		data: 'Backups',
+		telemetry: 'Telemetry',
 		bug: 'Report a bug',
 		idea: 'Suggest a feature',
 		presetThumbnails: 'Generate local preset thumbnails',
@@ -70,9 +79,6 @@ export default {
 		durationHelp: 'Default duration in seconds of new transitions between two clips.',
 		empty: 'No projects or batches to back up.',
 		none: 'No results',
-		renderLog: 'Recent preview and export errors',
-		renderLogEmpty: 'No recent errors to report.',
-		renderLogHelp: 'These diagnostics are included in qc-settings.json when you send a bug report.',
 		bugHelp: 'Describe one problem per report. Only manual attachments are optional.',
 		ideaHelp:
 			'Vague ideas cannot be assessed. Describe a concrete use case and the desired result.',

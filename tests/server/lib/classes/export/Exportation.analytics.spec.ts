@@ -12,6 +12,19 @@ vi.mock('$lib/platform/capabilities', async (original) => ({
 afterEach(() => vi.restoreAllMocks());
 
 describe('video export analytics terminal guard', () => {
+	it.each([
+		['GPU_SUBMISSION_TIMEOUT', 'timeout'],
+		['GPU_EFFECTS_UNSUPPORTED', 'gpu'],
+		['PREVIEW_PROCESS_EXIT', 'process_exit'],
+		['EXPORT_PROCESS_EXIT_NATIVE', 'process_exit'],
+		['EOF @ 121', 'decode'],
+		['VIDEO_TRANSITION_HANDLE', 'invalid_timing'],
+		['atlas', 'resource_limit'],
+		['glyph instances', 'resource_limit']
+	])('classifies the native render failure %s', (error, code) => {
+		expect(classifyFailure(error, {})?.diagnostic_code).toBe(code);
+	});
+
 	it('recognizes localized Windows errors by their system code', () => {
 		expect(classifyFailure('Accès refusé. (os error 5)', {})?.diagnostic_code).toBe('permission');
 		expect(classifyFailure('Fichier utilisé. (os error 32)', {})?.diagnostic_code).toBe('busy');

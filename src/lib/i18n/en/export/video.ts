@@ -31,7 +31,7 @@ export default {
 	controlExportPerformance: 'Configure recitation filtering, background, codec, and performance.',
 	shareTranslationSplits: 'Share my translation splits',
 	shareTranslationSplitsHelp:
-		'After a successful export, Quran Caption receives Arabic excerpts, public edition texts, your word selections and timings with an installation ID. No media or free text is sent.',
+		'After a successful recitation video export, Quran Caption receives Arabic excerpts, public edition texts, your word selections and timings with an installation ID. No media or free text is sent.',
 	exportOnlyRecitation: 'Export only recitation',
 	exportOnlyRecitationDescription:
 		"Exports the recitation while keeping the basmala, isti'adha, and Amin, and skips takbirs, taslim, other non-Quran passages, and long silences.",

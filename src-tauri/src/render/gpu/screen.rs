@@ -597,7 +597,7 @@ impl Passes {
 }
 
 /// Exerce les liaisons de chaque famille, puis change uniquement la définition du fond.
-#[cfg(all(test, desktop))]
+#[cfg(all(test, any(desktop, target_os = "android")))]
 #[test]
 #[ignore = "Nécessite un adaptateur wgpu"]
 fn screen_environment_resizes() {
@@ -622,7 +622,7 @@ fn screen_environment_resizes() {
         let captions = serde_json::from_value(json!([{
             "start":0,"end":1000,"size":[960,540],"output":[96,54],"rows":[{"id":"global"}],
             "environment":{
-                "kind":kind,"pilot":"arabic","mode":2,"blend":0,"opacity":1,"parallax":0.6,
+                "kind":kind,"pilot":"arabic","mode":if kind == 62 { 0 } else { 2 },"blend":0,"opacity":1,"parallax":0.6,
                 "pan_x":0,"pan_y":0,"zoom":1,"edge":0,"edge_blur":0,"blur":0,"brightness":1,
                 "tint":[1,0.6,0.2],"follow":1,"depth":1,"light":1,"floor":0,"fog":0.4,
                 "dust":0.1,"reflection":0.5,"seed":123,"start":0,"end":1000
@@ -634,7 +634,50 @@ fn screen_environment_resizes() {
         if kind == 0 {
             assert!(gpu.effects.shader.is_none());
             layers.has_background = true;
+            // Le profil PowerVR doit éviter aussi bien la caméra que le flou des modales.
+            gpu.basic_preview = true;
+            gpu.backdrop = 4.;
             draw(&mut gpu, &layers);
+            assert!(gpu.effects.shader.is_none());
+            gpu.basic_preview = false;
+            gpu.profile = Some(crate::render::Compatibility {
+                effects: false, environment: false, ..Default::default()
+            });
+            draw(&mut gpu, &layers);
+            assert!(gpu.effects.shader.is_none());
+            // L'export simple reste possible. Une passe à risque exige le même rendu sur CPU.
+            let software = gpu.software;
+            gpu.software = false;
+            gpu.preview = false;
+            gpu.limited_driver = true;
+            gpu.profile = None;
+            layers.has_background = false;
+            draw(&mut gpu, &layers);
+            layers.has_background = true;
+            let error = gpu.draw(&target, &view, &layers, 100., 0.).unwrap_err();
+            assert_eq!(error, super::UNSUPPORTED_EFFECTS);
+            assert!(gpu.effects.shader.is_none());
+            gpu.software = true;
+            draw(&mut gpu, &layers);
+            assert!(gpu.effects.shader.is_some());
+            assert!(gpu.effects.front.slots.is_empty());
+            gpu.backdrop = 0.;
+            gpu.software = software;
+            gpu.preview = true;
+            gpu.limited_driver = false;
+        } else if kind == 62 {
+            // Le décor désactivé doit toujours masquer le fichier, même s'il est indécodable.
+            let mut media: media::ProjectMedia = serde_json::from_value(json!({
+                "duration":1,"audios":[],"videos":[{
+                    "id":1,"path":std::env::current_exe().unwrap(),"start":0,"end":1,
+                    "offset":0,"image":false,"repeat":false,"appearance":{"volume":0,"balance":0}
+                }]
+            })).unwrap();
+            media.resolve(true).unwrap();
+            gpu.basic_preview = true;
+            assert!(layers.upload(&gpu, &media, 0.1, 3, Default::default()).unwrap());
+            assert!(layers.has_background && layers.picture.is_empty());
+            gpu.basic_preview = false;
         }
         gpu.device.poll(PollType::Wait).unwrap();
         eprintln!("environment={kind} first frame={:?}", start.elapsed());

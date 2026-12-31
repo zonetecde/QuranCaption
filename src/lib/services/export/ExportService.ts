@@ -577,14 +577,16 @@ function exportLog({ payload }: TauriEvent<ExportLogPayload | ExportIncident>): 
 		});
 	} else if (incident === 'export_retry' && reason) {
 		const exportIncident = { codec, reason, progress_permille: progressPermille };
-		if (reason !== 'gpu') {
+		const restart = reason === 'process_exit' || reason === 'encoder_reopen';
+		if (!restart && reason !== 'gpu') {
 			AnalyticsService.diagnose('video_export', 'encode', null, {
 				...context,
 				code: 'encoder_fallback',
 				exportIncident: { ...exportIncident, encoder: 'software' }
 			});
 		}
-		AnalyticsService.diagnose('video_export', reason === 'gpu' ? 'render' : 'encode', null, {
+		const step = restart ? 'restart' : reason === 'gpu' ? 'render' : 'encode';
+		AnalyticsService.diagnose('video_export', step, null, {
 			...context,
 			code: incident,
 			exportIncident
@@ -740,7 +742,7 @@ type ExportIncident = {
 	exportId: string;
 	incident: 'encoder_stall' | 'export_retry';
 	attempt: number;
-	reason: 'timeout' | 'broken_pipe' | 'codec' | 'gpu' | null;
+	reason: 'timeout' | 'broken_pipe' | 'codec' | 'gpu' | 'process_exit' | 'encoder_reopen' | null;
 	progressPermille: number;
 	stallMs: number;
 };

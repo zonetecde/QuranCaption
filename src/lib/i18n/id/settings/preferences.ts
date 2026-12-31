@@ -7,14 +7,22 @@ export default {
 		previewCompatibility: 'Mode kompatibilitas pratinjau',
 		previewLight: 'Ringan (OpenGL ES)',
 		previewFull: 'Maksimal (OpenGL ES)',
+		deviceProtection:
+			'Perlindungan perangkat aktif. Beberapa efek atau opsi perenderan mungkin dibatasi.',
+		deviceStability: 'Bagikan statistik stabilitas Android',
+		deviceStabilityHelp:
+			'Aktif secara default. Saat aplikasi dibuka, saat pratinjau dan ekspor video, serta setelah pemulihan, Quran Caption menerima jenis peristiwa dan profil perangkat (model, versi Android dan aplikasi, memori, GPU, driver, dan perlindungan aktif). Isi proyek dan ID instalasi tidak dikirim.',
+		deviceStabilityError: 'Pilihan berbagi tidak dapat disimpan. Silakan coba lagi.',
 		previewCompatibilityHelp:
-			'Mode ringan menggunakan OpenGL ES untuk pratinjau berikutnya. Mode maksimal juga menggunakan perenderan perangkat lunak untuk antarmuka sehingga bisa lebih lambat. Ekspor tidak berubah.',
+			'Mode otomatis menyesuaikan pengaturan dengan perangkat ini. Mode ringan mengutamakan OpenGL ES. Mode maksimal juga mengurangi efek dan menggunakan perenderan perangkat lunak untuk antarmuka. Perlindungan driver tetap aktif.',
 		previewLightNotice:
 			'Setelah aplikasi terhenti saat pratinjau, Quran Caption mengaktifkan mode kompatibilitas ringan (OpenGL ES). Anda bisa mengubahnya di Pengaturan.',
 		previewFullNotice:
 			'Setelah aplikasi terhenti saat pratinjau, Quran Caption mengaktifkan mode kompatibilitas maksimal. Antarmuka mungkin lebih lambat. Anda bisa mengubah mode ini di Pengaturan.',
 		previewModeError: 'Mode pratinjau tidak dapat diubah. Silakan coba lagi.',
 		crashTitle: 'Quran Caption berhenti tiba-tiba',
+		previewCrashTitle: 'Pratinjau video berhenti tiba-tiba',
+		exportCrashTitle: 'Mesin ekspor berhenti tiba-tiba',
 		crashHelp: 'Laporan Anda membantu kami menemukan penyebabnya dan meningkatkan Quran Caption.',
 		crashReport: 'Laporan kerusakan',
 		crashPrivacy:
@@ -26,7 +34,7 @@ export default {
 		crashSkip: 'Jangan kirim',
 		crashSending: 'Mengirim…',
 		crashError: 'Gagal mengirim laporan. Coba lagi atau pilih Jangan kirim untuk menghapusnya.',
-		crashSettings: 'Dapat diubah di Pengaturan → Laporkan bug.',
+		crashSettings: 'Atur pengiriman otomatis di Pengaturan → Telemetri.',
 		renderer: 'Mesin render',
 		rendererAuto: 'Otomatis (disarankan)',
 		rendererCpu: 'CPU (kompatibilitas)',
@@ -53,6 +61,7 @@ export default {
 		reflect: 'Tampilkan QuranReflect saat mengekspor',
 		reflectHelp: 'Baca dan tulis tadabur tentang ayat yang sedang diekspor.',
 		data: 'Cadangan',
+		telemetry: 'Telemetri',
 		bug: 'Laporkan bug',
 		idea: 'Usulkan ide',
 		presetThumbnails: 'Buat gambar mini preset lokal',
@@ -70,10 +79,6 @@ export default {
 		durationHelp: 'Durasi bawaan dalam detik untuk transisi baru di antara dua klip.',
 		empty: 'Tidak ada proyek atau batch untuk dicadangkan.',
 		none: 'Tidak ada hasil',
-		renderLog: 'Kesalahan pratinjau dan ekspor terbaru',
-		renderLogEmpty: 'Tidak ada kesalahan terbaru untuk dilaporkan.',
-		renderLogHelp:
-			'Informasi diagnostik ini disertakan dalam qc-settings.json saat Anda mengirim laporan bug.',
 		bugHelp: 'Jelaskan satu masalah per laporan. Hanya lampiran manual yang opsional.',
 		ideaHelp:
 			'Ide yang terlalu umum tidak dapat ditinjau. Jelaskan kasus nyata dan hasil yang diinginkan.',

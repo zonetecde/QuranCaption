@@ -133,6 +133,8 @@ export async function stop(): Promise<void> {
 	// Finir les appels de cette notification avant de réutiliser le service pour le fichier suivant.
 	await Promise.all([notificationCancellationCheckRunning, notificationUpdateRunning]);
 	exportForegroundServiceStarted = false;
+	// Le projet suivant peut échouer au chargement avant son propre start().
+	cancellationRequested = false;
 	try {
 		await invoke('stop_android_export_foreground_service', { exportId });
 	} catch (error) {

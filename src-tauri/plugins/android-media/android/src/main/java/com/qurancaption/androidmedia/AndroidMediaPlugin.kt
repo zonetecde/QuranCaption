@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -60,14 +61,19 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.OutputStream
 import java.security.KeyStore
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlin.concurrent.thread
 import org.json.JSONObject
 
 @InvokeArg
@@ -180,6 +186,70 @@ class SecureValueArgs {
 @InvokeArg
 class SecureKeyArgs {
     lateinit var key: String
+}
+
+/** Une seule réponse par appel, même si le fournisseur revient après le délai d'inactivité. */
+class ExportTransfer(private val idleMs: Long) {
+    private val done = CountDownLatch(1)
+    private var lastProgress = System.nanoTime()
+    private val cleanup = AtomicReference<(() -> Unit)?>(null)
+
+    /** Le droit de suppression ne concerne que le document créé par cet appel. */
+    fun created(discard: () -> Unit) {
+        cleanup.set(discard)
+        progress()
+    }
+
+    /** Le minuteur et le fournisseur tardif ne doivent pas supprimer deux fois la même URI. */
+    fun discard() {
+        cleanup.getAndSet(null)?.let { runCatching(it) }
+    }
+
+    /** Une écriture réussie renouvelle le délai, sans limite sur la durée totale. */
+    @Synchronized
+    fun progress() {
+        check(done.count != 0L) { "Android export provider timeout" }
+        lastProgress = System.nanoTime()
+    }
+
+    /** Arrête la copie au retour d'une écriture restée bloquée au-delà du délai. */
+    fun copy(input: InputStream, output: OutputStream, bufferSize: Int) {
+        val bytes = ByteArray(bufferSize)
+        progress()
+        while (true) {
+            val count = input.read(bytes)
+            if (count < 0) return
+            check(done.count != 0L) { "Android export provider timeout" }
+            output.write(bytes, 0, count)
+            progress()
+        }
+    }
+
+    /** Seul le premier des deux threads peut terminer la demande. */
+    @Synchronized
+    fun finish(): Boolean {
+        if (done.count == 0L) return false
+        done.countDown()
+        return true
+    }
+
+    /** Attend la fin du transfert ou prend la main si la progression s'arrête. */
+    fun timedOut(): Boolean {
+        val limit = TimeUnit.MILLISECONDS.toNanos(idleMs)
+        var remaining = limit
+        while (!done.await(remaining, TimeUnit.NANOSECONDS)) {
+            synchronized(this) {
+                remaining = limit - (System.nanoTime() - lastProgress)
+                if (remaining <= 0) return finish()
+            }
+        }
+        return false
+    }
+}
+
+interface PreviewSurface {
+    /** Transmet la surface au processus vidéo pendant la durée de vie du holder. */
+    fun previewSurface(surface: Surface?)
 }
 
 @TauriPlugin(permissions = [
@@ -304,7 +374,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     }
 
     /** Le retour de l'appel avec null garantit la fin des accès à l'ancienne cible. */
-    private external fun nativeSurface(surface: Surface?)
+    private fun nativeSurface(surface: Surface?) = (hostActivity as PreviewSurface).previewSurface(surface)
 
     private val callbacks = object : SurfaceHolder.Callback {
         /** Transmet la référence uniquement pendant la durée de vie du holder. */
@@ -587,7 +657,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     @Command
     fun checkExportDestination(invoke: Invoke) {
         if (!ensureDownloadsPermission(invoke)) return
-        runInBackground(invoke, "Failed to check export folder") {
+        runProvider(invoke, "Failed to check export folder", 30_000) { _, signal ->
             val folder = invoke.parseArgs(ExportDestinationArgs::class.java).folder
             if (folder?.startsWith("content://") == true) {
                 val tree = Uri.parse(folder)
@@ -596,7 +666,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
                 val flags = DocumentsContract.Document.COLUMN_FLAGS
                 val allowed = resolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
                 check(allowed) { "Folder access denied" }
-                resolver.query(parent, arrayOf(flags), null, null, null)?.use { cursor ->
+                resolver.query(parent, arrayOf(flags), null, null, null, signal)?.use { cursor ->
                     check(cursor.moveToFirst()) { "Export folder not found" }
                     if (!cursor.isNull(0)) {
                         check((cursor.getInt(0) and DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE) != 0) {
@@ -624,22 +694,29 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             return
         }
 
-        runInBackground(invoke, "Failed to publish file") {
+        /** Seul le dossier SAF dépend du fournisseur de documents sélectionné. */
+        fun publish(transfer: ExportTransfer?, signal: CancellationSignal?): JSObject {
             val source = localFile(args.sourcePath)
             require(source.isFile) { "Source file does not exist: ${args.sourcePath}" }
 
-            BufferedInputStream(FileInputStream(source), COPY_BUFFER_SIZE).use { input ->
-                writeFileToDownloads(resolveDisplayName(args.destinationUri), input, args.folder)
+            return BufferedInputStream(FileInputStream(source), COPY_BUFFER_SIZE).use { input ->
+                val name = resolveDisplayName(args.destinationUri, signal)
+                writeFileToDownloads(name, input, args.folder, transfer, signal)
             }
+        }
+        if (args.folder?.startsWith("content://") == true) {
+            runProvider(invoke, "Failed to publish file", 60_000, ::publish)
+        } else {
+            runInBackground(invoke, "Failed to publish file") { publish(null, null) }
         }
     }
 
     /** Lit le nom attribué après une éventuelle collision chez le fournisseur. */
     @Command
     fun exportDisplayName(invoke: Invoke) {
-        runInBackground(invoke, "Failed to read export name") {
+        runProvider(invoke, "Failed to read export name", 5_000) { _, signal ->
             val uri = invoke.parseArgs(OpenUriArgs::class.java).uri
-            JSObject().apply { put("name", resolveDisplayName(uri)) }
+            JSObject().apply { put("name", resolveDisplayName(uri, signal)) }
         }
     }
 
@@ -1199,6 +1276,35 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
+    /** Débloque Tauri avant de demander l'arrêt au fournisseur, qui peut lui-même rester bloqué. */
+    private fun runProvider(
+        invoke: Invoke,
+        context: String,
+        idleMs: Long,
+        operation: (ExportTransfer, CancellationSignal) -> JSObject
+    ) {
+        val transfer = ExportTransfer(idleMs)
+        val signal = CancellationSignal()
+        val worker = thread(name = "QuranCaption-Provider") {
+            try {
+                val result = operation(transfer, signal)
+                if (transfer.finish()) invoke.resolve(result) else transfer.discard()
+            } catch (error: Exception) {
+                if (transfer.finish()) reject(invoke, context, error)
+                transfer.discard()
+            }
+        }
+        thread(name = "QuranCaption-ProviderTimeout") {
+            if (transfer.timedOut()) {
+                invoke.reject("$context: Android export provider timeout")
+                worker.interrupt()
+                // La fermeture du descripteur peut elle-même attendre le fournisseur.
+                thread(name = "QuranCaption-ProviderCleanup") { transfer.discard() }
+                runCatching { signal.cancel() }
+            }
+        }
+    }
+
     /**
      * Exécute une opération de fichiers hors du thread principal Android.
      *
@@ -1289,9 +1395,15 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
      * Copie un flux dans Download et publie son type MIME pour les autres applications.
      * @param fileName Nom proposé pour le fichier.
      * @param input Flux source, fermé par l'appelant.
+     * @param folderName Sous-dossier Download ou arbre SAF.
+     * @param transfer Suivi des écritures de la vidéo.
+     * @param signal Annulation de l'ouverture du document.
      * @return Réponse contenant l'URI publique ou le chemin créé.
      */
-    private fun writeFileToDownloads(fileName: String, input: InputStream, folderName: String?): JSObject {
+    private fun writeFileToDownloads(
+        fileName: String, input: InputStream, folderName: String?,
+        transfer: ExportTransfer? = null, signal: CancellationSignal? = null
+    ): JSObject {
         val extension = File(fileName).extension.lowercase(Locale.ROOT).take(16)
         val ending = if (extension.isEmpty()) "" else ".${sanitizeFileName(extension)}"
         val safeName = sanitizeFileName(File(fileName).nameWithoutExtension)
@@ -1313,13 +1425,24 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             val tree = Uri.parse(folderName)
             val resolver = hostActivity.contentResolver
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            transfer?.progress()
             val created = DocumentsContract.createDocument(resolver, parent, mimeType, safeName)
                 ?: error("Unable to create document in selected folder")
             try {
-                val stream = resolver.openOutputStream(created, "w") ?: error("Unable to write document")
-                stream.use { input.copyTo(it, COPY_BUFFER_SIZE) }
+                if (transfer == null) {
+                    val stream = resolver.openOutputStream(created, "w") ?: error("Unable to write document")
+                    stream.use { input.copyTo(it, COPY_BUFFER_SIZE) }
+                } else {
+                    transfer.created { DocumentsContract.deleteDocument(resolver, created) }
+                    val descriptor = resolver.openAssetFileDescriptor(created, "w", signal)
+                        ?: error("Unable to write document")
+                    descriptor.use { file ->
+                        signal?.setOnCancelListener { runCatching { file.close() } }
+                        file.createOutputStream().use { transfer.copy(input, it, COPY_BUFFER_SIZE) }
+                    }
+                }
             } catch (error: Exception) {
-                runCatching { DocumentsContract.deleteDocument(resolver, created) }
+                if (transfer == null) runCatching { DocumentsContract.deleteDocument(resolver, created) }
                 throw error
             }
             return JSObject().apply { put("uri", created.toString()) }
@@ -1508,9 +1631,10 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
      * Lit le nom affiché par le fournisseur de documents Android.
      *
      * @param value URI ou chemin local source.
+     * @param signal Annulation de la requête si le fournisseur ne répond plus.
      * @return Nom proposé pour le fichier importé.
      */
-    private fun resolveDisplayName(value: String): String {
+    private fun resolveDisplayName(value: String, signal: CancellationSignal? = null): String {
         val uri = Uri.parse(value)
         if (uri.scheme.equals("content", ignoreCase = true)) {
             hostActivity.contentResolver.query(
@@ -1518,7 +1642,8 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
                 arrayOf(OpenableColumns.DISPLAY_NAME),
                 null,
                 null,
-                null
+                null,
+                signal
             )?.use { cursor ->
                 val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (nameIndex >= 0 && cursor.moveToFirst()) {

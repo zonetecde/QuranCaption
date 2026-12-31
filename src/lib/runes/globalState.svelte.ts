@@ -202,6 +202,7 @@ class GlobalState {
 			| 'donation_post_export',
 		settingsTab: 'support' as
 			| 'idea'
+			| 'telemetry'
 			| 'bug'
 			| 'review'
 			| 'hugging-face'

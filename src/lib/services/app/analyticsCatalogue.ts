@@ -98,7 +98,7 @@ const choices: Record<string, string> = {
 	gpu_type: 'Other IntegratedGpu DiscreteGpu VirtualGpu Cpu',
 	gpu_operation: 'present acquire configure pipeline texture_view submit initialize unknown',
 	gpu_reason:
-		'device_lost out_of_memory not_configured already_acquired texture_destroyed surface validation unknown',
+		'device_lost submission_timeout out_of_memory not_configured already_acquired texture_destroyed surface validation unknown',
 	provider: 'groq elevenlabs hugging_face qrtt qc enc packs',
 	resource_pack: 'qpc1 qpc2 qpc4 wbw riwayat calligraphy translation',
 	resource_step:
@@ -120,7 +120,8 @@ const choices: Record<string, string> = {
 	failure_stage:
 		'pending recording adding_audio processing_background adding_subtitles exported error canceled creating_video merging_files capturing_frames initializing startup download catalog install prepare render encode publish',
 	cancel_source: 'export_monitor app_close interrupted',
-	reason: 'network integrity size storage canceled unknown timeout broken_pipe codec gpu',
+	reason:
+		'network integrity size storage canceled unknown timeout broken_pipe codec gpu process_exit encoder_reopen',
 	error_category: 'authorization manifest download install store restart',
 	stage:
 		'media_import segmentation translation_add translation_fetch ai_trim ai_split style_apply video_export youtube_chapters_export subtitle_json_export',

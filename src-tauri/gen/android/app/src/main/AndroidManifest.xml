@@ -12,6 +12,8 @@
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <meta-data android:name="com.qurancaption.recitation.enabled" android:value="${recitationEnabled}" />
         <meta-data android:name="com.qurancaption.recitation.bundled" android:value="${recitationBundled}" />
+        <service android:name="com.qurancaption.PreviewService" android:process=":preview" android:exported="false" />
+        <service android:name="com.qurancaption.ExportService" android:process=":export" android:exported="false" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|layoutDirection"
             android:launchMode="singleTask"

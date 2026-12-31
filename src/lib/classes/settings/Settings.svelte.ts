@@ -796,6 +796,7 @@ export enum SettingsTab {
 	BACKUP = 'backup',
 	RESOURCES = 'resources',
 	MEDIA_DEPENDENCIES = 'media-dependencies',
+	TELEMETRY = 'telemetry',
 	SUPPORT = 'support',
 	CONTACT = 'contact',
 	ABOUT = 'about'

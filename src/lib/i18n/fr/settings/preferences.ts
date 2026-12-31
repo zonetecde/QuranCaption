@@ -7,14 +7,22 @@ export default {
 		previewCompatibility: 'Mode de compatibilité de l’aperçu',
 		previewLight: 'Léger (OpenGL ES)',
 		previewFull: 'Maximal (OpenGL ES)',
+		deviceProtection:
+			'Des protections adaptées à cet appareil sont actives. Certains effets ou modes de rendu peuvent être limités.',
+		deviceStability: 'Partager les statistiques de stabilité Android',
+		deviceStabilityHelp:
+			'Activé par défaut. Au démarrage, lors des aperçus et des exports vidéo et après une récupération, Quran Caption reçoit le résultat et le profil technique (modèle, versions Android et de l’application, mémoire, GPU, pilote et protections actives). Aucun contenu de projet ni identifiant d’installation.',
+		deviceStabilityError: 'Impossible d’enregistrer votre choix de partage. Réessayez.',
 		previewCompatibilityHelp:
-			'Le mode léger utilise OpenGL ES au prochain aperçu. Le mode maximal utilise aussi le rendu logiciel pour l’interface, ce qui peut la ralentir. Les exports restent inchangés.',
+			'Le mode automatique adapte les réglages à cet appareil. Le mode léger privilégie OpenGL ES. Le mode maximal réduit aussi les effets et utilise le rendu logiciel pour l’interface. Les protections du pilote restent actives.',
 		previewLightNotice:
 			'Après un plantage pendant l’aperçu, Quran Caption a activé le mode de compatibilité léger (OpenGL ES). Vous pouvez le modifier dans les paramètres.',
 		previewFullNotice:
 			'Après un plantage pendant l’aperçu, Quran Caption a activé le mode de compatibilité maximal. L’interface peut être plus lente. Vous pouvez changer ce mode dans les paramètres.',
 		previewModeError: 'Impossible de modifier le mode de l’aperçu. Réessayez.',
 		crashTitle: 'Quran Caption s’est arrêté de façon inattendue',
+		previewCrashTitle: 'L’aperçu vidéo s’est arrêté de façon inattendue',
+		exportCrashTitle: 'Le moteur d’export s’est arrêté de façon inattendue',
 		crashHelp:
 			'Votre rapport nous aide à trouver la cause du problème et à améliorer Quran Caption.',
 		crashReport: 'Rapport de plantage',
@@ -28,7 +36,7 @@ export default {
 		crashSending: 'Envoi en cours…',
 		crashError:
 			'Échec de l’envoi. Réessayez ou choisissez « Ne pas envoyer » pour supprimer le rapport.',
-		crashSettings: 'Modifiable dans Paramètres → Signaler un bug.',
+		crashSettings: 'Pour gérer l’envoi automatique, ouvrez Paramètres → Télémétrie.',
 		renderer: 'Moteur de rendu',
 		rendererAuto: 'Automatique (recommandé)',
 		rendererCpu: 'CPU (compatibilité)',
@@ -55,6 +63,7 @@ export default {
 		reflect: 'Afficher QuranReflect pendant l’export',
 		reflectHelp: 'Lisez et écrivez des réflexions sur les versets en cours d’export.',
 		data: 'Sauvegardes',
+		telemetry: 'Télémétrie',
 		bug: 'Signaler un bug',
 		idea: 'Proposer une idée',
 		presetThumbnails: 'Générer les miniatures des préréglages locaux',
@@ -72,10 +81,6 @@ export default {
 		durationHelp: 'Durée par défaut en secondes des nouvelles transitions entre deux clips.',
 		empty: 'Aucun projet ni lot à sauvegarder.',
 		none: 'Aucun résultat',
-		renderLog: 'Erreurs récentes de l’aperçu et de l’export',
-		renderLogEmpty: 'Aucune erreur récente à signaler.',
-		renderLogHelp:
-			'Ces diagnostics sont inclus dans qc-settings.json lors de l’envoi du signalement.',
 		bugHelp:
 			'Décrivez un seul problème par rapport. Seuls les fichiers ajoutés manuellement sont facultatifs.',
 		ideaHelp:

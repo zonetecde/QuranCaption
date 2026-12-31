@@ -49,6 +49,9 @@ pub(super) fn selected(_device: &wgpu::Device, info: &wgpu::AdapterInfo) {
 
 /// Réduit les erreurs internes à des catégories stables, sans les libellés des ressources.
 fn classify(message: &str) -> (&'static str, &'static str) {
+    if message == "GPU_SUBMISSION_TIMEOUT" {
+        return ("submit", "submission_timeout");
+    }
     let op = if message.contains("Surface::present") {
         "present"
     } else if message.contains("Surface::get_current_texture") {
@@ -264,5 +267,6 @@ mod tests {
         assert_eq!(fields["dxgi_removed_reason"], "0x887A0006");
         assert!(!error.contains("private"));
         assert_eq!(classify("GPU_DEVICE_LOST").1, "device_lost");
+        assert_eq!(classify("GPU_SUBMISSION_TIMEOUT"), ("submit", "submission_timeout"));
     }
 }

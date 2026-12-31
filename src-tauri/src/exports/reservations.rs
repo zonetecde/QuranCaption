@@ -96,6 +96,12 @@ pub(crate) struct ExportPause {
 }
 
 impl ExportPause {
+    /// Lit l'état demandé par l'éditeur sans immobiliser le canal de contrôle Android.
+    #[cfg(target_os = "android")]
+    pub(crate) fn paused(&self) -> bool {
+        *self.paused.lock().unwrap()
+    }
+
     /// Réveille le rendu à la reprise ou à l'annulation.
     pub(crate) fn set(&self, paused: bool) {
         *self.paused.lock().unwrap() = paused;

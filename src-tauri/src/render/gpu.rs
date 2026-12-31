@@ -14,9 +14,49 @@ pub(super) enum Renderer {
     Gpu,
     Integrated,
     Cpu,
-    #[cfg(target_os = "android")]
+    #[cfg(any(test, target_os = "android"))]
     #[serde(skip)]
     Gles,
+    #[cfg(any(test, target_os = "android"))]
+    #[serde(skip)]
+    PreferGles,
+}
+
+/// En reprise automatique, essayer GLES puis Vulkan logiciel avant de retenter Vulkan matériel.
+#[cfg(any(test, target_os = "android"))]
+fn android_candidates(
+    renderer: Renderer,
+    profile: super::Compatibility,
+    preview_gl: bool,
+    warming: bool,
+) -> impl Iterator<Item = (Backends, bool)> {
+    let vulkan = (Backends::VULKAN, false);
+    let gles = (Backends::GL, false);
+    let cpu = (Backends::VULKAN, true);
+    let order = if renderer == Renderer::PreferGles {
+        [gles, cpu, vulkan]
+    } else {
+        [vulkan, gles, cpu]
+    };
+    order.into_iter().filter(move |&(backend, software)| {
+        if backend == Backends::GL {
+            // Un choix CPU antérieur à l’interdiction de Vulkan doit encore pouvoir ouvrir GLES.
+            profile.allow_gles
+                && !profile.basic
+                && !warming
+                && (renderer != Renderer::Cpu || !profile.allow_vulkan)
+        } else if software {
+            profile.allow_vulkan
+                && matches!(
+                    renderer,
+                    Renderer::Auto | Renderer::PreferGles | Renderer::Cpu
+                )
+        } else {
+            profile.allow_vulkan
+                && !preview_gl
+                && !matches!(renderer, Renderer::Cpu | Renderer::Gles)
+        }
+    })
 }
 
 /// Le seul calcul Android, la conversion YUV, utilise des groupes de 8 × 16 × 1.
@@ -144,6 +184,10 @@ fn instance(backends: Backends) -> Instance {
 
 /// WARP sous Windows, ou le pilote Vulkan logiciel installé par le système.
 fn software_backends() -> &'static [Backends] {
+    #[cfg(target_os = "android")]
+    if !super::compatibility().allow_vulkan {
+        return &[];
+    }
     &[
         #[cfg(windows)]
         Backends::DX12,
@@ -152,9 +196,11 @@ fn software_backends() -> &'static [Backends] {
     ]
 }
 
+pub(super) const UNSUPPORTED_EFFECTS: &str = "GPU_EFFECTS_UNSUPPORTED";
+
 /// Réserver la seconde tentative aux erreurs du moteur graphique.
 pub(super) fn recoverable(error: &str) -> bool {
-    matches!(error.lines().next(), Some("GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR"))
+    matches!(error.lines().next(), Some("GPU_DEVICE_LOST" | "GPU_SURFACE_ERROR" | "GPU_SUBMISSION_TIMEOUT"))
         || error.starts_with("Render panic: rust_panic at wgpu/")
         || error.starts_with("Render panic: rust_panic at gpu")
 }
@@ -217,6 +263,10 @@ pub struct Gpu {
     pub name: String,
     pub alpha: bool,
     pub preview: bool,
+    pub(super) basic_preview: bool,
+    #[cfg(any(test, target_os = "android"))]
+    limited_driver: bool,
+    pub(super) profile: Option<super::Compatibility>,
     pub preview_scale: f32,
     pub backdrop: f32,
 }
@@ -225,7 +275,12 @@ impl Gpu {
     /// Le mode de compatibilité concerne uniquement l'aperçu, jamais l'encodeur.
     #[cfg(target_os = "android")]
     pub(super) fn compatible_preview(renderer: Renderer) -> bool {
-        renderer != Renderer::Cpu && matches!(super::android_preview_mode(None, None), Ok(1 | 2))
+        let profile = super::compatibility();
+        profile.allow_gles
+            && !super::limited_driver()
+            && (!profile.allow_vulkan
+                || renderer != Renderer::Cpu
+                    && matches!(super::android_preview_mode(None, None), Ok(1 | 2)))
     }
 
     /// Les tests de composition sans préférence utilisent la sélection automatique.
@@ -324,28 +379,27 @@ impl Gpu {
         preview: bool,
     ) -> Result<(Programs, Target, Option<RenderPipeline>), String> {
         let mut errors = Vec::new();
-        let hardware = [
+        #[cfg(target_os = "android")]
+        let candidates = android_candidates(
+            renderer,
+            super::compatibility(),
+            preview && Self::compatible_preview(renderer),
+            preview && window.is_none(),
+        );
+        #[cfg(not(target_os = "android"))]
+        let candidates = [
             #[cfg(windows)]
             Backends::DX12,
             #[cfg(target_os = "macos")]
             Backends::METAL,
-            #[cfg(not(any(target_os = "macos", target_os = "android")))]
+            #[cfg(not(target_os = "macos"))]
             Backends::VULKAN,
-            #[cfg(target_os = "android")]
-            if renderer == Renderer::Gles || (preview && Self::compatible_preview(renderer)) {
-                Backends::GL
-            } else {
-                Backends::VULKAN
-            },
-        ];
-        let candidates = hardware
-            .into_iter()
-            .map(|b| (b, false))
-            .chain(software_backends().iter().map(|&b| (b, true)));
+        ]
+        .into_iter()
+        .map(|b| (b, false))
+        .chain(software_backends().iter().map(|&b| (b, true)))
+        .filter(|&(_, cpu)| renderer == Renderer::Auto || cpu == (renderer == Renderer::Cpu));
         for (backend, force_fallback_adapter) in candidates {
-            if renderer != Renderer::Auto && force_fallback_adapter != (renderer == Renderer::Cpu) {
-                continue;
-            }
             let instance = instance(backend);
             #[cfg(target_os = "linux")]
             let surface: Option<Surface<'static>> = None;
@@ -406,6 +460,9 @@ impl Gpu {
             let (device, queue) =
                 match pollster::block_on(adapter.request_device(&DeviceDescriptor {
                     required_limits,
+                    // Vulkan réserve sinon des blocs initiaux de 128 Mio par type de mémoire.
+                    #[cfg(target_os = "android")]
+                    memory_hints: MemoryHints::MemoryUsage,
                     ..Default::default()
                 })) {
                     Ok(v) => v,
@@ -509,6 +566,10 @@ impl Gpu {
                 media: None,
                 overlay: None,
             };
+            #[cfg(target_os = "android")]
+            if !force_fallback_adapter {
+                crate::render::record_adapter(&info);
+            }
             return Ok((programs, Arc::new(std::sync::Mutex::new(target)), blur));
         }
         Err(format!("Renderer {renderer:?}: {}", errors.join(" / ")))
@@ -579,10 +640,23 @@ impl Gpu {
             srgb: format.is_srgb(),
             alpha: false,
             preview,
+            profile: preview.then(super::compatibility),
+            #[cfg(any(test, target_os = "android"))]
+            limited_driver: super::compatibility().basic,
+            #[cfg(target_os = "android")]
+            basic_preview: preview && super::basic_preview(),
+            #[cfg(not(target_os = "android"))]
+            basic_preview: false,
             preview_scale: 1.,
             backdrop: 0.,
             name,
         }
+    }
+
+    /// Rend au pilote les textures et pipelines inutilisés en cas de pression mémoire.
+    #[cfg(target_os = "android")]
+    pub(super) fn release_effects(&mut self) {
+        self.effects = Default::default();
     }
 
     /// Une perte asynchrone peut précéder la présentation ou la lecture d’une trame.
@@ -892,7 +966,7 @@ impl Gpu {
         let limit = limits.max_texture_dimension_2d as f32;
         // Ne jamais sous-échantillonner le texte ou les décorations placés sous le filtre.
         let mut scale = (limit / width.max(height)).min(1.);
-        if self.preview && environment && split == 0 {
+        if self.preview && (environment || cfg!(target_os = "android")) && split == 0 {
             scale = scale.min(self.preview_scale);
         }
         let size = [
@@ -1099,8 +1173,12 @@ impl Gpu {
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
         let atlas = self.atlas.clone();
         let sampled = atlas.environment(time_ms).map(|e| e.sampled(time_ms));
+        // Le compilateur PowerVR concerné plante avant de rendre la première passe de screen.wgsl.
+        let motion = !self.basic_preview && self.profile.is_none_or(|p| p.motion);
+        let effects = !self.basic_preview && self.profile.is_none_or(|p| p.effects);
+        let environment = !self.basic_preview && self.profile.is_none_or(|p| p.environment);
         let env = sampled.as_deref()
-            .filter(|e| !self.alpha && card < 1. && (e.mode != 1 || e.opacity > 0.));
+            .filter(|e| environment && !self.alpha && card < 1. && (e.mode != 1 || e.opacity > 0.));
         // Sans média, le plan vidéo seul renverrait du noir opaque, y compris aux bords.
         let empty_plate = !layers.has_background && env.is_some_and(|e| e.kind == 0);
         let env = env.filter(|_| !empty_plate);
@@ -1114,6 +1192,7 @@ impl Gpu {
                 card,
                 geometry.as_deref_mut(),
                 text::Upload {
+                    motion,
                     waveform: &layers.waveform,
                     viewport_width: view.rect[2],
                     queue: &self.queue,
@@ -1184,7 +1263,8 @@ impl Gpu {
                 .find(|(z, _, _)| *z >= 0)
                 .map_or(quads.len() as u32, |(_, n, _)| *n)
         };
-        let stack = atlas.motions();
+        // Le texte et ses cibles tactiles doivent suivre exactement la même caméra.
+        let stack = if motion { atlas.motions() } else { &[] };
         let composition = motion::View3d::sample(stack, "composition", "", time_ms);
         let room = env.is_some_and(|e| e.kind > 0);
         // Dans une salle, projeter les calques plats séparément pour ne pas zoomer le décor deux fois.
@@ -1230,7 +1310,7 @@ impl Gpu {
         let mut active = self.effects.prepare(
             &layers.screen,
             time_ms,
-            self.alpha || card >= 1.,
+            !effects || self.alpha || card >= 1.,
             self.preview,
         );
         let mut replace = false;
@@ -1326,13 +1406,20 @@ impl Gpu {
         }
 
         // Deux passes après tous les calques, sans modifier la scène ni les exports.
-        if self.preview && self.backdrop > 0. {
+        if self.preview && effects && self.backdrop > 0. {
             for axis in [0, 1] {
                 let mut params = screen::Params::default();
                 params[3][0] = -1.;
                 params[5][axis] = self.backdrop;
                 active.push((i32::MAX, params));
             }
+        }
+        // Un export ne peut ni supprimer ces passes ni compiler screen.wgsl sur ce pilote.
+        #[cfg(any(test, target_os = "android"))]
+        if self.limited_driver && !self.preview && !self.software
+            && (!active.is_empty() || dust.is_some())
+        {
+            return Err(UNSUPPORTED_EFFECTS.into());
         }
         let boundary = active.partition_point(|(z, _)| *z < 0);
         let mut effects = std::mem::take(&mut self.effects);
@@ -1439,6 +1526,34 @@ impl Gpu {
     }
 }
 
+/// Vérifie les replis hors écran sans forcer Vulkan ni contourner les règles de l'aperçu.
+#[cfg(test)]
+#[test]
+fn android_renderer_order() {
+    let mut profile = super::Compatibility::default();
+    let vulkan = (Backends::VULKAN, false);
+    let gles = (Backends::GL, false);
+    let cpu = (Backends::VULKAN, true);
+    let candidates = |renderer, profile| android_candidates(renderer, profile, false, false);
+    assert!(candidates(Renderer::Auto, profile).eq([vulkan, gles, cpu]));
+    assert!(candidates(Renderer::PreferGles, profile).eq([gles, cpu, vulkan]));
+    assert!(candidates(Renderer::Gles, profile).eq([gles]));
+    assert!(candidates(Renderer::Gpu, profile).eq([vulkan, gles]));
+    assert!(candidates(Renderer::Cpu, profile).eq([cpu]));
+    assert!(android_candidates(Renderer::Auto, profile, true, false).eq([gles, cpu]));
+    assert!(android_candidates(Renderer::Auto, profile, false, true).eq([vulkan, cpu]));
+    profile.allow_vulkan = false;
+    assert!(candidates(Renderer::PreferGles, profile).eq([gles]));
+    assert!(candidates(Renderer::Cpu, profile).eq([gles]));
+    profile.allow_vulkan = true;
+    profile.allow_gles = false;
+    assert!(candidates(Renderer::PreferGles, profile).eq([cpu, vulkan]));
+    profile.allow_gles = true;
+    profile.basic = true;
+    assert!(candidates(Renderer::PreferGles, profile).eq([cpu, vulkan]));
+    assert!(candidates(Renderer::Gles, profile).next().is_none());
+}
+
 /// Accepte les GPU limités à 128 sans empêcher la conversion YUV des exports.
 #[cfg(test)]
 #[test]
@@ -1487,6 +1602,8 @@ fn metal_intel_selection() {
 #[cfg(test)]
 #[test]
 fn renderer_retry_scope() {
+    assert!(recoverable("GPU_SUBMISSION_TIMEOUT"));
+    assert!(!recoverable("FFmpegKit FIFO write timeout"));
     assert!(recoverable("GPU_DEVICE_LOST"));
     assert!(recoverable("GPU_SURFACE_ERROR"));
     assert!(recoverable("Render panic: rust_panic at wgpu/device.rs:23:4"));
@@ -1558,6 +1675,7 @@ fn preview_geometry_matches_export() {
     let mut export = text::Cache::default();
     let mut geometry = text::FrameGeometry::default();
     let upload = || text::Upload {
+        motion: true,
         waveform: &[],
         viewport_width: 320.,
         queue: &gpu.queue,
@@ -1583,6 +1701,32 @@ fn preview_geometry_matches_export() {
         ["overlay-svg", "arabic", "en", "custom:5", "verse-number"]
     );
     assert_eq!(frames[0][2]["collisionY"], 120.);
+    // Sans caméra, les glyphes et les poignées coïncident avec la scène immobile.
+    let mut moving = input.clone();
+    moving["camera_motion"] = json!([{
+        "kind":"freeCamera","target":"text","layer":"arabic","intensity":100,"speed":100,
+        "seed":123,"start":0,"end":300,"x":20,"y":0,"rotation":0,"zoom":100,
+        "edge":0,"edge_blur":0,"pivot_x":50,"pivot_y":50,"damping":55,"hold":32,"direction":0
+    }]);
+    let moving = atlas
+        .prepare(vec![serde_json::from_value(moving).unwrap()])
+        .unwrap();
+    let still = preview
+        .frame(&atlas, 110., 0., Some(&mut geometry), upload())
+        .unwrap();
+    let hits = geometry.clone();
+    let reduced = preview
+        .frame(
+            &moving,
+            110.,
+            0.,
+            Some(&mut geometry),
+            text::Upload { motion: false, ..upload() },
+        )
+        .unwrap();
+    assert_eq!(still, reduced);
+    assert!(geometry == hits);
+    assert_ne!(still, preview.frame(&moving, 110., 0., None, upload()).unwrap());
     // Sans anticollision, traverser le bord de la traduction ne doit pas bloquer le mot 3D.
     let mut drag = input.clone();
     drag["rows"].as_array_mut().unwrap().truncate(3);
@@ -2452,6 +2596,7 @@ fn animation_projection_cost() {
     )
     .unwrap();
     let upload = || text::Upload {
+        motion: true,
         waveform: &[],
         viewport_width: 320.,
         queue: &gpu.queue,

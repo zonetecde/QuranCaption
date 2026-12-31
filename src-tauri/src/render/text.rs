@@ -1048,6 +1048,7 @@ impl Cache {
 }
 
 pub struct Upload<'a> {
+    pub motion: bool,
     pub waveform: &'a [f32],
     pub viewport_width: f32,
     pub queue: &'a wgpu::Queue,

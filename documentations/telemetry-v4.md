@@ -111,9 +111,11 @@ Sur Android, filtrer les diagnostics de `video_export` par `diagnostic_code`. À
 tentative native (`attempt`), `encoder_stall` indique la plus longue attente continue d’écriture
 vers FFmpeg d’au moins cinq secondes (`duration_ms`). `encoder_fallback` signale la décision de
 réessayer en logiciel. `export_retry` donne la cause (`reason` parmi `timeout`, `broken_pipe`,
-`codec` et `gpu`) et la progression avant remise à zéro (`progress_permille` divisé par dix pour
-obtenir le pourcentage). Une reprise en logiciel produit ces deux derniers diagnostics. Les relier
-au résultat final par `workflow_id`. La déduplication et les quotas des diagnostics s’appliquent.
+`codec`, `gpu`, `process_exit` et `encoder_reopen`) et la progression avant remise à zéro
+(`progress_permille` divisé par dix pour obtenir le pourcentage). L’éditeur conserve le numéro de
+tentative pendant les redémarrages. Les deux dernières causes utilisent l’étape `restart` sans
+attribuer automatiquement la panne à l’encodeur matériel. Relier ces diagnostics au résultat final
+par `workflow_id`. La déduplication et les quotas des diagnostics s’appliquent.
 
 Pour les paniques Rust interceptées, regrouper par `diagnostic_code` (`rust_panic` ou
 `index_out_of_bounds`), `source_module`, `source_line` et `source_column`. Selon les informations
@@ -130,9 +132,9 @@ de modules connus, dont `wgpu/`, restent disponibles.
 version du pilote lorsqu’elles sont disponibles. Cette carte peut différer du périphérique de rendu.
 `windows_build` et `remote_session` précisent le contexte Windows.
 
-Le nom de la carte reste dans le résumé local. Les dix derniers diagnostics de rendu restent
-consultables dans **Paramètres → Signaler un bug**, même lorsque la télémétrie est désactivée. Ils
-sont inclus dans `qc-settings.json` lors de l’envoi volontaire d’un signalement.
+Le nom de la carte reste dans le résumé local. L’application conserve localement les dix derniers
+diagnostics de rendu, même lorsque la télémétrie est désactivée. Elle les joint automatiquement à
+`qc-settings.json` lors de l’envoi d’un signalement, sans les afficher dans le formulaire.
 
 ## Transport
 

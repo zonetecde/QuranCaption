@@ -11,6 +11,7 @@ const METADATA_KEY_DURATION: i32 = 9;
 const METADATA_KEY_VIDEO_WIDTH: i32 = 18;
 const METADATA_KEY_VIDEO_HEIGHT: i32 = 19;
 pub(crate) static ANDROID_APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
+pub(crate) static RENDER_SERVICE: OnceLock<jni::objects::GlobalRef> = OnceLock::new();
 
 /// Résultat d'une commande FFmpegKit Android.
 pub struct AndroidFfmpegOutput {
@@ -41,6 +42,13 @@ pub(crate) fn call_activity<'local>(
     signature: &str,
     args: &[JValue<'_, '_>],
 ) -> Result<jni::objects::JValueOwned<'local>, String> {
+    // Dans le processus de rendu, le service fournit Media3 et FFmpegKit sans activité.
+    if let Some(service) = RENDER_SERVICE.get() {
+        return env.call_method(service.as_obj(), method, signature, args).map_err(|error| {
+            clear_pending_exception(env);
+            format!("Android {method}: {error}")
+        });
+    }
     // ndk-context contient l'Application. Tao suit l'activité même après une rotation.
     let context = tauri::tao::platform::android::prelude::main_android_context()
         .filter(|ctx| !ctx.context_jobject.is_null())

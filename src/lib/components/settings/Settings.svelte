@@ -33,6 +33,7 @@
 	import About from './About.svelte';
 	import LegacyMigration from '../home/LegacyMigration.svelte';
 	import type { discover } from '$lib/services/project/migration/transfer';
+	import TelemetrySettings from './TelemetrySettings.svelte';
 	import Feedback from './Feedback.svelte';
 	import { createDraft } from '$lib/services/app/feedback';
 
@@ -101,6 +102,7 @@
 		{
 			title: 'Quran Caption',
 			items: [
+				['telemetry', 'Activity', 'telemetry'],
 				['bug', 'Bug', 'bug'],
 				['idea', 'Bulb', 'idea'],
 				['help', 'Help', 'about']
@@ -287,6 +289,7 @@
 				{:else if tab === 'media-dependencies' && isWindows}<MediaDependencies />
 				{:else if tab === 'resources'}<Resources />
 				{:else if tab === 'backup'}<BackupSettings />
+				{:else if tab === 'telemetry'}<TelemetrySettings />
 				{:else if tab === 'bug' || tab === 'idea' || tab === 'review'}
 					{#key drafts}{#key tab}<Feedback
 								type={tab}

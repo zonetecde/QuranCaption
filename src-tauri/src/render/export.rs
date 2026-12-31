@@ -30,23 +30,51 @@ struct Job {
     export_id: String,
     cancel: Arc<AtomicBool>,
     done: AtomicU32,
+    #[cfg(any(test, target_os = "android"))]
+    retries: AtomicU32,
+    #[cfg(target_os = "android")]
+    advanced: AtomicBool,
     pause: Arc<reservations::ExportPause>,
     publishing: Mutex<bool>,
 }
 static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(Default::default);
 
 impl Job {
-    /// Transmet uniquement des codes et compteurs, après la fermeture du flux vidéo.
+    /// Signale chaque bloc traité, même si le nombre de millièmes n'a pas encore changé.
+    fn progress(&self, done: u32) {
+        self.done.store(done, Ordering::Release);
+        #[cfg(target_os = "android")]
+        self.advanced.store(true, Ordering::Release);
+    }
+
+    /// Numérote dans l’éditeur les tentatives du même export, même si le moteur redémarre.
+    #[cfg(any(test, target_os = "android"))]
+    fn incident_attempt(&self, retry: bool) -> u32 {
+        self.retries.fetch_add(u32::from(retry), Ordering::Relaxed) + 1
+    }
+
+    /// Transmet uniquement des codes et compteurs, avant la remise à zéro de la progression.
     #[cfg(target_os = "android")]
-    fn report_incident(&self, attempt: u32, incident: &str, reason: Option<&str>, stall_ms: u32) {
-        use tauri::Emitter;
-        if let Some(app) = crate::android::media::ANDROID_APP_HANDLE.get() {
-            let _ = app.emit("export-log-main", serde_json::json!({
-                "exportId": self.export_id, "incident": incident, "attempt": attempt,
-                "reason": reason, "stallMs": stall_ms,
-                "progressPermille": self.done.load(Ordering::Acquire)
-            }));
+    fn report_incident(&self, reason: Option<&str>, stall_ms: u32) {
+        let progress = self.done.load(Ordering::Acquire);
+        if service::worker() {
+            let _ = service::host(service::Host::Incident(
+                self.export_id.clone(), reason.map(str::to_owned), stall_ms, progress,
+            ));
+        } else {
+            emit_incident(&self.export_id, reason, stall_ms, progress);
         }
+    }
+
+    /// Annule le travail tant que l’éditeur ne s’est pas engagé à publier le fichier.
+    fn request_cancel(&self) -> bool {
+        let publishing = self.publishing.lock().unwrap();
+        if *publishing {
+            return false;
+        }
+        self.cancel.store(true, Ordering::Release);
+        self.pause.set(false);
+        true
     }
 
     /// Arbitre la dernière annulation avant la publication, sans verrou pendant la copie.
@@ -54,6 +82,10 @@ impl Job {
         let mut publishing = self.publishing.lock().unwrap();
         if self.cancel.load(Ordering::Acquire) {
             return Err("EXPORT_CANCELLED".into());
+        }
+        #[cfg(target_os = "android")]
+        if service::worker() {
+            service::host(service::Host::Commit(self.export_id.clone()))?;
         }
         *publishing = true;
         Ok(())
@@ -102,16 +134,23 @@ pub struct Output {
 pub fn cancel_export(export_id: String) -> Option<bool> {
     let jobs = JOBS.lock().unwrap();
     if let Some(job) = jobs.get(&export_id) {
-        let publishing = job.publishing.lock().unwrap();
-        if *publishing {
-            return None;
-        }
-        job.cancel.store(true, Ordering::Release);
-        job.pause.set(false);
-        return Some(true);
+        return job.request_cancel().then_some(true);
     }
     // Fermer la réservation sous le verrou du démarrage interdit tout lancement tardif.
     reservations::release_export_media(export_id).then_some(false)
+}
+
+/// Annule même WebView suspendue, en fermant aussi la réservation d'un rendu encore en préparation.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_qurancaption_androidmedia_ExportForegroundService_nativeCancelExport(
+    mut env: jni::JNIEnv,
+    _service: jni::objects::JObject,
+    id: jni::objects::JString,
+) -> jni::sys::jboolean {
+    let Ok(value) = env.get_string(&id) else { return 1 };
+    let id: String = value.into();
+    std::panic::catch_unwind(|| cancel_export(id).is_some()).unwrap_or(true).into()
 }
 
 /// Une annulation et une publication ne peuvent jamais être acceptées toutes les deux.
@@ -120,13 +159,18 @@ fn cancellation_stops_at_publication() {
     let id = "publication-test".to_string();
     reservations::reserve_export_media(id.clone(), vec![], "publication-test.mp4".into()).unwrap();
     assert_eq!(cancel_export(id.clone()), Some(false));
+    assert_eq!(reservations::start(&id).unwrap_err(), "EXPORT_CANCELLED");
     let job = Arc::new(Job::default());
     JOBS.lock().unwrap().insert(id.clone(), job.clone());
+    job.pause.set(true);
+    assert!(job.request_cancel());
+    assert_eq!(job.pause.wait(&job.cancel).unwrap_err(), "EXPORT_CANCELLED");
     assert_eq!(cancel_export(id.clone()), Some(true));
     assert_eq!(job.begin_publication().unwrap_err(), "EXPORT_CANCELLED");
     let job = Arc::new(Job::default());
     JOBS.lock().unwrap().insert(id.clone(), job.clone());
     job.begin_publication().unwrap();
+    assert!(!job.request_cancel());
     assert_eq!(cancel_export(id.clone()), None);
     assert!(!job.cancel.load(Ordering::Acquire));
     JOBS.lock().unwrap().remove(&id);
@@ -180,20 +224,203 @@ pub async fn android_video_formats(
         return Err("Invalid video format".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        platform::available_formats(width, height, rate, bitrate)
+        let safe = ["h264", "h265"].map(|codec| service::safe_export(codec, false).unwrap_or(false));
+        let probe = |software| service::call(&service::Task::Formats(width, height, rate, bitrate, software));
+        let reply = match probe(safe) {
+            Err(error) if error.starts_with("EXPORT_PROCESS_EXIT") => probe([true; 2])?,
+            other => other?,
+        };
+        serde_json::from_slice(&reply).map_err(err)
     })
     .await
     .map_err(err)?
 }
+
+/// Attribue le numéro avant l’envoi à la WebView. Un ralentissement ne crée pas de tentative.
+#[cfg(target_os = "android")]
+pub(super) fn emit_incident(id: &str, reason: Option<&str>, stall_ms: u32, progress: u32) {
+    use tauri::Emitter;
+    let Some(job) = JOBS.lock().ok().and_then(|jobs| jobs.get(id).cloned()) else { return };
+    let attempt = job.incident_attempt(reason.is_some());
+    if let Some(app) = crate::android::media::ANDROID_APP_HANDLE.get() {
+        let _ = app.emit("export-log-main", serde_json::json!({
+            "exportId": id, "attempt": attempt, "progressPermille": progress,
+            "incident": if reason.is_some() { "export_retry" } else { "encoder_stall" },
+            "reason": reason, "stallMs": stall_ms,
+        }));
+    }
+}
+
+/// Les attentes et reprises des moteurs successifs conservent un seul compteur par travail.
+#[test]
+fn export_retry_numbering() {
+    let job = Job::default();
+    assert_eq!(job.incident_attempt(false), 1);
+    assert_eq!(job.incident_attempt(true), 1);
+    assert_eq!(job.incident_attempt(true), 2);
+    assert_eq!(job.incident_attempt(false), 3);
+    assert_eq!(Job::default().incident_attempt(false), 1);
+}
+
+/// Distingue une annulation d'une longue pause et d'un moteur sans progression.
+#[cfg(target_os = "android")]
+pub(super) fn heartbeat(id: &str) -> Option<bool> {
+    let jobs = JOBS.lock().ok()?;
+    let job = jobs.get(id)?;
+    (!job.cancel.load(Ordering::Acquire)).then(|| job.advanced.swap(false, Ordering::AcqRel))
+}
+
+/// L'éditeur reste l'unique arbitre entre une annulation et la publication finale.
+#[cfg(target_os = "android")]
+pub(super) fn sync(id: &str, progress: Option<(u32, bool)>) -> Result<Vec<u8>, String> {
+    let jobs = JOBS.lock().map_err(err)?;
+    let job = jobs.get(id).ok_or("EXPORT_CANCELLED")?;
+    if let Some((done, advanced)) = progress {
+        if job.cancel.load(Ordering::Acquire) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        let paused = job.pause.paused();
+        if job.done.swap(done, Ordering::AcqRel) != done || advanced || paused {
+            job.advanced.store(true, Ordering::Release);
+        }
+        Ok(vec![paused.into()])
+    } else {
+        job.begin_publication()?;
+        Ok(vec![])
+    }
+}
+
+/// Une pause confirmée et une trame sans changement de millième gardent le rendu vivant.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_heartbeat() {
+    let id = "heartbeat-test";
+    let job = Arc::new(Job::default());
+    JOBS.lock().unwrap().insert(id.into(), job.clone());
+    sync(id, Some((1, false))).unwrap();
+    assert_eq!(heartbeat(id), Some(true));
+    sync(id, Some((1, false))).unwrap();
+    assert_eq!(heartbeat(id), Some(false));
+    sync(id, Some((1, true))).unwrap();
+    assert_eq!(heartbeat(id), Some(true));
+    job.pause.set(true);
+    assert_eq!(sync(id, Some((1, false))).unwrap(), [1]);
+    assert_eq!(heartbeat(id), Some(true));
+    assert_eq!(cancel_export(id.into()), Some(true));
+    assert_eq!(heartbeat(id), None);
+    assert_eq!(sync(id, None).unwrap_err(), "EXPORT_CANCELLED");
+    JOBS.lock().unwrap().remove(id);
+}
+
+/// Suit la pause et l'annulation même quand l'encodeur attend de pouvoir écrire.
+#[cfg(target_os = "android")]
+pub(super) fn remote(
+    id: String,
+    media: serde_json::Value,
+    captions: serde_json::Value,
+    output: serde_json::Value,
+    safe: bool,
+) -> Result<String, String> {
+    let job = Arc::new(Job { export_id: id.clone(), ..Job::default() });
+    let control = Arc::downgrade(&job);
+    let state = service::host(service::Host::Progress(id.clone(), 0, true))?;
+    job.pause.set(state == [1]);
+    thread::spawn(move || {
+        loop {
+            thread::sleep(Duration::from_millis(80));
+            let Some(job) = control.upgrade() else { break };
+            match service::host(service::Host::Progress(
+                id.clone(), job.done.load(Ordering::Acquire), job.advanced.swap(false, Ordering::AcqRel),
+            )) {
+                Ok(state) => job.pause.set(state == [1]),
+                Err(_) => {
+                    job.cancel.store(true, Ordering::Release);
+                    job.pause.set(false);
+                    break;
+                }
+            }
+        }
+    });
+    let mut output: Output = serde_json::from_value(output).map_err(err)?;
+    if safe && output.renderer == gpu::Renderer::Auto
+        && super::compatibility().allow_gles && !super::limited_driver()
+    {
+        output.renderer = gpu::Renderer::PreferGles;
+    }
+    compose(
+        job,
+        serde_json::from_value(media).map_err(err)?,
+        serde_json::from_value(captions).map_err(err)?,
+        output,
+        safe,
+    )
+}
+
+/// Partage le traitement des scènes, les diagnostics et les reprises avec le bureau.
+fn compose(
+    job: Arc<Job>,
+    mut media: media::ProjectMedia,
+    captions: Vec<text::Caption>,
+    output: Output,
+    _safe: bool,
+) -> Result<String, String> {
+    log::info!(
+        "export: {} fps, codec={}, profile={}, ranges={}, captions={}",
+        output.rate,
+        output.codec,
+        output.profile,
+        output.ranges.len(),
+        captions.len()
+    );
+    let video = output.images.is_none();
+    let phase = VideoPhase::default();
+    #[cfg(target_os = "android")]
+    if _safe {
+        phase.compatibility.set(true);
+        phase.retry_encoder.set(true);
+    }
+    super::catch_render(|| {
+        if output.alpha {
+            media.videos.retain(|clip| clip.foreground());
+        }
+        job.pause.wait(&job.cancel)?;
+        media.resolve(false)?;
+        let atlas = text::Atlas::default().prepare(captions)?;
+        run(media, Arc::new(atlas), output, &job, &phase)
+    })
+    .map_err(|error| {
+        #[cfg(target_os = "android")]
+        if error.starts_with("ENCODER_REOPEN") {
+            return error;
+        }
+        if !video || error == "EXPORT_CANCELLED" {
+            return error;
+        }
+        phase.failure(error)
+    })
+}
+
+#[cfg(desktop)]
+type InputMedia = media::ProjectMedia;
+#[cfg(desktop)]
+type InputCaptions = Vec<text::Caption>;
+#[cfg(desktop)]
+type InputOutput = Output;
+#[cfg(target_os = "android")]
+type InputMedia = serde_json::Value;
+#[cfg(target_os = "android")]
+type InputCaptions = serde_json::Value;
+#[cfg(target_os = "android")]
+type InputOutput = serde_json::Value;
 
 /// Isole la composition demandée du projet en cours de modification.
 #[tauri::command]
 pub async fn render_project(
     app: tauri::AppHandle,
     export_id: String,
-    mut media: media::ProjectMedia,
-    captions: Vec<text::Caption>,
-    output: Output,
+    media: InputMedia,
+    captions: InputCaptions,
+    output: InputOutput,
 ) -> Result<String, String> {
     fonts::init(&app);
     let job = {
@@ -211,41 +438,84 @@ pub async fn render_project(
         job
     };
     let started = Instant::now();
-    log::info!(
-        "export: {} fps, codec={}, profile={}, ranges={}, captions={}",
-        output.rate,
-        output.codec,
-        output.profile,
-        output.ranges.len(),
-        captions.len()
-    );
+    #[cfg(target_os = "android")]
+    let video = output["images"].is_null();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let video = output.images.is_none();
-        let phase = VideoPhase::default();
-        super::catch_render(|| {
-            if output.alpha {
-                media.videos.retain(|clip| clip.foreground());
-            }
+        #[cfg(desktop)]
+        return compose(job, media, captions, output, false);
+        #[cfg(target_os = "android")]
+        {
             job.pause.wait(&job.cancel)?;
-            media.resolve(false)?;
-            let atlas = text::Atlas::default().prepare(captions)?;
-            run(media, Arc::new(atlas), output, &job, &phase)
-        })
-        .map_err(|error| {
-            if !video || error == "EXPORT_CANCELLED" {
-                return error;
+            let target = output["images"].is_null()
+                .then(|| serde_json::from_value::<Output>(output.clone())).transpose().map_err(err)?;
+            let codec = target.as_ref().filter(|out| !out.alpha).map_or("", |out| out.codec.as_str());
+            let mut task = service::Task::Export(job.export_id.clone(), media, captions, output, false);
+            let mut encode = |safe, cpu| {
+                let service::Task::Export(_, _, _, request, mode) = &mut task else { unreachable!() };
+                *mode = safe;
+                if cpu {
+                    request["renderer"] = serde_json::json!("cpu");
+                }
+                // L'éditeur garde la propriété du fichier, même si le moteur disparaît en fin de copie.
+                let Some(out) = &target else {
+                    return String::from_utf8(service::call(&task)?).map_err(err);
+                };
+                let ext = if !out.alpha { "mp4" } else if out.path.ends_with(".mov") { "mov" } else { "webm" };
+                let temp = tempfile::TempPath::from_path(PathBuf::from(platform::cache()?)
+                    .join(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
+                request["path"] = serde_json::Value::String(temp.to_string_lossy().into_owned());
+                service::call(&task)?;
+                job.begin_publication()?;
+                let phase = VideoPhase::default();
+                phase.stage.set(Some("publish"));
+                super::catch_render(|| publication::publish(temp, out, &phase))
+                    .map_err(|error| phase.failure(error))
+            };
+            let mut reply = encode(service::safe_export(codec, false).unwrap_or(false), false);
+            let retry = matches!(&reply, Err(e) if e.starts_with("EXPORT_PROCESS_EXIT") || e.starts_with("ENCODER_REOPEN"));
+            if retry && !*job.publishing.lock().map_err(err)? {
+                let native = matches!(&reply, Err(e) if e == "EXPORT_PROCESS_EXIT_NATIVE");
+                let cpu = matches!(&reply, Err(e) if e == "ENCODER_REOPEN_CPU");
+                job.pause.wait(&job.cancel)?;
+                let reopen = matches!(&reply, Err(e) if e.starts_with("ENCODER_REOPEN"));
+                job.report_incident(Some(if reopen { "encoder_reopen" } else { "process_exit" }), 0);
+                reply = encode(true, cpu);
+                // Après un crash MediaCodec, le premier essai logiciel peut encore devoir changer de GPU.
+                if !cpu && matches!(&reply, Err(e) if e == "ENCODER_REOPEN_CPU")
+                    && !*job.publishing.lock().map_err(err)? {
+                    job.pause.wait(&job.cancel)?;
+                    job.report_incident(Some("encoder_reopen"), 0);
+                    reply = encode(true, true);
+                }
+                if matches!(&reply, Err(e) if e.starts_with("ENCODER_REOPEN")) {
+                    return Err("EXPORT_PROCESS_EXIT".into());
+                }
+                if reply.is_ok() {
+                    super::Stability::Recovered.report();
+                }
+                if native && reply.is_ok() {
+                    let _ = service::safe_export(codec, true);
+                }
             }
-            let stage = phase.stage.get().unwrap_or("prepare");
-            let details = serde_json::json!({
-                "stage": stage, "error": error, "recoveryPath": phase.recovery.take()
-            });
-            format!("QC_EXPORT:{details}")
-        })
-    })
-    .await;
+            reply
+        }
+    }).await;
     reservations::finished(&export_id);
-    JOBS.lock().unwrap().remove(&export_id);
-    let result = result.map_err(err).and_then(|r| r);
+    let finished = JOBS.lock().unwrap().remove(&export_id);
+    // Une annulation acceptée reste prioritaire si le dernier moteur disparaît en s’arrêtant.
+    let result = if finished.is_some_and(|job| job.cancel.load(Ordering::Acquire)) {
+        Err("EXPORT_CANCELLED".into())
+    } else {
+        result.map_err(err).and_then(|r| r)
+    };
+    #[cfg(target_os = "android")]
+    if video {
+        match &result {
+            Ok(_) => super::Stability::Exported.report(),
+            Err(e) if e != "EXPORT_CANCELLED" => super::Stability::ExportFailed.report(),
+            _ => {}
+        }
+    }
     match &result {
         Ok(_) => log::info!("export complete in {:.2}s", started.elapsed().as_secs_f64()),
         Err(e) => log::error!(
@@ -271,6 +541,16 @@ struct VideoPhase {
     lose_gpu: Cell<bool>,
 }
 
+impl VideoPhase {
+    /// Transmet aussi le fichier récupérable lorsque la publication échoue dans l'éditeur.
+    fn failure(&self, error: String) -> String {
+        let details = serde_json::json!({
+            "stage": self.stage.get().unwrap_or("prepare"), "error": error, "recoveryPath": self.recovery.take()
+        });
+        format!("QC_EXPORT:{details}")
+    }
+}
+
 /// Ne rejoue que les ruptures du flux vidéo susceptibles de disparaître en encodage logiciel.
 #[cfg(any(test, target_os = "android"))]
 fn retry_mediacodec(error: &str) -> bool {
@@ -292,6 +572,13 @@ fn retry_mediacodec(error: &str) -> bool {
             || message == "ffmpegkit fifo write timeout")
 }
 
+/// FFmpeg peut intercepter le signal d'arrêt avant que le processus disparaisse.
+#[cfg(any(test, target_os = "android"))]
+fn interrupted_encoder(error: &str) -> bool {
+    let detail = error.strip_prefix("Broken pipe (os error 32): ").unwrap_or(error);
+    detail == "FFmpegKit 255" || detail.starts_with("FFmpegKit 255 ")
+}
+
 /// Conserve les réservations et l'atlas pour une seule reprise par composant défaillant.
 fn run(
     media: media::ProjectMedia,
@@ -300,15 +587,14 @@ fn run(
     job: &Job,
     phase: &VideoPhase,
 ) -> Result<String, String> {
-    #[cfg(target_os = "android")]
-    let mut number = 1;
+    let mut serial_after_cpu = false;
     loop {
         let result = super::catch_render(|| attempt(&media, atlas.clone(), &out, job, phase));
         #[cfg(target_os = "android")]
         {
             let stall_ms = platform::ENCODER_STALL_MS.take();
             if stall_ms > 0 {
-                job.report_incident(number, "encoder_stall", None, stall_ms);
+                job.report_incident(None, stall_ms);
             }
         }
         let error = match result {
@@ -318,6 +604,15 @@ fn run(
         if job.cancel.load(Ordering::Acquire) {
             return Err("EXPORT_CANCELLED".into());
         }
+        // Une reprise Kvazaar impose un nouveau processus. Conserver le repli graphique déjà choisi.
+        #[cfg(target_os = "android")]
+        if error == "ENCODER_REOPEN" || phase.stage.get() == Some("encode") && interrupted_encoder(&error) {
+            return Err(if out.renderer == gpu::Renderer::Cpu {
+                "ENCODER_REOPEN_CPU"
+            } else {
+                "ENCODER_REOPEN"
+            }.into());
+        }
         match phase.stage.get() {
             #[cfg(target_os = "android")]
             Some("encode") if phase.mediacodec.get() && !phase.retry_encoder.get()
@@ -326,13 +621,22 @@ fn run(
                 phase.retry_encoder.set(true);
                 phase.mediacodec.set(false);
             }
+            // Un adaptateur CPU énuméré peut encore refuser la création du périphérique.
+            Some("render") if serial_after_cpu && out.renderer == gpu::Renderer::Cpu
+                && (error.starts_with("Renderer Cpu:") || gpu::recoverable(&error)) => {
+                out.renderer = gpu::Renderer::Auto;
+                phase.compatibility.set(true);
+            }
             Some("render") if out.renderer == gpu::Renderer::Auto && !phase.software.get()
-                && !phase.compatibility.get() && gpu::recoverable(&error) => {
+                && !serial_after_cpu && (error == gpu::UNSUPPORTED_EFFECTS
+                    || !phase.compatibility.get() && gpu::recoverable(&error)) => {
+                let serial = cfg!(target_os = "android") && out.images.is_none()
+                    && matches!(error.lines().next(), Some("GPU_DEVICE_LOST" | "GPU_SUBMISSION_TIMEOUT"));
                 if gpu::cpu_available() {
                     log::warn!("Retrying export on CPU after graphics failure");
+                    serial_after_cpu = serial;
                     out.renderer = gpu::Renderer::Cpu;
-                } else if cfg!(target_os = "android") && out.images.is_none()
-                    && error.lines().next() == Some("GPU_DEVICE_LOST") {
+                } else if serial {
                     log::warn!("Retrying Android export with a fresh device and serial RGBA readback");
                     phase.compatibility.set(true);
                 } else {
@@ -352,8 +656,7 @@ fn run(
             } else {
                 "codec"
             };
-            job.report_incident(number, "export_retry", Some(reason), 0);
-            number += 1;
+            job.report_incident(Some(reason), 0);
         }
         // FFmpeg ne peut pas reprendre une vidéo partielle. Le premier temporaire est déjà fermé.
         job.done.store(0, Ordering::Release);
@@ -426,27 +729,23 @@ fn attempt(
     if count == 0 {
         return Err("range".into());
     }
-    #[cfg(desktop)]
     let base = PathBuf::from(&out.path);
-    #[cfg(target_os = "android")]
-    let base = PathBuf::from(platform::cache()?).join(if out.alpha {
-        if out.path.ends_with(".mov") {
-            "export.mov"
-        } else {
-            "export.webm"
-        }
-    } else {
-        "export.mp4"
-    });
     #[cfg(target_os = "android")]
     platform::check_destination(out.folder.clone())?;
     publication::check_destination(&base, out.overwrite)?;
     let ext = base.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
+    #[cfg(desktop)]
     let temp = tempfile::TempPath::from_path(
         base.with_file_name(format!(".qc-{:016x}.{ext}", rand::random::<u64>())),
     );
+    #[cfg(target_os = "android")]
+    let mut temp = tempfile::TempPath::from_path(base.clone());
+    #[cfg(target_os = "android")]
+    let audio_path = PathBuf::from(platform::cache()?).join(temp.file_name().unwrap());
+    #[cfg(desktop)]
+    let audio_path = &temp;
     let sound = audio::mix(
-        temp.with_extension("f32le"),
+        audio_path.with_extension("f32le"),
         media,
         &out.ranges,
         total_us,
@@ -602,8 +901,7 @@ fn attempt(
                 phase.retry_encoder.get(),
             )? };
             #[cfg(target_os = "android")]
-            // Seul H.264 dispose aussi d'un encodeur logiciel dans le paquet Android.
-            phase.mediacodec.set(encoding.iter().any(|arg| arg == "h264_mediacodec"));
+            phase.mediacodec.set(encoding.iter().any(|arg| arg.ends_with("_mediacodec")));
             if let Some(rate) = out.bitrate.filter(|rate| *rate > 0.) {
                 for option in ["-crf", "-b:v", "-maxrate", "-bufsize", "-cq", "-global_quality", "-rc", "-qp"] {
                     if let Some(i) = encoding.iter().position(|v| v == option) {
@@ -625,6 +923,18 @@ fn attempt(
                 // Même parallélisme x264 que les références, indépendamment des cœurs du runner.
                 let threads = (height.div_ceil(16) / 2).clamp(1, 30);
                 encoding.extend(["-threads:v".into(), threads.to_string()]);
+            }
+            #[cfg(target_os = "android")]
+            if encoding.iter().any(|arg| arg == "libkvazaar") {
+                // FFmpeg exige des multiples de huit. Le recadrage HEVC restaure les dimensions demandées.
+                let (w, h) = (width.next_multiple_of(8), height.next_multiple_of(8));
+                if (w, h) != (width, height) {
+                    filters.push(format!("pad={w}:{h}:0:0"));
+                    if let Some(metadata) = encoding.iter_mut().find(|arg| arg.starts_with("hevc_metadata=")) {
+                        metadata.push_str(&format!(":crop_right={}:crop_bottom={}", w - width, h - height));
+                    }
+                }
+                encoding.extend(["-kvazaar-params".into(), "threads=2,owf=1".into()]);
             }
             args.extend(encoding);
             if !gpu_yuv {
@@ -682,10 +992,7 @@ fn attempt(
         phase.stage.set(Some("render"));
         drop(bytes);
         buffer.unmap();
-        job.done.store(
-            (audio_progress + (n + 1) * (990 - audio_progress) / count) as u32,
-            Ordering::Release,
-        );
+        job.progress((audio_progress + (n + 1) * (990 - audio_progress) / count) as u32);
         Ok(())
     };
     let mut layers = media::Layers::default();
@@ -761,19 +1068,34 @@ fn attempt(
     phase.stage.set(Some("encode"));
     drop(input);
     encoder.finish()?;
-    job.begin_publication()?;
-    phase.stage.set(Some("publish"));
-    publication::publish(temp, out, phase)
+    #[cfg(target_os = "android")]
+    {
+        temp.disable_cleanup(true);
+        Ok(out.path.clone())
+    }
+    #[cfg(desktop)]
+    {
+        job.begin_publication()?;
+        phase.stage.set(Some("publish"));
+        publication::publish(temp, out, phase)
+    }
 }
 
 /// Une panne du muxage par manque de place peut aussi fermer le FIFO de l'encodeur.
 #[cfg(test)]
 #[test]
 fn android_encoder_retry() {
+    assert!(interrupted_encoder("Broken pipe (os error 32): FFmpegKit 255 [rawvideo] Invalid buffer size"));
+    assert!(interrupted_encoder("FFmpegKit 255 "));
+    assert!(!interrupted_encoder("FFmpegKit 1 file FFmpegKit 255 "));
+    assert!(!interrupted_encoder("EXPORT_CANCELLED"));
     assert!(retry_mediacodec("FFmpegKit FIFO write timeout"));
     assert!(!retry_mediacodec("FFmpegKit · timeout"));
     assert!(retry_mediacodec("Broken pipe (os error 32)"));
     assert!(retry_mediacodec("FFmpegKit h264_mediacodec failure"));
+    assert!(retry_mediacodec("FFmpegKit 1 hevc_mediacodec failure"));
+    assert!(!retry_mediacodec("FFmpegKit 1 hevc_mediacodec: No space left on device"));
+    assert!(!retry_mediacodec("FFmpegKit FIFO · timeout"));
     assert!(!retry_mediacodec("Broken pipe (os error 32): No space left on device"));
     assert!(!retry_mediacodec("Broken pipe (os error 32): File too large"));
     assert!(!retry_mediacodec("mediacodec: out of memory"));

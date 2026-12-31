@@ -367,6 +367,20 @@ describe('PostHog delivery circuit breaker', () => {
 		expect(JSON.stringify(internals.eventQueue)).not.toMatch(/private|dxgi_removed_reason/);
 	});
 
+	it('keeps bounded graphics context when a video submission times out', () => {
+		AnalyticsService.diagnose(
+			'video_export',
+			'render',
+			'GPU_SUBMISSION_TIMEOUT\nTime 55 ms\nGraphics {"gpu_reason":"submission_timeout","gpu_operation":"submit"}'
+		);
+		expect(internals.eventQueue[0].properties).toMatchObject({
+			diagnostic_code: 'timeout',
+			gpu_reason: 'submission_timeout',
+			gpu_operation: 'submit',
+			timeline_ms: 55
+		});
+	});
+
 	it('resumes after a burst without losing pending events or changing consent', async () => {
 		map.set('qc.metrics.4.guard', 'blocked');
 		expect(optedOut('public')).toBe(false);

@@ -8,6 +8,7 @@ import { presetRepairs } from '$lib/services/project/migration/settings';
 import * as migration from '$lib/services/project/migration/transfer';
 import '../../../../../src/app.css';
 import ModalManager from '$lib/components/modals/ModalManager';
+import { automaticReports, automaticAttachments } from '$lib/components/modals/CrashReport.svelte';
 import SettingsModal from '$lib/components/settings/Settings.svelte';
 import DonationProgressBar, {
 	donationProgress
@@ -50,8 +51,35 @@ afterEach(async () => {
 	await page.viewport(1440, 900);
 });
 
-test('copies the same filtered render diagnostics included in a bug report', async () => {
-	const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+test('groups automatic crash reports and their attachment in Telemetry only', async () => {
+	await page.viewport(1440, 900);
+	ui.settingsTab = 'bug';
+	const view = render(SettingsModal, { resolve: vi.fn() });
+	expect(view.container.querySelector('[data-setting="automatic-crashes"]')).toBeNull();
+	vi.stubGlobal('isTauri', true);
+	try {
+		await view.getByRole('button', { name: 'Telemetry' }).click();
+		const reports = view.getByRole('switch', { name: 'Automatically send future crash reports' });
+		const attach = view.getByRole('switch', { name: 'Attach the diagnostic file' });
+		await expect.element(reports).not.toBeChecked();
+		await expect.element(attach).not.toBeInTheDocument();
+		await reports.click();
+		await expect.element(attach).toBeChecked();
+		expect(localStorage.getItem('qc-send-crash-reports')).toBe('yes');
+		await attach.click();
+		expect(localStorage.getItem('qc-send-crash-reports')).toBe('summary');
+		await reports.click();
+		expect(localStorage.getItem('qc-send-crash-reports')).toBeNull();
+		await expect.element(attach).not.toBeInTheDocument();
+		expect(Settings.save).not.toHaveBeenCalled();
+	} finally {
+		automaticReports.set(false);
+		automaticAttachments.set(true);
+		vi.unstubAllGlobals();
+	}
+});
+
+test('attaches filtered render diagnostics without displaying them in the bug form', async () => {
 	const send = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
 		if (!(init?.body instanceof FormData)) return new Response(null, { status: 503 });
 		return Response.json({ id: JSON.parse(String(init.body.get('report'))).id }, { status: 201 });
@@ -64,13 +92,9 @@ test('copies the same filtered render diagnostics included in a bug report', asy
 	AnalyticsService.diagnose('video_export', 'render', 'permission denied /Users/private/movie.mp4');
 	await ModalManager.settingsModal();
 	const view = render(SettingsModal, { resolve: vi.fn() });
-	await view.getByRole('searchbox', { name: 'Search settings' }).fill('diagnostics');
-	await view.getByRole('button', { name: 'Recent preview and export errors' }).click();
-	await view.getByRole('button', { name: 'Copy', exact: true }).click();
-	const text = copy.mock.calls[0][0];
-	expect(text).toContain('index_out_of_bounds at media/video.rs:353:9');
-	expect(text).toContain('video_export render permission');
-	expect(text).not.toContain('private');
+	await view.getByRole('button', { name: 'Report a bug', exact: true }).click();
+	expect(view.container.querySelector('[data-setting="render-log"]')).toBeNull();
+	expect(view.container.textContent).not.toContain('index_out_of_bounds');
 	for (const label of ['Bug title', 'What happens?', 'What should happen?', 'Steps to reproduce'])
 		await view.getByLabelText(label).fill('example');
 	await view.getByPlaceholder('name@example.com').fill('test@example.org');
@@ -79,7 +103,11 @@ test('copies the same filtered render diagnostics included in a bug report', asy
 	const body = send.mock.calls.find(([, init]) => init?.body instanceof FormData)?.[1]
 		?.body as FormData;
 	const file = body.get('attachment') as File;
-	expect(JSON.parse(await file.text()).renderDiagnostics).toBe(text);
+	expect(file.name).toBe('qc-settings.json');
+	const text = JSON.parse(await file.text()).renderDiagnostics;
+	expect(text).toContain('index_out_of_bounds at media/video.rs:353:9');
+	expect(text).toContain('video_export render permission');
+	expect(text).not.toContain('private');
 	await view.getByRole('button', { name: 'Report another bug' }).click();
 });
 

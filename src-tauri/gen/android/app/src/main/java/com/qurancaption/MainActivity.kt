@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
+import android.media.MediaCodecInfo.CodecProfileLevel
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -71,31 +74,87 @@ internal object PreviewMode {
     const val LIGHT = 1
     const val FULL = 2
 
-    /** Limite la prévention aux couples modèle/Android récurrents dans les rapports V4. */
-    fun initial(model: String, sdk: Int, device: String = ""): Int {
-        val affected = when (sdk) {
-            29 -> model == "CPH2239"
-            30 -> model in setOf("SM-A205F", "SM-A205FN", "SM-A205G", "SM-A205GN",
-                "SM-A205W", "SM-A205YN", "SM-A205U", "SM-A205U1", "SM-S205DL")
-            31 -> model in setOf("M2101K7BL", "M2101K7BNY", "M2101K7BG", "M2101K7BI")
-            33 -> device == "secret" || device == "a32" ||
-                model in setOf("M2103K19G", "M2103K19PG", "M2103K19Y")
-            34 -> model in setOf("22101316UG", "22101316UP", "22101316UCP", "itel A6610L")
-            else -> false
-        }
-        return if (affected) LIGHT else NORMAL
-    }
-
     /** Avance d'un niveau après un crash natif de l'aperçu, jamais après une fermeture système. */
     fun afterExit(mode: Int, native: Boolean, signal: Int): Int =
-        if (native && signal in setOf(6, 7, 11)) minOf(mode + 1, FULL) else mode
+        // Android peut indiquer 0 pour un SIGSEGV confirmé dans la trace native.
+        if (native && signal in setOf(0, 6, 7, 11)) minOf(mode + 1, FULL) else mode
 }
 
-class MainActivity : TauriActivity() {
-    private var mainWebView: WebView? = null
-    private val initialMode by lazy { PreviewMode.initial(Build.MODEL, Build.VERSION.SDK_INT, Build.DEVICE) }
+class MainActivity : TauriActivity(), com.qurancaption.androidmedia.PreviewSurface, AudioBridge {
+    /** Partage le tampon Android, sans copie des pixels dans l'éditeur. */
+    override fun previewSurface(surface: android.view.Surface?) = RenderLink.preview.surface(surface)
 
-    /** Lit ou modifie le mode local sans toucher aux projets ni aux exports. */
+    /** Lance la liaison depuis un thread Rust, jamais depuis le fil de l'interface. */
+    @Keep
+    fun nativeRenderConnect(export: Boolean, commands: Int, host: Int, presets: Int) =
+        (if (export) RenderLink.export else RenderLink.preview).connect(this, commands, host, presets)
+
+    /** Détache le service inactif avant la fermeture du canal Rust. */
+    @Keep
+    fun nativeRenderRelease(export: Boolean, stalled: Boolean) =
+        (if (export) RenderLink.export else RenderLink.preview).release(applicationContext, stalled)
+
+    /** Seuls les crashs natifs confirmés justifient un changement de profil durable. */
+    @Keep
+    fun nativeRenderCrash(export: Boolean): Boolean {
+        val link = if (export) RenderLink.export else RenderLink.preview
+        if (!link.crashed(this)) return false
+        protection.renderCrash()
+        if (!export) recoverMode(true, 0)
+        return true
+    }
+
+    /** Mémorise le réglage de secours après un export réussi avec ce codec. */
+    @Keep
+    fun nativeSafeExport(codec: String, remember: Boolean): Boolean {
+        if (codec !in setOf("h264", "h265")) return false
+        val prefs = getSharedPreferences("crash-reports", MODE_PRIVATE)
+        val key = "safeExport-$codec"
+        if (remember) prefs.edit().putBoolean(key, true).apply()
+        return prefs.getBoolean(key, false)
+    }
+    private var mainWebView: WebView? = null
+    private val protection by lazy { AndroidCompatibility.get(this) }
+
+    /** Configuration figée de la session, transmise au démarrage de chaque moteur. */
+    @Keep
+    fun renderSettings(): String = protection.settings()
+
+    /** État technique local pour les réglages et la télémétrie autorisée. */
+    @Keep
+    fun nativeCompatibility(): String = protection.diagnostics()
+        .put("preference", protection.preference).put("basic", protection.rules.basic)
+        .put("sharing", protection.sharing).put("softwareWebView", protection.softwareWebView).toString()
+
+    /** Modifie uniquement le partage des compteurs de stabilité. */
+    @Keep
+    fun nativeStabilityConsent(enabled: Boolean) = protection.consent(enabled)
+
+    /** Accepte seulement les résultats connus du lecteur et de l'export. */
+    @Keep
+    fun nativeStability(code: Int) {
+        val event = when (code) {
+            1 -> "preview_opened"
+            2 -> "preview_failed"
+            3 -> "video_exported"
+            4 -> "video_export_failed"
+            5 -> "recovered"
+            else -> return
+        }
+        protection.report(event)
+    }
+
+    /** L'activité peut ouvrir un adaptateur lors d'une sonde avant le premier lecteur. */
+    @Keep
+    fun nativeAdapter(name: String, driver: String, backend: String) =
+        AndroidResources.record(this, name, driver, backend)
+
+    /** Actualise uniquement la couche graphique de la WebView active. */
+    private fun updateWebView() = runOnUiThread {
+        mainWebView?.setLayerType(if (protection.softwareWebView) View.LAYER_TYPE_SOFTWARE else View.LAYER_TYPE_NONE, null)
+    }
+
+    /** Distingue la préférence explicite, le catalogue automatique et la récupération après crash. */
     @Keep
     fun nativePreviewMode(change: Int): Int {
         val prefs = getSharedPreferences("crash-reports", MODE_PRIVATE)
@@ -104,13 +163,24 @@ class MainActivity : TauriActivity() {
             if (notice != 0) prefs.edit().remove("previewNotice").apply()
             return notice
         }
-        if (change in PreviewMode.NORMAL..PreviewMode.FULL) {
-            prefs.edit().putInt("previewMode", change).remove("previewNotice").apply()
-            runOnUiThread {
-                mainWebView?.setLayerType(if (change == PreviewMode.FULL) View.LAYER_TYPE_SOFTWARE else View.LAYER_TYPE_NONE, null)
-            }
+        if (change in PreviewMode.NORMAL..3) {
+            val edit = prefs.edit().remove("previewNotice").remove("previewRecovery")
+            if (change == 3) edit.remove("previewMode") else edit.putInt("previewMode", change)
+            edit.apply()
+            updateWebView()
         }
-        return prefs.getInt("previewMode", initialMode)
+        return protection.mode
+    }
+
+    /** Conserve le choix de l'utilisateur lorsqu'un crash force un mode de secours. */
+    private fun recoverMode(native: Boolean, signal: Int) {
+        val mode = protection.mode
+        val next = PreviewMode.afterExit(mode, native, signal)
+        if (next != mode) {
+            getSharedPreferences("crash-reports", MODE_PRIVATE).edit()
+                .putInt("previewRecovery", next).putInt("previewNotice", next).apply()
+            updateWebView()
+        }
     }
 
     /** Applique la récupération avant la création de la WebView, sans attendre l'envoi du rapport. */
@@ -126,10 +196,7 @@ class MainActivity : TauriActivity() {
                 .getHistoricalProcessExitReasons(packageName, pid, 1).firstOrNull()
         }.getOrNull()
         if (exit != null && exit.processName == packageName && exit.pid == pid && exit.timestamp >= started) {
-            val mode = nativePreviewMode(-1)
-            val next = PreviewMode.afterExit(mode,
-                exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, exit.status)
-            if (next != mode) edit.putInt("previewMode", next).putInt("previewNotice", next)
+            recoverMode(exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, exit.status)
         }
         edit.apply()
     }
@@ -142,24 +209,36 @@ class MainActivity : TauriActivity() {
         if (android.os.Build.VERSION.SDK_INT < 30 || checkedCrashes) return dir.path
         checkedCrashes = true
         val prefs = getSharedPreferences("crash-reports", MODE_PRIVATE)
+        val previous = if (protection.sharing)
+            runCatching { JSONObject(prefs.getString("compatibility", "{}")!!) }.getOrNull() else null
         val since = prefs.getLong("since", 0)
         val version = prefs.getString("version", null)
         val now = System.currentTimeMillis()
         val current = packageManager.getPackageInfo(packageName, 0).versionName
-        prefs.edit().putLong("since", now).putString("version", current).apply()
+        prefs.edit().putLong("since", now).putString("version", current)
+            .putString("compatibility", if (protection.sharing) protection.diagnostics().toString() else null).apply()
         if (since == 0L || version == null) return dir.path
         val manager = getSystemService(android.app.ActivityManager::class.java)
         val exits = manager.getHistoricalProcessExitReasons(packageName, 0, 10)
         for (exit in exits) {
-            if (exit.processName != packageName || exit.timestamp !in since until now) continue
+            if (exit.processName !in setOf(packageName, "$packageName:preview", "$packageName:export") ||
+                exit.timestamp !in since until now) continue
             val native = exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
             if (!native && exit.reason != android.app.ApplicationExitInfo.REASON_CRASH) continue
             dir.mkdirs()
             val id = java.util.UUID.randomUUID().toString().replace("-", "")
             val report = JSONObject().put("platform", "android").put("version", version)
+                .put("component", exit.processName.substringAfter(':', "main"))
                 .put("time", exit.timestamp).put("os", "${Build.VERSION.RELEASE} · ${Build.MODEL}".take(160))
                 .put("arch", android.os.Build.SUPPORTED_ABIS.firstOrNull())
-                .put("reason", if (native) "Native crash (signal ${exit.status})" else "Java crash")
+                .put("reason", (if (native) "Native crash (signal ${exit.status})" else "Java crash") +
+                    exit.processName.removePrefix(packageName))
+            // L'incident appartient à la session précédente, même après une mise à jour.
+            previous?.keys()?.forEach { key ->
+                if (key.startsWith("android_") || key.startsWith("compatibility_")) {
+                    report.put(key, previous.get(key))
+                }
+            }
             if (!native) {
                 val summary = exit.processStateSummary?.toString(Charsets.US_ASCII)
                 if (summary != null && summary.startsWith("QCJ:") && summary.length > 4) {
@@ -207,8 +286,10 @@ class MainActivity : TauriActivity() {
         if (Build.VERSION.SDK_INT >= 30) {
             JavaCrash.install(applicationContext.getSystemService(android.app.ActivityManager::class.java))
         }
+        AndroidCompatibility.get(this)
         recoverPreview()
         super.onCreate(savedInstanceState)
+        protection.refresh()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         NativeAudioPlayer.initialize(this)
     }
@@ -217,13 +298,20 @@ class MainActivity : TauriActivity() {
     override fun onWebViewCreate(webView: WebView) {
         super.onWebViewCreate(webView)
         mainWebView = webView
-        if (nativePreviewMode(-1) == PreviewMode.FULL) webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        if (protection.softwareWebView) webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        webView.postDelayed({ protection.ready() }, 30000)
         // Wry installe son client après onWebViewCreate, dans le même tour de la boucle Android.
         webView.post {
             if (isDestroyed || mainWebView !== webView) return@post
             val client = WebViewCompat.getWebViewClient(webView)
             if (client !is LocalMediaWebViewClient) webView.webViewClient = LocalMediaWebViewClient(client)
         }
+    }
+
+    /** Un passage en arrière-plan n'est pas un échec au démarrage. */
+    override fun onStop() {
+        protection.ready()
+        super.onStop()
     }
 
     /** Retourne le code de version du paquet installé. */
@@ -242,35 +330,6 @@ class MainActivity : TauriActivity() {
         }
     }.getOrDefault(-1L)
 
-    /** Charge la piste audio, la vidéo étant décodée par le compositeur. */
-    @Keep
-    fun nativeAudioLoad(id: Long, path: String, positionMs: Long, speed: Float, volume: Float) =
-        NativeAudioPlayer.load(id, path, positionMs, speed, volume)
-
-    /** Transmet la lecture audio JNI au lecteur Media3. */
-    @Keep
-    fun nativeAudioPlay(id: Long) = NativeAudioPlayer.update(id) { play() }
-
-    /** Transmet la pause audio JNI au lecteur Media3. */
-    @Keep
-    fun nativeAudioPause(id: Long) = NativeAudioPlayer.update(id) { pause() }
-
-    /** Transmet le seek audio JNI au lecteur Media3. */
-    @Keep
-    fun nativeAudioSeek(id: Long, positionMs: Long) =
-        NativeAudioPlayer.update(id) { seekTo(positionMs.coerceAtLeast(0)) }
-
-    /** Transmet les gains gauche et droit au lecteur Media3. */
-    @Keep
-    fun nativeAudioSetGains(id: Long, left: Float, right: Float) = NativeAudioPlayer.setGains(id, left, right)
-
-    /** Retourne l'état Media3 au code Rust. */
-    @Keep
-    fun nativeAudioGetState(id: Long): LongArray = NativeAudioPlayer.getState(id)
-
-    /** Transmet la libération audio JNI au lecteur Media3. */
-    @Keep
-    fun nativeAudioRelease(id: Long) = NativeAudioPlayer.release(id)
 
     /**
      * Passe en paysage pendant le plein écran vidéo ou restaure le portrait.
@@ -552,7 +611,65 @@ private class LocalMediaWebViewClient(private val delegate: WebViewClient) : Web
 }
 
 @UnstableApi
-private object NativeAudioPlayer {
+@Keep
+interface AudioBridge {
+    /** Vérifie le profil et les dimensions avant de confier un flux 8 bits au pilote Android. */
+    @Keep
+    fun nativeCanDecode(mime: String, profile: String, width: Int, height: Int): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
+        val level = when (mime to profile) {
+            "video/avc" to "Baseline", "video/avc" to "Constrained Baseline" -> CodecProfileLevel.AVCProfileBaseline
+            "video/avc" to "Main" -> CodecProfileLevel.AVCProfileMain
+            "video/avc" to "High" -> CodecProfileLevel.AVCProfileHigh
+            "video/hevc" to "Main" -> CodecProfileLevel.HEVCProfileMain
+            else -> return false
+        }
+        return runCatching {
+            val format = MediaFormat.createVideoFormat(mime, width, height)
+            format.setInteger(MediaFormat.KEY_PROFILE, level)
+            val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+            val name = codecs.findDecoderForFormat(format) ?: return false
+            codecs.codecInfos.any { it.name == name && !it.isEncoder && it.isHardwareAccelerated }
+        }.getOrDefault(false)
+    }
+
+    /** Partage le pont JNI avec les flux audio de segmentation de l'activité. */
+    @Keep
+    fun nativeCodec(request: String): String = RenderCodecs.execute(request)
+
+    /** Charge la piste audio, la vidéo étant décodée par le compositeur. */
+    @Keep
+    fun nativeAudioLoad(id: Long, path: String, positionMs: Long, speed: Float, volume: Float) =
+        NativeAudioPlayer.load(id, path, positionMs, speed, volume)
+
+    /** Transmet la lecture audio JNI au lecteur Media3. */
+    @Keep
+    fun nativeAudioPlay(id: Long) = NativeAudioPlayer.update(id) { play() }
+
+    /** Transmet la pause audio JNI au lecteur Media3. */
+    @Keep
+    fun nativeAudioPause(id: Long) = NativeAudioPlayer.update(id) { pause() }
+
+    /** Transmet le seek audio JNI au lecteur Media3. */
+    @Keep
+    fun nativeAudioSeek(id: Long, positionMs: Long) =
+        NativeAudioPlayer.update(id) { seekTo(positionMs.coerceAtLeast(0)) }
+
+    /** Transmet les gains gauche et droit au lecteur Media3. */
+    @Keep
+    fun nativeAudioSetGains(id: Long, left: Float, right: Float) = NativeAudioPlayer.setGains(id, left, right)
+
+    /** Retourne l'état Media3 au code Rust. */
+    @Keep
+    fun nativeAudioGetState(id: Long): LongArray = NativeAudioPlayer.getState(id)
+
+    /** Transmet la libération audio JNI au lecteur Media3. */
+    @Keep
+    fun nativeAudioRelease(id: Long) = NativeAudioPlayer.release(id)
+}
+
+@UnstableApi
+internal object NativeAudioPlayer {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var applicationContext: Context? = null
     private val sessions = mutableMapOf<Long, AudioSession>()

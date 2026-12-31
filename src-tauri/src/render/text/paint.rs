@@ -1889,7 +1889,7 @@ impl Cache {
                     }
                 }
             }
-            let stack = atlas.motions();
+            let stack = if gpu.motion { atlas.motions() } else { &[] };
             use super::super::motion::{pose, View3d};
             let visibility = View3d::sample(stack, "composition", "", t).visibility();
             if visibility < 1. || stack.iter().any(|m| m.is_text()) {

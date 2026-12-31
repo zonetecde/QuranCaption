@@ -150,16 +150,17 @@ const reasons: [RegExp, string][] = [
 	[/QRTT launch|engine unavailable/i, 'engine_unavailable'],
 	[/MULTITRACK_RESOURCE_LIMIT:streams/i, 'stream_limit'],
 	[/MULTITRACK_RESOURCE_LIMIT:video_memory/i, 'video_memory_limit'],
-	[/MULTITRACK_RESOURCE_LIMIT|out of memory/i, 'resource_limit'],
-	[/wgpu|SurfaceError|GPU device/i, 'gpu'],
+	[/MULTITRACK_RESOURCE_LIMIT|out of memory|^(?:atlas|glyph instances)$/i, 'resource_limit'],
+	[/^VIDEO_TRANSITION_HANDLE$/, 'invalid_timing'],
+	[/wgpu|SurfaceError|GPU device|GPU_EFFECTS_UNSUPPORTED/i, 'gpu'],
 	[/ENOSPC|disk full|no space left|not enough space|os error 112\b/i, 'storage_full'],
 	[
-		/QRTT (?:exit|status|worker exited)|process exited|\.exe exited with|ffmpeg error/i,
+		/QRTT (?:exit|status|worker exited)|process exited|(?:PREVIEW|EXPORT)_PROCESS_EXIT|\.exe exited with|ffmpeg error/i,
 		'process_exit'
 	],
 	[/broken pipe|\bEPIPE\b/i, 'broken_pipe'],
 	[/encoder|codec|encoding failed/i, 'codec'],
-	[/decod(?:er|ing)|unreadable media/i, 'decode'],
+	[/decod(?:er|ing)|unreadable media|^EOF @ \d+$/i, 'decode'],
 	[/EXPORT_WINDOW_CLOSED/, 'window_closed'],
 	[/EACCES|EPERM|permission denied|access (?:is )?denied|NotAllowedError/i, 'permission'],
 	[/ENOENT|not found|no such file|missing media/i, 'missing'],
@@ -213,7 +214,9 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 		);
 	const graphics = /^Graphics (\{.*\})$/m.exec(text);
 	const gpuFailure =
-		/^(?:Error: )?(GPU_DEVICE_LOST|GPU_SURFACE_ERROR|Renderer (?:Auto|Gpu|Cpu):)/.exec(text);
+		/^(?:Error: )?(GPU_DEVICE_LOST|GPU_SURFACE_ERROR|GPU_SUBMISSION_TIMEOUT|Renderer (?:Auto|Gpu|Cpu|PreferGles):)/.exec(
+			text
+		);
 	if (panic || gpuFailure) {
 		let details: UnknownRecord = {};
 		if (graphics) {
@@ -230,7 +233,8 @@ export function classifyFailure(error: unknown, context: DiagnosticContext) {
 		const gpu = /^GPU (\w+) (\d{1,10}):(\d{1,10}) (.*)$/m.exec(text);
 		return {
 			...details,
-			diagnostic_code: panic?.[1] ?? 'gpu',
+			diagnostic_code:
+				panic?.[1] ?? (gpuFailure?.[1] === 'GPU_SUBMISSION_TIMEOUT' ? 'timeout' : 'gpu'),
 			source_module: panic?.[2],
 			source_line: panic && Number(panic[3]),
 			source_column: panic && Number(panic[4]),

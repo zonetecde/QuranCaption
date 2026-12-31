@@ -32,10 +32,9 @@
 	import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
 	import { isAndroid } from '$lib/platform/capabilities';
 
-	type Report = { id: string; version: string; time: number; size: number };
+	type Report = { id: string; version: string; time: number; size: number; component?: string };
 	let reports = $state<Report[]>([]);
 	let dialog: HTMLDialogElement;
-	let always = $state(false);
 	let attach = $state(get(automaticAttachments));
 	let busy = $state(false);
 	let failed = $state(false);
@@ -66,12 +65,7 @@
 				attach: send && attach && report.size > 0,
 				...(logs.length ? { logs } : {})
 			});
-			if (send && always) {
-				automaticAttachments.set(attach && report.size > 0);
-				automaticReports.set(true);
-			}
 			reports.shift();
-			always = false;
 		} catch {
 			if (send) failed = true;
 			else reports.shift();
@@ -123,7 +117,13 @@
 				/>
 			</svg>
 		</div>
-		<h2 id="crash-title">{$t.crashTitle()}</h2>
+		<h2 id="crash-title">
+			{report.component === 'preview'
+				? $t.previewCrashTitle()
+				: report.component === 'export'
+					? $t.exportCrashTitle()
+					: $t.crashTitle()}
+		</h2>
 		{#if recovery}
 			<p class="recovery">{notice}</p>
 		{/if}
@@ -162,15 +162,7 @@
 				>
 			{/if}
 		</section>
-		<label
-			><input
-				class="automatic"
-				type="checkbox"
-				bind:checked={always}
-				disabled={busy}
-			/>{$t.crashAuto()}</label
-		>
-		{#if always}<small>{$t.crashSettings()}</small>{/if}
+		<small>{$t.crashSettings()}</small>
 		{#if failed}<p role="alert">{$t.crashError()}</p>{/if}
 		<button class="send" disabled={busy} onclick={() => resolve(true)}>
 			<svg
@@ -297,7 +289,6 @@
 	small {
 		display: block;
 		margin: 4px 0;
-		margin-inline-start: 25px;
 	}
 	button {
 		background: transparent;

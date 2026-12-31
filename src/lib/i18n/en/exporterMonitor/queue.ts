@@ -64,6 +64,9 @@ export default {
 	recovered:
 		'Encoding finished, but the video could not be saved to the chosen destination. Keep this recovery file.',
 	gpu: 'Graphics device lost. Check the graphics driver.',
+	unsupportedEffects:
+		'This device’s graphics driver can’t export some effects or camera movements in this project.',
+	processStopped: 'The export engine stopped. Try again at a lower resolution.',
 	encoding: 'Encoder error. Check the codec settings.',
 	unknown: 'Export failed. See the technical log for details.',
 

@@ -5,6 +5,8 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tauri_plugin_android_media::AndroidMediaExt;
+use service::Host;
+use serde_json::{json, Value};
 
 struct Native {
     ptr: usize,
@@ -52,7 +54,7 @@ static SURFACE: Mutex<Option<Native>> = Mutex::new(None);
 
 /// Échange la référence uniquement pendant les callbacks SurfaceHolder. Aucun JNIEnv n'est mémorisé.
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_qurancaption_androidmedia_AndroidMediaPlugin_nativeSurface(
+pub unsafe extern "system" fn Java_com_qurancaption_RenderService_nativeSurface(
     env: *mut jni::sys::JNIEnv,
     _plugin: jni::sys::jobject,
     surface: jni::sys::jobject,
@@ -145,10 +147,30 @@ pub fn position(view: Option<&mut View>) -> Result<(), String> {
     Ok(())
 }
 
+/// Transmet les arguments à FFmpegKit dans la JVM qui possède le flux.
+fn codec(request: Value) -> Result<Value, String> {
+    use jni::objects::{JString, JValue};
+    let vm = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) }.map_err(err)?;
+    let mut env = vm.attach_current_thread().map_err(err)?;
+    // Le thread JNI du service reste attaché pendant toute la durée de la session.
+    env.with_local_frame(16, |env| -> jni::errors::Result<_> {
+        let input = env.new_string(request.to_string())?;
+        let response = match crate::android::media::call_activity(
+            env, "nativeCodec", "(Ljava/lang/String;)Ljava/lang/String;", &[JValue::Object(&input)],
+        ) {
+            Ok(value) => JString::from(value.l()?),
+            Err(error) => return Ok(Err(error)),
+        };
+        let data: String = env.get_string(&response)?.into();
+        Ok(serde_json::from_str(&data).map_err(err))
+    }).map_err(err)?
+}
+
 /// Sonde la source avec FFprobeKit.
 pub fn probe(args: Vec<String>) -> Result<String, String> {
-    let (ok, text) = plugin().execute_ffprobe(args).map_err(err)?;
-    if !ok {
+    let result = codec(json!({"op":"probe", "args":args}))?;
+    let text = result["output"].as_str().unwrap_or_default().to_owned();
+    if result["code"] != 0 {
         return Err(text);
     }
     Ok(text)
@@ -157,6 +179,9 @@ pub fn probe(args: Vec<String>) -> Result<String, String> {
 /// Matérialise les URI via le mécanisme SAF existant.
 pub fn local(path: String) -> Result<String, String> {
     if path.starts_with("content://") {
+        if service::worker() {
+            return String::from_utf8(service::host(Host::Local(path))?).map_err(err);
+        }
         return plugin().import_uri(path, cache()?).map_err(err);
     }
     Ok(path.strip_prefix("file://").unwrap_or(&path).to_owned())
@@ -164,6 +189,9 @@ pub fn local(path: String) -> Result<String, String> {
 
 /// Utilise le cache privé de la variante de test.
 pub fn cache() -> Result<String, String> {
+    if service::worker() {
+        return String::from_utf8(service::host(Host::Cache)?).map_err(err);
+    }
     Ok(
         crate::utils::temp_file::app_temp_dir(ANDROID_APP_HANDLE.get().ok_or("Android")?)?
             .to_string_lossy()
@@ -177,10 +205,11 @@ pub fn available_formats(
     height: u32,
     fps: FrameRate,
     bitrate: f64,
+    software: [bool; 2],
 ) -> Result<Vec<String>, String> {
     let mut formats = Vec::new();
-    for kind in ["h264", "h265"] {
-        if encoder(kind, "balanced", width, height, fps, bitrate, false).is_ok() {
+    for (kind, safe) in ["h264", "h265"].into_iter().zip(software) {
+        if encoder(kind, "balanced", width, height, fps, bitrate, safe).is_ok() {
             formats.push(kind.to_string());
         }
     }
@@ -214,7 +243,7 @@ pub fn available_formats(
             "-",
         ]
         .map(String::from);
-        if crate::android::media::execute_ffmpeg(&args)?.success {
+        if codec(json!({"op":"test","args":args}))?["code"] == 0 {
             formats.push(format.to_string());
         }
     }
@@ -232,8 +261,12 @@ pub fn encoder(
     software_only: bool,
 ) -> Result<Vec<String>, String> {
     let mut failures = String::new();
+    let settings = super::compatibility();
+    let software_only = software_only || !settings.hardware_encode
+        || (kind == "h265" && !settings.h265_hardware);
     let choices = if kind == "h265" {
-        vec!["hevc_mediacodec", "libx265"]
+        // La variante Android sans GPL fournit Kvazaar plutôt que x265.
+        vec!["hevc_mediacodec", "libkvazaar", "libx265"]
     } else {
         vec!["h264_mediacodec", "libopenh264", "libx264"]
     };
@@ -268,21 +301,33 @@ pub fn encoder(
             "-",
         ]
         .map(String::from);
-        let result = crate::android::media::execute_ffmpeg(&args)?;
-        if result.success {
+        // Kvazaar 8 bits ne tolère qu'une initialisation par processus sur certains Android.
+        // La sonde consulte la bibliothèque embarquée et réserve l'ouverture au vrai flux.
+        let result = if codec == "libkvazaar" {
+            if self::codec(json!({"op":"kvazaar"}))?["available"] != true {
+                continue;
+            }
+            json!({"code":0})
+        } else {
+            self::codec(json!({"op":"test","args":args}))?
+        };
+        if result["code"] == 0 {
             log::info!("wgpu encoder {codec}");
             // MediaCodec peut annoncer GBR dans le SPS malgré la conversion YUV BT.709.
             return Ok(["-c:v", codec, "-b:v", bitrate.as_str(), "-bsf:v",
                 if kind=="h265"{"hevc_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0"}else{"h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0"}]
                 .map(String::from).to_vec());
         }
-        failures.push_str(&format!("{codec} {} ", result.output));
+        failures.push_str(&format!("{codec} {} ", result["output"]));
     }
     Err(failures)
 }
 
 /// Contrôle les droits du dossier public avant d’encoder dans le stockage privé.
 pub fn check_destination(folder: Option<String>) -> Result<(), String> {
+    if service::worker() {
+        return service::host(Host::Destination(folder)).map(|_| ());
+    }
     plugin().check_export_destination(folder).map_err(err)
 }
 
@@ -293,6 +338,7 @@ pub fn publish(path: &std::path::Path, out: &str, folder: Option<String>) -> Res
         .map_err(err)
 }
 
+static KVAZAAR_STARTED: AtomicBool = AtomicBool::new(false);
 static OPEN_STREAMS: AtomicUsize = AtomicUsize::new(0);
 const MAX_STREAMS: usize = 24;
 
@@ -322,19 +368,29 @@ pub struct Pipe {
     path: String,
     session: i64,
     stop: Arc<AtomicBool>,
-    finished: bool,
+    cancel: Option<Arc<AtomicBool>>,
     _slot: StreamSlot,
 }
 pub struct Fifo {
     file: File,
     stop: Arc<AtomicBool>,
     session: i64,
+    read_timeout: Option<Duration>,
 }
 impl Pipe {
     /// Raccorde FFmpegKit à un FIFO natif non bloquant pour permettre l'annulation en pause.
-    fn open(mut args: Vec<String>, write: bool) -> Result<(Self, Fifo), String> {
+    fn open(
+        mut args: Vec<String>,
+        write: bool,
+        cancel: Option<Arc<AtomicBool>>,
+    ) -> Result<(Self, Fifo), String> {
         let slot = StreamSlot::reserve()?;
-        let path = plugin().preview_pipe().map_err(err)?;
+        // Le compteur de FFmpegKit repart à zéro dans chaque processus.
+        let path = format!("{}/qc-{}-{:016x}.fifo", cache()?, std::process::id(), rand::random::<u64>());
+        let name = std::ffi::CString::new(path.as_str()).map_err(err)?;
+        if unsafe { libc::mkfifo(name.as_ptr(), 0o600) } != 0 {
+            return Err(err(io::Error::last_os_error()));
+        }
         for arg in &mut args {
             if arg == "pipe:0" || arg == "pipe:1" {
                 *arg = path.clone()
@@ -344,7 +400,7 @@ impl Pipe {
             path,
             session: -1,
             stop: Arc::default(),
-            finished: false,
+            cancel,
             _slot: slot,
         };
         // FFmpegKit partage le drapeau -y des FIFO. Réserve exclusivement le MP4 privé avant ouverture.
@@ -353,24 +409,30 @@ impl Pipe {
             args.retain(|a| a != "-n");
         }
         args.insert(0, "-y".into());
-        pipe.session = plugin().start_ffmpeg(args, true).map_err(err)?;
+        pipe.session = codec(json!({"op":"start","args":args}))?["id"].as_i64().ok_or("FFmpegKit")?;
         let mut options = OpenOptions::new();
         options
             .read(!write)
             .write(write)
             .custom_flags(libc::O_NONBLOCK);
-        for _ in 0..500 {
+        for attempt in 0..500 {
             match options.open(&pipe.path) {
                 Ok(file) => {
                     let stream = Fifo {
                         file,
                         session: pipe.session,
-                        stop: pipe.stop.clone(),
+                        // Le lecteur vidéo s'arrête avec son thread, le PCM et l'encodeur avec le job.
+                        stop: pipe.cancel.clone().unwrap_or_else(|| pipe.stop.clone()),
+                        read_timeout: (!write && pipe.cancel.is_some()).then_some(Duration::from_secs(60)),
                     };
                     return Ok((pipe, stream));
                 }
                 Err(e) if e.raw_os_error() == Some(libc::ENXIO) => {
-                    thread::sleep(Duration::from_millis(10))
+                    thread::sleep(Duration::from_millis(10));
+                    // Une erreur avant l'ouverture du lecteur doit conserver sa cause MediaCodec.
+                    if attempt % 5 == 4 && pipe.poll()? {
+                        return Err("FFmpegKit exited before FIFO open".into());
+                    }
                 }
                 Err(e) => return Err(err(e)),
             }
@@ -379,29 +441,41 @@ impl Pipe {
     }
     /// Récupère les images RGBA d'une source.
     pub fn reader(args: Vec<String>) -> Result<(Self, Fifo), String> {
-        Self::open(args, false)
+        Self::open(args, false, None)
+    }
+    /// Lie la lecture PCM synchrone à l'annulation, sans arrêter le job à la fin du clip.
+    pub fn audio_reader(args: Vec<String>, cancel: Arc<AtomicBool>) -> Result<(Self, Fifo), String> {
+        Self::open(args, false, Some(cancel))
     }
     /// Envoie les trames composées à l'encodeur.
     pub fn writer(args: Vec<String>, cancel: Arc<AtomicBool>) -> Result<(Self, Fifo), String> {
-        let (pipe, mut input) = Self::open(args, true)?;
-        // Fermer une tentative ne doit pas annuler le job lors d'une reprise.
-        input.stop = cancel;
-        Ok((pipe, input))
+        if args.iter().any(|arg| arg == "libkvazaar")
+            && KVAZAAR_STARTED.swap(true, Ordering::AcqRel)
+        {
+            return Err("ENCODER_REOPEN".into());
+        }
+        Self::open(args, true, Some(cancel))
+    }
+    /// Conserve le même diagnostic à l'ouverture du FIFO et à la fin du muxage.
+    fn completed(state: &Value) -> Result<bool, String> {
+        match state["code"].as_i64() {
+            None => Ok(false),
+            Some(0) => Ok(true),
+            Some(code) => Err(format!("FFmpegKit {code} {}", state["output"].as_str().unwrap_or_default())),
+        }
+    }
+    /// Une annulation interrompt aussi l'attente de fin d'un décodeur PCM bloqué.
+    fn poll(&self) -> Result<bool, String> {
+        if self.cancel.as_ref().is_some_and(|cancel| cancel.load(Ordering::Acquire)) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        Self::completed(&codec(json!({"op":"poll","id":self.session}))?)
     }
     /// Attend le muxage final sans bloquer le thread UI.
     pub fn finish(&mut self) -> Result<(), String> {
         for _ in 0..600 {
-            let s = plugin().poll_ffmpeg(self.session).map_err(err)?;
-            if s.state == "COMPLETED" || s.state == "FAILED" {
-                self.finished = true;
-                return if s.return_code == Some(0) {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "FFmpegKit {:?} {} {}",
-                        s.return_code, s.output, s.failure_stack_trace
-                    ))
-                };
+            if self.poll()? {
+                return Ok(());
             }
             thread::sleep(Duration::from_millis(50));
         }
@@ -412,13 +486,13 @@ impl Drop for Pipe {
     /// Débloque les deux extrémités, annule la session et supprime uniquement son FIFO.
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
-        if !self.finished && self.session >= 0 {
+        if self.session >= 0 {
             let _guard = OpenOptions::new()
                 .read(true)
                 .write(true)
                 .custom_flags(libc::O_NONBLOCK)
                 .open(&self.path);
-            let _ = plugin().cancel_ffmpeg(self.session);
+            let _ = codec(json!({"op":"cancel","id":self.session}));
         }
         let _ = std::fs::remove_file(&self.path);
     }
@@ -440,13 +514,15 @@ impl Fifo {
 impl Read for Fifo {
     /// Patiente tant que le décodeur est en train d'ouvrir son extrémité.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let deadline = self.read_timeout.map(|timeout| Instant::now() + timeout);
         while !self.stop.load(Ordering::Acquire) {
+            if deadline.is_some_and(|end| Instant::now() >= end) {
+                return Err(io::Error::new(io::ErrorKind::TimedOut, "FFmpegKit PCM read timeout"));
+            }
             match self.file.read(buf) {
                 Ok(0) => {
-                    let s = plugin()
-                        .poll_ffmpeg(self.session)
-                        .map_err(|e| io::Error::other(err(e)))?;
-                    if s.state == "COMPLETED" || s.state == "FAILED" {
+                    let s = codec(json!({"op":"poll","id":self.session})).map_err(io::Error::other)?;
+                    if !s["code"].is_null() {
                         return Ok(0);
                     }
                     thread::sleep(Duration::from_millis(10));
@@ -491,6 +567,50 @@ impl Write for Fifo {
     }
 }
 
+/// Conserve le diagnostic de l'encodeur même si le lecteur du FIFO ne s'est jamais ouvert.
+#[cfg(test)]
+#[test]
+fn fifo_early_exit() {
+    assert_eq!(Pipe::completed(&json!({})), Ok(false));
+    assert_eq!(Pipe::completed(&json!({"code": 0})), Ok(true));
+    for (code, output) in [
+        (1, "h264_mediacodec failure"),
+        (1, "hevc_mediacodec: No space left on device"),
+        (255, "Interrupted"),
+    ] {
+        let state = json!({"code": code, "output": output});
+        assert_eq!(Pipe::completed(&state).unwrap_err(), format!("FFmpegKit {code} {output}"));
+    }
+}
+
+/// Un décodeur PCM silencieux garde son extrémité ouverte pendant le délai et l'annulation.
+#[cfg(test)]
+#[test]
+fn pcm_read_timeout_and_cancel() {
+    use std::os::{fd::OwnedFd, unix::net::UnixStream};
+    let (reader, mut writer) = UnixStream::pair().unwrap();
+    reader.set_nonblocking(true).unwrap();
+    let mut fifo = Fifo {
+        file: File::from(OwnedFd::from(reader)),
+        stop: Arc::default(),
+        session: 0,
+        read_timeout: Some(Duration::from_millis(25)),
+    };
+    let mut bytes = [0; 2];
+    writer.write_all(&[1]).unwrap();
+    assert_eq!(fifo.read_exact(&mut bytes).unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert_eq!(bytes[0], 1);
+
+    fifo.read_timeout = Some(Duration::from_secs(2));
+    let cancel = fifo.stop.clone();
+    let signal = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(50));
+        cancel.store(true, Ordering::Release);
+    });
+    assert_eq!(fifo.read(&mut bytes).unwrap(), 0);
+    signal.join().unwrap();
+}
+
 /// Reproduit la lecture tardive de FFmpegKit sur un vrai tube non bloquant.
 #[cfg(test)]
 #[test]
@@ -503,7 +623,7 @@ fn fifo_backpressure() {
         assert_eq!(libc::fcntl(fds[1], libc::F_SETFL, libc::O_NONBLOCK), 0);
         (File::from_raw_fd(fds[0]), File::from_raw_fd(fds[1]))
     };
-    let mut fifo = Fifo { file, session: 0, stop: Arc::default() };
+    let mut fifo = Fifo { file, session: 0, stop: Arc::default(), read_timeout: None };
     let frame: Vec<_> = (0..4_194_304).map(|i| (i % 251) as u8).collect();
     let consumer = thread::spawn(move || {
         let mut bytes = vec![0; 100];

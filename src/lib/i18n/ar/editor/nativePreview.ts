@@ -1,5 +1,6 @@
 export default {
 	nativePreview: {
+		enableCompatibility: 'تفعيل وضع التوافق',
 		renderer: 'بدء تشغيل المشغّل',
 		guides: 'تجهيز النص',
 		captions: 'تنسيق الترجمة والنصوص',
@@ -7,6 +8,7 @@ export default {
 		frame: 'عرض الإطار الأول',
 		updating: 'تحديث المعاينة',
 		retry: 'إعادة المحاولة',
+		processStopped: 'توقّفت المعاينة. لا يزال مشروعك مفتوحًا.',
 		playbackQuality: 'جودة المشهد أثناء التشغيل',
 		automatic: 'تلقائية',
 		key: 'مفتاح اللون',

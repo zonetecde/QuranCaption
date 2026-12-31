@@ -142,6 +142,10 @@ vi.mock('$lib/services/batch/BatchExportService', async (original) => ({
 	sanitizeBatchExportFileName: (s: string) => s,
 	inspectBatchExportEligibility: globalActionMocks.inspectExports
 }));
+vi.mock('$lib/services/export/videoEncoding', async (original) => ({
+	...(await original<typeof import('$lib/services/export/videoEncoding')>()),
+	androidVideoFormats: vi.fn().mockResolvedValue(['h264', 'h265'])
+}));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock('svelte-5-french-toast', () => ({
 	default: { success: vi.fn(), error: vi.fn() }
@@ -539,6 +543,7 @@ describe('BatchWorkspace media import', () => {
 			serviceMocks.load.mockResolvedValue(batch);
 			globalState.currentBatchId = 95;
 			globalState.settings = new Settings();
+			globalState.settings.persistentUiState.androidExportFolder = 'out';
 			const { container } = render(BatchWorkspace);
 			await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(1));
 			container.querySelectorAll<HTMLButtonElement>('nav button[aria-pressed]')[1].click();

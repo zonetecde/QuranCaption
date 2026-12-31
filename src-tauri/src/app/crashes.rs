@@ -102,7 +102,10 @@ fn list(dir: &Path) -> Vec<Value> {
             .ok()
             .filter(|a| a.is_file())
             .map_or(0, |a| a.len());
-        reports.push(json!({"id":id,"time":time,"size":size,"version":meta["version"]}));
+        reports.push(json!({
+            "id": id, "time": time, "size": size, "version": meta["version"],
+            "component": meta["component"]
+        }));
     }
     reports.sort_by_key(|r| std::cmp::Reverse(r["time"].as_u64()));
     for report in reports.drain(3.min(reports.len())..) {
@@ -209,6 +212,20 @@ async fn upload(path: &Path, logs: Option<Vec<String>>, attach: bool) -> Result<
         }
         if attach {
             data = Some(bytes);
+        }
+    }
+    // Le partage technique peut avoir été retiré depuis la collecte locale de ce rapport.
+    #[cfg(target_os = "android")]
+    {
+        #[cfg(feature = "native-preview")]
+        let sharing = crate::render::android_compatibility(None)
+            .is_ok_and(|profile| profile["sharing"] == true);
+        #[cfg(not(feature = "native-preview"))]
+        let sharing = false;
+        if !sharing {
+            if let Some(fields) = meta.as_object_mut() {
+                fields.retain(|key, _| !key.starts_with("android_") && !key.starts_with("compatibility_"));
+            }
         }
     }
     let mut body = Form::new().text("report", meta.to_string());

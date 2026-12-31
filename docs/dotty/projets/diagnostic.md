@@ -45,8 +45,9 @@ short sample before repeating a batch.
 
 ### Send a useful report
 
-Copy the relevant errors from [Settings → Report a bug](aide-et-retour.md). For graphics problems,
-check which device rendered the video. On Windows, it may differ from your display adapter.
+Use [Settings → Report a bug](aide-et-retour.md). The report includes recent preview and export
+errors automatically. For graphics problems, check which device rendered the video. On Windows, it
+may differ from your display adapter.
 
 Give a short title, exact steps, what happened, and what you expected. Mention the platform,
 application version, and the smallest project that reproduces the issue.

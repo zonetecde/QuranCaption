@@ -68,6 +68,8 @@ export function status(job: Exportation) {
 
 /** @param {string} error Diagnostic natif. @returns {keyof typeof messages} Aide associée à un signal explicite. */
 export function reason(error: string): keyof typeof messages {
+	if (error.includes('EXPORT_PROCESS_EXIT')) return 'processStopped';
+	if (error.includes('GPU_EFFECTS_UNSUPPORTED')) return 'unsupportedEffects';
 	if (/MEDIA_NOT_FOUND|ASSET_MISSING|source (?:file )?not found/i.test(error)) return 'missing';
 	if (
 		/EXPORT_FILE_EXISTS|sharing violation|EBUSY/i.test(error) ||
@@ -81,7 +83,7 @@ export function reason(error: string): keyof typeof messages {
 	)
 		return 'denied';
 	if (/out of memory|allocation failed|cannot allocate memory/i.test(error)) return 'memoryHelp';
-	if (/device lost|GPU_DEVICE_LOST/i.test(error)) return 'gpu';
+	if (/device lost|GPU_DEVICE_LOST|GPU_SUBMISSION_TIMEOUT/i.test(error)) return 'gpu';
 	if (/encoder (?:failed|error|not found)|encoding failed/i.test(error)) return 'encoding';
 	return 'unknown';
 }

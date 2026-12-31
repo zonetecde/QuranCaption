@@ -1,5 +1,6 @@
 export default {
 	nativePreview: {
+		enableCompatibility: 'Activer le mode compatibilité',
 		renderer: 'Initialisation du lecteur',
 		guides: 'Préparation du texte',
 		captions: 'Mise en page des sous-titres',
@@ -7,6 +8,7 @@ export default {
 		frame: 'Rendu de la première image',
 		updating: 'Mise à jour de l’aperçu',
 		retry: 'Réessayer',
+		processStopped: 'L’aperçu s’est arrêté. Votre projet reste ouvert.',
 		playbackQuality: 'Qualité du décor en lecture',
 		automatic: 'Automatique',
 		key: 'Incrustation',

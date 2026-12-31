@@ -975,6 +975,17 @@ export function animationUnit(family: number, a: Animation): NonNullable<Animati
 	);
 }
 
+/** @param {number} family Native slot. @param {Animation} a Current settings.
+ * @returns {NonNullable<Animation['easing']>} Match the native clock for the whole sweep. */
+export function animationEasing(family: number, a: Animation): NonNullable<Animation['easing']> {
+	return (
+		a.easing ??
+		(family < 2 && !(a.variant === 31 && animationUnit(family, a) === 'word')
+			? 'easeOut'
+			: 'linear')
+	);
+}
+
 // These variants expose a reading direction instead of reversing time (sweep/mirror in timing.rs).
 const directionalVariants: Partial<Record<(typeof animationCategories)[number], number[]>> = {
 	'line-background': [5],
@@ -1059,7 +1070,10 @@ export function animationFields(
 		direction: directional,
 		origin: pivot,
 		unit: units,
-		stagger: units && unit !== 'block' && !(edge && sync === 'word' && unit === 'word'),
+		stagger:
+			units &&
+			unit !== 'block' &&
+			!(edge && (sync === 'word' || a.variant === 31) && unit === 'word'),
 		easing: madd || sync !== 'word',
 		reverse: sync !== 'word' && reversible && !directional,
 		pingPong: !edge && sync !== 'word'
@@ -1118,7 +1132,7 @@ function animationSignature(scope: EffectScope, family: number, a?: Animation): 
 		origin: fields.origin ? (a.origin ?? [edge && a.variant === 11 ? 0 : 0.5, 0.5]) : undefined,
 		unit: fields.unit ? animationUnit(family, a) : undefined,
 		stagger: fields.stagger ? (a.stagger ?? 0.6) : undefined,
-		easing: fields.easing ? (a.easing ?? (edge ? 'easeOut' : 'linear')) : undefined
+		easing: fields.easing ? animationEasing(family, a) : undefined
 	});
 }
 

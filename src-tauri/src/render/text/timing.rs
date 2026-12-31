@@ -114,6 +114,18 @@ pub(super) struct Sample {
     easing: Easing,
 }
 impl Sample {
+    /// L’encre suit une seule horloge, sauf si la récitation pilote chaque mot.
+    pub(super) fn continuous_ink(&self) -> bool {
+        self.variant == 31 && self.unit == "word" && !self.timed
+    }
+
+    /// Découpe la progression globale selon les limites du mot dans l’ordre de lecture.
+    pub(super) fn ink_progress(self, [start, end]: [f32; 2]) -> f32 {
+        let width = end - start;
+        let start = if self.reverse { 1. - end } else { start };
+        ((self.progress - start) / width.max(f32::EPSILON)).clamp(0., 1.)
+    }
+
     /// Décale le reflet dans l'ordre de lecture, indépendamment du sens de balayage.
     pub fn shimmer(self, index: usize, count: usize) -> f32 {
         if count <= 1 || self.stagger == 0. {
@@ -642,11 +654,13 @@ impl State<'_> {
         let easing = if timed {
             Easing::Named(Curve::Linear)
         } else {
-            anim.easing.unwrap_or(Easing::Named(if edge {
-                Curve::EaseOut
-            } else {
-                Curve::Linear
-            }))
+            anim.easing.unwrap_or(Easing::Named(
+                if edge && !(anim.variant == 31 && matches!(anim.unit, None | Some(Unit::Word))) {
+                    Curve::EaseOut
+                } else {
+                    Curve::Linear
+                },
+            ))
         };
         let word = edge && anim.variant >= 26 || i == 2 && matches!(anim.variant, 8..=10 | 14);
         let progress = easing.apply(raw);
@@ -892,6 +906,62 @@ mod tests {
                         State::new(&r, 250., 0.).animation(family).unwrap().progress,
                         expected
                     );
+                }
+            }
+        }
+    }
+
+    /// Les trois mots occupent 20, 50 et 30 % du trajet, sans pause ni chevauchement.
+    #[test]
+    fn continuous_ink_uses_one_clock() {
+        for edge in 0..=1 {
+            for reverse in [false, true] {
+                for sync in ["fixed", "clip", "ayah", "word"] {
+                    for stagger in [0., 0.11, 0.99] {
+                        for easing in [
+                            json!("linear"),
+                            json!("easeIn"),
+                            json!("easeOut"),
+                            json!("easeInOut"),
+                            json!([0.3, 0.2, 0.8, 0.9]),
+                        ] {
+                            let a = json!({"variant":31,"sync":sync,"reverse":reverse,"stagger":stagger,"easing":easing});
+                            let r = row(
+                                json!({"ranges":[[0,1000]],"ayah":[0,1000],"times":[[0,200],[300,700],[750,1000]],"styles":{format!("animation-{edge}"):a.to_string()}}),
+                            );
+                            for step in 0..=100 {
+                                let ms = if edge == 0 {
+                                    step * 10
+                                } else {
+                                    1000 - step * 10
+                                };
+                                let frame = State::new(&r, ms as f64, 0.).animation(edge).unwrap();
+                                assert_eq!(frame.continuous_ink(), sync != "word");
+                                if sync == "word" {
+                                    continue;
+                                }
+                                let parts = [[0., 0.2], [0.2, 0.7], [0.7, 1.]]
+                                    .map(|bounds| frame.ink_progress(bounds));
+                                let shown = parts[0] * 0.2 + parts[1] * 0.5 + parts[2] * 0.3;
+                                assert!((shown - frame.progress).abs() < 0.00001);
+                                assert!(
+                                    parts
+                                        .iter()
+                                        .filter(|&&v| v > 0.00001 && v < 0.99999)
+                                        .count()
+                                        <= 1
+                                );
+                                if easing == "linear" && step == 10 {
+                                    assert!(
+                                        (parts[if reverse { 2 } else { 0 }]
+                                            - if reverse { 1. / 3. } else { 0.5 })
+                                        .abs()
+                                            < 0.00001
+                                    );
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -17,6 +17,7 @@
 	import {
 		updateAnimation,
 		defaultAnimation,
+		animationEasing,
 		animationFields,
 		supportsVariant,
 		wordEffectTiming,
@@ -43,7 +44,7 @@
 	const edge = $derived(family < 2);
 	const ayah = $derived(!!scope.styles && scope.project.kind === 'recitation');
 	const sync = $derived(a.sync ?? (edge ? 'fixed' : 'clip'));
-	const easing = $derived(a.easing ?? (edge ? 'easeOut' : 'linear'));
+	const easing = $derived(animationEasing(family, a));
 	const unit = $derived(animationUnit(family, a));
 	const hint = $derived(sync === 'word' ? getWordByWordHintTarget(scope) : null);
 	const timedOnly = $derived(defaultAnimation(family, a.variant).sync === 'word');

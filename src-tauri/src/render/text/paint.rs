@@ -599,6 +599,24 @@ impl PaintRow<'_, '_> {
         let stroke = (s.on("outline-enable") && !custom[7]).then(|| s.ink("text-outline-color"));
         let shimmer = self.slots[2..].iter().flatten().find(|a| a.variant == 10);
         let per_word = self.slots.iter().flatten().any(|a| a.unit == "word");
+        // Les groupes sont numérotés avant le réordonnancement bidi. Ne compter ni
+        // les blancs ni les fragments d’un même mot plusieurs fois, même sur plusieurs lignes.
+        let word_edges =
+            [self.slots[0], self.slots[1]].map(|slot| slot.filter(|a| a.unit == "word"));
+        let mut spans = Vec::new();
+        if word_edges.iter().flatten().any(Sample::continuous_ink) {
+            spans.resize(l.groups, [0., 0.]);
+            for word in l.lines.iter().flat_map(|line| &line.words) {
+                spans[word.group][1] = word.group_bounds[1];
+            }
+            let total = spans.iter().map(|span| span[1]).sum::<f32>().max(1.);
+            let mut cursor = 0.;
+            for span in &mut spans {
+                let start = cursor;
+                cursor += span[1];
+                *span = [start / total, cursor / total];
+            }
+        }
         let reciting = [&line_bg, &glow, &outline, &shadow, &neon, &filters, &wbw]
             .into_iter()
             .flatten()
@@ -643,6 +661,7 @@ impl PaintRow<'_, '_> {
                 [x, line.y - l.size * 0.5, line.width, l.size],
                 self.scene,
                 rtl,
+                None,
                 None,
             );
             let line_start = out.len();
@@ -913,16 +932,27 @@ impl PaintRow<'_, '_> {
                     Default::default()
                 };
                 let [left, width] = word.group_bounds;
-                let mut pose = if per_word && !r.verse {
+                let mut pose = if per_word && (!r.verse || word_edges.iter().any(Option::is_some)) {
+                    // En mode récitation, le médaillon accompagne le dernier mot associé.
+                    let progress = if r.verse && word_edges.iter().flatten().any(|a| a.timed) {
+                        r.words
+                            .last()
+                            .and_then(|&i| s.r.times.get(i))
+                            .or_else(|| s.r.times.last())
+                            .map(|&[a, b]| unit((s.time - a) / (b - a).max(0.001)))
+                    } else {
+                        reading.first
+                    };
                     line_pose.group(
-                        &self.slots,
+                        if r.verse { &word_edges } else { &self.slots },
                         "word",
                         word.group,
                         l.groups,
                         [left, line.y - word.height * 0.5, width, word.height],
                         self.scene,
                         rtl,
-                        reading.first,
+                        progress,
+                        spans.get(word.group).copied(),
                     )
                 } else {
                     line_pose
@@ -1554,8 +1584,9 @@ impl Cache {
                             if let Some((mut q, ink)) = instance {
                                 if s.r.id != "video-frame" {
                                     let slots = s.text_slots();
-                                    let pose = Pose::new(q[2])
-                                        .group(&slots, "block", 0, 1, q[0], c.size, false, None);
+                                    let pose = Pose::new(q[2]).group(
+                                        &slots, "block", 0, 1, q[0], c.size, false, None, None,
+                                    );
                                     pose.apply(std::slice::from_mut(&mut q));
                                 }
                                 images.insert(s.r.id.as_str(), (q, ink));
@@ -1785,6 +1816,7 @@ impl Cache {
                         [-w * 0.5, -h * 0.5, w, h],
                         item.scene,
                         item.s.rtl(),
+                        None,
                         None,
                     );
                     if !s.neighbor {

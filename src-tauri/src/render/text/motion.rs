@@ -121,6 +121,7 @@ impl Pose {
         size: Point,
         rtl: bool,
         word_progress: Option<f32>,
+        ink_span: Option<Point>,
     ) -> Self {
         let [x, y, w, h] = bounds;
         let order = index as f32 / (count.saturating_sub(1).max(1) as f32);
@@ -147,8 +148,11 @@ impl Pose {
                     } else {
                         t
                     }
+                } else if a.continuous_ink() {
+                    a.ink_progress(ink_span.unwrap_or([0., 1.]))
                 } else if a.variant == 30 && count > 1 {
-                    a.at(index.abs_diff(count - 1 - index), count)
+                    // Les deux mots centraux d’un groupe pair partagent le rang zéro.
+                    a.at(index.abs_diff(count - 1 - index) / 2, count.div_ceil(2))
                 } else {
                     a.at(index, count)
                 };
@@ -838,6 +842,48 @@ pub(super) fn panel(q: &mut Instance, a: Sample, border: bool) {
     }
 }
 
+/// Le centre démarre sans temps mort, y compris pour un nombre pair de mots.
+#[test]
+fn center_out_pairs() {
+    for edge in 0..=1 {
+        for reverse in [false, true] {
+            let mut row: super::Row = serde_json::from_value(serde_json::json!({
+                "ranges":[[0,1000]],
+                "styles":{format!("animation-{edge}"): serde_json::json!({
+                    "variant":30,"unit":"word","duration":1000,"stagger":0.6,"reverse":reverse
+                }).to_string()}
+            }))
+            .unwrap();
+            row.prepare_motion(&mut None, &mut Default::default())
+                .unwrap();
+            let state = State::new(&row, if edge == 0 { 100. } else { 900. }, 0.);
+            let slots = state.text_slots();
+            let pose = Pose::new([50., 75., 0., 1.]);
+            for count in 1..=6 {
+                for i in 0..count {
+                    let actual = pose.group(
+                        &slots,
+                        "word",
+                        i,
+                        count,
+                        [-25., -10., 50., 20.],
+                        [640., 360.],
+                        false,
+                        None,
+                        None,
+                    );
+                    let visible = if reverse {
+                        i == 0 || i == count - 1
+                    } else {
+                        i >= (count - 1) / 2 && i <= count / 2
+                    };
+                    assert_eq!(actual.opacity > 0., visible, "{edge} {reverse} {count} {i}");
+                }
+            }
+        }
+    }
+}
+
 /// Une phrase traduite ne redémarre pas sa révélation au second mot récité.
 #[test]
 fn aligned_word_reveal() {
@@ -867,6 +913,7 @@ fn aligned_word_reveal() {
                 [640., 360.],
                 false,
                 state.reading(run).first,
+                None,
             );
             assert_eq!(actual.opacity, expected[i]);
             assert_eq!(actual.matrix, pose.matrix);

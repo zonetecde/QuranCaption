@@ -65,6 +65,8 @@ import {
 } from '$lib/components/projectEditor/tabs/styleEditor/styleDependencies';
 import {
 	animationName,
+	animationEasing,
+	animationFields,
 	animationSlots,
 	animationScope,
 	cameraScene,
@@ -98,6 +100,22 @@ function target(): EffectScope {
 	const layer = 'arabic';
 	return { project, layer, clips: [], styles: project.content.videoStyle.getStylesOfTarget(layer) };
 }
+
+it('uses a continuous word sweep only for Progressive Ink on both edges', () => {
+	const scope = target();
+	for (const family of [0, 1]) {
+		const ink = defaultAnimation(family, 31);
+		expect(ink.unit).toBe('word');
+		expect(animationFields(scope, family, { ...ink, stagger: 0.11 }).stagger).toBe(false);
+		expect(animationEasing(family, ink)).toBe('linear');
+		expect(animationEasing(family, { ...ink, easing: 'easeIn' })).toBe('easeIn');
+		for (const variant of [26, 27, 28, 29, 30]) {
+			const other = defaultAnimation(family, variant);
+			expect(animationFields(scope, family, other).stagger).toBe(true);
+			expect(animationEasing(family, other)).toBe('easeOut');
+		}
+	}
+});
 
 it('names slides by their direction of travel for existing entry and exit variants', () => {
 	loadLocale('en');

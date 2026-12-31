@@ -2608,6 +2608,24 @@ it('keeps Style open for both names and exposes separate Arabic and Latin contro
 	expect(container.querySelector('.dock [data-category="surah-name"]')).toBeTruthy();
 });
 
+it.each([0, 1])('opens Progressive Ink with a continuous word sweep on edge %i', async (edge) => {
+	const root = await openPanelFixture(ProjectEditorTabs.Animations, false, 1440);
+	await pressPanel(root, '[data-studio="' + edge + '"]');
+	if (root.querySelector('[data-gallery]')) await pressPanel(root, '[data-gallery]');
+	await pressPanel(root, '.library [data-animation="' + edge + '-31"]');
+	expect(
+		root.querySelector('[data-field="unit"] .segments button:last-child[aria-pressed="true"]')
+	).toBeTruthy();
+	expect(
+		root.querySelector('[data-field="easing"] .curves button:first-child[aria-pressed="true"]')
+	).toBeTruthy();
+	expect(root.querySelector('[data-field="stagger"]')).toBeNull();
+	await pressPanel(root, '[data-field="unit"] .segments button', 1);
+	expect(root.querySelector('[data-field="stagger"]')).toBeTruthy();
+	await pressPanel(root, '[data-field="unit"] .segments button', 2);
+	expect(root.querySelector('[data-field="stagger"]')).toBeNull();
+});
+
 it.each(
 	[390, 1440].flatMap((width) =>
 		[ProjectEditorTabs.Style, ProjectEditorTabs.Animations].map((tab) => ({ width, tab }))

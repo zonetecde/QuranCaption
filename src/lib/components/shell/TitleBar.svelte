@@ -28,6 +28,7 @@
 	import ExportMonitor from '../export/ExportMonitor.svelte';
 	import ModalManager from '../modals/ModalManager';
 	import { discordService } from '$lib/services/app/DiscordService';
+	import { updateLabels } from '$lib/i18n/updateLabels';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
 	import { fade } from 'svelte/transition';
 	import Settings from '../settings/Settings.svelte';
@@ -231,16 +232,23 @@
 {#snippet extras()}
 	<div class="extras flex items-center justify-evenly">
 		{#if VersionService.latestUpdate}
+			{@const behind = VersionService.updatesBehind}
+			{@const label =
+				$LL.home.updateAvailableTitle() + ' ' + $updateLabels.versionsBehind({ count: behind })}
 			<button
-				class="w-10 cursor-pointer rounded-full hover:bg-gray-700 relative"
+				class="icon-button utility relative"
 				type="button"
 				onclick={() => ModalManager.newUpdateModal('history', VersionService.latestUpdate!)}
-				aria-label={$LL.home.updateAvailableTitle()}
+				aria-label={label}
+				title={label}
 			>
-				<span class="material-icons pt-2">system_update</span>
-				<p
-					class="absolute top-1.25 right-1.5 w-2.5 h-2.5 rounded-full bg-blue-400 outline outline-blue-600"
-				></p>
+				<span class="material-icons" aria-hidden="true">system_update</span>
+				<span
+					class="activity update-count"
+					class:important={VersionService.updateLevel === 'important'}
+					class:critical={VersionService.updateLevel === 'critical'}
+					aria-hidden="true">{behind}</span
+				>
 			</button>
 		{/if}
 
@@ -730,6 +738,16 @@
 		display: block;
 		height: 100%;
 		background: currentColor;
+	}
+	.update-count {
+		background: #6cb6ff;
+		color: #0b1521;
+	}
+	.update-count.important {
+		background: #facc51;
+	}
+	.update-count.critical {
+		background: #f87171;
 	}
 	.activity.signal {
 		background: #39bd96;

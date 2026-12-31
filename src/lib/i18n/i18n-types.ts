@@ -21079,6 +21079,11 @@ type RootTranslation = {
 		 */
 		updateFailed: string;
 		/**
+		 * {​c​o​u​n​t​}​ ​{​{​v​e​r​s​i​o​n​|​v​e​r​s​i​o​n​s​}​}​ ​b​e​h​i​n​d
+		 * @param {number} count
+		 */
+		versionsBehind: RequiredParams<'count'>;
+		/**
 		 * U​p​d​a​t​e​ ​A​v​a​i​l​a​b​l​e​!
 		 */
 		updateAvailableTitle: string;
@@ -42851,6 +42856,10 @@ export type TranslationFunctions = {
 		 * Update Failed
 		 */
 		updateFailed: () => LocalizedString;
+		/**
+		 * {count} {{version|versions}} behind
+		 */
+		versionsBehind: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Update Available!
 		 */

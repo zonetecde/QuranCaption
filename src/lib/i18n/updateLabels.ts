@@ -17,5 +17,9 @@ type UpdateLabel =
 
 export const updateLabels = derived(
 	LL,
-	({ home }) => home as typeof home & Record<UpdateLabel & keyof typeof updates, () => string>
+	({ home }) =>
+		home as typeof home &
+			Record<UpdateLabel & keyof typeof updates, () => string> & {
+				versionsBehind: (args: { count: number }) => string;
+			}
 );

@@ -14,6 +14,7 @@ export default {
 	installing: 'Installing...',
 	downloadingUpdate: 'Downloading Update...',
 	updateFailed: 'Update Failed',
+	versionsBehind: '{count:number} {{count:version|versions}} behind',
 	updateAvailableTitle: 'Update Available!',
 	restartingApp: 'Restarting app...',
 	applyingUpdate: 'Applying update...',

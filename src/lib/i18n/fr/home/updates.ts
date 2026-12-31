@@ -14,6 +14,7 @@ export default {
 	installing: 'Installation...',
 	downloadingUpdate: 'Téléchargement de la mise à jour...',
 	updateFailed: 'Échec de la mise à jour',
+	versionsBehind: '{count} {{count:version|versions}} de retard',
 	updateAvailableTitle: 'Mise à jour disponible !',
 	restartingApp: 'Redémarrage de l’application...',
 	applyingUpdate: 'Application de la mise à jour...',

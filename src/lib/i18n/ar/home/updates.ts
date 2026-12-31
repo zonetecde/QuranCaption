@@ -14,6 +14,7 @@ export default {
 	installing: 'جارٍ التثبيت...',
 	downloadingUpdate: 'جارٍ تنزيل التحديث...',
 	updateFailed: 'فشل التحديث',
+	versionsBehind: 'عدد الإصدارات الفائتة {count}',
 	updateAvailableTitle: 'التحديث متاح!',
 	restartingApp: 'جارٍ إعادة تشغيل التطبيق...',
 	applyingUpdate: 'جارٍ تطبيق التحديث...',

@@ -14,6 +14,7 @@ export default {
 	installing: 'Menginstal...',
 	downloadingUpdate: 'Sedang unduh update...',
 	updateFailed: 'Update gagal',
+	versionsBehind: 'Tertinggal {count} versi',
 	updateAvailableTitle: 'Update tersedia!',
 	restartingApp: 'Memulai ulang aplikasi...',
 	applyingUpdate: 'Menerapkan update...',

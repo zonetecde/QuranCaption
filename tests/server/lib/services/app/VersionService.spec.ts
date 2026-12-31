@@ -91,6 +91,23 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+test('counts distinct releases up to the offered version and highlights a three-release gap', () => {
+	VersionService.currentVersion = '4.0.2';
+	expect(VersionService.updatesBehind).toBe(0);
+	VersionService.latestUpdate = { ...offer, level: 'normal' };
+	expect(VersionService.updatesBehind).toBe(1);
+	VersionService.history = ['4.0.11', '4.0.10', '4.0.5', '4.0.5', '4.0.2', '4.0.1'].map(
+		(version) => ({ ...offer, version })
+	);
+	expect(VersionService.updatesBehind).toBe(2);
+	expect(VersionService.updateLevel).toBe('normal');
+	VersionService.history.push({ ...offer, version: '4.0.7' });
+	expect(VersionService.updatesBehind).toBe(3);
+	expect(VersionService.updateLevel).toBe('important');
+	VersionService.latestUpdate = { ...offer, level: 'critical' };
+	expect(VersionService.updateLevel).toBe('critical');
+});
+
 test('queries authorized history for the native target and rejects a downgrade', async () => {
 	await expect(VersionService.checkForUpdates(true)).resolves.toMatchObject({ update: offer });
 	const url = new URL(fetcher.mock.calls[0][0]);

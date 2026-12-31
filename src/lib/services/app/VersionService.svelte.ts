@@ -95,6 +95,25 @@ class UpdateService {
 	currentVersion: string | null = $state(null);
 	latestUpdate: ReleaseEntry | null = $state(null);
 	history: ReleaseEntry[] = $state([]);
+	updatesBehind = $derived.by(() => {
+		const latest = this.latestUpdate?.version;
+		if (!latest) return 0;
+		const versions = new Set([latest]);
+		// Google Play can offer an earlier release than the newest one in the history.
+		const installed = this.currentVersion;
+		if (installed) {
+			for (const { version } of this.history) {
+				if (compareVersions(version, installed) > 0 && compareVersions(version, latest) < 0)
+					versions.add(version);
+			}
+		}
+		return versions.size;
+	});
+	updateLevel = $derived(
+		this.latestUpdate?.level === 'normal' && this.updatesBehind >= 3
+			? 'important'
+			: this.latestUpdate?.level
+	);
 	checkState: CheckState = $state('idle');
 	updateState: InstallState = $state('idle');
 	updateError: Failure | null = $state(null);

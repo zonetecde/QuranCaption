@@ -17,7 +17,8 @@
 		fadeCrossing,
 		setFadeCurve,
 		type ClipKey,
-		type Fade
+		type Fade,
+		type ClipFades
 	} from '$lib/core/clipParameters';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
@@ -37,9 +38,11 @@
 		track,
 		duration,
 		selected,
+		selectAnimation,
 		projected
 	}: {
-		clip: AssetClip | CustomTextClip;
+		clip: AssetClip | CustomTextClip | Record<Fade, number>;
+		selectAnimation?: () => void;
 		track: Track;
 		duration: number;
 		selected: boolean;
@@ -49,10 +52,13 @@
 	const drag = createTimelineDrag();
 	const history = $derived(getProjectSession(globalState.currentProject!).history);
 	const audio = $derived(track.type === TrackType.Audio && 'curves' in clip ? clip : undefined);
+	const media = $derived('adjustments' in clip ? clip : undefined);
 	const editable = $derived(
-		!isClipLocked(globalState.currentProject!.content, track, clip.id) && !projected && duration > 0
+		(!media || !isClipLocked(globalState.currentProject!.content, track, media.id)) &&
+			!projected &&
+			duration > 0
 	);
-	const settings = $derived(clip.adjustments);
+	const settings: ClipFades = $derived('adjustments' in clip ? clip.adjustments : clip);
 	const fades = $derived(clipFades(settings, duration));
 	const crossing = $derived(fadeCrossing(fades, duration));
 	const keys = $derived(audio?.curves.volumePercent ?? []);
@@ -99,8 +105,17 @@
 		event.preventDefault();
 		event.stopPropagation();
 		panel.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
-		selectTimelineClip(track, clip.id, false, true);
+		if (media) selectTimelineClip(track, media.id, false, true);
+		else selectAnimation?.();
 		return true;
+	}
+
+	/** @param {Fade} edge Edited side. @param {number} value Duration in ms.
+	 * @returns {number} Duration stored in the clip or animation inspector. */
+	function updateFade(edge: Fade, value: number): number {
+		if (media) return setFade(settings, edge, value, duration);
+		// Animation styles require explicit zeros and allow up to ten seconds.
+		return (settings[edge] = Math.max(0, Math.min(duration, 10000, Math.round(value))));
 	}
 
 	/**
@@ -130,12 +145,7 @@
 					show(event, value + '%');
 				} else {
 					const delta = ((event.clientX - down.clientX) * duration) / width;
-					const value = setFade(
-						settings,
-						edge,
-						initial + (edge === 'fadeIn' ? delta : -delta),
-						duration
-					);
+					const value = updateFade(edge, initial + (edge === 'fadeIn' ? delta : -delta));
 					if (value && bend && settings[curve] !== bend) setFadeCurve(settings, edge, bend);
 					show(event, seconds(value));
 				}
@@ -278,7 +288,7 @@
 		{@const width = duration ? (100 * value) / duration : 0}
 		{@const title = $copy[edge]() + ' · ' + seconds(value)}
 		{@const transition = track.transitions.some(
-			(t) => (incoming ? t.incomingId : t.outgoingId) === clip.id
+			(t) => (incoming ? t.incomingId : t.outgoingId) === media?.id
 		)}
 		{#if value > 0}
 			{@const visible =
@@ -293,20 +303,22 @@
 				>
 					<path d={'M0 0 V100 Q50 ' + (50 - bend / 2) + ' 100 0'} />
 				</svg>
-				<button
-					type="button"
-					class="bend"
-					data-curve={curve}
-					style:left={100 * phase + '%'}
-					style:top={(1 - phase) * (100 - bend * phase) + '%'}
-					title={curveLabel + ' · ' + bend + '%'}
-					aria-label={title + ' · ' + curveLabel}
-					onpointerdown={(e) => fade(e, edge, phase)}
-					ondblclick={() =>
-						history.track('reset fade curve', () => {
-							setFadeCurve(settings, edge, 0);
-						})}
-				></button>
+				{#if media}
+					<button
+						type="button"
+						class="bend"
+						data-curve={curve}
+						style:left={100 * phase + '%'}
+						style:top={(1 - phase) * (100 - bend * phase) + '%'}
+						title={curveLabel + ' · ' + bend + '%'}
+						aria-label={title + ' · ' + curveLabel}
+						onpointerdown={(e) => fade(e, edge, phase)}
+						ondblclick={() =>
+							history.track('reset fade curve', () => {
+								setFadeCurve(settings, edge, 0);
+							})}
+					></button>
+				{/if}
 			</div>
 		{/if}
 		<button
@@ -319,7 +331,7 @@
 			{title}
 			aria-label={title}
 			onpointerdown={(e) => fade(e, edge)}
-			ondblclick={() => history.track('reset fade', () => setFade(settings, edge, 0, duration))}
+			ondblclick={() => history.track('reset fade', () => updateFade(edge, 0))}
 		></button>
 	{/each}
 	{#if audio}
@@ -478,7 +490,9 @@
 		border: 1px solid white;
 	}
 	.envelope:not([inert]):is(.clip-selected, .editing, :focus-within) :is(.fade, .bend),
-	:global([data-edit-clip]:hover) .envelope:not([inert]) :is(.fade, .bend) {
+	:global(:is([data-edit-clip], [data-animation-clip]):hover)
+		.envelope:not([inert])
+		:is(.fade, .bend) {
 		opacity: 1;
 	}
 	button:is(:hover, :focus, :active)::after {

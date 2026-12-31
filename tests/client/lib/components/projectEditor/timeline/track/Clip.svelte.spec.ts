@@ -1,3 +1,4 @@
+import { screenDefaults } from '$lib/core/screenEffects';
 import LibraryHeader from '$lib/components/projectEditor/tabs/styleEditor/LibraryHeader.svelte';
 import { toggleComposition } from '$lib/components/projectEditor/tabs/styleEditor/StyleTarget.svelte';
 import RecitersManager from '$lib/classes/quran/Reciter';
@@ -448,6 +449,63 @@ it('fades link icons for hovered media, individual subtitles and selected audio'
 	clip.linkId = video.linkId = null;
 	captions[1].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 	await expectLinks(audio, captions[1]);
+});
+
+it('syncs both animation handles with the selected screen effect', async () => {
+	await page.viewport(1120, 800);
+	globalState.getTimelineState.zoom = 100;
+	globalState.settings = new Settings();
+	const { screenEffects } = globalState.currentProject!.content;
+	screenEffects.fireflies = { ...screenDefaults('fireflies'), end: 4000 };
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	await tick();
+	const panel = container.querySelector<HTMLElement>('[data-animation-clip]')!;
+	const editor = globalState.currentProject!.projectEditorState;
+	editor.currentTab = ProjectEditorTabs.Animations;
+	editor.stylesEditor.screenMode = false;
+	styleInspector.open = false;
+	panel.click();
+	await tick();
+	expect(editor.stylesEditor).toMatchObject({
+		animationTab: 'animation',
+		screenMode: true,
+		screenId: 'fireflies'
+	});
+	expect(styleInspector.open).toBe(true);
+	screenEffects.fireflies.fadeIn = 500;
+	await tick();
+	expect(panel.querySelector<HTMLElement>('.shade')?.style.width).toBe('12.5%');
+	expect(panel.querySelector('[data-curve]')).toBeNull();
+	for (const [edge, dx] of [
+		['fadeIn', 50],
+		['fadeOut', -50]
+	] as const) {
+		const handle = panel.querySelector<HTMLElement>('[data-fade=' + edge + ']')!;
+		const rect = handle.getBoundingClientRect();
+		const down = { bubbles: true, clientX: rect.left + 7, clientY: rect.top + 7 };
+		expect(document.elementFromPoint(down.clientX, down.clientY)).toBe(handle);
+		handle.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientX: down.clientX + dx })
+		);
+		document.dispatchEvent(new PointerEvent('pointerup', down));
+		await tick();
+	}
+	expect(screenEffects.fireflies).toMatchObject({
+		fadeIn: 1000,
+		fadeOut: 500,
+		start: 0,
+		end: 4000
+	});
+	expect(globalState.getStylesState.screenId).toBe('fireflies');
+	panel
+		.querySelector('[data-fade=fadeIn]')!
+		.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+	expect(screenEffects.fireflies.fadeIn).toBe(0);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(screenEffects.fireflies.fadeIn).toBe(1000);
 });
 
 it('edits free text fades with the shared timeline handles', async () => {

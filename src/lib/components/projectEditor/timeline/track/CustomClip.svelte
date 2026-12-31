@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext as readContext } from 'svelte';
+	import { flushSync, getContext as readContext, tick } from 'svelte';
 	const view = readContext<() => number>('timeline-zoom');
 	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
 	import { inspector, textSelection } from '$lib/editor/selection/textSelection.svelte';
@@ -18,7 +18,6 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
-	import { flushSync, tick } from 'svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { browseAnimation, inspectScreen } from '../../tabs/animations/animationUi.svelte';
@@ -213,6 +212,7 @@
 	class:joined-top={sourceId !== null && noteJoins?.top.has(sourceId)}
 	class:joined-bottom={sourceId !== null && noteJoins?.bottom.has(sourceId)}
 	data-edit-clip={sourceId ?? undefined}
+	data-animation-clip={animation ? '' : undefined}
 	data-overlay-clip={!animation && isAndroid && sourceId === null ? layerId : undefined}
 	data-timeline-selectable-clip={!animation && sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
@@ -248,8 +248,13 @@
 		} else startDrag(event);
 	}}
 	onclick={(event) => {
-		if (event instanceof PointerEvent && event.pointerType === 'touch') {
-			if (animation) return selectAnimation();
+		if (animation) {
+			selectAnimation();
+			if (
+				globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Animations
+			)
+				void inspectAnimation();
+		} else if (event instanceof PointerEvent && event.pointerType === 'touch') {
 			selectTimelineClip(track, sourceId, !!tools?.multiple);
 			if (isAndroid && sourceId === null)
 				textSelection(globalState.currentProject!).layer = layerId;
@@ -273,6 +278,15 @@
 			{track}
 			duration={clip.duration}
 			selected={isTimelineClipSelected(track, clip.id)}
+			projected={false}
+		/>
+	{:else if animation && 'fadeIn' in animation && !locked}
+		<ClipEnvelope
+			clip={animation}
+			{track}
+			duration={clip.duration}
+			selected={active}
+			{selectAnimation}
 			projected={false}
 		/>
 	{/if}

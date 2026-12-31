@@ -535,10 +535,13 @@ struct VideoPhase {
     compatibility: Cell<bool>,
     #[cfg(target_os = "android")]
     mediacodec: Cell<bool>,
-    #[cfg(target_os = "android")]
+    #[cfg(windows)]
+    auto_encoder: Cell<Option<String>>,
     retry_encoder: Cell<bool>,
     #[cfg(all(test, windows))]
     lose_gpu: Cell<bool>,
+    #[cfg(all(test, windows))]
+    fail_encoder: Cell<bool>,
 }
 
 impl VideoPhase {
@@ -570,6 +573,25 @@ fn retry_mediacodec(error: &str) -> bool {
         && (message.contains("broken pipe")
             || message.contains("mediacodec")
             || message == "ffmpegkit fifo write timeout")
+}
+
+/// Une rupture de canal seule ne distingue pas un échec du pilote d'un problème de fichier.
+#[cfg(windows)]
+fn retry_windows_encoder(name: &str, error: &str) -> bool {
+    let message = error.to_ascii_lowercase();
+    if [
+        "no space left", "disk full", "permission denied", "access is denied", "file too large",
+        "read-only file system", "out of memory", "error writing", "error muxing", "to the muxer",
+    ]
+    .iter()
+    .any(|reason| message.contains(reason))
+    {
+        return false;
+    }
+    let encoder = format!("[enc:{name} @");
+    message.contains(&format!("[{name} @"))
+        || message.lines().any(|line| line.contains(&encoder) && !line.contains("before eof"))
+        || message.contains("error while opening encoder for output stream #0:0")
 }
 
 /// FFmpeg peut intercepter le signal d'arrêt avant que le processus disparaisse.
@@ -614,6 +636,12 @@ fn run(
             }.into());
         }
         match phase.stage.get() {
+            #[cfg(windows)]
+            Some("encode") if !phase.retry_encoder.get() && phase.auto_encoder.take()
+                .is_some_and(|name| retry_windows_encoder(&name, &error)) => {
+                log::warn!("Hardware encoding failed, restarting export with a software encoder");
+                phase.retry_encoder.set(true);
+            }
             #[cfg(target_os = "android")]
             Some("encode") if phase.mediacodec.get() && !phase.retry_encoder.get()
                 && retry_mediacodec(&error) => {
@@ -897,9 +925,18 @@ fn attempt(
                 hardware,
                 #[cfg(target_os = "android")]
                 out.bitrate.unwrap_or_default(),
-                #[cfg(target_os = "android")]
                 phase.retry_encoder.get(),
             )? };
+            #[cfg(all(test, windows))]
+            if phase.fail_encoder.replace(false) {
+                // Forcer un périphérique absent après la sonde, sans perturber le GPU de rendu.
+                let name = if out.codec == "h265" { "hevc_nvenc" } else { "h264_nvenc" };
+                encoding = ["-c:v", name, "-gpu", "9999"].map(String::from).to_vec();
+            }
+            #[cfg(windows)]
+            phase.auto_encoder.set(encoding.get(1).filter(|name| {
+                !hardware && (name.ends_with("_nvenc") || name.ends_with("_qsv") || name.ends_with("_amf"))
+            }).cloned());
             #[cfg(target_os = "android")]
             phase.mediacodec.set(encoding.iter().any(|arg| arg.ends_with("_mediacodec")));
             if let Some(rate) = out.bitrate.filter(|rate| *rate > 0.) {
@@ -980,9 +1017,9 @@ fn attempt(
         let bytes = buffer.slice(..).get_mapped_range();
         phase.stage.set(Some("encode"));
         if let Err(error) = input.write_all(&bytes) {
-            #[cfg(target_os = "android")]
+            #[cfg(any(windows, target_os = "android"))]
             if error.kind() == std::io::ErrorKind::BrokenPipe {
-                // Le lecteur du FIFO est déjà fermé. Récupérer la cause avant l'annulation par Drop.
+                // Le lecteur est déjà fermé. Récupérer la cause avant l'annulation par Drop.
                 if let Err(detail) = encoder.finish() {
                     return Err(format!("{error}: {detail}"));
                 }
@@ -1079,6 +1116,25 @@ fn attempt(
         phase.stage.set(Some("publish"));
         publication::publish(temp, out, phase)
     }
+}
+
+/// Les erreurs du conteneur et les échecs audio peuvent aussi fermer le canal vidéo.
+#[cfg(all(test, windows))]
+#[test]
+fn windows_encoder_retry() {
+    for name in ["h264_nvenc", "hevc_qsv", "h264_amf"] {
+        let detail = format!("[{name} @ 0x1] Failed to create hardware device");
+        assert!(retry_windows_encoder(name, &detail));
+        assert!(retry_windows_encoder(name, &format!("os error 232: ffmpeg {detail}")));
+        for cause in ["No space left on device", "Permission denied", "Error writing trailer"] {
+            assert!(!retry_windows_encoder(name, &format!("{detail}\n{cause}")));
+        }
+    }
+    assert!(retry_windows_encoder("hevc_nvenc", "[enc:hevc_nvenc @ 0x1] Error while opening encoder"));
+    assert!(!retry_windows_encoder("hevc_nvenc", "[enc:hevc_nvenc @ 0x1] Could not open encoder before EOF"));
+    assert!(!retry_windows_encoder("hevc_nvenc", "[aac @ 0x1] Error while opening encoder"));
+    assert!(!retry_windows_encoder("h264_nvenc", "Broken pipe (os error 109)"));
+    assert!(!retry_windows_encoder("hevc_qsv", "[vost#0:0/hevc_qsv @ 0x1] Error submitting a packet to the muxer"));
 }
 
 /// Une panne du muxage par manque de place peut aussi fermer le FIFO de l'encodeur.
@@ -1233,6 +1289,32 @@ fn inspector_export() {
             .fold(0., f32::max)
     };
     assert!(peak(0) > 0.02 && peak(4) < 0.005);
+
+    // Un échec pendant l'écriture ou à la fermeture doit produire un seul fichier complet.
+    #[cfg(windows)]
+    for (codec, end, tag) in [("h264", 1000, "libx264"), ("h265", 100, "libx265")] {
+        let mut media: media::ProjectMedia = from_value(scene.clone()).unwrap();
+        media.resolve(false).unwrap();
+        let recovered = dir.path().join(format!("{codec}.mp4"));
+        let out = from_value(json!({
+            "path":recovered, "fps":10, "ranges":[{"start":0,"end":end}],
+            "codec":codec, "profile":"balanced", "encoder":"auto", "alpha":false, "overwrite":false
+        })).unwrap();
+        let phase = VideoPhase::default();
+        phase.fail_encoder.set(true);
+        run(media, atlas.clone(), out, &Job::default(), &phase).unwrap();
+        assert!(phase.retry_encoder.get());
+        let file = recovered.to_str().unwrap();
+        let info = platform::probe(["-v", "error", "-show_entries", "stream=codec_name,codec_tag_string:stream_tags=encoder", file]
+            .map(String::from).to_vec()).unwrap();
+        assert!(info.contains(tag) && info.contains("codec_name=aac"), "{info}");
+        assert!(codec != "h265" || info.contains("hvc1"));
+        let frames = ffmpeg(&[
+            "-v", "error", "-i", file, "-map", "0:v", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+        ]);
+        assert_eq!(frames.len(), end / 100 * 320 * 240 * 3);
+        assert!(dir.path().read_dir().unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with(".qc-")));
+    }
 
     // Le redimensionnement et la carte ne changent ni le cadrage ni la durée utile.
     let mut media: media::ProjectMedia = from_value(scene).unwrap();

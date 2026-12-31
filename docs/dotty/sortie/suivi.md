@@ -28,9 +28,10 @@ On desktop, a single export pauses the batch in the same window, even with **Exp
 enabled. The batch resumes automatically afterward. Manually paused videos stay paused. On mobile,
 the current file finishes first.
 
-If the Android hardware encoder stops during an H.264 export, Quran Caption may restart the same job
-once with a software encoder. Progress can return to zero and the second attempt can take longer.
-Wait for the job to finish before starting another export.
+If the hardware encoder fails, Quran Caption may restart the same job once with a software encoder.
+This applies to H.264 on Android and to H.264 or H.265 with **Auto (GPU preferred)** on Windows.
+Progress can return to zero and the second attempt can take longer. Wait for the job to finish
+before starting another export.
 
 ### Reflect on an exported passage
 

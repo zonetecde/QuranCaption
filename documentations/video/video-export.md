@@ -49,35 +49,40 @@ résolution. Sur macOS, une sonde VideoToolbox à la taille et à la cadence dem
 le dernier `encoder:` plutôt que la première sélection candidate. Les modes alpha MOV/ProRes et
 WebM/VP9 suivent un chemin distinct. La publication sans écrasement passe par un lien physique.
 
+**Windows.** En mode Auto, si FFmpeg signale un échec de l’encodeur NVENC, Quick Sync ou AMF après
+la sonde, la vidéo repart une fois du début avec le profil logiciel habituel du même codec (libx264
+ou libx265). Le moteur graphique et les préférences du projet restent inchangés. Le choix explicite
+du GPU reste strict. Une rupture de canal sans diagnostic de l’encodeur ne suffit pas à relancer
+l’export.
+
 **Android.** Le service privé `:export` héberge les sondes, le rendu et l’encodage. L’éditeur
-conserve les réservations, la pause, l’annulation et la publication SAF. Si le service disparaît
-ou si FFmpeg intercepte un signal d’arrêt sans annulation, une reprise avant publication
-repart du début en RGBA avec un encodeur logiciel et, en
-mode automatique sur les pilotes compatibles, OpenGL ES en priorité. Si l’ouverture de ce moteur
-échoue, les adaptateurs Vulkan autorisés restent disponibles, en commençant par le logiciel.
-Le profil de secours est mémorisé par
-codec après une reprise réussie suivant un crash natif confirmé. Le canal de contrôle reste
-disponible pendant le rendu. L’éditeur détache les moteurs inactifs après 15 à 20 secondes.
+conserve les réservations, la pause, l’annulation et la publication SAF. Si le service disparaît ou
+si FFmpeg intercepte un signal d’arrêt sans annulation, une reprise avant publication repart du
+début en RGBA avec un encodeur logiciel et, en mode automatique sur les pilotes compatibles, OpenGL
+ES en priorité. Si l’ouverture de ce moteur échoue, les adaptateurs Vulkan autorisés restent
+disponibles, en commençant par le logiciel. Le profil de secours est mémorisé par codec après une
+reprise réussie suivant un crash natif confirmé. Le canal de contrôle reste disponible pendant le
+rendu. L’éditeur détache les moteurs inactifs après 15 à 20 secondes.
 
 La sonde des formats se retire si un export occupe déjà le moteur, y compris pendant une pause.
-L’encodeur est revérifié au démarrage du travail en file. `render/android.rs` teste MediaCodec
-puis les alternatives FFmpegKit. La sonde vérifie la présence de Kvazaar sans ouvrir cet
-encodeur H.265. Une deuxième ouverture dans le même processus peut déclencher un arrêt natif.
-Le moteur est donc renouvelé après un export H.265. Le recadrage HEVC conserve les dimensions
-demandées quand l’encodeur impose des multiples de huit. Une règle du catalogue peut exclure
-l’encodage matériel globalement ou seulement en H.265. Après encodage, l’éditeur reste propriétaire
-du fichier temporaire privé et effectue la copie vers le fournisseur. En cas d’échec de la copie,
-il conserve le fichier sous un nom `QC-Recovery-…` quand le renommage est possible. Le contrôle
-d’un dossier SAF attend au plus 30 s. La copie expire après 60 s sans progression et le plugin
-tente de supprimer uniquement le document incomplet qu’il a créé. Le moniteur conserve le nom
-demandé si la lecture du nom final dépasse 5 s.
+L’encodeur est revérifié au démarrage du travail en file. `render/android.rs` teste MediaCodec puis
+les alternatives FFmpegKit. La sonde vérifie la présence de Kvazaar sans ouvrir cet encodeur H.265.
+Une deuxième ouverture dans le même processus peut déclencher un arrêt natif. Le moteur est donc
+renouvelé après un export H.265. Le recadrage HEVC conserve les dimensions demandées quand
+l’encodeur impose des multiples de huit. Une règle du catalogue peut exclure l’encodage matériel
+globalement ou seulement en H.265. Après encodage, l’éditeur reste propriétaire du fichier
+temporaire privé et effectue la copie vers le fournisseur. En cas d’échec de la copie, il conserve
+le fichier sous un nom `QC-Recovery-…` quand le renommage est possible. Le contrôle d’un dossier SAF
+attend au plus 30 s. La copie expire après 60 s sans progression et le plugin tente de supprimer
+uniquement le document incomplet qu’il a créé. Le moniteur conserve le nom demandé si la lecture du
+nom final dépasse 5 s.
 
-Les FIFO remplacent stdin/stdout. La lecture audio est annulable et tolère 60 s sans octet.
-Si FFmpeg échoue avant l’ouverture de l’encodeur, sa cause détermine si une reprise est possible.
-Le GPU dessine la trame suivante pendant que la précédente part vers la
-FIFO. La copie GPU attend que `write_frame` ait libéré **l'unique tampon de lecture**. Le stockage
-de calcul YUV est distinct. La dernière image est écrite avant fermeture de l'encodeur, y compris si
-la vidéo ne contient qu'une image.
+Les FIFO remplacent stdin/stdout. La lecture audio est annulable et tolère 60 s sans octet. Si
+FFmpeg échoue avant l’ouverture de l’encodeur, sa cause détermine si une reprise est possible. Le
+GPU dessine la trame suivante pendant que la précédente part vers la FIFO. La copie GPU attend que
+`write_frame` ait libéré **l'unique tampon de lecture**. Le stockage de calcul YUV est distinct. La
+dernière image est écrite avant fermeture de l'encodeur, y compris si la vidéo ne contient qu'une
+image.
 
 Après la composition des textes, `shaders/yuv.wgsl` produit du YUV420P BT.709 à plage limitée si la
 vidéo est opaque, la largeur multiple de 8, la hauteur paire et au moins égale à 8 et si le stockage
@@ -105,9 +110,8 @@ reçoit la progression immédiatement et sans transition de largeur sur Android.
 intermédiaires de la liste sont regroupées sur 750 ms. Les états terminaux sont enregistrés
 immédiatement avec l'URI publiée pour l'ouverture et le partage. Le bouton d’annulation de la
 notification interroge directement le moteur, même si la WebView est suspendue. La publication
-finale reste protégée et le marqueur est réinitialisé avant le projet suivant.
-L'export d'images vers un dossier et la publication YouTube
-restent disponibles sur desktop.
+finale reste protégée et le marqueur est réinitialisé avant le projet suivant. L'export d'images
+vers un dossier et la publication YouTube restent disponibles sur desktop.
 
 ### Moniteur et historique
 

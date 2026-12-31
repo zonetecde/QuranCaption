@@ -162,6 +162,7 @@ pub fn encoder(
     height: u32,
     fps: FrameRate,
     require_hardware: bool,
+    software_fallback: bool,
 ) -> Result<Vec<String>, String> {
     use super::encoding::{codec, types::ExportPerformanceProfile};
     let profile = if !require_hardware && profile == "max_quality" {
@@ -175,7 +176,10 @@ pub fn encoder(
         codec::choose_best_codec
     };
     let mut hardware = None;
-    if !cfg!(target_os = "linux") && matches!(profile, ExportPerformanceProfile::Balanced) {
+    if !software_fallback
+        && !cfg!(target_os = "linux")
+        && matches!(profile, ExportPerformanceProfile::Balanced)
+    {
         hardware = hardware_encoder(codec, width, height, fps)?;
     }
     if require_hardware && hardware.is_none() {

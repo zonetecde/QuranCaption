@@ -23,13 +23,20 @@ export default {
 		crashTitle: 'Quran Caption closed unexpectedly',
 		previewCrashTitle: 'The video preview stopped unexpectedly',
 		exportCrashTitle: 'The export engine stopped unexpectedly',
+		anrTitle: 'Quran Caption stopped responding',
+		previewAnrTitle: 'The video preview stopped responding',
+		exportAnrTitle: 'The export engine stopped responding',
+		anrReport: 'Freeze report',
 		crashHelp: 'Sending a report helps us find the cause and improve Quran Caption.',
 		crashReport: 'Crash report',
-		crashPrivacy:
-			'The report contains technical details. The attachment may also contain file paths or snippets of text.',
+		crashPrivacy: 'The optional diagnostic file may contain file paths or snippets of text.',
 		crashAttach: 'Attach the diagnostic file',
-		crashSummary: 'The report contains technical details.',
+		crashSummary:
+			'The report may include available memory and preview or export settings. It excludes project content.',
+		androidCrashSummary:
+			'On Android, the report may also include the device’s thermal status and battery temperature.',
 		crashAuto: 'Automatically send future crash reports',
+		androidCrashAuto: 'Automatically send future crash and freeze reports',
 		crashSend: 'Send report',
 		crashSkip: 'Don’t send',
 		crashSending: 'Sending…',

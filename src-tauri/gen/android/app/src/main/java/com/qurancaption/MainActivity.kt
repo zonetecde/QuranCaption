@@ -201,7 +201,7 @@ class MainActivity : TauriActivity(), com.qurancaption.androidmedia.PreviewSurfa
         edit.apply()
     }
 
-    /** Relève uniquement les crashs confirmés de notre processus depuis le dernier lancement. */
+    /** Relève les crashs et ANR confirmés de nos processus depuis le dernier lancement. */
     @Keep
     @Synchronized
     fun nativeCrashDirectory(): String {
@@ -217,6 +217,8 @@ class MainActivity : TauriActivity(), com.qurancaption.androidmedia.PreviewSurfa
         val current = packageManager.getPackageInfo(packageName, 0).versionName
         prefs.edit().putLong("since", now).putString("version", current)
             .putString("compatibility", if (protection.sharing) protection.diagnostics().toString() else null).apply()
+        // Le premier relevé doit être postérieur à la borne de cette session.
+        runCatching { CrashContext.startMain(applicationContext, protection) }
         if (since == 0L || version == null) return dir.path
         val manager = getSystemService(android.app.ActivityManager::class.java)
         val exits = manager.getHistoricalProcessExitReasons(packageName, 0, 10)
@@ -224,25 +226,52 @@ class MainActivity : TauriActivity(), com.qurancaption.androidmedia.PreviewSurfa
             if (exit.processName !in setOf(packageName, "$packageName:preview", "$packageName:export") ||
                 exit.timestamp !in since until now) continue
             val native = exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
-            if (!native && exit.reason != android.app.ApplicationExitInfo.REASON_CRASH) continue
+            val anr = exit.reason == android.app.ApplicationExitInfo.REASON_ANR
+            if (!native && !anr && exit.reason != android.app.ApplicationExitInfo.REASON_CRASH) continue
             dir.mkdirs()
             val id = java.util.UUID.randomUUID().toString().replace("-", "")
+            val component = exit.processName.substringAfter(':', "main")
+            val reason = when {
+                anr -> "ANR"
+                native -> "Native crash (signal ${exit.status})" + exit.processName.removePrefix(packageName)
+                else -> "Java crash" + exit.processName.removePrefix(packageName)
+            }
             val report = JSONObject().put("platform", "android").put("version", version)
-                .put("component", exit.processName.substringAfter(':', "main"))
-                .put("time", exit.timestamp).put("os", "${Build.VERSION.RELEASE} · ${Build.MODEL}".take(160))
-                .put("arch", android.os.Build.SUPPORTED_ABIS.firstOrNull())
-                .put("reason", (if (native) "Native crash (signal ${exit.status})" else "Java crash") +
-                    exit.processName.removePrefix(packageName))
+                .put("component", component).put("time", exit.timestamp)
+                .put("os", "${Build.VERSION.RELEASE} · ${Build.MODEL}".take(160))
+                .put("arch", android.os.Build.SUPPORTED_ABIS.firstOrNull()).put("reason", reason)
             // L'incident appartient à la session précédente, même après une mise à jour.
             previous?.keys()?.forEach { key ->
                 if (key.startsWith("android_") || key.startsWith("compatibility_")) {
                     report.put(key, previous.get(key))
+                } else if (key == "gpu_backend") {
+                    report.put("backend", previous.get(key))
                 }
             }
-            if (!native) {
+            CrashContext.read(this, component, exit.pid, since, exit.timestamp, version)?.let { sample ->
+                val data = sample.getJSONObject("context")
+                if (protection.sharing) {
+                    sample.optJSONObject("graphics")?.let { adapter ->
+                        for (key in listOf("android_gpu", "android_driver", "backend")) {
+                            if (adapter.has(key)) report.put(key, adapter.get(key))
+                        }
+                    }
+                } else {
+                    for (key in listOf("total_ram_mb", "available_ram_mb", "memory_pressure",
+                        "thermal_status", "battery_temp_deci_c")) data.remove(key)
+                }
+                if (data.length() > 1) report.put("context", data)
+            }
+            if (anr) {
+                val frames = CrashContext.anrFrames(exit.pid, exit.processName) { exit.traceInputStream }
+                if (frames.isNotEmpty()) report.put("stack", org.json.JSONArray(frames))
+                CrashContext.anrSite(frames)?.let { report.put("site", it) }
+            } else if (!native) {
                 val summary = exit.processStateSummary?.toString(Charsets.US_ASCII)
                 if (summary != null && summary.startsWith("QCJ:") && summary.length > 4) {
-                    report.put("stack", org.json.JSONArray().put(summary.substring(4)))
+                    val frame = summary.substring(4)
+                    report.put("stack", org.json.JSONArray().put(frame))
+                    CrashContext.safeSite(frame.replace("<", "").replace(">", ""))?.let { report.put("site", it) }
                 }
             }
             if (native && android.os.Build.VERSION.SDK_INT >= 31) {

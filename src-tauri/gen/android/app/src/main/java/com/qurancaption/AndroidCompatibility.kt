@@ -57,12 +57,15 @@ internal object AndroidResources {
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
         val heat = if (Build.VERSION.SDK_INT >= 29)
             context.getSystemService(PowerManager::class.java).currentThermalStatus else 0
-        when {
-            info.lowMemory || info.availMem <= info.threshold || heat >= 4 -> 2
-            info.availMem < info.threshold * 2 || heat >= 3 -> 1
-            else -> 0
-        }
+        pressure(info, heat)
     }.getOrDefault(0)
+
+    /** Calcule la même pression pour l'adaptation vidéo et le contexte d'un crash. */
+    fun pressure(info: ActivityManager.MemoryInfo, heat: Int): Int = when {
+        info.lowMemory || info.availMem <= info.threshold || heat >= 4 -> 2
+        info.availMem < info.threshold * 2 || heat >= 3 -> 1
+        else -> 0
+    }
 }
 
 /** Instantané par processus principal. Une publication reçue aujourd'hui ne change jamais un export en cours. */
@@ -252,6 +255,8 @@ internal class AndroidCompatibility private constructor(private val context: Con
     fun settings(): String {
         val data = JSONObject(rules.actions)
         data.put("decoderBudgetMb", minOf(memoryBudget, data.optInt("decoderBudgetMb", 384)))
+        data.put("crashDiagnostics", Build.VERSION.SDK_INT >= 30)
+        data.put("crashShareResources", sharing)
         return data.toString()
     }
 

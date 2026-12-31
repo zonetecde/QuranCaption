@@ -46,6 +46,11 @@ impl FrameRate {
         }
     }
 
+    /// Conserve la cadence cible fractionnaire sans modifier la chronologie du rendu.
+    pub(super) fn diagnostics_fps(self) -> f64 {
+        f64::from(self.fps) / f64::from(self.fps_denominator.max(1))
+    }
+
     /// Valeur entière réservée au dimensionnement du débit et des groupes d'images.
     pub fn rounded(self) -> u32 {
         (self.fps + self.fps_denominator / 2) / self.fps_denominator

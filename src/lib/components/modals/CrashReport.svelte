@@ -32,13 +32,21 @@
 	import { renderDiagnostics } from '$lib/services/app/analyticsDiagnostics';
 	import { isAndroid } from '$lib/platform/capabilities';
 
-	type Report = { id: string; version: string; time: number; size: number; component?: string };
+	type Report = {
+		id: string;
+		version: string;
+		time: number;
+		size: number;
+		component?: string;
+		anr?: boolean;
+	};
 	let reports = $state<Report[]>([]);
 	let dialog: HTMLDialogElement;
 	let attach = $state(get(automaticAttachments));
 	let busy = $state(false);
 	let failed = $state(false);
 	let report = $derived(reports[0]);
+	let hasAttachment = $derived(!!report && report.size > 0 && !report.anr);
 	let recovery = $state(0);
 	let background = $state(false);
 	let notice = $derived(recovery === 2 ? $t.previewFullNotice() : $t.previewLightNotice());
@@ -62,7 +70,7 @@
 			await invoke('resolve_crash', {
 				id: report.id,
 				send,
-				attach: send && attach && report.size > 0,
+				attach: send && attach && hasAttachment,
 				...(logs.length ? { logs } : {})
 			});
 			reports.shift();
@@ -118,11 +126,13 @@
 			</svg>
 		</div>
 		<h2 id="crash-title">
-			{report.component === 'preview'
-				? $t.previewCrashTitle()
-				: report.component === 'export'
-					? $t.exportCrashTitle()
-					: $t.crashTitle()}
+			{#if report.component === 'preview'}
+				{report.anr ? $t.previewAnrTitle() : $t.previewCrashTitle()}
+			{:else if report.component === 'export'}
+				{report.anr ? $t.exportAnrTitle() : $t.exportCrashTitle()}
+			{:else}
+				{report.anr ? $t.anrTitle() : $t.crashTitle()}
+			{/if}
 		</h2>
 		{#if recovery}
 			<p class="recovery">{notice}</p>
@@ -141,10 +151,10 @@
 					aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6" /></svg
 				>
 				<strong
-					>{$t.crashReport()}
+					>{report.anr ? $t.anrReport() : $t.crashReport()}
 					{#if reports.length > 1}({reports.length}){/if}</strong
 				>
-				{#if report.size}<span
+				{#if hasAttachment}<span
 						>{(report.size / 1048576).toLocaleString($locale, { maximumFractionDigits: 1 })}
 						{$locale === 'fr' ? 'Mo' : 'MB'}</span
 					>{/if}
@@ -155,8 +165,12 @@
 					timeStyle: 'short'
 				})}
 			</div>
-			<p>{report.size ? $t.crashPrivacy() : $t.crashSummary()}</p>
-			{#if report.size}
+			<p>
+				{$t.crashSummary()}
+				{#if isAndroid}{$t.androidCrashSummary()}{/if}
+				{#if hasAttachment}{$t.crashPrivacy()}{/if}
+			</p>
+			{#if hasAttachment}
 				<label
 					><input type="checkbox" bind:checked={attach} disabled={busy} />{$t.crashAttach()}</label
 				>

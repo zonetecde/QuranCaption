@@ -264,6 +264,7 @@ pub struct Gpu {
     pub alpha: bool,
     pub preview: bool,
     pub(super) basic_preview: bool,
+    pub(super) diagnostics: Option<super::diagnostics::Capture>,
     #[cfg(any(test, target_os = "android"))]
     limited_driver: bool,
     pub(super) profile: Option<super::Compatibility>,
@@ -647,6 +648,7 @@ impl Gpu {
             basic_preview: preview && super::basic_preview(),
             #[cfg(not(target_os = "android"))]
             basic_preview: false,
+            diagnostics: None,
             preview_scale: 1.,
             backdrop: 0.,
             name,
@@ -1413,6 +1415,10 @@ impl Gpu {
                 params[5][axis] = self.backdrop;
                 active.push((i32::MAX, params));
             }
+        }
+        if let Some(capture) = self.diagnostics.as_mut() {
+            let passes = active.iter().map(|(_, p)| screen::fragment(p));
+            capture.frame(view.size, layers, passes);
         }
         // Un export ne peut ni supprimer ces passes ni compiler screen.wgsl sur ce pilote.
         #[cfg(any(test, target_os = "android"))]

@@ -225,12 +225,14 @@ pub fn run(
     status: &Shared,
 ) -> Result<(), String> {
     let opened = Instant::now();
+    let diagnostics = super::diagnostics::Capture::start("preview", view.size, 0);
     #[cfg(desktop)]
     let mut gpu = gpu::Gpu::with_renderer(Some(window), &view, renderer)?;
     #[cfg(target_os = "android")]
     let mut gpu = platform::display(window, &view, renderer)?;
     #[cfg(target_os = "android")]
     let surface = platform::PreviewGuard(gpu.target.clone());
+    gpu.diagnostics = diagnostics;
     status.lock().unwrap().software = gpu.software;
     log::info!("preview ready: {} in {:?}", gpu.name, opened.elapsed());
     #[cfg(target_os = "macos")]
@@ -600,6 +602,9 @@ pub fn run(
                 }
             }
             if dirty || hovering && !playing {
+                if let Some(capture) = gpu.diagnostics.as_mut() {
+                    capture.timing(rate, (1000. * sample / playback_duration.max(0.001)) as u32);
+                }
                 #[cfg(desktop)]
                 if playing && quality != 0 {
                     gpu.preview_scale = quality.clamp(33, 100) as f32 / 100.;

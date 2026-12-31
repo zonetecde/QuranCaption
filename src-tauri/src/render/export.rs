@@ -30,7 +30,6 @@ struct Job {
     export_id: String,
     cancel: Arc<AtomicBool>,
     done: AtomicU32,
-    #[cfg(any(test, target_os = "android"))]
     retries: AtomicU32,
     #[cfg(target_os = "android")]
     advanced: AtomicBool,
@@ -322,6 +321,9 @@ pub(super) fn remote(
     safe: bool,
 ) -> Result<String, String> {
     let job = Arc::new(Job { export_id: id.clone(), ..Job::default() });
+    if let Some(retries) = output["diagnosticRetries"].as_u64() {
+        job.retries.store(retries.min(u16::MAX as u64) as u32, Ordering::Relaxed);
+    }
     let control = Arc::downgrade(&job);
     let state = service::host(service::Host::Progress(id.clone(), 0, true))?;
     job.pause.set(state == [1]);
@@ -464,6 +466,7 @@ pub async fn render_project(
                 let temp = tempfile::TempPath::from_path(PathBuf::from(platform::cache()?)
                     .join(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
                 request["path"] = serde_json::Value::String(temp.to_string_lossy().into_owned());
+                request["diagnosticRetries"] = serde_json::json!(job.retries.load(Ordering::Relaxed));
                 service::call(&task)?;
                 job.begin_publication()?;
                 let phase = VideoPhase::default();
@@ -687,6 +690,7 @@ fn run(
             job.report_incident(Some(reason), 0);
         }
         // FFmpeg ne peut pas reprendre une vidéo partielle. Le premier temporaire est déjà fermé.
+        job.retries.fetch_add(1, Ordering::Relaxed);
         job.done.store(0, Ordering::Release);
         phase.stage.set(None);
         job.pause.wait(&job.cancel)?;
@@ -757,6 +761,10 @@ fn attempt(
     if count == 0 {
         return Err("range".into());
     }
+    let [width, height] = out.dimensions.unwrap_or_else(|| atlas.output([1920, 1080]));
+    let mut diagnostics = super::diagnostics::Capture::start(
+        "export", [width, height], job.retries.load(Ordering::Relaxed) as u16,
+    );
     let base = PathBuf::from(&out.path);
     #[cfg(target_os = "android")]
     platform::check_destination(out.folder.clone())?;
@@ -781,7 +789,10 @@ fn attempt(
     )?;
     let audio_progress = if sound.is_some() { 50 } else { 0 };
     phase.stage.set(Some("render"));
-    let [width, height] = out.dimensions.unwrap_or_else(|| atlas.output([1920, 1080]));
+    if let Some(capture) = diagnostics.as_mut() {
+        capture.timing(fps, job.done.load(Ordering::Relaxed));
+        capture.stage("render");
+    }
     let Offscreen {
         mut gpu,
         view,
@@ -794,6 +805,7 @@ fn attempt(
     } = offscreen::create_with_renderer(
         atlas, [width, height], out.alpha, !phase.compatibility.get(), out.renderer,
     )?;
+    gpu.diagnostics = diagnostics;
     phase.software.set(gpu.software);
     // Le GPU convertit la trame suivante pendant que FFmpegKit lit la précédente.
     let converter = gpu_yuv.then(|| {
@@ -997,6 +1009,9 @@ fn attempt(
         // Le flux brut contient déjà exactement les images de la plage et atrim borne le son.
         // Un second -t arrondirait à l'image la plus proche et pourrait supprimer la dernière.
         args.push(temp.to_str().ok_or("UTF-8")?.into());
+        if let Some(capture) = gpu.diagnostics.as_mut() {
+            capture.encoder(&args);
+        }
         platform::Pipe::writer(
             args,
             #[cfg(target_os = "android")]
@@ -1069,6 +1084,9 @@ fn attempt(
         if card < 1. {
             layers.upload(&gpu, media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }
+        if let Some(capture) = gpu.diagnostics.as_mut() {
+            capture.timing(fps, job.done.load(Ordering::Relaxed));
+        }
         let mut commands = gpu.draw(&target, &view, &layers, time_ms, card)?;
         if let Some((_, pipeline, group)) = &converter {
             let mut pass = commands.begin_compute_pass(&Default::default());
@@ -1103,6 +1121,10 @@ fn attempt(
         }
     }
     phase.stage.set(Some("encode"));
+    if let Some(capture) = gpu.diagnostics.as_mut() {
+        capture.timing(fps, job.done.load(Ordering::Relaxed));
+        capture.stage("encode");
+    }
     drop(input);
     encoder.finish()?;
     #[cfg(target_os = "android")]
@@ -1114,6 +1136,9 @@ fn attempt(
     {
         job.begin_publication()?;
         phase.stage.set(Some("publish"));
+        if let Some(capture) = gpu.diagnostics.as_mut() {
+            capture.stage("publish");
+        }
         publication::publish(temp, out, phase)
     }
 }

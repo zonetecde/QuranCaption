@@ -24,6 +24,64 @@ pub(super) fn root() -> Option<PathBuf> {
     Some(path)
 }
 
+/// Évite tout coût de collecte si le moniteur n'a pas démarré.
+#[cfg(feature = "native-preview")]
+pub(crate) fn monitoring() -> bool {
+    SESSION.get().is_some()
+}
+
+/// Un instantané incomplet ne doit jamais remplacer le précédent.
+#[cfg(feature = "native-preview")]
+pub(crate) fn record_renders(json: &str) {
+    if let Some(path) = SESSION.get() {
+        let target = path.with_extension("renders");
+        if json == "[]" {
+            let _ = fs::remove_file(target);
+        } else {
+            let pending = path.with_extension("sampling");
+            if fs::write(&pending, json).is_ok() {
+                let _ = fs::rename(pending, target);
+            }
+        }
+    }
+}
+
+/// Lit la dernière activité fraîche et relève la mémoire dans le processus du moniteur.
+fn context(path: &Path) -> Value {
+    let mut data = json!({"sampled_at": now()});
+    let file = path.with_extension("renders");
+    if let Ok(attr) = file.symlink_metadata() {
+        if attr.is_file()
+            && attr.len() <= 16384
+            && attr
+                .modified()
+                .and_then(|time| time.elapsed().map_err(std::io::Error::other))
+                .is_ok_and(|age| age <= Duration::from_secs(120))
+        {
+            if let Some(Value::Array(renders)) = fs::read(file)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            {
+                data["renders"] = Value::Array(renders);
+            }
+        }
+    }
+    let mut system = sysinfo::System::new();
+    system.refresh_memory();
+    let total = system.total_memory() / 1_048_576;
+    if total > 0 {
+        let available = system.available_memory() / 1_048_576;
+        data["total_ram_mb"] = json!(total);
+        data["available_ram_mb"] = json!(available);
+        data["memory_pressure"] = json!(match 100 * available / total {
+            0..=5 => 2,
+            6..=10 => 1,
+            _ => 0,
+        });
+    }
+    data
+}
+
 /// Mémorise uniquement le matériel et le moteur choisis, sans identifiant de projet.
 #[cfg(feature = "native-preview")]
 pub(crate) fn graphics(info: &wgpu::AdapterInfo, renderer: Option<String>) {
@@ -82,6 +140,9 @@ impl ServerHandler for Monitor {
                 }
                 if let Ok(tabs) = fs::read_to_string(self.path.with_extension("tabs")) {
                     meta["actions"] = json!(tabs.lines().collect::<Vec<_>>());
+                }
+                if let Ok(snapshot) = std::panic::catch_unwind(|| context(&self.path)) {
+                    meta["context"] = snapshot;
                 }
                 let _ = fs::write(self.path.with_extension("json"), meta.to_string());
             } else {
@@ -161,7 +222,7 @@ fn monitor(id: &str, path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     );
     drop(server);
     let _ = fs::remove_dir(sock.parent().unwrap());
-    for ext in ["tabs", "gpu", "partial"] {
+    for ext in ["tabs", "gpu", "partial", "renders", "sampling"] {
         let _ = fs::remove_file(path.with_extension(ext));
     }
     Ok(result?)
@@ -297,6 +358,12 @@ mod tests {
             })
             .expect("monitor");
         let handler = attach(client, child.id()).unwrap();
+        let path = dir.path().join(&id);
+        fs::write(
+            path.with_extension("renders"),
+            r#"[{"kind":"export","encoder":"libx264"}]"#,
+        )
+        .unwrap();
         #[cfg(target_os = "linux")]
         handler.simulate_signal(libc::SIGALRM as _);
         #[cfg(windows)]
@@ -315,7 +382,11 @@ mod tests {
         let reports = list(dir.path());
         assert_eq!(reports.len(), 1);
         assert_eq!(reports[0]["id"], id);
-        let path = dir.path().join(id);
+        let report: Value =
+            serde_json::from_slice(&fs::read(path.with_extension("json")).unwrap()).unwrap();
+        assert_eq!(report["context"]["renders"][0]["encoder"], "libx264");
+        assert!(report["context"]["sampled_at"].is_number());
+        assert!(!path.with_extension("renders").exists());
         let bytes = fs::read(path.with_extension("dmp")).unwrap();
         let mut meta = json!({});
         tokio::runtime::Runtime::new()

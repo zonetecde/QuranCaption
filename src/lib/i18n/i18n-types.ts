@@ -8159,6 +8159,22 @@ type RootTranslation = {
 			 */
 			exportCrashTitle: string;
 			/**
+			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​s​t​o​p​p​e​d​ ​r​e​s​p​o​n​d​i​n​g
+			 */
+			anrTitle: string;
+			/**
+			 * T​h​e​ ​v​i​d​e​o​ ​p​r​e​v​i​e​w​ ​s​t​o​p​p​e​d​ ​r​e​s​p​o​n​d​i​n​g
+			 */
+			previewAnrTitle: string;
+			/**
+			 * T​h​e​ ​e​x​p​o​r​t​ ​e​n​g​i​n​e​ ​s​t​o​p​p​e​d​ ​r​e​s​p​o​n​d​i​n​g
+			 */
+			exportAnrTitle: string;
+			/**
+			 * F​r​e​e​z​e​ ​r​e​p​o​r​t
+			 */
+			anrReport: string;
+			/**
 			 * S​e​n​d​i​n​g​ ​a​ ​r​e​p​o​r​t​ ​h​e​l​p​s​ ​u​s​ ​f​i​n​d​ ​t​h​e​ ​c​a​u​s​e​ ​a​n​d​ ​i​m​p​r​o​v​e​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
 			 */
 			crashHelp: string;
@@ -8167,7 +8183,7 @@ type RootTranslation = {
 			 */
 			crashReport: string;
 			/**
-			 * T​h​e​ ​r​e​p​o​r​t​ ​c​o​n​t​a​i​n​s​ ​t​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s​.​ ​T​h​e​ ​a​t​t​a​c​h​m​e​n​t​ ​m​a​y​ ​a​l​s​o​ ​c​o​n​t​a​i​n​ ​f​i​l​e​ ​p​a​t​h​s​ ​o​r​ ​s​n​i​p​p​e​t​s​ ​o​f​ ​t​e​x​t​.
+			 * T​h​e​ ​o​p​t​i​o​n​a​l​ ​d​i​a​g​n​o​s​t​i​c​ ​f​i​l​e​ ​m​a​y​ ​c​o​n​t​a​i​n​ ​f​i​l​e​ ​p​a​t​h​s​ ​o​r​ ​s​n​i​p​p​e​t​s​ ​o​f​ ​t​e​x​t​.
 			 */
 			crashPrivacy: string;
 			/**
@@ -8175,13 +8191,21 @@ type RootTranslation = {
 			 */
 			crashAttach: string;
 			/**
-			 * T​h​e​ ​r​e​p​o​r​t​ ​c​o​n​t​a​i​n​s​ ​t​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s​.
+			 * T​h​e​ ​r​e​p​o​r​t​ ​m​a​y​ ​i​n​c​l​u​d​e​ ​a​v​a​i​l​a​b​l​e​ ​m​e​m​o​r​y​ ​a​n​d​ ​p​r​e​v​i​e​w​ ​o​r​ ​e​x​p​o​r​t​ ​s​e​t​t​i​n​g​s​.​ ​I​t​ ​e​x​c​l​u​d​e​s​ ​p​r​o​j​e​c​t​ ​c​o​n​t​e​n​t​.
 			 */
 			crashSummary: string;
+			/**
+			 * O​n​ ​A​n​d​r​o​i​d​,​ ​t​h​e​ ​r​e​p​o​r​t​ ​m​a​y​ ​a​l​s​o​ ​i​n​c​l​u​d​e​ ​t​h​e​ ​d​e​v​i​c​e​’​s​ ​t​h​e​r​m​a​l​ ​s​t​a​t​u​s​ ​a​n​d​ ​b​a​t​t​e​r​y​ ​t​e​m​p​e​r​a​t​u​r​e​.
+			 */
+			androidCrashSummary: string;
 			/**
 			 * A​u​t​o​m​a​t​i​c​a​l​l​y​ ​s​e​n​d​ ​f​u​t​u​r​e​ ​c​r​a​s​h​ ​r​e​p​o​r​t​s
 			 */
 			crashAuto: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​a​l​l​y​ ​s​e​n​d​ ​f​u​t​u​r​e​ ​c​r​a​s​h​ ​a​n​d​ ​f​r​e​e​z​e​ ​r​e​p​o​r​t​s
+			 */
+			androidCrashAuto: string;
 			/**
 			 * S​e​n​d​ ​r​e​p​o​r​t
 			 */
@@ -30127,6 +30151,22 @@ export type TranslationFunctions = {
 			 */
 			exportCrashTitle: () => LocalizedString;
 			/**
+			 * Quran Caption stopped responding
+			 */
+			anrTitle: () => LocalizedString;
+			/**
+			 * The video preview stopped responding
+			 */
+			previewAnrTitle: () => LocalizedString;
+			/**
+			 * The export engine stopped responding
+			 */
+			exportAnrTitle: () => LocalizedString;
+			/**
+			 * Freeze report
+			 */
+			anrReport: () => LocalizedString;
+			/**
 			 * Sending a report helps us find the cause and improve Quran Caption.
 			 */
 			crashHelp: () => LocalizedString;
@@ -30135,7 +30175,7 @@ export type TranslationFunctions = {
 			 */
 			crashReport: () => LocalizedString;
 			/**
-			 * The report contains technical details. The attachment may also contain file paths or snippets of text.
+			 * The optional diagnostic file may contain file paths or snippets of text.
 			 */
 			crashPrivacy: () => LocalizedString;
 			/**
@@ -30143,13 +30183,21 @@ export type TranslationFunctions = {
 			 */
 			crashAttach: () => LocalizedString;
 			/**
-			 * The report contains technical details.
+			 * The report may include available memory and preview or export settings. It excludes project content.
 			 */
 			crashSummary: () => LocalizedString;
+			/**
+			 * On Android, the report may also include the device’s thermal status and battery temperature.
+			 */
+			androidCrashSummary: () => LocalizedString;
 			/**
 			 * Automatically send future crash reports
 			 */
 			crashAuto: () => LocalizedString;
+			/**
+			 * Automatically send future crash and freeze reports
+			 */
+			androidCrashAuto: () => LocalizedString;
 			/**
 			 * Send report
 			 */

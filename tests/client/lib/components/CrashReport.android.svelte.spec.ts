@@ -37,6 +37,48 @@ test.each([
 	);
 });
 
+test.each([
+	['preview', 'The video preview stopped responding'],
+	['export', 'The export engine stopped responding'],
+	['main', 'Quran Caption stopped responding']
+])('identifies an Android freeze in %s and sends a summary', async (component, title) => {
+	invoke.mockResolvedValueOnce([{ ...report, component, anr: true }]).mockResolvedValueOnce(0);
+	render(CrashReport);
+	await vi.waitFor(() =>
+		expect(document.querySelector('#crash-title')?.textContent?.trim()).toBe(title)
+	);
+	expect(document.querySelector('dialog section strong')?.textContent).toContain('Freeze report');
+	expect(document.querySelector('dialog section input')).toBeNull();
+	expect(document.querySelector('dialog section p')?.textContent).toContain('battery temperature');
+	expect(invoke).not.toHaveBeenCalledWith('resolve_crash', expect.anything());
+	document.querySelector<HTMLButtonElement>('dialog .send')!.click();
+	await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+	expect(invoke).toHaveBeenLastCalledWith(
+		'resolve_crash',
+		expect.objectContaining({ id: report.id, send: true, attach: false })
+	);
+	expect(localStorage.getItem('qc-send-crash-reports')).toBeNull();
+});
+
+test('automatic sending excludes freeze files and still honors crash attachment consent', async () => {
+	const anr = { ...report, id: 'b'.repeat(32), anr: true };
+	automaticReports.set(true);
+	invoke.mockResolvedValueOnce([anr, report]).mockResolvedValueOnce(0);
+	render(CrashReport);
+	await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(4));
+	expect(invoke).toHaveBeenNthCalledWith(
+		3,
+		'resolve_crash',
+		expect.objectContaining({ id: anr.id, send: true, attach: false })
+	);
+	expect(invoke).toHaveBeenNthCalledWith(
+		4,
+		'resolve_crash',
+		expect.objectContaining({ id: report.id, send: true, attach: true })
+	);
+	expect(document.querySelector('dialog[open]')).toBeNull();
+});
+
 test('Android keeps ordinary restarts silent', async () => {
 	invoke.mockResolvedValueOnce([]).mockResolvedValueOnce(0);
 	render(CrashReport);

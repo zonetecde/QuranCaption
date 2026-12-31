@@ -23,13 +23,21 @@ export default {
 		crashTitle: 'Quran Caption berhenti tiba-tiba',
 		previewCrashTitle: 'Pratinjau video berhenti tiba-tiba',
 		exportCrashTitle: 'Mesin ekspor berhenti tiba-tiba',
+		anrTitle: 'Quran Caption tidak merespons',
+		previewAnrTitle: 'Pratinjau video tidak merespons',
+		exportAnrTitle: 'Mesin ekspor tidak merespons',
+		anrReport: 'Laporan aplikasi tidak merespons',
 		crashHelp: 'Laporan Anda membantu kami menemukan penyebabnya dan meningkatkan Quran Caption.',
 		crashReport: 'Laporan kerusakan',
-		crashPrivacy:
-			'Laporan berisi detail teknis. Lampiran juga dapat berisi lokasi file atau cuplikan teks.',
+		crashPrivacy: 'File diagnostik opsional dapat berisi lokasi file atau cuplikan teks.',
 		crashAttach: 'Lampirkan file diagnostik',
-		crashSummary: 'Laporan berisi detail teknis.',
+		crashSummary:
+			'Laporan dapat memuat informasi tentang memori yang tersedia serta pengaturan pratinjau atau ekspor. Isi proyek tidak disertakan.',
+		androidCrashSummary:
+			'Di Android, laporan juga dapat memuat kondisi termal perangkat dan suhu baterai.',
 		crashAuto: 'Kirim laporan kerusakan berikutnya secara otomatis',
+		androidCrashAuto:
+			'Kirim laporan kerusakan dan masalah tidak merespons berikutnya secara otomatis',
 		crashSend: 'Kirim laporan',
 		crashSkip: 'Jangan kirim',
 		crashSending: 'Mengirim…',

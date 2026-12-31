@@ -4548,6 +4548,7 @@ dependencies = [
  "objc2-app-kit",
  "pitch_shift",
  "pollster",
+ "prost",
  "rand 0.9.5",
  "raw-window-handle",
  "rayon",

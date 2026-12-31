@@ -23,14 +23,22 @@ export default {
 		crashTitle: 'Quran Caption s’est arrêté de façon inattendue',
 		previewCrashTitle: 'L’aperçu vidéo s’est arrêté de façon inattendue',
 		exportCrashTitle: 'Le moteur d’export s’est arrêté de façon inattendue',
+		anrTitle: 'Quran Caption ne répondait plus',
+		previewAnrTitle: 'L’aperçu vidéo ne répondait plus',
+		exportAnrTitle: 'Le moteur d’export ne répondait plus',
+		anrReport: 'Rapport de blocage',
 		crashHelp:
 			'Votre rapport nous aide à trouver la cause du problème et à améliorer Quran Caption.',
 		crashReport: 'Rapport de plantage',
 		crashPrivacy:
-			'Le rapport contient des détails techniques. La pièce jointe peut aussi contenir des chemins de fichiers ou des extraits de texte.',
+			'Le fichier de diagnostic facultatif peut contenir des chemins de fichiers ou des extraits de texte.',
 		crashAttach: 'Joindre le fichier de diagnostic',
-		crashSummary: 'Le rapport contient des détails techniques.',
+		crashSummary:
+			'Le rapport peut indiquer la mémoire disponible et les réglages de l’aperçu ou de l’export. Le contenu du projet est exclu.',
+		androidCrashSummary:
+			'Sur Android, le rapport peut aussi indiquer l’état thermique de l’appareil et la température de la batterie.',
 		crashAuto: 'Envoyer automatiquement les prochains rapports de plantage',
+		androidCrashAuto: 'Envoyer automatiquement les prochains rapports de plantage et de blocage',
 		crashSend: 'Envoyer le rapport',
 		crashSkip: 'Ne pas envoyer',
 		crashSending: 'Envoi en cours…',

@@ -2,6 +2,8 @@
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Compatibility {
+    #[cfg(target_os = "android")]
+    pub crash_diagnostics: bool,
     pub basic: bool,
     pub allow_vulkan: bool,
     pub allow_gles: bool,
@@ -20,6 +22,8 @@ impl Default for Compatibility {
     /// Conserve les plafonds historiques sur les autres plateformes et en l'absence de règle.
     fn default() -> Self {
         Self {
+            #[cfg(target_os = "android")]
+            crash_diagnostics: false,
             basic: false,
             allow_vulkan: true,
             allow_gles: true,

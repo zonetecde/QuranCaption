@@ -73,6 +73,7 @@ ttf-parser = "0.25.1"
 keyring = { version = "3.6.2", features = ["apple-native"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
+prost = "0.14"
 wgpu = { version = "26.0.1", optional = true, default-features = false, features = ["gles"] }
 tauri-plugin-android-media = { path = "plugins/android-media" }
 jni = "0.21"

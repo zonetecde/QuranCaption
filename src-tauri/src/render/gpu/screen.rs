@@ -123,7 +123,7 @@ const SCREEN_EFFECTS: [&str; 20] = [
 ];
 
 /// Le pilote compile seulement la famille effectivement demandée.
-fn fragment(p: &Params) -> &'static str {
+pub(super) fn fragment(p: &Params) -> &'static str {
     if p[11][0] == 1. {
         return match p[3][2] as u32 {
             0 => "camera",

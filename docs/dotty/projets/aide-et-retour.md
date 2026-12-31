@@ -33,7 +33,7 @@ preview loads or fails, when a video export succeeds or fails, and after success
 Cancelled exports, installation IDs and project content are excluded. Crash reports have a separate
 setting.
 
-## After a crash
+## After a crash or freeze
 
 On Android, check **Settings → Editor & export → Preview compatibility mode**. **Automatic
 (recommended)** uses the protections for your device, including when you are offline. A downloaded
@@ -47,17 +47,21 @@ explains the change. Your original preference is preserved. Choosing another mod
 recovery setting. Device protections can still limit unsupported effects or rendering options.
 Sending the crash report is optional.
 
-On Windows, macOS, Linux and Android 11 or later, Quran Caption may offer a crash report the next
-time it opens. Choose **Send report** to help diagnose the problem or **Don’t send** to delete the
-local report. Reports contain technical details and may include recent editor tabs and filtered
-render diagnostics from the preceding ten minutes. Clear **Attach the diagnostic file** to send only
-the technical summary. The attachment can contain file paths or text snippets. Android may provide
-only the exit reason.
+On Windows, macOS, Linux and Android 11 or later, Quran Caption may offer a report the next time it
+opens. On Android this includes freezes that the system recorded as an app not responding (ANR).
+Choose **Send report** to help diagnose the problem or **Don’t send** to delete the local report.
 
-Automatic sending is off by default. Change **Automatically send future crash reports** in
-**Settings → Telemetry**. When enabled, **Attach the diagnostic file** controls whether future
-reports include an attachment. Unsent reports expire after seven days. The service retains
-attachments for up to 30 days and diagnostic information for up to one year.
+The technical summary can include available memory, preview or export settings, filtered rendering
+diagnostics and recent editor tabs when available. Android reports can also include thermal status
+and battery temperature. A freeze report contains only the technical summary. For crashes, clear
+**Attach the diagnostic file** to send the summary alone. A crash attachment can contain file paths
+or text snippets. Some Android reports contain only the exit reason.
+
+Automatic sending is off by default. In **Settings → Telemetry**, use **Automatically send future
+crash reports** on desktop or **Automatically send future crash and freeze reports** on Android.
+When enabled, **Attach the diagnostic file** controls whether future crash reports include an
+attachment. Unsent reports expire after seven days. The service retains attachments for up to 30
+days and diagnostic information for up to one year.
 
 ## An idea or opinion
 

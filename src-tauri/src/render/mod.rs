@@ -1,4 +1,5 @@
 mod compatibility;
+mod diagnostics;
 use compatibility::*;
 #[cfg(desktop)]
 mod encoding;

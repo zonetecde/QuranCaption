@@ -83,13 +83,17 @@
 	<div data-setting="automatic-crashes">
 		<label class="pref-row">
 			<span class="flex-1">
-				{$t.crashAuto()}
-				<small class="pref-sub block" id="crash-privacy">{$t.crashPrivacy()}</small>
+				{isAndroid ? $t.androidCrashAuto() : $t.crashAuto()}
+				<small class="pref-sub block" id="crash-privacy">
+					{$t.crashSummary()}
+					{#if isAndroid}{$t.androidCrashSummary()}{/if}
+					{$t.crashPrivacy()}
+				</small>
 			</span>
 			<input
 				type="checkbox"
 				role="switch"
-				aria-label={$t.crashAuto()}
+				aria-label={isAndroid ? $t.androidCrashAuto() : $t.crashAuto()}
 				aria-describedby="crash-privacy"
 				bind:checked={$automaticReports}
 			/>

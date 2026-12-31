@@ -179,6 +179,7 @@ abstract class RenderService : Service(), AudioBridge {
     }
 
     private lateinit var settings: JSONObject
+    @Volatile private var crashAdapter: JSONObject? = null
 
     /** Paramètres figés fournis par l'éditeur à la connexion, sans préférences multiprocessus. */
     @Keep
@@ -190,8 +191,23 @@ abstract class RenderService : Service(), AudioBridge {
 
     /** Réutilise les informations renvoyées par le moteur, sans ouvrir de deuxième pilote. */
     @Keep
-    fun nativeAdapter(name: String, driver: String, backend: String) =
+    fun nativeAdapter(name: String, driver: String, backend: String) {
         AndroidResources.record(this, name, driver, backend)
+        if (backend == "Vulkan" || backend == "Gl") {
+            crashAdapter = JSONObject()
+                .put("android_gpu", name.filterNot(Char::isISOControl).trim().take(160).ifBlank { null })
+                .put("android_driver", driver.filterNot(Char::isISOControl).trim().take(160).ifBlank { null })
+                .put("backend", backend)
+        }
+    }
+
+    /** Reçoit du thread de diagnostic Rust les rendus actifs de ce processus. */
+    @Keep
+    fun nativeRenderDiagnostics(renders: String) {
+        if (!::settings.isInitialized) return
+        val component = if (this is ExportService) "export" else "preview"
+        CrashContext.record(this, component, renders, settings.optBoolean("crashShareResources"), crashAdapter)
+    }
 
     /** Reçoit les commandes jusqu'à la fermeture du canal par l'éditeur. */
     private external fun nativeRun(commands: Int, host: Int, presets: Int)

@@ -92,9 +92,9 @@ export function settingTargets(ll: TranslationFunctions, compact: boolean): Resu
 			? [
 					[
 						'telemetry',
-						t.crashAuto(),
+						isAndroid ? t.androidCrashAuto() : t.crashAuto(),
 						'automatic-crashes',
-						'crash dump diagnostic ' + t.crashAttach(),
+						'crash dump diagnostic ' + (isAndroid ? 'ANR freeze blocage ' : '') + t.crashAttach(),
 						'setting:bug:automatic-crashes'
 					]
 				]

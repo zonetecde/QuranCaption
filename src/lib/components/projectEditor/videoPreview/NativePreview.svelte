@@ -1039,13 +1039,13 @@
 {:else if loading || starting || packBlocked}
 	{@const label = ready ? $previewLabels.updating() : $previewLabels[phase]()}
 	<div
-		class="pointer-events-none absolute inset-0 z-50 grid place-items-center"
+		class="pointer-events-none absolute inset-0 z-50 flex items-center justify-center"
 		role="status"
 		dir="auto"
 		in:fade={{ delay: 200, duration: 100 }}
 	>
 		<div
-			class="flex w-60 max-w-[85%] flex-col gap-2 rounded-lg bg-black/70 px-4 py-3 text-xs text-white"
+			class="flex w-[90%] max-w-60 min-w-0 flex-col gap-1.5 rounded-lg bg-black/70 px-[min(5%,1rem)] py-1 text-center text-xs leading-tight wrap-anywhere text-white"
 		>
 			<span>{label}</span>
 			<progress

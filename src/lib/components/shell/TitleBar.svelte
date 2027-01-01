@@ -11,6 +11,7 @@
 	import Navigator from '../projectEditor/Navigator.svelte';
 	import Icon from '../shared/Icon.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { display } from '$lib/runes/display.svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 
@@ -47,6 +48,8 @@
 	// Les cibles Tauri Apple Silicon et Intel se terminent par apple-darwin.
 	const macWindow = ['darwin', 'macos'].includes(import.meta.env.TAURI_ENV_PLATFORM);
 	const project = $derived(globalState.currentProject);
+	const brandHidden = new MediaQuery('(max-width: 1529px)');
+	const separateProjectMenu = $derived(isMobile || brandHidden.current);
 	const tab = $derived(project?.projectEditorState.currentTab);
 	let menu = $state(false);
 	$effect(() => {
@@ -364,19 +367,20 @@
 	</button>
 	{#if project}
 		<div class="project relative min-w-0">
-			{#if isMobile}
+			{#if separateProjectMenu}
 				<button class="name" {...homeEvents} title={$LL.batch.backToHome()}>
 					<span dir="auto" class="truncate">{project.detail.name}</span>
 				</button>
 			{/if}
 			<button
-				class={isMobile ? 'icon-button' : 'name'}
-				aria-label={isMobile ? $LL.common.actions() : undefined}
+				class={separateProjectMenu ? 'icon-button' : 'name'}
+				aria-label={separateProjectMenu ? $LL.common.actions() : undefined}
 				aria-expanded={menu}
 				bind:this={trigger}
 				onclick={() => (menu = !menu)}
 			>
-				{#if !isMobile}<span dir="auto" class="truncate">{project.detail.name}</span>{/if}
+				{#if !separateProjectMenu}<span dir="auto" class="truncate">{project.detail.name}</span
+					>{/if}
 				<Icon name="ChevronDown" size={14} />
 			</button>
 			{#if menu}

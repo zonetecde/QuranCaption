@@ -6197,7 +6197,7 @@ it.each(['fr', 'id', 'en', 'ar'] as const)(
 		container.lang = lang;
 		try {
 			const toggle = container.querySelector<HTMLButtonElement>('#export-mode')!;
-			const menu = container.querySelector<HTMLButtonElement>('.name')!;
+			const menu = container.querySelector<HTMLButtonElement>('.project > [aria-expanded]')!;
 			for (const width of [360, 320, 390, 420]) {
 				await page.viewport(width, 800);
 				await document.fonts.ready;
@@ -6560,7 +6560,7 @@ it('keeps the visible playhead anchored and shares only sizes across desktop wor
 	await tick();
 	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
 	expect(!!container.querySelector('.extend-start')).toBe(false);
-	document.querySelector<HTMLButtonElement>('.project .name')!.click();
+	document.querySelector<HTMLButtonElement>('.project > [aria-expanded]')!.click();
 	await tick();
 	Array.from(document.querySelectorAll<HTMLButtonElement>('.project .popup > button'))
 		.find((button) => button.textContent?.includes('Reset layout'))!
@@ -7868,13 +7868,36 @@ it.each([390, 1440])('offers track and project audio normalization at %i px', as
 	expect(document.querySelector('.context-menu')?.textContent).toContain('All audio tracks');
 });
 
+it('separates the home button from the project menu only when the desktop brand is hidden', async () => {
+	await page.viewport(1530, 900);
+	await prepareEditor();
+	globalState.currentProject = decodeProject(JSON.parse(tutorial));
+	const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
+	const { container } = render(TitleBar);
+	const brand = container.querySelector<HTMLElement>('.brand strong')!;
+	expect(brand.offsetWidth).toBeGreaterThan(0);
+	await pressPanel(container, '.project .name');
+	expect(container.querySelector('.project-menu')).toBeTruthy();
+	await pressPanel(container, '.project .name');
+	await page.viewport(1529, 900);
+	await expect.poll(() => container.querySelector('.project .icon-button')).toBeTruthy();
+	expect(brand.offsetWidth).toBe(0);
+	await pressPanel(container, '.project > [aria-expanded]');
+	expect(container.querySelector('.project-menu')).toBeTruthy();
+	expect(save).not.toHaveBeenCalled();
+	await pressPanel(container, '.project .name');
+	await expect.poll(() => globalState.currentProject).toBeNull();
+	expect(save).toHaveBeenCalledOnce();
+	expect(globalState.currentPage).toBe('home');
+});
+
 it('keeps the tools menu inside a small viewport when resized', async () => {
 	await page.viewport(440, 768);
 	await prepareEditor();
 	globalState.currentProject = decodeProject(JSON.parse(tutorial));
 	const { container } = render(TitleBar);
 	await tick();
-	container.querySelector<HTMLButtonElement>('.project .name')!.click();
+	container.querySelector<HTMLButtonElement>('.project > [aria-expanded]')!.click();
 	await tick();
 	container.querySelector<HTMLButtonElement>('#tools-popover-button')!.click();
 	await tick();

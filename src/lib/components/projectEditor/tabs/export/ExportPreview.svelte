@@ -23,7 +23,7 @@
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import toast from 'svelte-5-french-toast';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	let {
 		ranges,
 		removeSkipRange,
@@ -298,6 +298,12 @@
 		if (moving.edge && !imageUnits) ProjectHistoryManager.commit();
 		moving = undefined;
 	}
+	onMount(() => {
+		// La lecture lancée dans l'éditeur peut dépasser la fin du contenu de deux minutes.
+		if (timeline.cursorPosition > duration || (playing && timeline.cursorPosition === duration))
+			player.pauseAt(duration);
+		else if (playing) player.playRange(timeline.cursorPosition, duration);
+	});
 	$effect(() => {
 		const owner = player;
 		owner.toggleExportPlayback = preview;

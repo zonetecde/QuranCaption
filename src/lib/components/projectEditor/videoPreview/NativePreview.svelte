@@ -291,8 +291,7 @@
 			effectPreview.value?.screen
 		);
 		if (screenPreview.bypass && !screenPreview.held) media.screen = [];
-		// Les deux minutes de montage supplémentaires ne font pas partie de la source exportable.
-		if (exportPreview) media.playbackDuration = media.duration;
+		// La plage d'export est pilotée par playRange, sans changer l'identité des sources.
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
 		// Seule la scène de prévisualisation est muette, les pistes restent intactes à l’export.
 		if (muted) media.audios = [];

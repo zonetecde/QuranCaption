@@ -93,7 +93,8 @@
 	);
 	// Le lecteur natif appartient à l'éditeur. Seul son emplacement change avec l'onglet.
 	const preview = $state<PreviewSlot>({ showControls: false });
-	setContext(VideoPreviewWorkspace, preview);
+	// La clé doit rester identique quand Vite recharge un onglet indépendamment du lecteur.
+	setContext('video-preview-slot', preview);
 	let viewer = $state<HTMLDivElement>();
 	$effect(() => {
 		if (viewer && preview.anchor) preview.anchor.before(viewer);

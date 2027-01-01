@@ -446,6 +446,22 @@ test('defaults to verses and centers exclusions inside the remaining selection',
 	]);
 });
 
+test.each([2000, 12000])(
+	'limits playback inherited from the editor at %i ms to the content',
+	async (position) => {
+		globalState.getAudioTrack.clips = [new AssetClip(0, 10000, 1)];
+		globalState.getTimelineState.cursorPosition = position;
+		const player = globalState.getVideoPreviewState;
+		player.isPlaying = true;
+		const play = vi.spyOn(player, 'playRange');
+		const pause = vi.spyOn(player, 'pauseAt');
+		render(ExportPreview, { ranges: [{ start: 0, end: 10000 }] });
+		await tick();
+		if (position < 10000) expect(play).toHaveBeenCalledWith(position, 10000);
+		else expect(pause).toHaveBeenCalledWith(10000);
+	}
+);
+
 test('marks skipped time and only jumps over it during export playback', async () => {
 	globalState.getAudioTrack.clips = [new AssetClip(0, 10000, 1)];
 	const state = globalState.getExportState;

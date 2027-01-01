@@ -816,6 +816,7 @@ test('only isolates 3D captions at export boundaries while the Export tab is act
 	expect(captions().match(/camera-no-prev/g)).toHaveLength(2);
 	editor.currentTab = ProjectEditorTabs.VideoEditor;
 	await expect.poll(captions).not.toContain('camera-no-');
+	expect(previewRequests().filter(({ action }) => action === 'load')).toHaveLength(1);
 });
 
 test('coalesces rapid framing, chroma key and text picker updates without reloading playback', async () => {
@@ -1132,9 +1133,10 @@ test('keeps Android preview warm through rotation, file pickers and surface repl
 		await page.viewport(390, 844);
 		await expect.poll(() => display.mode).toBe('compact');
 		expect(display.orientation).toBe('portrait');
-		const drawer = component.container.querySelector<HTMLButtonElement>('.asset-switch')!;
-		drawer.click();
-		await expect.poll(() => drawer.getAttribute('aria-expanded')).toBe('true');
+		component.container
+			.querySelector<HTMLButtonElement>('.bin.tray .sources button:last-child')!
+			.click();
+		await expect.poll(() => component.container.querySelector('.dock.drawer')).toBeTruthy();
 		const select = component.container.querySelector<HTMLButtonElement>(
 			'[aria-label="Select media"]'
 		)!;
@@ -1144,7 +1146,9 @@ test('keeps Android preview warm through rotation, file pickers and surface repl
 		await expect.poll(() => display.orientation).toBe('landscape');
 		expect(component.container.querySelector('#timeline')).toBe(tracks);
 		expect(component.container.querySelector('#preview')).toBe(preview);
-		expect(drawer.getAttribute('aria-expanded')).toBe('true');
+		expect(component.container.querySelector('.asset-switch')?.getAttribute('aria-expanded')).toBe(
+			'true'
+		);
 		expect(select.getAttribute('aria-pressed')).toBe('true');
 		expect(globalState.getTimelineState.zoom).toBe(35);
 		expect(vi.mocked(invoke).mock.calls).not.toContainEqual([

@@ -7286,6 +7286,29 @@ it('split video export queues the displayed files and drops fully skipped subtit
 	expect(verse.checked).toBe(false);
 });
 
+it.each([false, true])(
+	'keeps the mobile player across rapid export switches (speech: %s)',
+	async (speech) => {
+		const root = await openPanelFixture(ProjectEditorTabs.VideoEditor, speech);
+		const editor = globalState.currentProject!.projectEditorState;
+		const player = root.querySelector('.workspace-viewer #preview');
+		expect(player).toBeTruthy();
+		const calls = vi.mocked(invoke).mock.calls;
+		const start = calls.length;
+		for (let i = 0; i < 8; i++) {
+			editor.currentTab = i % 2 ? ProjectEditorTabs.VideoEditor : ProjectEditorTabs.Export;
+			await tick();
+			await new Promise(requestAnimationFrame);
+			expect(root.querySelector('.workspace-viewer #preview')).toBe(player);
+			expect(root.querySelectorAll('#preview')).toHaveLength(1);
+		}
+		expect(calls.slice(start)).not.toContainEqual([
+			'native_preview',
+			{ request: expect.objectContaining({ action: 'stop' }) }
+		]);
+	}
+);
+
 it.each(['video', 'images'] as const)(
 	'compact %s export shows the preview, timeline and scrollable settings together',
 	async (kind) => {

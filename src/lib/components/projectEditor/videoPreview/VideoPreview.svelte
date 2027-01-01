@@ -7,7 +7,7 @@
 	import VideoPreviewWorkspace from './VideoPreviewWorkspace.svelte';
 
 	let { showControls = false }: { showControls?: boolean } = $props();
-	const preview = getContext<PreviewSlot | undefined>(VideoPreviewWorkspace);
+	const preview = getContext<PreviewSlot | undefined>('video-preview-slot');
 	$effect(() => {
 		if (preview) preview.showControls = showControls;
 	});

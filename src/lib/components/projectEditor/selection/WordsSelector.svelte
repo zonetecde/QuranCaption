@@ -13,7 +13,9 @@
 	import {
 		SubtitleClip,
 		PredefinedSubtitleClip,
-		type PredefinedSubtitleType
+		type PredefinedSubtitleType,
+		type ReviewIssueCategory,
+		isClipPendingVerification
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Quran } from '$lib/classes/quran/Quran';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -40,8 +42,12 @@
 
 	let {
 		compact = false,
-		onConfirm
+		onConfirm,
+		phrase,
+		onPreset
 	}: {
+		phrase?: { text: string; name: string };
+		onPreset?: (value: Exclude<PredefinedSubtitleType, 'Other'>) => void;
 		compact?: boolean;
 		onConfirm?: () => Promise<void>;
 	} = $props();
@@ -153,11 +159,13 @@
 			)
 	);
 	const displayVerse = $derived(
-		verseForReading(
-			subtitlesEditorState().selectedSurah,
-			subtitlesEditorState().selectedVerse,
-			reading
-		)
+		phrase
+			? []
+			: verseForReading(
+					subtitlesEditorState().selectedSurah,
+					subtitlesEditorState().selectedVerse,
+					reading
+				)
 	);
 	let selectedVerse = $derived(
 		async () =>
@@ -218,7 +226,8 @@
 	function usePreset(preset: Exclude<PredefinedSubtitleType, 'Other'>): void {
 		const clip = subtitlesEditorState().editSubtitle;
 		if (clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) {
-			applySubtitlePreset(clip, preset);
+			if (onPreset) onPreset(preset);
+			else applySubtitlePreset(clip, preset);
 		} else addSubtitlePreset(preset);
 	}
 
@@ -252,7 +261,8 @@
 				key: SUBTITLES_EDITOR[action],
 				allowOnButton: action === 'ADD_SUBTITLE' || action === 'MARK_SUBTITLE_START',
 				onKeyDown,
-				enabled: () => !globalState.shared.wbwEdit.active || move || action === 'ADD_SUBTITLE',
+				enabled: () =>
+					action === 'ADD_SUBTITLE' || (!phrase && (!globalState.shared.wbwEdit.active || move)),
 				repeat: move
 			});
 		}
@@ -371,9 +381,11 @@
 	let isAddingSubtitle = false;
 
 	/**
-	 * Ajoute une sous-titre avec les mots sélectionnés.
+	 * Ajoute ou modifie le sous-titre avec les mots sélectionnés.
+	 * @param {ReviewIssueCategory} [issue] Motif confirmé pendant la révision guidée.
+	 * @returns {Promise<void>} Fin de l’édition.
 	 */
-	export async function addSubtitle(): Promise<void> {
+	export async function addSubtitle(issue?: ReviewIssueCategory): Promise<void> {
 		if (globalState.shared.wbwEdit.active) {
 			stampManualWordByWordCurrentWordAtCursor();
 			return;
@@ -397,10 +409,18 @@
 					verse,
 					subtitlesEditorState().startWordIndex,
 					subtitlesEditorState().endWordIndex,
-					subtitlesEditorState().selectedSurah
+					subtitlesEditorState().selectedSurah,
+					issue
 				);
 
 				if (!applied || project !== globalState.currentProject) return;
+				if (issue) {
+					const result = subtitleTrack.getClipById(currentEdited.id);
+					if (result instanceof SubtitleClip && isClipPendingVerification(result)) {
+						subtitlesEditorState().editSubtitle = result;
+						return;
+					}
+				}
 				// Si on était en train de diviser un sous-titre, on passe au suivant
 				const didAdvance = finishSubtitleEdit(currentEdited.id);
 				toast.success(get(LL).editor.subtitleUpdated());
@@ -716,7 +736,12 @@
 				surah: subtitlesEditorState().selectedSurah,
 				verse: subtitlesEditorState().selectedVerse
 			})}
-			{#if verse}
+			{#if phrase}
+				<div class="phrase text-center">
+					<p dir="auto" lang="ar" style:font-family={readingFont(reading)}>{phrase.text}</p>
+					<p class="text-sm text-secondary font-sans">{phrase.name}</p>
+				</div>
+			{:else if verse}
 				{#each verse as word (word.last)}
 					{@const index = word.last}
 					{@const isSelected =
@@ -797,6 +822,14 @@
 </ContextMenu>
 
 <style>
+	.phrase {
+		padding: 0.25em 0.6em;
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
+		border: 1px solid var(--accent-primary);
+		border-radius: 10px;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
+	}
 	.compact {
 		overscroll-behavior: contain;
 		overflow-anchor: none;

@@ -6,7 +6,6 @@
 
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import {
-		SubtitleClip,
 		acceptReviewIssue,
 		reviewIssues,
 		isClipPendingVerification,
@@ -14,7 +13,10 @@
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 
 	import { pendingReview, startReview } from './guidedReview';
-	let { save }: { save: () => Promise<void> } = $props();
+	let {
+		save,
+		changed
+	}: { changed: boolean; save: (issue?: ReviewIssueCategory) => Promise<void> } = $props();
 	const copy = $derived($LL.editor.recitationAI);
 	const pending = $derived(pendingReview());
 	const editor = $derived(globalState.getSubtitlesEditorState);
@@ -37,13 +39,6 @@
 	const loopEnabled = $derived(ui.guidedReviewLoop !== false);
 	let loop = $state<{ id: number; started: boolean }>();
 	let saving = $state(false);
-	const changed = $derived(
-		clip instanceof SubtitleClip &&
-			(clip.surah !== editor.selectedSurah ||
-				clip.verse !== editor.selectedVerse ||
-				clip.startWordIndex !== editor.startWordIndex ||
-				clip.endWordIndex !== editor.endWordIndex)
-	);
 	$effect(() => {
 		// Échap ou une sélection manuelle peuvent fermer l'édition sans passer par « Plus tard ».
 		if (!clip && !saving && globalState.shared.guidedReviewId !== null) {
@@ -90,8 +85,9 @@
 		saving = true;
 		try {
 			if (changed) {
-				await save();
-				if (project !== globalState.currentProject || editor.editSubtitle === current) return;
+				await save(selected);
+				if (project !== globalState.currentProject || editor.editSubtitle?.id === current.id)
+					return;
 			} else {
 				const issue = selected;
 				if (!issue) return;

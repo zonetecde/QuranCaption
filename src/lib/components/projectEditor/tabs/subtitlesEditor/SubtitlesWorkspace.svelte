@@ -15,8 +15,18 @@
 	import { applyLoadedRiwayah, projectReading } from '$lib/services/segmentation/riwayah';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getVerseWordCount } from '$lib/core/quran';
-	import { SubtitleClip, isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
+		SubtitleClip,
+		PredefinedSubtitleClip,
+		type PredefinedSubtitleType,
+		type ReviewIssueCategory,
+		canonicalizePredefinedSubtitleType,
+		getPredefinedArabicText,
+		isClipPendingVerification
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import {
+		applySubtitlePreset,
+		finishSubtitleEdit,
 		markSubtitleStart,
 		subtitleOverwriteCount,
 		setSubtitleBoundary,
@@ -31,13 +41,14 @@
 	import { insertNativeTimings } from '$lib/editor/subtitles/nativeSegmentation';
 	import WordsSelector from '../../selection/WordsSelector.svelte';
 	import VersePicker from '../../selection/VersePicker.svelte';
-	import SubtitlePresetPicker from '../../selection/SubtitlePresetPicker.svelte';
+	import SubtitlePresetPicker, { presets } from '../../selection/SubtitlePresetPicker.svelte';
 	import GuidedReview from './GuidedReview.svelte';
 	import Transport from './SubtitleTransport.svelte';
 	import { startReview } from './guidedReview';
 
 	let {
 		compact = false,
+		reviewCount = 0,
 		onPanel,
 		onGuide,
 		segment,
@@ -46,6 +57,7 @@
 		showPlaybackControls = true
 	}: {
 		compact?: boolean;
+		reviewCount?: number;
 		onPanel?: (tools: boolean) => void;
 		onGuide?: () => void;
 		segment?: () => void;
@@ -90,6 +102,27 @@
 
 	const track = $derived(globalState.getRecitationTrack);
 	const edit = $derived(editor.editSubtitle);
+	const originalPhrase = $derived(
+		edit instanceof PredefinedSubtitleClip
+			? canonicalizePredefinedSubtitleType(edit.predefinedSubtitleType)
+			: null
+	);
+	// Le choix reste local et se réinitialise même entre deux clips de même type.
+	let phrase = $derived<PredefinedSubtitleType | null>(edit && originalPhrase);
+	const phraseOptions = $derived([
+		...(originalPhrase === 'Other'
+			? [{ value: 'Other' as const, label: $LL.editor.customText() }]
+			: []),
+		...presets.map(({ label, action }) => ({ value: label, label: $desk.phraseNames[action]() }))
+	]);
+	const phrasePreview = $derived(
+		phrase
+			? {
+					text: phrase === originalPhrase && edit ? edit.text : getPredefinedArabicText(phrase),
+					name: phraseOptions.find((option) => option.value === phrase)!.label
+				}
+			: undefined
+	);
 	const cursor = $derived(globalState.getTimelineState.cursorPosition);
 	const guided = $derived(globalState.shared.guidedReviewId !== null);
 	const amount = $derived(getVerseWordCount(editor.selectedSurah, editor.selectedVerse));
@@ -103,11 +136,13 @@
 		void Settings.save();
 	}
 	const changed = $derived(
-		!(edit instanceof SubtitleClip) ||
-			edit.surah !== editor.selectedSurah ||
-			edit.verse !== editor.selectedVerse ||
-			edit.startWordIndex !== editor.startWordIndex ||
-			edit.endWordIndex !== editor.endWordIndex
+		phrase
+			? phrase !== originalPhrase
+			: !(edit instanceof SubtitleClip) ||
+					edit.surah !== editor.selectedSurah ||
+					edit.verse !== editor.selectedVerse ||
+					edit.startWordIndex !== editor.startWordIndex ||
+					edit.endWordIndex !== editor.endWordIndex
 	);
 	const flagged = $derived(isClipPendingVerification(edit));
 	const overwritten = $derived(edit ? 0 : subtitleOverwriteCount());
@@ -119,6 +154,23 @@
 				? changed || flagged || editor.pendingSplitEditNextId != null
 				: track.getSubtitleInsertionStart(cursor, start) !== null)
 	);
+	/** Prépare le remplacement sans modifier la piste avant confirmation.
+	 * @param {PredefinedSubtitleType | null} value Formule ou sélection du Coran.
+	 * @returns {void}
+	 */
+	function choosePhrase(value: PredefinedSubtitleType | null): void {
+		phrase = value;
+	}
+	/** Applique le contenu affiché et, en révision guidée, le motif confirmé.
+	 * @param {ReviewIssueCategory} [issue] Motif sélectionné.
+	 * @returns {Promise<void>} Fin de l’édition.
+	 */
+	async function save(issue?: ReviewIssueCategory): Promise<void> {
+		if (!phrase) return words?.addSubtitle(issue);
+		if (!(edit instanceof SubtitleClip || edit instanceof PredefinedSubtitleClip)) return;
+		if (changed && phrase !== 'Other') applySubtitlePreset(edit, phrase);
+		else finishSubtitleEdit(edit.id);
+	}
 	/** Valide la sélection ou le point de vérification actif. @returns {Promise<void>} Fin de l'édition. */
 	export async function addSubtitle(): Promise<void> {
 		if (welcome) editor.workflowChosen = true;
@@ -133,6 +185,7 @@
 	}
 	/** @returns {void} Restaure les mots du passage sans toucher au document. */
 	function reset(): void {
+		phrase = originalPhrase;
 		if (!(edit instanceof SubtitleClip)) return;
 		editor.selectedSurah = edit.surah;
 		editor.selectedVerse = edit.verse;
@@ -199,21 +252,37 @@
 		<div class="grow"></div>
 	{:else}
 		<header>
-			<div class="picker">
-				<VersePicker
-					compact
-					previous={() => void words?.goPreviousVerse()}
-					next={() => words?.goNextVerse()}
+			{#if phrase}
+				<Select
+					class="phrase-picker"
+					label={$desk.preset()}
+					options={phraseOptions}
+					value={phrase}
+					onChange={choosePhrase}
 				/>
-			</div>
-			<Select
-				label={$LL.editor.styleName.riwayah()}
-				disabled={loadingReading}
-				class="reading"
-				value={reading}
-				onChange={changeReading}
-				options={RIWAYAH_OPTIONS.map((value) => ({ value, label: value }))}
-			/>
+				<button class="chip" onclick={() => choosePhrase(null)}
+					><Icon name="BookOpen" />{$LL.editor.touchTimeline.quran()}</button
+				>
+				<button aria-label={$LL.common.actions()} onclick={() => (menu = 'words')}
+					><Icon name="Ellipsis" /></button
+				>
+			{:else}
+				<div class="picker">
+					<VersePicker
+						compact
+						previous={() => void words?.goPreviousVerse()}
+						next={() => words?.goNextVerse()}
+					/>
+				</div>
+				<Select
+					label={$LL.editor.styleName.riwayah()}
+					disabled={loadingReading}
+					class="reading"
+					value={reading}
+					onChange={changeReading}
+					options={RIWAYAH_OPTIONS.map((value) => ({ value, label: value }))}
+				/>
+			{/if}
 			<button
 				class="ms-auto"
 				aria-label={$LL.editor.displayOptions()}
@@ -227,17 +296,27 @@
 			>
 		</header>
 	{/if}
-	<div class="selection" class:invisible-area={welcome || (preview && compact)}>
+	<div
+		class="selection"
+		class:showing-phrase={!!phrase}
+		class:invisible-area={welcome || (preview && compact)}
+	>
 		<div class="caption-label">
 			{guided ? $desk.guided() : edit ? $desk.edit() : $desk.newSubtitle()}
-			<b dir="ltr">{editor.selectedSurah}:{editor.selectedVerse}</b>
+			{#if !phrase}<b dir="ltr">{editor.selectedSurah}:{editor.selectedVerse}</b>{/if}
 		</div>
 		<div
 			dir="ltr"
 			class="words-selector-container flex-1 min-h-0"
 			style:--word-scale={wordScale / 100}
 		>
-			<WordsSelector bind:this={words} onConfirm={addSubtitle} {compact} />
+			<WordsSelector
+				bind:this={words}
+				onConfirm={addSubtitle}
+				{compact}
+				phrase={phrasePreview}
+				onPreset={guided || originalPhrase ? choosePhrase : undefined}
+			/>
 		</div>
 		{#if track.isLocked()}<div class="hint warning">{translationLock(project)}</div>
 		{:else if flagged}<div class="hint">
@@ -253,7 +332,7 @@
 					description={addKey ? $desk.reviewHint({ key: addKey }) : $desk.reviewButtonHint()}
 				/>
 			</div>
-		{:else if compact && !overwritten}<div class="hint muted">{$desk.drag()}</div>
+		{:else if compact && !overwritten && !phrase}<div class="hint muted">{$desk.drag()}</div>
 		{:else}
 			<div class="hint timing" class:warning={overwritten > 0}>
 				<bdi dir="ltr">{clock(edit?.startTime ?? start)} – {clock(edit?.endTime ?? cursor)}</bdi>
@@ -276,7 +355,7 @@
 				{/if}
 			</div>
 		{/if}
-		<div class="range">
+		<div class="range" class:invisible-area={!!phrase}>
 			<button
 				title={labels.SELECT_PREVIOUS_WORD()}
 				aria-label={labels.SELECT_PREVIOUS_WORD()}
@@ -317,7 +396,7 @@
 		class:mobile-actions={compact && !guided}
 		class:invisible-area={welcome || (preview && compact)}
 	>
-		<GuidedReview bind:this={review} save={async () => words?.addSubtitle()} />
+		<GuidedReview bind:this={review} {save} {changed} />
 		{#if !guided}
 			{#if edit}<button class="chip" onclick={newSubtitle}
 					><Icon name="Plus" />{compact ? $desk.newShort() : $desk.newSubtitle()}</button
@@ -332,9 +411,15 @@
 					onclick={() => markSubtitleStart()}><Icon name="StepBack" />{$desk.start()}</button
 				>{/if}
 			{#if compact}
-				<button onclick={() => onPanel?.(false)}
-					><Icon name="SlidersHorizontal" />{$desk.inspector()}</button
-				>
+				{#if reviewCount && !edit}
+					<button class="review" title={$desk.resume()} onclick={() => startReview()}>
+						<Icon name="ListChecks" size={16} />{$desk.review()} <b>{reviewCount}</b>
+					</button>
+				{:else}
+					<button onclick={() => onPanel?.(false)}
+						><Icon name="SlidersHorizontal" />{$desk.inspector()}</button
+					>
+				{/if}
 				<button onclick={() => onPanel?.(true)}><Icon name="Settings2" />{$desk.tools()}</button>
 			{/if}
 			<button
@@ -418,6 +503,8 @@
 						preselectBasmala={menu === 'basmala'}
 						mobile={isAndroid && compact}
 						onClose={close}
+						onChoose={guided || originalPhrase ? choosePhrase : undefined}
+						current={phrase}
 						onAddQuranSubtitle={addSubtitle}
 					/>
 				{:else}
@@ -569,6 +656,9 @@
 	.subtitles-workspace :global(.reading) {
 		flex: none;
 		width: 124px;
+	}
+	.subtitles-workspace :global(.phrase-picker) {
+		width: min(38%, 184px);
 	}
 	.picker {
 		width: min(53%, 285px);
@@ -752,6 +842,19 @@
 	.commit {
 		border-top: 1px solid var(--border-color);
 	}
+	.mobile-actions .review {
+		color: #231604;
+		background: #ffbf59;
+		font-weight: 600;
+		padding-inline: 4px;
+		gap: 4px;
+	}
+	.review b {
+		background: #0002;
+		border-radius: 6px;
+		padding: 2px 4px;
+		font-size: 12px;
+	}
 	.mobile-actions {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1.15fr)) minmax(0, 1fr);
@@ -905,6 +1008,9 @@
 			padding: 8px 3px;
 			position: relative;
 			padding-bottom: 58px;
+		}
+		.selection.showing-phrase {
+			padding-bottom: 8px;
 		}
 		.words-selector-container :global(.words-content) {
 			font-size: calc(clamp(26px, 7.8vw, 36px) * var(--word-scale));

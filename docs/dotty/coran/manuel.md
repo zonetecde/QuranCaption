@@ -9,10 +9,10 @@ introductions they match. Check the following verse after making a correction.
 ### Select the Quran reading and words for a subtitle
 
 Open **Subtitles**. You can play the recording and preview the video before choosing a method.
-Choose **Add subtitles manually** if prompted. Set the reading
-beside the surah and verse selectors. The list offers Hafs, Warsh, Qaloon, Shouba, Doori, Soosi,
-Bazzi and Qumbul. Changing it updates the project reading and its font, while keeping any reading
-overrides on individual subtitles. Wait for the reading resources to load before selecting words.
+Choose **Add subtitles manually** if prompted. Set the reading beside the surah and verse selectors.
+The list offers Hafs, Warsh, Qaloon, Shouba, Doori, Soosi, Bazzi and Qumbul. Changing it updates the
+project reading and its font, while keeping any reading overrides on individual subtitles. Wait for
+the reading resources to load before selecting words.
 
 1. Select the surah and verse. Seek to the first sound and choose **Set start**. Drag across the
    words being recited or choose **Full verse**.
@@ -38,18 +38,27 @@ Choose **Tools → Check subtitles → Missing words or verses** to mark both su
 in red. This runs the same check as automatic segmentation on the current subtitles. It leaves the
 text and timings unchanged.
 
-Use **Tools → Guided review** to check flagged passages in sequence. Listen with **Loop passage**
-enabled, then correct the words or timing before verifying a clip. To clear a project’s caption
-track, use **Tools → Remove All Subtitles** and review the confirmation. The command requires an
-unlocked track and can be undone.
+Use **Tools → Guided review** to check flagged passages in sequence. On mobile, when no clip is
+selected, tap **Review** beside the remaining count to start directly. The **Inspector** button
+returns when you select a clip to edit or finish the review. Listen with **Loop passage** enabled,
+then correct the words or timing if needed. Press **Enter** or choose **Confirm and continue** to
+save the selected words and accept the current issue together. If another issue remains on the same
+clip, check it separately. Verified clips leave the **Review** list and remain visible under
+**All**.
+
+For a special phrase such as **Amin**, confirm to keep it. To replace it, pick another phrase from
+the top menu or choose **Quran** and select the words before confirming.
+
+To clear a project’s caption track, use **Tools → Remove All Subtitles** and review the
+confirmation. The command requires an unlocked track and can be undone.
 
 ### Add an introduction
 
-If the recording already includes an opening formula, choose **Basmala** beside **Full verse**
-on desktop or Android. Confirm the selected phrase or pick another one before confirming.
-To add the recited audio too, open **Tools → Insert at project start**. Choose a formula or
-**Both**, then choose a reciter and listen before adding. Set optional pauses in seconds and choose
-**Add at the beginning**. Existing audio, video and subtitles move together.
+If the recording already includes an opening formula, choose **Basmala** beside **Full verse** on
+desktop or Android. Confirm the selected phrase or pick another one before confirming. To add the
+recited audio too, open **Tools → Insert at project start**. Choose a formula or **Both**, then
+choose a reciter and listen before adding. Set optional pauses in seconds and choose **Add at the
+beginning**. Existing audio, video and subtitles move together.
 
 ### Save a verse to Quran.com
 

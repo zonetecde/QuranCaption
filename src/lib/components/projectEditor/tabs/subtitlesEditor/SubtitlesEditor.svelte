@@ -263,6 +263,7 @@
 					<SubtitlesWorkspace
 						bind:this={workspace}
 						{compact}
+						reviewCount={count}
 						showPlaybackControls={compact}
 						{welcome}
 						bind:preview

@@ -1,5 +1,7 @@
 import { page, userEvent } from 'vitest/browser';
 import { formatKey } from '$lib/i18n/shortcutKey';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { registerTimelineShortcuts } from '$lib/components/projectEditor/timeline/timelineShortcuts';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -13,7 +15,7 @@ import SubtitlesWorkspace from '$lib/components/projectEditor/tabs/subtitlesEdit
 import { Quran } from '$lib/classes/quran/Quran';
 import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
-import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -89,6 +91,77 @@ describe('Subtitles editor workflow', () => {
 		const check = toggle.element().getBoundingClientRect();
 		expect(check.left).toBeGreaterThan(minimum.right);
 		expect(check.top).toBeLessThan(minimum.bottom);
+	});
+
+	test('confirms the displayed phrase with Enter, then returns to the next verse', async () => {
+		const { clips, subtitleTrack, workspace, list, spies } = createRenderedFixture(1);
+		const amin = new PredefinedSubtitleClip(0, 999, 'Amin');
+		amin.needsReview = clips[1].needsReview = true;
+		subtitleTrack.clips = [amin, clips[1]];
+		await tick();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
+		expect(workspace.container.querySelector('.phrase [lang="ar"]')?.textContent).toBe(amin.text);
+		expect(workspace.container.querySelector('.word-button')).toBeNull();
+		expect(workspace.container.querySelector('.caption-label')?.textContent).not.toContain('1:1');
+		await userEvent.keyboard('{Enter}');
+		expect(amin.hasBeenVerified).toBe(true);
+		expect(subtitleTrack.clips[0]).toBe(amin);
+		expect(spies.editSubtitle).not.toHaveBeenCalled();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
+		await waitForEditorReady(workspace, clips[1].surah);
+	});
+
+	test('discards a skipped phrase and only replaces it on touch confirmation', async () => {
+		const { subtitleTrack } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
+		const amin = new PredefinedSubtitleClip(0, 999, 'Amin');
+		const other = new PredefinedSubtitleClip(1000, 1800, 'Other', 'Custom phrase');
+		amin.needsReview = other.needsReview = true;
+		subtitleTrack.clips = [amin, other];
+		const workspace = render(SubtitlesWorkspace, { compact: true });
+		const list = render(SubtitlesList);
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
+		await workspace.getByRole('button', { name: /Special phrases Amin/ }).click();
+		await page.getByRole('menuitem', { name: 'Basmala' }).click();
+		expect(subtitleTrack.clips[0]).toBe(amin);
+		await workspace.getByRole('button', { name: 'Skip' }).click();
+		expect(workspace.container.querySelector('.phrase [lang="ar"]')?.textContent).toBe(other.text);
+		await workspace.getByRole('button', { name: 'Skip' }).click();
+		expect(workspace.container.querySelector('.phrase [lang="ar"]')?.textContent).toBe(amin.text);
+		await workspace.getByRole('button', { name: /Special phrases Amin/ }).click();
+		await page.getByRole('menuitem', { name: 'Basmala' }).click();
+		ProjectHistoryManager.ignore(() => {
+			workspace.container.querySelector<HTMLButtonElement>('.guided-review .btn-accent')!.click();
+		});
+		await tick();
+		expect(subtitleTrack.clips[0]).toMatchObject({
+			predefinedSubtitleType: 'Basmala',
+			id: amin.id,
+			startTime: 0,
+			endTime: 999
+		});
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(other);
+	});
+
+	test('only applies verse words to a phrase after choosing Quran and confirming', async () => {
+		const { workspace, list, subtitleTrack, spies } = createRenderedFixture(1);
+		const amin = new PredefinedSubtitleClip(0, 999, 'Amin');
+		amin.needsReview = true;
+		subtitleTrack.clips = [amin];
+		await tick();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
+		await workspace.getByRole('button', { name: 'Quran', exact: true }).click();
+		await waitForEditorReady(workspace, 1);
+		await workspace.getByRole('button', { name: /Full verse/ }).click();
+		expect(spies.editSubtitle).not.toHaveBeenCalled();
+		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
+		expect(spies.editSubtitle).toHaveBeenCalledWith(
+			amin,
+			expect.anything(),
+			0,
+			2,
+			1,
+			'low-confidence'
+		);
 	});
 
 	test('keeps skipped passages yellow until an explicit review and supports resuming', async () => {
@@ -167,6 +240,19 @@ describe('Subtitles editor workflow', () => {
 		expect(clips[2].hasBeenVerified).toBe(false);
 	});
 
+	test('starts guided review from the mobile action bar and restores the inspector', async () => {
+		const { clips } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
+		clips[0].needsCoverageReview = true;
+		globalState.settings!.persistentUiState.guidedReviewLoop = false;
+		const workspace = render(SubtitlesWorkspace, { compact: true, reviewCount: 1 });
+		await workspace.getByRole('button', { name: 'Review 1' }).click();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[0]);
+		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
+		expect(clips[0].hasBeenVerified).toBe(true);
+		await workspace.rerender({ reviewCount: 0 });
+		await expect.element(workspace.getByRole('button', { name: 'Inspector' })).toBeVisible();
+	});
+
 	test('plays and previews the recitation before choosing how to add subtitles on mobile', async () => {
 		setupSubtitlesEditorProjectFixture({ clips: [] });
 		globalState.currentProject!.content.timeline.tracks.push(new AssetTrack(TrackType.Audio));
@@ -192,6 +278,11 @@ describe('Subtitles editor workflow', () => {
 
 	test('loops a guided passage and submits the edited word range before moving on', async () => {
 		const { clips, spies } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
+		// Exercer la vraie commande de correction, y compris ses indicateurs de révision.
+		spies.editSubtitle.mockRestore();
+		globalState.currentProject!.content.projectTranslation = new ProjectTranslation();
+		globalState.currentProject!.detail.updateVerseRange = vi.fn();
+		getProjectSession(globalState.currentProject!);
 		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
 		await waitForEditorReady(workspace, 1);
 		const list = render(SubtitlesList);
@@ -225,12 +316,18 @@ describe('Subtitles editor workflow', () => {
 		expect(video.isPlaying).toBe(false);
 		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
 		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
-		await vi.waitFor(() =>
-			expect(spies.editSubtitle).toHaveBeenCalledWith(clips[0], expect.anything(), 0, 2, 1)
-		);
+		await vi.waitFor(() => expect(clips[0].hasBeenVerified).toBe(true));
+		expect(clips[0].needsReview).toBe(true);
+		expect(clips[0].endWordIndex).toBe(2);
 		expect(globalState.getSubtitlesEditorState.editSubtitle?.id).toBe(clips[1].id);
 		await expect.element(loop).toHaveAttribute('aria-pressed', 'false');
 		expect(play).toHaveBeenCalledTimes(3);
+		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
+		await userEvent.keyboard('{Enter}');
+		await vi.waitFor(() => expect(clips[1].hasBeenVerified).toBe(true));
+		expect(clips[1].needsCoverageReview).toBe(true);
+		expect(clips[1].endWordIndex).toBe(1);
+		expect(globalState.shared.guidedReviewId).toBeNull();
 	});
 
 	test('keeps the selection and advances a pending split across compact and desktop controls', async () => {
@@ -255,7 +352,14 @@ describe('Subtitles editor workflow', () => {
 		await workspace.rerender({ compact: true });
 		await workspace.getByRole('button', { name: 'Save changes', exact: true }).click();
 		await vi.waitFor(() => expect(editor.editSubtitle?.id).toBe(clips[1].id));
-		expect(spies.editSubtitle).toHaveBeenCalledWith(clips[0], expect.anything(), 0, 2, 1);
+		expect(spies.editSubtitle).toHaveBeenCalledWith(
+			clips[0],
+			expect.anything(),
+			0,
+			2,
+			1,
+			undefined
+		);
 		expect(editor.pendingSplitEditNextId).toBeNull();
 		expect([timeline.cursorPosition, timeline.zoom]).toEqual([517, 70]);
 		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
@@ -451,7 +555,7 @@ describe('Subtitles editor workflow', () => {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
 		await vi.waitFor(() => expect(spies.editSubtitle).toHaveBeenCalledOnce());
-		expect(spies.editSubtitle.mock.calls[0].slice(2)).toEqual([1, 1, 1]);
+		expect(spies.editSubtitle.mock.calls[0].slice(2)).toEqual([1, 1, 1, undefined]);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
 	});
 

@@ -34,11 +34,15 @@
 		mobile = false,
 		preselectBasmala = false,
 		onClose,
+		onChoose,
+		current,
 		onAddQuranSubtitle
 	}: {
 		mobile?: boolean;
 		preselectBasmala?: boolean;
 		onClose: () => void;
+		onChoose?: (value: SpecialPreset | null) => void;
+		current?: PredefinedSubtitleType | null;
 		onAddQuranSubtitle: () => Promise<void> | undefined;
 	} = $props();
 	let selectedPreset = $state<SpecialPreset | 'Quran' | null>(null);
@@ -55,7 +59,9 @@
 	);
 
 	$effect(() => {
-		if (editedSubtitle instanceof PredefinedSubtitleClip) {
+		if (onChoose) {
+			selectedPreset = current === 'Other' ? null : (current ?? 'Quran');
+		} else if (editedSubtitle instanceof PredefinedSubtitleClip) {
 			const type = canonicalizePredefinedSubtitleType(editedSubtitle.predefinedSubtitleType);
 			selectedPreset = type === 'Other' ? null : type;
 		} else if (editedSubtitle instanceof SubtitleClip) {
@@ -97,6 +103,11 @@
 	function applyPreset(): void {
 		if (!selectedPreset) return;
 
+		if (onChoose) {
+			onChoose(selectedPreset === 'Quran' ? null : selectedPreset);
+			onClose();
+			return;
+		}
 		if (selectedPreset === 'Quran') {
 			void onAddQuranSubtitle();
 			onClose();
@@ -117,7 +128,7 @@
 	 * @returns {void}
 	 */
 	function cancel(): void {
-		if (isEditing) {
+		if (isEditing && !onChoose) {
 			globalState.getSubtitlesEditorState.editSubtitle = null;
 			globalState.getSubtitlesEditorState.pendingSplitEditNextId = null;
 		}

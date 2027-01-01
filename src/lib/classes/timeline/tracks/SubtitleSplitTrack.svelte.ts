@@ -6,6 +6,8 @@ import { getProjectSession, projectChanged, projectOf } from '$lib/editor/sessio
 import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 import {
 	type Clip,
+	type ReviewIssueCategory,
+	acceptReviewIssue,
 	ClipWithTranslation,
 	PredefinedSubtitleClip,
 	SubtitleClip
@@ -99,6 +101,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 	 * @param {number} firstWordIndex Index du premier mot.
 	 * @param {number} lastWordIndex Index du dernier mot.
 	 * @param {number} surah Numéro de la sourate.
+	 * @param {ReviewIssueCategory} [issue] Motif explicitement confirmé en révision guidée.
 	 * @returns {Promise<boolean>} Modification appliquée au projet d’origine.
 	 */
 	async editSubtitle(
@@ -106,7 +109,8 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		verse: Verse,
 		firstWordIndex: number,
 		lastWordIndex: number,
-		surah: number
+		surah: number,
+		issue?: ReviewIssueCategory
 	): Promise<boolean> {
 		const project = projectOf(this);
 		if (!project || !subtitle) return false;
@@ -121,6 +125,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			subtitle.startWordIndex === firstWordIndex &&
 			subtitle.endWordIndex === lastWordIndex
 		) {
+			if (issue) return edit.apply(() => acceptReviewIssue(subtitle, issue));
 			if (!subtitle.needsReview || subtitle.hasBeenVerified) return true;
 			return edit.apply(() => {
 				subtitle.needsReview = false;
@@ -139,7 +144,8 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		);
 		if (this.clips[index] !== subtitle) return false;
 		return edit.apply(() => {
-			// Une correction textuelle ne confirme ni la couverture voisine, ni la durée ou les repères.
+			// Une édition ordinaire lève le doute sur le texte. En révision, seul le motif choisi est accepté.
+			const confidence = !subtitle.hasBeenVerified && subtitle.needsReview;
 			const coverage = !subtitle.hasBeenVerified && subtitle.needsCoverageReview;
 			const long = !subtitle.hasBeenVerified && subtitle.needsLongReview;
 			const timing = subtitle.needsWbwTimestampReview;
@@ -208,6 +214,10 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			result.needsCoverageReview = coverage;
 			result.needsLongReview = long;
 			result.needsWbwTimestampReview = timing;
+			if (issue) {
+				result.needsReview = confidence;
+				acceptReviewIssue(result, issue);
+			}
 			project.detail.updateVerseRange(project.content.timeline.getRecitationTrack());
 			if (
 				!result.wbwTimestampsManuallyEdited &&

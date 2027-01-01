@@ -16,6 +16,7 @@ import { applyManualWordTimings } from '$lib/services/segmentation/review';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { fixture, talkCodec } from '../../core/talk';
 import { ProjectStore } from '$lib/core/ProjectStore';
+import { quranPart, textPart } from '$lib/core/speechParts';
 import { projectFiles } from '$lib/platform/atomicWrite';
 import { selectTrack, splitClip, translationTracks } from '$lib/core/tracks';
 import { applyAiSubtitleSplitValidationSuccess } from '$lib/services/ai/AiSubtitleSplittingService';
@@ -173,6 +174,12 @@ it.each(['speech', 'recitation'] as const)(
 		expect(encodeProject(reopened).content).toEqual(file.content);
 		expect(decodeProject(encodeProject(reopened)).detail.translations[name].percentage).toBe(50);
 		expect(file).toEqual(encodeProject(project));
+		const track = reopened.content.timeline.getSubtitleTrack();
+		expect(duplicateTimelineClips(reopened, [track.clips[1].id], 3000)).toHaveLength(1);
+		expect(decodeProject(encodeProject(reopened)).detail.translations[name]).toEqual({
+			label: 'Mon édition',
+			percentage: 33
+		});
 	}
 );
 
@@ -305,6 +312,48 @@ it('keeps pasted speech saveable after adding and removing languages without cha
 	expect(pasteTimelineClips(project, clipboard, 2000)).toHaveLength(1);
 	const repeated = track.clips[2] as SpeechClip;
 	expect(repeated.translations[fr.name].textPart(repeated.parts[0].id).text).toBe('Un');
+});
+
+it('resets only edition-dependent speech selections when pasting into the same language', async () => {
+	const project = await ProjectService.createEmptyProject({ name: 'Speech', kind: 'speech' });
+	const track = getSpeechTrack(project);
+	const catalog = project.content.projectTranslation;
+	const local = new Edition('a', 'a', '', 'French', 'ltr', '', '', '', '');
+	const { name } = (await catalog.addLanguage(project, 'French', local))!;
+	const verse = quranPart({ surah: 1, verse: 1, startWord: null, endWord: null });
+	const manual = quranPart(verse.reference);
+	const intro = textPart('One');
+	expect(track.addTranscript([intro, verse, manual], 1000)).toBe(true);
+	catalog.versesTranslations[name]['1:1'] = 'Au nom de Dieu';
+	const first = track.clips[0] as SpeechClip;
+	const tr = first.translations[name];
+	tr.textPart(intro.id).text = 'Un';
+	tr.manuallyEdited = true;
+	tr.quranPart(manual.id).selection = {
+		startUnitIndex: 0,
+		endUnitIndex: 0,
+		isBruteForce: true,
+		manualText: 'Saisie locale'
+	};
+	tr.quranPart(verse.id).selection = {
+		startUnitIndex: 1,
+		endUnitIndex: 1,
+		isBruteForce: false,
+		manualText: ''
+	};
+	tr.status = 'reviewed';
+	const clipboard = copyTimelineClips(project, [first.id])!;
+	vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue('Par le nom de Dieu');
+	await catalog.addLanguage(project, 'French', { ...local, key: 'b' }, {}, true);
+	expect(pasteTimelineClips(project, clipboard, 1000)).toHaveLength(1);
+	const reopened = decodeProject(encodeProject(project));
+	const copy = getSpeechTrack(reopened).clips[1] as SpeechClip;
+	const translated = copy.translations[name];
+	expect(translated.textPart(copy.parts[0].id).text).toBe('Un');
+	expect(translated.quranPart(copy.parts[1].id).selection).toBeUndefined();
+	expect(translated.quranPart(copy.parts[3].id).selection?.manualText).toBe('Saisie locale');
+	expect(translated.manuallyEdited).toBe(true);
+	expect(translated.status).toBe('to review');
 });
 
 it('pastes verses with the current editions and their saved texts after replacing a translation', async () => {

@@ -1473,7 +1473,10 @@ export function copyTimelineClips(
 	return {
 		project,
 		editions: new Map(
-			project.content.projectTranslation.addedTranslationEditions.map((e) => [e.name, e.key])
+			project.content.projectTranslation.addedTranslationEditions.map((e) => [
+				e.name,
+				{ key: e.key, quranKey: e.quranEdition?.key }
+			])
 		),
 		segments: segments?.map((segment) => ({
 			...segment,

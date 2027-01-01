@@ -27,6 +27,7 @@ import {
 import SubtitlesEditor from '$lib/components/projectEditor/tabs/speechSubtitles/SubtitlesEditor.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
+import { applyTimelineEdit, planTimelineMove } from '$lib/editor/timeline/timelineEdits';
 import { applyManualWordTimings } from '$lib/services/segmentation/review';
 import { get } from 'svelte/store';
 
@@ -202,7 +203,7 @@ describe('speech transcript composer', () => {
 		});
 	});
 
-	test.each(['start', 'end'] as const)(
+	test.each(['start', 'end', 'both', 'move then end'] as const)(
 		'cancel restores the original words at the new %s boundary',
 		async (edge) => {
 			initializeClassRegistry();
@@ -230,25 +231,45 @@ describe('speech transcript composer', () => {
 			input.dispatchEvent(new Event('input', { bubbles: true }));
 			await tick();
 			expect(clip.text).toBe('Good morning');
-			globalState.getTimelineState.cursorPosition = edge === 'start' ? 500 : 3500;
-			await setSubtitleBoundary(edge);
+			const earlier = edge === 'start' || edge === 'both';
+			const moved = edge === 'move then end';
+			if (moved) {
+				expect(await applyTimelineEdit(project, planTimelineMove(project, clip.id, [], 2000))).toBe(
+					true
+				);
+				await tick();
+			}
+			if (earlier) {
+				globalState.getTimelineState.cursorPosition = 500;
+				await setSubtitleBoundary('start');
+				await tick();
+			}
+			const end = moved ? 4500 : edge === 'both' ? 2500 : earlier ? 3000 : 3500;
+			if (edge !== 'start') {
+				globalState.getTimelineState.cursorPosition = end;
+				await setSubtitleBoundary('end');
+			}
 			await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 			const saved = encodeProject(project);
 			const reopened = decodeProject(saved).content.timeline.getSubtitleTrack().clips[0];
-			const earlier = edge === 'start';
+			expect(JSON.stringify(saved)).not.toContain('timelineShift');
 			expect(reopened).toMatchObject({
 				text: 'Hello world',
-				startTime: earlier ? 500 : 1000,
-				endTime: earlier ? 3000 : 3500,
+				startTime: earlier ? 500 : moved ? 2000 : 1000,
+				endTime: end,
 				wbwTimestampsManuallyEdited: true,
 				wordLinks: [1],
 				alignmentMetadata: {
 					matchedText: 'Hello world',
-					timeFrom: earlier ? 0.5 : 1,
-					timeTo: earlier ? 3 : 3.5,
+					timeFrom: earlier ? 0.5 : moved ? 2 : 1,
+					timeTo: end / 1000,
 					words: [
 						{ word: 'Hello', start: earlier ? 0.6 : 0.1, end: earlier ? 1.2 : 0.7 },
-						{ word: 'world', start: earlier ? 1.5 : 1, end: earlier ? 2.25 : 1.75 }
+						{
+							word: 'world',
+							start: earlier ? 1.5 : 1,
+							end: edge === 'both' ? 2 : earlier ? 2.25 : 1.75
+						}
 					]
 				}
 			});

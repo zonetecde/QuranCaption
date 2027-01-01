@@ -141,7 +141,8 @@ export function getMergedClipsWithoutWordOverlap(
 					);
 
 				if (
-					keptTranslationWordCount <= 0 ||
+					// Le texte libre et les créneaux SRT n'ont pas de plage commune à tronquer.
+					(nextTranslationStartByEdition.has(edition) && keptTranslationWordCount <= 0) ||
 					(removedTranslationWords > 0 &&
 						removedTranslationWords >= getTranslationTrimUnitCount(translation.text))
 				) {

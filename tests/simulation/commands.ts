@@ -368,10 +368,28 @@ export async function execute(state: State, { op, pick, value }: Step): Promise<
 				!!(value % 2)
 			);
 			break;
-		case 'export':
+		case 'export': {
 			nativeMedia(project);
-			assert.equal(generateSubtitlesJson(project).segmentCount, cues.length);
+			const output = generateSubtitlesJson(project);
+			const { segments } = JSON.parse(output.content);
+			assert.equal(output.segmentCount, cues.length);
+			assert.equal(segments.length, cues.length);
+			for (const [i, cue] of cues.entries()) {
+				const segment = segments[i];
+				assert.equal(segment.id, cue.id, 'export order');
+				assert.equal(segment.startTimeMs, cue.startTime, 'export start');
+				assert.equal(segment.endTimeMs, cue.endTime, 'export end');
+				assert.equal(segment.arabicText, cue.text, 'export source');
+				assert.deepEqual(
+					Object.keys(segment.translations).sort(),
+					Object.keys(cue.translations).sort(),
+					'export editions'
+				);
+				if (cue instanceof SpeechClip)
+					assert.deepEqual(segment.parts, JSON.parse(JSON.stringify(cue.parts)), 'export parts');
+			}
 			break;
+		}
 		case 'cancel':
 			history.begin('drag');
 			style.setStyle('font-size', 20 + (value % 90));

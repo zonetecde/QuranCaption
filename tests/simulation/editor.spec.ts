@@ -190,7 +190,16 @@ async function run(scenario: Scenario, count: boolean) {
 				const check = decodeProject(before);
 				const catalog = check.content.projectTranslation;
 				for (const edition of catalog.addedTranslationEditions)
-					catalog.updateProjectPercentage(check, edition);
+					catalog.updateProjectPercentage(
+						check,
+						edition,
+						check.detail.translations[edition.name]?.label
+					);
+				assert.deepEqual(
+					JSON.parse(saved).detail.translations,
+					check.detail.translations,
+					'stored translation progress'
+				);
 				assert.deepEqual(
 					check.detail.translations,
 					state.project.detail.translations,

@@ -164,7 +164,11 @@ export class ProjectTranslation extends SerializableBase {
 			}
 		}
 		for (const edition of recount ? this.addedTranslationEditions : affected)
-			this.updateProjectPercentage(project, edition);
+			this.updateProjectPercentage(
+				project,
+				edition,
+				project.detail.translations[edition.name]?.label
+			);
 	}
 
 	private TEXT_NO_TRANSLATION_AVAILABLE = 'No translation found';
@@ -501,10 +505,14 @@ export class ProjectTranslation extends SerializableBase {
 	/**
 	 * @param {Project} project Projet contenant les traductions.
 	 * @param {Edition} edition Édition à résumer.
+	 * @param {string} [label] Libellé à conserver lors d'un simple recomptage.
 	 * @returns {void} Actualise le libellé et la progression dans la fiche du projet.
 	 */
-	updateProjectPercentage(project: Project, edition: Edition): void {
-		const label = edition.title || edition.author;
+	updateProjectPercentage(
+		project: Project,
+		edition: Edition,
+		label = edition.title || edition.author
+	): void {
 		const percentage = this.projectPercentage(project, edition);
 		const current = project.detail.translations[edition.name];
 		if (current?.label === label && current?.percentage === percentage) return;
@@ -560,11 +568,14 @@ export class ProjectTranslation extends SerializableBase {
 	/**
 	 * Crée une traduction libre initiale pour un texte de sous-titre.
 	 * @param {readonly SpeechPart[]} sourceText Portions du sous-titre.
+	 * @param {Edition} [edition] Langue et édition des passages coraniques.
+	 * @param {SpeechTranslation} [previous] Saisies indépendantes de l'édition remplacée.
 	 * @returns {SpeechTranslation} Traduction structurée prête à être éditée.
 	 */
 	createTranslationForText(
 		sourceText: readonly SpeechPart[],
-		edition?: Edition
+		edition?: Edition,
+		previous?: SpeechTranslation
 	): SpeechTranslation {
 		const result = new SpeechTranslation(
 			sourceText,
@@ -590,6 +601,9 @@ export class ProjectTranslation extends SerializableBase {
 					};
 				}
 		}
+		if (previous instanceof SpeechTranslation)
+			for (const [id, part] of Object.entries(previous.parts))
+				if (part.type !== 'quran' || part.selection?.isBruteForce) result.parts[id] = part;
 		return result;
 	}
 
@@ -698,12 +712,11 @@ export class ProjectTranslation extends SerializableBase {
 			this.versesTranslations[name] = { ...this.versesTranslations[name], ...downloaded };
 			for (const subtitle of clips) {
 				const previous = subtitle.translations[name];
-				const next = this.createTranslationForText(subtitle.parts, edition);
-				if (previous instanceof SpeechTranslation) {
-					for (const [id, part] of Object.entries(previous.parts))
-						if (part.type !== 'quran' || part.selection?.isBruteForce) next.parts[id] = part;
-				}
-				subtitle.translations[name] = next;
+				subtitle.translations[name] = this.createTranslationForText(
+					subtitle.parts,
+					edition,
+					previous
+				);
 			}
 			if (!existing) this.addedTranslationEditions.push({ ...edition });
 			else existing.quranEdition = { ...quranEdition };

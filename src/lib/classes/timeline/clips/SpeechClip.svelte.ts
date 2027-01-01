@@ -29,7 +29,9 @@ import { bandFragmentOrigins } from '$lib/services/speech/TranscriptBandService'
 import type { TranscriptAlignmentMetadata } from '$lib/services/speech/transcription';
 
 export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
-	static override __ignoredProperties = ['text', 'arabicInlineStyleRuns'];
+	static override __ignoredProperties = ['text', 'arabicInlineStyleRuns', 'timelineShift'];
+	// Déplacements entiers annulables depuis l'ouverture, sans les changements de borne.
+	timelineShift = 0;
 	parts = $state<SpeechPart[]>([]);
 
 	/** @returns {string} Projection de lecture, indépendante du format de sauvegarde. */
@@ -236,20 +238,20 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 	}
 
 	/**
-	 * @param {Pick<SpeechClip, 'alignmentMetadata' | 'startTime' | 'duration'>} initial Calage avant la saisie.
+	 * @param {Pick<SpeechClip, 'alignmentMetadata' | 'startTime' | 'timelineShift'>} initial Calage avant la saisie.
 	 * @returns {void} Recale les mots du texte initial sur les bornes conservées par le montage.
 	 */
 	restoreTranscriptAlignment(
-		initial: Pick<SpeechClip, 'alignmentMetadata' | 'startTime' | 'duration'>
+		initial: Pick<SpeechClip, 'alignmentMetadata' | 'startTime' | 'timelineShift'>
 	): void {
 		if (this.alignmentMetadata === initial.alignmentMetadata) return;
 		// Un calage indépendant validé sur le texte restauré reste prioritaire.
 		if (this.alignmentMetadata?.matchedText === this.text && this.alignmentMetadata.words.length)
 			return;
 		this.alignmentMetadata = initial.alignmentMetadata;
-		// Un déplacement conserve les temps relatifs, un rognage les décale.
+		// Deux rognages peuvent conserver la durée sans déplacer le son.
 		this.retimeAlignmentAfterStartChange(
-			this.duration === initial.duration ? this.startTime : initial.startTime
+			initial.startTime + this.timelineShift - initial.timelineShift
 		);
 	}
 

@@ -34,6 +34,8 @@ export function moveClipTo(clip: Clip, startTime: number, endTime: number): void
 	const delta = startTime - clip.startTime;
 	if (delta === 0 && clip.endTime === endTime) return;
 
+	if (clip instanceof SpeechClip && delta)
+		clip.timelineShift = normalizeTimeMs(clip.timelineShift + delta);
 	clip.startTime = startTime;
 	clip.endTime = endTime;
 	clip.duration = durationBetweenMs(startTime, endTime);

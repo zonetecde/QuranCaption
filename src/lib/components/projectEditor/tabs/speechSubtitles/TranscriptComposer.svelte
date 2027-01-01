@@ -54,7 +54,7 @@
 		future = $state.raw<Draft[]>([]);
 	let session = new WeakSet<SpeechPart[]>();
 	let initial:
-		| Pick<SpeechClip, 'parts' | 'alignmentMetadata' | 'startTime' | 'duration'>
+		| Pick<SpeechClip, 'parts' | 'alignmentMetadata' | 'startTime' | 'timelineShift'>
 		| undefined;
 	let savedDraft: SpeechPart[] | null = null;
 	/** @param {boolean} redo Sens de navigation. @returns {void} Restaure le brouillon ou la transaction du projet. */
@@ -406,8 +406,8 @@
 					})?.id
 				: undefined;
 		if (clip && (!initial || clip.parts === initial.parts)) {
-			const { parts, alignmentMetadata, startTime, duration } = clip;
-			initial = { parts, alignmentMetadata, startTime, duration };
+			const { parts, alignmentMetadata, startTime, timelineShift } = clip;
+			initial = { parts, alignmentMetadata, startTime, timelineShift };
 		}
 		const success = clip
 			? history.track(

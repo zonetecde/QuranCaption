@@ -1,4 +1,4 @@
-import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { StylesData } from '$lib/classes/styles';
 import { AssetClip, ClipWithTranslation, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
@@ -17,7 +17,7 @@ export type ClipStyles = {
 
 export type TimelineClipboard = {
 	project: Project;
-	editions: ReadonlyMap<string, string>;
+	editions: ReadonlyMap<string, { key: string; quranKey?: string }>;
 	transitions?: TrackTransition[];
 	segments?: AITranscriptionSegment[];
 	clips: {
@@ -66,7 +66,7 @@ export function materializeClipboard(clipboard: TimelineClipboard) {
 	// Deux imports SRT distincts peuvent avoir exactement le même nom de fichier.
 	const shared = new Set(
 		catalog.addedTranslationEditions
-			.filter((e) => clipboard.editions.get(e.name) === e.key)
+			.filter((e) => clipboard.editions.get(e.name)?.key === e.key)
 			.map((e) => e.name)
 	);
 	const clips = [];
@@ -79,6 +79,25 @@ export function materializeClipboard(clipboard: TimelineClipboard) {
 		const audio = clip.audioClipId;
 		const link = clip.linkId;
 		identifyClipCopy(clip, ids.get(clip.id)!);
+		// Une même langue peut désormais utiliser une autre traduction du Coran.
+		if (clip instanceof SpeechClip)
+			for (const edition of catalog.addedTranslationEditions) {
+				const previous = clip.translations[edition.name];
+				if (
+					previous &&
+					clipboard.editions.get(edition.name)?.quranKey !== edition.quranEdition?.key &&
+					Object.values(previous.parts).some(
+						(part) => part.type === 'quran' && !part.selection?.isBruteForce
+					)
+				) {
+					const next = catalog.createTranslationForText(clip.parts, edition, previous);
+					next.manuallyEdited = previous.manuallyEdited;
+					next.status = catalog.hasSpeechTranslation(edition, clip, next)
+						? 'to review'
+						: 'to translate';
+					clip.translations[edition.name] = next;
+				}
+			}
 		if (clip instanceof ClipWithTranslation) catalog.preparePastedTranslations(clip, shared);
 		if (isTimedSubtitle(clip) && isTimedSubtitle(item.clip))
 			for (const [target, key] of Object.entries(item.clip.visualMerges)) {

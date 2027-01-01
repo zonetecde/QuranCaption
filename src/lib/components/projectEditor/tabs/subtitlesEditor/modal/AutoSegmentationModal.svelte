@@ -71,6 +71,8 @@
 	const duration = $derived(mix.reduce((end, c) => Math.max(end, c.end), 0));
 	const copy = $derived(
 		$LL.editor.recitationAI as typeof $LL.editor.recitationAI & {
+			reading: () => string;
+			existing: () => string;
 			showAdvanced: () => string;
 			hideAdvanced: () => string;
 			fillSilenceGaps: () => string;
@@ -625,21 +627,22 @@
 						><span class="flex items-center gap-1.5"
 							><span aria-hidden="true" class="material-icons text-accent">cloud</span
 							>{copy.cloud()}</span
-						><small>QUD Technologies</small></button
+						><small>{copy.upload()}</small></button
 					>
 					<button class="card" aria-pressed={mode === 'local'} onclick={() => (mode = 'local')}
 						><span class="flex items-center gap-1.5"
 							><span aria-hidden="true" class="material-icons text-teal-400">devices</span
 							>{copy.local()}</span
-						><small>{localModel}</small></button
+						><small>{copy.private()}</small></button
 					>
 				</div>
 				{#if mode === 'api'}
 					<div class="grid grid-cols-3 gap-2">
 						<div class="picker">
+							<span class="field-label">{copy.reading()}</span>
 							<Select
-								label={$LL.editor.styleName.riwayah()}
-								placeholder={$LL.editor.styleName.riwayah()}
+								label={copy.reading()}
+								placeholder={copy.reading()}
 								class="w-full"
 								bind:value={cloudReading}
 								options={Object.entries(PROJECT_RIWAYAH).map(([value, label]) => ({
@@ -649,28 +652,32 @@
 							/>
 						</div>
 						<div class="picker">
+							<span class="field-label">{$LL.editor.modelLabel()}</span>
 							<Select
-								label={$LL.editor.selectModel()}
+								label={$LL.editor.modelLabel()}
 								class="w-full"
 								bind:value={model}
 								options={['Base', 'Large'].map((value) => ({ value, label: value }))}
 							/>
 						</div>
 						<div class="picker">
+							<span class="field-label">{$LL.editor.deviceLabel()}</span>
 							<Select
-								label={$LL.editor.selectRuntime()}
+								label={$LL.editor.deviceLabel()}
 								class="w-full"
 								bind:value={device}
 								options={['GPU', 'CPU'].map((value) => ({ value, label: value }))}
 							/>
 						</div>
+						<p class="col-span-3 text-secondary">{$LL.editor.runtimeDescription()}</p>
 					</div>
 				{/if}
 			{/if}
 			{#if existing}
 				<div class="picker">
+					<span class="field-label">{copy.existing()}</span>
 					<Select
-						label={$LL.editor.applySegments()}
+						label={copy.existing()}
 						class="w-full"
 						bind:value={application}
 						options={[
@@ -703,8 +710,9 @@
 					</small>
 				{:else}
 					<div class="picker">
+						<span class="field-label">{$LL.editor.modelLabel()}</span>
 						<Select
-							label={$LL.editor.selectModel()}
+							label={$LL.editor.modelLabel()}
 							class="w-full"
 							bind:value={localModel}
 							options={localModels}
@@ -716,7 +724,7 @@
 							/>{/key}{:else}<p class="text-yellow-300">
 							{$localTimingLabels.localTimingReading()}
 						</p>{/if}
-					<p class="privacy">{copy.private()} {tilawa ? '' : copy.notice()}</p>
+					{#if !tilawa}<p class="privacy">{copy.notice()}</p>{/if}
 					<small class={mobile ? 'repositories' : 'flex! flex-wrap items-center gap-x-2'}>
 						<span>GitHub</span>
 						{#each tilawa ? ['yazinsai/tilawa'] : ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust'] as repo (repo)}
@@ -984,6 +992,12 @@
 		padding: 9px;
 		background: var(--bg-primary, #131c29);
 		color: var(--text-primary, #eee);
+	}
+	.field-label {
+		display: block;
+		font-size: 13px;
+		color: var(--text-secondary);
+		margin-bottom: 4px;
 	}
 	.picker {
 		position: relative;

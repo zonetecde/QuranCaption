@@ -5,7 +5,7 @@ export default {
 	localTimingDetails:
 		'Calculate word timings on this device. The model works offline once installed.',
 	autoTimeSubtitles: 'Auto-time subtitles',
-	localTimingReading: 'Full local segmentation requires Hafs.',
+	localTimingReading: 'This device can only detect verses recited in Hafs.',
 	localWordReadings: 'Local word timing uses Hafs word references for all readings.',
 	localTimingUpdate: 'The installed engine needs an update for word alignment.',
 	localTimingData: 'Remaining model download: {size}',

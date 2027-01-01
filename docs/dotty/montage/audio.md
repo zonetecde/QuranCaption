@@ -37,7 +37,7 @@ its subtitles separately.
 
 ### Process a noisy recording
 
-If you plan to use AI Segmentation, align the original audio first. Echo and reverb can make
+If you plan to detect verses with AI, use the original audio first. Echo and reverb can make
 alignment less reliable. Then open **Audio effects** and choose the timeline audio clip. Try
 **Denoise** on steady background noise. Start with low reduction to keep the voice natural. Use
 **Voice clarity** for low rumble and adjust presence if consonants sound dull.

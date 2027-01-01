@@ -5,7 +5,8 @@ export default {
 	localTimingDetails:
 		'Calcule les timings sur cet appareil. Le modèle fonctionne hors ligne une fois installé.',
 	autoTimeSubtitles: 'Recaler automatiquement les sous-titres',
-	localTimingReading: 'La segmentation locale complète nécessite la lecture Hafs.',
+	localTimingReading:
+		'Sur cet appareil, seule la lecture Hafs est prise en charge pour détecter les versets.',
 	localWordReadings: 'Le minutage local utilise les repères de mots Hafs pour toutes les lectures.',
 	localTimingUpdate: 'Le moteur installé doit être mis à jour pour aligner les mots.',
 	localTimingData: 'Téléchargement de données restant : {size}',

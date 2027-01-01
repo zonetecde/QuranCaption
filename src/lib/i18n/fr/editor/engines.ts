@@ -5,16 +5,17 @@ export default {
 		useClassic: 'Après la mise à jour, vous ne pourrez plus revenir à l’aligneur classique.',
 		useLetters: 'Mettre à jour l’aligneur local',
 		switchFailed: 'La mise à jour a échoué. L’aligneur classique reste disponible.',
-		config: 'Configuration',
-		analysis: 'Analyse',
-		summary: 'Bilan',
+		config: 'Réglages',
+		analysis: 'Détection',
+		summary: 'Résultats',
 		tracks: 'Toutes les pistes audio',
 		where: 'Où analyser la récitation ?',
+		reading: 'Lecture',
+		existing: 'Sous-titres existants',
 		cloud: 'Cloud',
 		local: 'Sur l’appareil',
-		private: 'L’audio reste sur cet appareil, y compris lors des corrections.',
-		upload:
-			'Un seul mixage des clips audibles est envoyé à QUD via Hugging Face. Si le quota GPU est épuisé, le CPU peut prendre le relais.',
+		private: 'Ton audio reste sur cet appareil.',
+		upload: 'Ton audio est envoyé à QUD via Hugging Face.',
 		prepare: 'Préparation des ressources hors ligne',
 		platform: 'La segmentation locale est indisponible sur ce système.',
 		architecture: 'Cette architecture de processeur est incompatible.',
@@ -34,8 +35,8 @@ export default {
 		fillSilenceGapsHint:
 			'Prolonger chaque sous-titre jusqu’au début du suivant, même pendant les longues pauses.',
 		hideAdvanced: 'Masquer les options avancées',
-		before: 'Marge avant (ms)',
-		after: 'Marge après (ms)',
+		before: 'Commencer plus tôt (ms)',
+		after: 'Finir plus tard (ms)',
 		align: 'Recaler les sous-titres et garder les traductions',
 		replace: 'Remplacer les sous-titres et leurs traductions',
 		append: 'Ajouter à la suite',
@@ -52,7 +53,7 @@ export default {
 		sending: 'Envoi du mixage',
 		detect: 'Détection des pauses',
 		match: 'Identification des versets',
-		timing: 'Synchronisation des mots',
+		timing: 'Synchronisation des mots avec l’audio',
 		check: 'Contrôle des sous-titres',
 		muted: 'Pistes muettes exclues',
 		split: 'Maximum de mots par sous-titre',
@@ -63,5 +64,6 @@ export default {
 	dragAndDropJsonFile: 'Glissez-déposez votre fichier `.json` dans la fenêtre de l’application',
 	browseJsonFile: 'Parcourir un fichier JSON',
 	pasteJsonContentPlaceholder: 'Collez le contenu de l’export JSON ici',
-	noAudioDetectedWarning: 'Aucun clip audio détecté dans la timeline actuelle.'
+	noAudioDetectedWarning:
+		'Ajoute la récitation à une piste audio et vérifie que le son de cette piste est activé.'
 } as const;

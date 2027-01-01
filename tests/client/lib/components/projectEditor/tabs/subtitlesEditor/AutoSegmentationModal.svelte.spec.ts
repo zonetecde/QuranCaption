@@ -52,9 +52,9 @@ test('checks the selected engine before starting a local segmentation', async ()
 	);
 	const view = render(AutoSegmentationModal, { close: vi.fn() });
 	await view.getByRole('button', { name: /On device/ }).click();
-	const start = view.getByRole('button', { name: 'Start Segmentation' });
+	const start = view.getByRole('button', { name: 'Detect verses' });
 	await expect.element(start).toBeEnabled();
-	const select = view.getByRole('button', { name: /Select Model/ }).element();
+	const select = view.getByRole('button', { name: /AI model/ }).element();
 	await chooseOption(select, 'Tilawa');
 	await expect.element(start).toBeDisabled();
 	await expect.element(view.getByRole('button', { name: 'Download' })).toBeVisible();
@@ -82,7 +82,7 @@ test('cancels a queued segmentation from its dialog before the earlier one finis
 			target,
 			context: new Map([[ToolTask, queued]])
 		});
-		await view.getByRole('button', { name: 'Start Segmentation' }).click();
+		await view.getByRole('button', { name: 'Detect verses' }).click();
 		await expect.poll(() => queued.queued).toBe(true);
 		await view.getByRole('button', { name: 'Cancel', exact: true }).click();
 		await expect.poll(() => queued.active).toBe(false);
@@ -134,7 +134,7 @@ test('summarizes discarded timings and rejected verses before applying a partial
 	const finish = vi.spyOn(AnalyticsService, 'trackSegmentationUsage').mockImplementation(() => {});
 	try {
 		const view = render(AutoSegmentationModal, { close: vi.fn() });
-		await view.getByRole('button', { name: 'Start Segmentation' }).click();
+		await view.getByRole('button', { name: 'Detect verses' }).click();
 		await expect
 			.element(view.getByText(/1 subtitle is missing word-by-word timestamps/))
 			.toBeVisible();
@@ -192,7 +192,7 @@ test('separates invalid JSON from applying a valid import and opening review', a
 		await view.getByRole('button', { name: 'Import Hugging Face JSON' }).click();
 		const input = view.getByRole('textbox');
 		await input.fill('{"segments":');
-		await view.getByRole('button', { name: 'Apply Segments' }).click();
+		await view.getByRole('button', { name: 'Preview subtitles' }).click();
 		await expect
 			.poll(() => finish.mock.calls[0]?.[2])
 			.toMatchObject({
@@ -211,7 +211,7 @@ test('separates invalid JSON from applying a valid import and opening review', a
 				}
 			])
 		);
-		await view.getByRole('button', { name: 'Apply Segments' }).click();
+		await view.getByRole('button', { name: 'Preview subtitles' }).click();
 		await view.getByRole('button', { name: 'Apply and review' }).click();
 		await expect.poll(() => finish.mock.calls[1]?.[1]).toBe('completed');
 		expect(finish.mock.calls[1][2]).toMatchObject({
@@ -246,9 +246,9 @@ test('offers a compatible local setup and keeps cloud retries explicit', async (
 	const finish = vi.spyOn(AnalyticsService, 'trackSegmentationUsage').mockImplementation(() => {});
 	try {
 		const view = render(AutoSegmentationModal, { close: vi.fn() });
-		await view.getByRole('button', { name: 'Démarrer la segmentation' }).click();
+		await view.getByRole('button', { name: 'Détecter les versets' }).click();
 		await expect.element(view.getByRole('alert')).toHaveTextContent('temporairement indisponible');
-		const local = view.getByRole('button', { name: /Utiliser la segmentation locale/ });
+		const local = view.getByRole('button', { name: /Essayer sur cet appareil/ });
 		await expect.element(local).toBeVisible();
 		await expect
 			.poll(() => finish.mock.calls[0]?.[2])
@@ -285,12 +285,12 @@ test('keeps the selected reading after a cloud failure and never offers Hafs for
 		{ shouldMockEvents: true }
 	);
 	const view = render(AutoSegmentationModal, { close: vi.fn() });
-	const reading = view.getByRole('button', { name: 'Riwayah' });
+	const reading = view.getByRole('button', { name: 'Reading' });
 	await chooseOption(reading.element(), 'warsh');
-	await view.getByRole('button', { name: 'Start Segmentation' }).click();
+	await view.getByRole('button', { name: 'Detect verses' }).click();
 	await expect.element(view.getByRole('alert')).toHaveTextContent('Cloud usage limit reached');
 	await expect
-		.element(view.getByRole('button', { name: /Use on-device segmentation/ }))
+		.element(view.getByRole('button', { name: /Try on this device/ }))
 		.not.toBeInTheDocument();
 	await view.getByRole('button', { name: 'Back' }).click();
 	await expect.element(reading).toHaveAttribute('value', 'warsh');
@@ -323,7 +323,7 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 	);
 	const view = render(AutoSegmentationModal, { close: vi.fn() });
 	await expect.element(view.getByText('@test-user')).toBeVisible();
-	const application = view.getByRole('button', { name: 'Apply Segments' });
+	const application = view.getByRole('button', { name: 'Existing subtitles' });
 	await expect.element(application).toHaveAttribute('value', 'replace');
 	const select = view
 		.getByRole('button', { name: 'All Audio Tracks' })
@@ -336,7 +336,7 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 	await view.getByPlaceholder('hf_...').fill('hf_test');
 	await view.getByRole('button', { name: 'Add token' }).last().click();
 	await expect.element(view.getByText('@connected')).toBeVisible();
-	const reading = view.getByRole('button', { name: 'Riwayah' });
+	const reading = view.getByRole('button', { name: 'Reading' });
 	expect(
 		(await openOptions(reading.element())).map((option) => option.textContent?.trim())
 	).toEqual(['Hafs', 'Warsh', 'Qaloon', 'Shouba']);
@@ -355,26 +355,26 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 	await expect.element(reading).not.toBeInTheDocument();
 	await expect.element(jsonImport).not.toBeInTheDocument();
 	await view.getByRole('button', { name: 'Show advanced options' }).click();
-	await view.getByRole('spinbutton', { name: 'Leading margin (ms)' }).fill('125');
-	await view.getByRole('spinbutton', { name: 'Trailing margin (ms)' }).fill('250');
+	await view.getByRole('spinbutton', { name: 'Start earlier (ms)' }).fill('125');
+	await view.getByRole('spinbutton', { name: 'End later (ms)' }).fill('250');
 	const split = view.getByRole('checkbox', { name: 'Maximum words per subtitle' });
 	await split.click();
 	const limit = view.getByRole('spinbutton', { name: 'Maximum words per subtitle' });
 	await limit.fill('0');
-	await expect.element(view.getByRole('button', { name: 'Start Segmentation' })).toBeDisabled();
+	await expect.element(view.getByRole('button', { name: 'Detect verses' })).toBeDisabled();
 	await limit.fill('4');
 	await view.getByRole('checkbox', { name: 'Respect stop signs' }).click();
 	await chooseOption(application.element(), 'align');
 	await expect.element(split).not.toBeInTheDocument();
 	await expect
-		.element(view.getByRole('spinbutton', { name: 'Leading margin (ms)' }))
+		.element(view.getByRole('spinbutton', { name: 'Start earlier (ms)' }))
 		.toHaveValue(125);
 	await chooseOption(application.element(), 'replace');
 	await view.getByRole('button', { name: 'Iam-Muslim/QuranReciteToText' }).click();
 	expect(links.at(-1)).toBe('https://github.com/Iam-Muslim/QuranReciteToText');
 	await view.getByRole('button', { name: /hussein12347\/qrtt-rust/ }).click();
 	expect(links.at(-1)).toBe('https://github.com/hussein12347/qrtt-rust');
-	await expect.element(view.getByRole('button', { name: 'Start Segmentation' })).toBeEnabled();
+	await expect.element(view.getByRole('button', { name: 'Detect verses' })).toBeEnabled();
 	await expect.element(view.getByText('@connected')).not.toBeInTheDocument();
 	expect(calls.filter((c) => c.startsWith('hugging_face_'))).toEqual([
 		'hugging_face_account_status',
@@ -400,7 +400,13 @@ test.each([
 		const info = view.getByRole('button', { name: /Optional. Connect your free account/ });
 		const options = view.getByRole('group', { name: 'Advanced options' });
 		await expect.element(options).not.toBeInTheDocument();
-		await expect.element(view.getByText(/One mix of the audible clips/)).not.toBeInTheDocument();
+		await expect
+			.element(view.getByRole('heading', { name: 'Detect Quran verses with AI' }))
+			.toBeVisible();
+		await expect
+			.element(view.getByText('Your audio is sent to QUD via Hugging Face.'))
+			.toBeVisible();
+		await expect.element(view.getByText('Your audio stays on this device.')).toBeVisible();
 		await expect.element(view.getByRole('tooltip')).not.toBeInTheDocument();
 		if (width > 640) await info.hover();
 		else await info.click();
@@ -451,7 +457,7 @@ test.each([
 	const view = render(AutoSegmentationModal, { close: vi.fn() });
 	await view.getByRole('button', { name: /On device/ }).click();
 	await expect.element(view.getByText(text, { exact: false })).toBeVisible();
-	const start = view.getByRole('button', { name: 'Start Segmentation' });
+	const start = view.getByRole('button', { name: 'Detect verses' });
 	await expect.element(start).toBeDisabled();
 	const action = view.getByRole('button', { name: state === 'missing' ? 'Download' : 'Retry' });
 	if (retry) {

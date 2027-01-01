@@ -4,7 +4,7 @@ export default {
 	localTimingTitle: 'توقيت الكلمات محليًا',
 	localTimingDetails: 'يمكن ضبط توقيت الكلمات على هذا الجهاز. يعمل النموذج دون اتصال بعد تثبيته.',
 	autoTimeSubtitles: 'ضبط توقيت الترجمة تلقائيًا',
-	localTimingReading: 'يتطلب التقسيم المحلي الكامل رواية حفص.',
+	localTimingReading: 'يدعم تحديد الآيات على هذا الجهاز رواية حفص فقط.',
 	localWordReadings: 'يستخدم التوقيت المحلي مراجع كلمات حفص لجميع الروايات.',
 	localTimingUpdate: 'يلزم تحديث المحرك المثبّت لضبط توقيت الكلمات.',
 	localTimingData: 'البيانات المتبقية للتنزيل: {size}',

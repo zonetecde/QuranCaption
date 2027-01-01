@@ -6,15 +6,16 @@ export default {
 		useLetters: 'Update local aligner',
 		switchFailed: 'Update failed. You can still use the classic aligner.',
 		config: 'Setup',
-		analysis: 'Analysis',
-		summary: 'Summary',
+		analysis: 'Detection',
+		summary: 'Results',
 		tracks: 'All Audio Tracks',
-		where: 'Where should the recitation be analysed?',
+		where: 'Where should the AI run?',
+		reading: 'Reading',
+		existing: 'Existing subtitles',
 		cloud: 'Cloud',
 		local: 'On device',
-		private: 'Audio stays on this device, including during corrections.',
-		upload:
-			'One mix of the audible clips is sent to QUD via Hugging Face. GPU quota exhaustion may switch processing to CPU.',
+		private: 'Your audio stays on this device.',
+		upload: 'Your audio is sent to QUD via Hugging Face.',
 		prepare: 'Preparing offline resources',
 		platform: 'On-device alignment is unavailable on this operating system.',
 		architecture: 'This processor architecture is not supported.',
@@ -33,8 +34,8 @@ export default {
 		fillSilenceGapsHint:
 			'Keep each subtitle on screen until the next one starts, even during long pauses.',
 		hideAdvanced: 'Hide advanced options',
-		before: 'Leading margin (ms)',
-		after: 'Trailing margin (ms)',
+		before: 'Start earlier (ms)',
+		after: 'End later (ms)',
 		align: 'Retime existing subtitles and keep translations',
 		replace: 'Replace subtitles and their translations',
 		append: 'Append subtitles',
@@ -51,7 +52,7 @@ export default {
 		sending: 'Sending mix',
 		detect: 'Detecting pauses',
 		match: 'Identifying verses',
-		timing: 'Aligning words',
+		timing: 'Syncing words to the audio',
 		check: 'Checking subtitles',
 		muted: 'Muted tracks excluded',
 		split: 'Maximum words per subtitle',
@@ -62,5 +63,6 @@ export default {
 	dragAndDropJsonFile: 'Drag and drop your `.json` file in the app window',
 	browseJsonFile: 'Browse JSON file',
 	pasteJsonContentPlaceholder: 'Paste JSON export content here',
-	noAudioDetectedWarning: 'No audio clip was detected in the current timeline.'
+	noAudioDetectedWarning:
+		'Add the recitation to an audio track and make sure the track isn’t muted.'
 } as const;

@@ -23,7 +23,7 @@ to check that the boundaries still match.
 
 ### Update the local aligner
 
-Choose **Update local aligner** in **AI Segmentation → On device** or open **Local word timings**
+Choose **Update local aligner** in **Detect Quran verses with AI → On device** or open **Local word timings**
 from the settings button in **Word timings**. The update is optional and permanent. If it fails, you
 can keep using the classic version and retry later.
 

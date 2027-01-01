@@ -1,4 +1,4 @@
-# Automatically segment locally or in the cloud
+# Detect Quran verses with AI
 
 Choose the track containing the recitation and identify the reading. Set the range and decide what
 to do with existing subtitles before starting. For an edit that has already been corrected, make a
@@ -6,9 +6,10 @@ copy first. Review flagged segments, repetitions, and silences, then listen to t
 
 ## Reference workflow in the English interface
 
-### Choose local or cloud AI segmentation
+### Choose where to detect the verses
 
-1. Place the recitation on an audio track. In **Subtitles → Tools**, choose **Auto-segment**. In
+1. Place the recitation on an audio track. In **Subtitles**, choose **Detect Quran verses with AI**
+   or open **Tools → Auto-segment** if you already have subtitles. In
    **Setup**, select the track or use **All Audio Tracks**. For a mix, mute microphones or
    background tracks that the aligner should skip.
 2. Choose **Cloud** to send the mix to QUD through Hugging Face. Check the reading, **Base** or
@@ -29,7 +30,7 @@ verses and the captions only need new timing. **Replace subtitles and their tran
 the captions. For a Hugging Face JSON import, **Append subtitles** is also available when the
 project already contains subtitles.
 
-Open **Show advanced options**. Use **Leading margin (ms)** and **Trailing margin (ms)** to give
+Open **Show advanced options**. Use **Start earlier (ms)** and **End later (ms)** to give
 clipped sounds more room. When generating new captions, enable **Maximum words per subtitle** to
 limit the length. Enable **Respect stop signs** with that limit when you want the splits to take the
 recitation stops into account.
@@ -41,21 +42,21 @@ stay unchanged. The option is off each time you open **Auto-segment**.
 
 ### Run and review
 
-Choose **Start Segmentation**. During **Analysis**, the engine finds pauses, identifies verses and
+Choose **Detect verses**. During **Detection**, the engine finds pauses, identifies verses and
 aligns words. A Cloud job can fall back to CPU when the GPU quota is exhausted. Choose **Minimize**
 to return to the editor and select the task pill to reopen it. Keep Quran Caption running.
 
 If Cloud fails, check the message and open **Technical details** for the filtered service response.
 Choose **Retry** to send the same request again or **Back** to change the settings. For a compatible
-Hafs recitation, **Use on-device segmentation** opens local setup. Check the engine status, download
-any missing resources, then choose **Start Segmentation**.
+Hafs recitation, **Try on this device** opens local setup. Check the engine status, download
+any missing resources, then choose **Detect verses**.
 
 A word outside the detected verse range or with unusable timing can leave a subtitle without word
-timings. **Summary** lists the affected times. The text and the other subtitles are kept. If the
+timings. **Results** lists the affected times. The text and the other subtitles are kept. If the
 verse range itself is invalid, the passage is excluded. If no usable passage remains, the existing
 subtitles stay in place.
 
-In **Summary**, check **Unmatched audio, excluded from subtitles** and the flagged passages. Choose
+In **Results**, check **Unmatched audio, excluded from subtitles** and the flagged passages. Choose
 **Apply** when there are no flags, or **Apply and review** to work through flagged passages now. Use
 **Loop passage** to compare the words with the sound, then choose **Confirm and continue**. **Skip**
 leaves an issue for later. Return through **Guided review** in Tools.
@@ -63,7 +64,7 @@ leaves an issue for later. Return through **Guided review** in Tools.
 ### Reuse alignment results
 
 For a compatible QUD alignment result, open **Auto-segment**, choose **Cloud** and select **Import
-Hugging Face JSON**. Browse to the file or paste the exported JSON. Use **Import Multi-Aligner
+Hugging Face JSON**. Choose the file or paste the JSON, then select **Preview subtitles**. Use **Import Multi-Aligner
 JSON** for a compatible Multi-Aligner export. Check the first and last timestamps against the exact
 cut you aligned.
 

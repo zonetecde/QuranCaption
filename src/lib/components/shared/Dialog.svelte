@@ -57,6 +57,9 @@
 </div>
 
 <style>
+	div:global(.compact-sheet-panel) {
+		height: auto !important;
+	}
 	div :global(h2) {
 		padding-inline-end: 24px;
 	}

@@ -61,6 +61,7 @@ import {
 } from '$lib/classes/translations/Translation.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { getProjectSession } from '$lib/editor/session/projectSession';
+import { reviewTranslation } from '$lib/editor/translations/translationEdits';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import ExportService from '$lib/services/export/ExportService';
 import { ProjectService } from '$lib/services/project/ProjectService';
@@ -180,8 +181,42 @@ it.each(['speech', 'recitation'] as const)(
 			label: 'Mon édition',
 			percentage: 33
 		});
+		const edition = reopened.content.projectTranslation.getEditionFromName(name);
+		const last = track.clips[2] as SubtitleClip | SpeechClip;
+		const { history } = getProjectSession(reopened);
+		history.track('review translation', () => {
+			if (last instanceof SubtitleClip) reviewTranslation(reopened, last, edition);
+			else {
+				const translation = last.translations[name];
+				translation.textPart(last.parts[0].id).text = 'Deux';
+				translation.updateStatus('reviewed', edition, reopened);
+			}
+		});
+		expect(reopened.detail.translations[name]).toEqual({ label: 'Mon édition', percentage: 66 });
+		expect(decodeProject(encodeProject(reopened)).detail.translations[name]).toEqual({
+			label: 'Mon édition',
+			percentage: 66
+		});
 	}
 );
+
+it('refreshes catalogue labels on replacement and preserves explicit labels during recounts', async () => {
+	const project = decodeProject(tutorial);
+	const catalog = project.content.projectTranslation;
+	const edition = new Edition('fr', 'fr', 'Auteur', 'French', 'ltr', '', '', '', '');
+	const texts = { '1:1': 'Au nom de Dieu' };
+	await catalog.addTranslationToProject(project, edition, texts);
+	expect(project.detail.translations.fr.label).toBe('Auteur');
+	const updated = { ...edition, title: 'Catalogue' };
+	await catalog.addTranslationToProject(project, updated, texts, { replaceExisting: true });
+	expect(project.detail.translations.fr.label).toBe('Catalogue');
+	catalog.updateProjectPercentage(project, updated, 'Mon édition');
+	await catalog.addTranslationToProject(project, edition, texts, { replaceExisting: true });
+	expect(project.detail.translations.fr.label).toBe('Mon édition');
+	catalog.updateProjectPercentage(project, edition, '');
+	catalog.prepareClipTranslations().applyDownloadedVerses(project);
+	expect(project.detail.translations.fr.label).toBe('');
+});
 
 it('refreshes Turkish credits only for matching versions and leaves saved splits intact', () => {
 	const copy = structuredClone(tutorial);

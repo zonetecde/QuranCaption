@@ -164,11 +164,7 @@ export class ProjectTranslation extends SerializableBase {
 			}
 		}
 		for (const edition of recount ? this.addedTranslationEditions : affected)
-			this.updateProjectPercentage(
-				project,
-				edition,
-				project.detail.translations[edition.name]?.label
-			);
+			this.updateProjectPercentage(project, edition);
 	}
 
 	private TEXT_NO_TRANSLATION_AVAILABLE = 'No translation found';
@@ -431,6 +427,11 @@ export class ProjectTranslation extends SerializableBase {
 		downloadedTranslations: Record<string, string>
 	): void {
 		const alreadyAdded = this.addedTranslationEditions.find((item) => item.name === edition.name);
+		// Seul un libellé issu du catalogue doit suivre le nouveau titre de l'édition.
+		const refreshLabel =
+			alreadyAdded &&
+			project.detail.translations[edition.name]?.label ===
+				(alreadyAdded.title || alreadyAdded.author);
 		if (alreadyAdded) {
 			Object.assign(alreadyAdded, {
 				...edition,
@@ -475,7 +476,11 @@ export class ProjectTranslation extends SerializableBase {
 			);
 		}
 
-		this.updateProjectPercentage(project, edition);
+		this.updateProjectPercentage(
+			project,
+			edition,
+			refreshLabel ? edition.title || edition.author : undefined
+		);
 	}
 
 	/**
@@ -505,16 +510,13 @@ export class ProjectTranslation extends SerializableBase {
 	/**
 	 * @param {Project} project Projet contenant les traductions.
 	 * @param {Edition} edition Édition à résumer.
-	 * @param {string} [label] Libellé à conserver lors d'un simple recomptage.
+	 * @param {string} [label] Nouveau libellé explicite. Un recomptage conserve celui du projet.
 	 * @returns {void} Actualise le libellé et la progression dans la fiche du projet.
 	 */
-	updateProjectPercentage(
-		project: Project,
-		edition: Edition,
-		label = edition.title || edition.author
-	): void {
+	updateProjectPercentage(project: Project, edition: Edition, label?: string): void {
 		const percentage = this.projectPercentage(project, edition);
 		const current = project.detail.translations[edition.name];
+		label ??= current?.label ?? (edition.title || edition.author);
 		if (current?.label === label && current?.percentage === percentage) return;
 		project.detail.translations[edition.name] = { label, percentage };
 	}

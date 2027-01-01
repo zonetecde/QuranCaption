@@ -132,9 +132,43 @@ describe('AdvancedAITrimming batches', () => {
 		expect(issue).toHaveBeenCalledWith('trim_missing_verse');
 	});
 
+	it.each([
+		['sheets—revealing', 'sheets— revealing', true],
+		['sheets— revealing', 'sheets—revealing', true],
+		['sheets—revealing', 'sheets revealing', false],
+		['sheets—revealing', 'sheets— hiding', false]
+	] as const)('checks %s against %s and restores source spacing', (source, text, accepted) => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const translation = new VerseTranslation(source, 'to review');
+		const project = projectWithTranslation(edition, translation);
+		const subtitle = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+		const candidate = createCandidate(0, 2);
+		candidate.sourceTranslation = source;
+		candidate.subtitles = [subtitle];
+		candidate.segments = [
+			{
+				i: 0,
+				subtitle,
+				arabic: subtitle.text,
+				wordByWordEnglish: [],
+				needsAi: true,
+				lockedRange: null,
+				existingText: source
+			}
+		];
+		const [batch] = buildAdvancedTrimBatches([candidate], '', 'none', 0, Infinity);
+		const result = { verses: [{ verseKey: candidate.verseKey, segments: [{ i: 0, text }] }] };
+		const check = validateAdvancedTrimBatchResult(batch, result, edition, vi.fn());
+		expect(check.validVerses).toHaveLength(accepted ? 1 : 0);
+		if (accepted) {
+			applyAdvancedTrimValidationSuccess(edition, check.validVerses, project);
+			expect(translation).toMatchObject({ text: source, status: 'ai trimmed' });
+		}
+	});
+
 	it('links only exact server results, persists the reference and reports no project content', async () => {
 		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
-		const source = 'one two three';
+		const source = 'one—two three';
 		const project = projectWithTranslation(edition, new VerseTranslation(source, 'to review'));
 		const track = project.content.timeline.getRecitationTrack();
 		const a = track.clips[0] as SubtitleClip;
@@ -176,6 +210,7 @@ describe('AdvancedAITrimming batches', () => {
 			const hit = (await lookupTrims(edition, [{ verses: [candidate] }], signal, true)).get(0)!;
 			expect(hit.publication?.[0]?.reported).toBe(true);
 			const fresh: AdvancedTrimValidationSuccess = { candidate, result: hit.result };
+			fresh.result.segments[0].text = 'one— two';
 			const other: AdvancedTrimValidationSuccess = {
 				candidate,
 				result: {

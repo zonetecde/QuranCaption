@@ -4,6 +4,9 @@ Splitting is necessary when a verse spans multiple Arabic subtitles. If the list
 edition, the verse text, its fragments, and the filter for items already reviewed. For a translation
 with a different word order, compare manual selection with visual merging.
 
+AI trimming and community splits preserve the edition’s original spacing after an em dash. An extra
+space after that dash in an AI reply does not require manual correction.
+
 ## Reference workflow in the English interface
 
 ### Divide a verse manually

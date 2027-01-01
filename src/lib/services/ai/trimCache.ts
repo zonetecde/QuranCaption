@@ -1,6 +1,7 @@
 import type { Edition } from '$lib/classes/translations/Edition';
 import {
 	sliceTranslationTrimUnits,
+	trimComparisonKey,
 	type VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
 import { comparableRange, rangeProblems } from '$lib/editor/translations/coverage';
@@ -166,7 +167,11 @@ export async function linkPublishedTrims(
 		if (
 			r.result.segments.every(({ i, text, start }) => {
 				const cached = match.result.segments[i];
-				return cached && cached.text === text && (start === undefined || start === cached.start);
+				return (
+					cached &&
+					trimComparisonKey(cached.text) === trimComparisonKey(text) &&
+					(start === undefined || start === cached.start)
+				);
 			})
 		)
 			r.publication = match.publication;

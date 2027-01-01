@@ -14,6 +14,7 @@ import type { Project } from '$lib/classes/project/Project';
 import {
 	getTranslationTrimUnits,
 	sliceTranslationTrimUnits,
+	trimComparisonKey,
 	shiftTranslationAnnotations,
 	VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
@@ -901,7 +902,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 			if (
 				span.isBruteForce ||
 				!original ||
-				original.replace(/\s+/gu, ' ') !== nextText.replace(/\s+/gu, ' ')
+				trimComparisonKey(original) !== trimComparisonKey(nextText)
 			) {
 				preview?.('trim_disconnected');
 				verseTranslation.status = 'ai error';

@@ -38,7 +38,7 @@
 		type DownloadProgress
 	} from '$lib/services/media/DownloadWithProgress';
 
-	let { active }: { active: boolean } = $props();
+	let { active, onImported }: { active: boolean; onImported?: (asset: Asset) => void } = $props();
 	const lib = $derived(globalState.stockMediaLibrary);
 	const preferences = $derived(globalState.currentProject?.projectEditorState);
 	const provider = $derived(preferences?.stockSource ?? lib.source);
@@ -364,8 +364,11 @@
 			});
 			if (result.type === 'video') await prepared.ensureDurationLoaded();
 			if (globalState.currentProject !== project) return;
-			if (importAsset(project.content, prepared))
+			const asset = importAsset(project.content, prepared);
+			if (asset) {
+				onImported?.(asset);
 				toast.success(get(LL).editor.downloadSuccessful());
+			}
 		} catch (e) {
 			AnalyticsService.diagnose('stock_media', 'download', e);
 			toast.error(get(LL).editor.stockMediaDownloadError({ error: String(e) }));

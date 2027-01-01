@@ -8,10 +8,12 @@ rights of selected media before publishing.
 
 ### Import files
 
-On a phone in portrait mode, **Editor** shows the preview, timeline and tool panel together.
-Drag the handles above and below the timeline to resize the panels. In **Media**, tap **Local files**,
-**Recitation** (recitation projects only) or **Stock**. Use the search icon for filters and other
-sources. Tap **+** beside a file or hold and drag it onto a track.
+On a phone in portrait mode, **Editor** shows the preview, timeline and tool panel together. Drag
+the handles above and below the timeline to resize the panels. In **Media**, tap **Local files**,
+**Recitation** (recitation projects only) or **Stock**. Recitation and Stock each open their own
+picker. After a successful download, the picker closes and the file appears at the top of **Media**.
+Use the search icon to filter project files. Tap **+** beside a file or hold and drag it onto a
+track.
 
 Choose **Track** to add video or audio tracks, **Transitions** for effects or **Text** for text
 templates and free subtitle tracks. The source and translation rows are omitted from this timeline.
@@ -43,13 +45,12 @@ Open **Quran recitation** in the media panel. Choose a source, recitation, and s
 part of that chapter. For example, enter 1 and 4 to use just the first four ayahs.
 
 In **Quranic Universal Audio**, **Audio + subtitles** lists recordings with built-in subtitles
-first. The same search also shows audio-only recordings below a divider. Selecting one switches
-the download to **Audio only**.
+first. The same search also shows audio-only recordings below a divider. Selecting one switches the
+download to **Audio only**.
 
-Choose **Download audio**. Use **Add to Timeline** in
-**Project media** to insert the recording and apply its timing data. Review any prompt about
-replacing existing subtitles before proceeding. Play the first caption to check that it starts with
-the downloaded audio.
+Choose **Download audio**. Use **Add to Timeline** in **Project media** to insert the recording and
+apply its timing data. Review any prompt about replacing existing subtitles before proceeding. Play
+the first caption to check that it starts with the downloaded audio.
 
 If timings are unavailable for a recording, choose **Audio only**. Place the audio on the timeline
 and use **Subtitles → Auto-segment** or mark the passages by hand. Timings from another reciter or

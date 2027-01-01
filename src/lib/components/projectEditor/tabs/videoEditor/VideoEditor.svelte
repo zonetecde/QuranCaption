@@ -29,6 +29,8 @@
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
+	import { panelContext } from '../../panelContext.svelte';
+	import type { Asset } from '$lib/classes/media/Asset.svelte';
 	import AssetsManager from './assetsManager/AssetsManager.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 
@@ -60,6 +62,13 @@
 	const preferences = $derived(project.projectEditorState);
 	let timeline: ReturnType<typeof Timeline>;
 	let sheet = $state<'media' | 'library' | 'inspect'>();
+	const mediaTitle = $derived(
+		preferences.mediaSource === 'recitation'
+			? $workspaceMedia.recitation()
+			: preferences.mediaSource === 'stock'
+				? $LL.editor.stockMedia()
+				: $LL.batch.media()
+	);
 	let expanded = $state(false);
 	let holdingText = $state(false);
 	let sheetOffset = $state(0);
@@ -162,6 +171,18 @@
 		preferences.browseMedia = false;
 		if (next === 'media') sources.show(preferences.mediaSource);
 		if (next === 'inspect') inspector.open = true;
+	}
+	/** @param {Asset} asset Média importé. @returns {void} Montre le média en tête de liste après un téléchargement mobile. */
+	function finishImport(asset: Asset): void {
+		if (!compact || sheet !== 'media' || !project.content.assets.includes(asset)) return;
+		const context = panelContext(project, 'project-media');
+		if (!asset.fileName.toLocaleLowerCase().includes(context.query.trim().toLocaleLowerCase()))
+			context.query = '';
+		if (preferences.assetFilter !== asset.type) preferences.assetFilter = '';
+		context.scroll = 0;
+		tool = 'media';
+		if (stacked) drawer();
+		else sources.show('project');
 	}
 	/**
 	 * Laisse défiler la liste avant l'appui long, puis réserve le geste au dépôt.
@@ -295,7 +316,7 @@
 								: $transitionLabels.title()
 							: sheet === 'inspect'
 								? $touchTimeline.inspector()
-								: $LL.batch.media()}
+								: mediaTitle}
 						close={() => drawer()}
 						bind:expanded
 						bind:sheetOffset
@@ -337,6 +358,7 @@
 				<div class="flex-1 min-h-0" hidden={libraryOpen || (tray && tool === 'tracks')}>
 					<AssetsManager
 						bind:this={sources}
+						onImported={finishImport}
 						openFromTray={tray
 							? (source) => {
 									preferences.mediaSource = source;
@@ -383,8 +405,8 @@
 				holdMedia={compact ? holdForDrop : undefined}
 				mediaOpen={sheet === 'media'}
 				openMedia={(stock) => {
+					preferences.mediaSource = stock ? 'stock' : 'project';
 					drawer('media');
-					if (stock) sources.show('stock');
 				}}
 				openInspector={editable ? () => drawer('inspect') : undefined}
 				openLibrary={(value) => {

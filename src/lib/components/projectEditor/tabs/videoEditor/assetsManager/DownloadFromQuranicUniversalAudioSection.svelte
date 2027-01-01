@@ -21,8 +21,7 @@
 	import SearchableSelect from '$lib/components/shared/SearchableSelect.svelte';
 	import DownloadButton from './DownloadButton.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import type { Asset } from '$lib/classes/media/Asset.svelte';
 	import { editorSignal } from '$lib/editor/session/projectSession';
 	import type { Project } from '$lib/classes/project/Project';
 	import { normalizeSegmentationRiwayah } from '$lib/services/segmentation/riwayah';
@@ -37,6 +36,7 @@
 	import { quaCacheRelKey, resolveQuaCachePath } from '$lib/services/quran/QuaAudioCache';
 	import { QuranicUniversalAudioService } from '$lib/services/quran/QuranicUniversalAudioService';
 
+	let { onImported }: { onImported?: (asset: Asset) => void } = $props();
 	const CONTRIBUTE_URL = 'https://huggingface.co/spaces/QUD-Technologies/quranic-universal-audio';
 
 	type Mode = 'audio_segments' | 'audio_only';
@@ -278,16 +278,7 @@
 			throw new Error(get(LL).editor.addAudioFailed());
 		}
 		await asset.ensureDurationLoaded();
-		const state = project.projectEditorState;
-		if (
-			isAndroid &&
-			display.compact &&
-			editorSignal(project) &&
-			state.mediaSource === 'recitation'
-		) {
-			if (state.assetFilter !== asset.type) state.assetFilter = '';
-			state.mediaSource = 'project';
-		}
+		if (editorSignal(project)) onImported?.(asset);
 		return { bytes, fromCache };
 	}
 

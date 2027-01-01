@@ -155,6 +155,7 @@ vi.mock('$lib/services/app/AnalyticsService', () => ({
 		diagnose: vi.fn(),
 		track: vi.fn(),
 		checkpoint: vi.fn(),
+		trackMediaImported: vi.fn(),
 		trackProjectOpened: vi.fn(),
 		trackProjectCreated: vi.fn(),
 		trackProjectImported: vi.fn(),
@@ -7547,6 +7548,86 @@ it.each(['video', 'images'] as const)(
 		expect(settings.offsetHeight).toBeGreaterThan(0);
 	}
 );
+
+it('returns from separate mobile recitation and stock sheets to the imported assets', async ({
+	onTestFinished
+}) => {
+	const root = await openPanelFixture(ProjectEditorTabs.VideoEditor);
+	const project = globalState.currentProject!;
+	const initial = project.content.assets.length;
+	const ipc = vi.mocked(invoke);
+	const original = ipc.getMockImplementation()!;
+	const download = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValue(128);
+	ipc.mockImplementation((command, args, options) => {
+		if (command === 'download_file') return download();
+		if (command === 'preload_segments')
+			return Promise.resolve({
+				audio_url: 'https://example.org/1.mp3',
+				segments: [{ ref_from: '1:1:1', ref_to: '1:1:4', time_from: 0, time_to: 3 }]
+			});
+		if (command === 'search_stock_media')
+			return Promise.resolve({
+				results: [
+					{
+						id: 'sky',
+						source: 'pinterest',
+						type: 'photo',
+						width: 800,
+						height: 600,
+						downloadUrl: 'https://example.org/sky.jpg',
+						thumbnailUrl: 'about:blank'
+					}
+				],
+				hasMore: false
+			});
+		return original(command, args, options);
+	});
+	onTestFinished(() => {
+		ipc.mockImplementation(original);
+	});
+	const { QuranicUniversalAudioService } = await import(
+		'$lib/services/quran/QuranicUniversalAudioService'
+	);
+	vi.spyOn(QuranicUniversalAudioService, 'getRecitations').mockResolvedValue([
+		{
+			slug: 'first',
+			label: 'First',
+			chapters: [1],
+			reciter: { reciter_id: '1', name_en: 'First', name_ar: '' },
+			riwayah: 'hafs',
+			style: '',
+			channel: '',
+			source: ''
+		}
+	]);
+	vi.spyOn(QuranicUniversalAudioService, 'getAudioRecitations').mockResolvedValue([]);
+	const sources = '.bin.tray .sources button';
+	const drawer = '.mobile-editor-sheet';
+	await pressPanel(root, sources, 2);
+	expect(root.querySelector('.drawer header strong')?.textContent).toBe('Stock Media');
+	expect(root.querySelector('.media-dock .panel-tabs')).toBeNull();
+	const card = '.media-dock button[aria-busy]';
+	await expect.poll(() => root.querySelector(card)).toBeTruthy();
+	await pressPanel(root, card);
+	await expect.poll(() => download.mock.calls.length).toBe(1);
+	await expect.poll(() => globalState.stockMediaLibrary.downloadingId).toBeNull();
+	expect(root.querySelector(drawer)).toBeTruthy();
+	expect(project.content.assets).toHaveLength(initial);
+	await pressPanel(root, card);
+	await expect.poll(() => root.querySelector(drawer)).toBeNull();
+	expect(root.querySelector('.bin.tray')?.textContent).toContain('sky.jpg');
+	await pressPanel(root, sources, 1);
+	expect(root.querySelector('.drawer header strong')?.textContent).toBe('Quran recitation');
+	expect(root.querySelector('.media-dock .panel-tabs')).toBeNull();
+	await page.getByLabelText('Recitation', { exact: true }).click();
+	await page.getByRole('button', { name: 'First', exact: true }).click();
+	await page.getByLabelText('Surah', { exact: true }).click();
+	await page.getByRole('button', { name: /^(1\. )?Al-Fatihah/ }).click();
+	await pressPanel(root, '.recitation-form .download-btn');
+	await expect.poll(() => root.querySelector(drawer)).toBeNull();
+	expect(project.content.assets).toHaveLength(initial + 2);
+	expect(root.querySelector('.bin.tray')?.textContent).toContain('1.mp3');
+});
 
 it('compact panels retain the query and limit select all to matching assets', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.VideoEditor, true);

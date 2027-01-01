@@ -10,6 +10,7 @@
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
+	import type { Asset } from '$lib/classes/media/Asset.svelte';
 	import type { Snippet } from 'svelte';
 	import DownloadFromQuranicUniversalAudioSection from './DownloadFromQuranicUniversalAudioSection.svelte';
 	import DownloadFromYouTubeSection from './DownloadFromYouTubeSection.svelte';
@@ -20,6 +21,7 @@
 	let {
 		children,
 		openFromTray,
+		onImported,
 		browsing = $bindable(),
 		editable,
 		inspecting,
@@ -27,6 +29,7 @@
 	}: {
 		children: Snippet;
 		openFromTray?: (source: Source) => void;
+		onImported: (asset: Asset) => void;
 		browsing: boolean;
 		editable: boolean;
 		inspecting: boolean;
@@ -45,13 +48,13 @@
 	const tabs = $derived(
 		(Object.keys(titles) as Source[]).filter(
 			(key) =>
-				(key !== 'project' || compact) &&
+				key !== 'project' &&
 				(key !== 'recitation' || recitationProject) &&
 				(key !== 'link' || capabilities.youtubeDownload)
 		)
 	);
 	const source = $derived(
-		openFromTray
+		openFromTray || (compact && preferences.mediaSource === 'project')
 			? 'project'
 			: tabs.includes(preferences.mediaSource)
 				? preferences.mediaSource
@@ -72,7 +75,7 @@
 </script>
 
 <div class="media-dock">
-	{#if !openFromTray && (!compact || !inspecting)}
+	{#if !compact || (!openFromTray && !inspecting && source === 'project' && display.orientation === 'landscape')}
 		<nav class="panel-tabs" use:choiceKeys class:mobile={isAndroid && compact}>
 			{#if context}
 				{#if editable}
@@ -122,15 +125,20 @@
 	<section hidden={!inspecting}>
 		{#if inspecting}{@render children()}{/if}
 	</section>
-	{#if compact}<section hidden={source !== 'project' || inspecting}>
+	{#if compact && source === 'project'}<section hidden={inspecting}>
 			<ProjectAssetSection tray={!!openFromTray} openSource={openFromTray ?? show} />
 		</section>{/if}
 	<section hidden={source !== 'stock' || inspecting}>
-		<StockMediaLibrary active={visible && !inspecting && source === 'stock'} />
+		<StockMediaLibrary
+			active={visible && !inspecting && source === 'stock'}
+			onImported={source === 'stock' ? onImported : undefined}
+		/>
 	</section>
 	{#if recitationProject && recitationLoaded}
 		<section class="form" hidden={source !== 'recitation' || inspecting}>
-			<DownloadFromQuranicUniversalAudioSection />
+			<DownloadFromQuranicUniversalAudioSection
+				onImported={source === 'recitation' ? onImported : undefined}
+			/>
 		</section>
 	{/if}
 	{#if capabilities.youtubeDownload}

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getListen2QuranSegments } from '$lib/services/quran/Listen2Quran';
+import { buildSubtitleAlignmentMetadata } from '$lib/services/segmentation/context';
 
 import { parseImportedSegmentationJson } from '$lib/services/segmentation/parsing';
 
@@ -89,6 +90,10 @@ describe('Listen2Quran verse ranges', () => {
 	])('keeps only the requested verse and segment-relative word times (%#)', async (data) => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)));
 		const segments = await getListen2QuranSegments('reader', 2, 2, 2);
+		const [parsed] = parseImportedSegmentationJson({ segments }).response.segments!;
+		expect(buildSubtitleAlignmentMetadata('import', parsed, parsed.words!)?.words).toEqual(
+			segments[0].words
+		);
 		expect(segments).toMatchObject([
 			{
 				ref_from: '2:2:1',

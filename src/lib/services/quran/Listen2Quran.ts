@@ -101,6 +101,7 @@ export async function getListen2QuranSegments(
 		}
 		// En cas de découpage différent du corpus local, garder le verset entier.
 		segments.push({
+			segment: segments.length + 1,
 			ref_from: [surah, verse, 1].join(':'),
 			ref_to: [surah, verse, count].join(':'),
 			time_from: start / 1000,

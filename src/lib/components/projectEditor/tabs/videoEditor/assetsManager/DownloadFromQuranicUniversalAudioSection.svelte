@@ -44,6 +44,8 @@
 	let listen = $derived(preferences?.listen2Quran ?? false);
 	let mode = $state<Mode>('audio_segments');
 	let recitations: Recitation[] = $state([]);
+	let extraAudio = $state.raw<Recitation[]>([]);
+	let loadingAudio = $state(false);
 	let requestId = 0;
 	let surahsList: Surah[] = $state([]);
 	let selectedSlug = $state('');
@@ -66,15 +68,31 @@
 	let padRightMs = $state(segDefaults?.padRightMs ?? 200);
 
 	// Récitation choisie et ses chapitres disponibles.
+	const audioSelection = $derived(
+		selectedSlug ? extraAudio.find((item) => item.slug === selectedSlug) : undefined
+	);
 	const selectedRecitation = $derived(
-		selectedSlug ? (recitations.find((item) => item.slug === selectedSlug) ?? null) : null
+		selectedSlug
+			? (audioSelection ?? recitations.find((item) => item.slug === selectedSlug) ?? null)
+			: null
 	);
 	const availableChapters = $derived<number[]>(selectedRecitation?.chapters ?? []);
 
 	// Options du select de récitation (recherche par label dans le catalogue).
-	const recitationOptions = $derived(
-		recitations.map((recitation) => ({ value: recitation.slug, label: recitation.label }))
-	);
+	const recitationOptions = $derived.by(() => {
+		const options = recitations.map(({ slug, label }) => ({ value: slug, label }));
+		if (!extraAudio.length) return options;
+		return [
+			...options,
+			{
+				value: '\0audio',
+				label: (Reflect.get($LL.editor, 'quaTryAudioOnly') as () => string)(),
+				disabled: true,
+				separator: true
+			},
+			...extraAudio.map(({ slug, label }) => ({ value: slug, label }))
+		];
+	});
 
 	// Sourate sélectionnée : id numérique dérivé de la clé string du select.
 	const selectedSurahId = $derived(selectedSurahKey ? Number.parseInt(selectedSurahKey, 10) : -1);
@@ -98,7 +116,7 @@
 	const unavailable = $derived(
 		listen && selectedSurahId > 0 && !selectedRecitation?.timedChapters?.includes(selectedSurahId)
 	);
-	const effectiveMode = $derived(unavailable ? 'audio_only' : mode);
+	const effectiveMode = $derived(unavailable || audioSelection ? 'audio_only' : mode);
 	const maxAyah = $derived(selectedSurahId > 0 ? Quran.getVerseCount(selectedSurahId) : 1);
 
 	onMount(async () => {
@@ -111,7 +129,9 @@
 	async function loadRecitations(): Promise<void> {
 		const id = ++requestId;
 		isLoadingRecitations = true;
+		loadingAudio = !listen && mode === 'audio_segments';
 		recitations = [];
+		extraAudio = [];
 		try {
 			const items = listen
 				? await getListen2QuranRecitations()
@@ -126,11 +146,24 @@
 		} finally {
 			if (id === requestId) isLoadingRecitations = false;
 		}
+
+		// Le catalogue audio ne doit pas retarder ni bloquer les récitations sous-titrées.
+		if (id !== requestId || !loadingAudio) return;
+		try {
+			const audio = await QuranicUniversalAudioService.getAudioRecitations();
+			if (id !== requestId) return;
+			const published = new Set(recitations.map((item) => item.slug));
+			extraAudio = audio.filter((item) => !published.has(item.slug));
+		} catch (error) {
+			if (id === requestId) console.warn('Error fetching audio-only recitations:', error);
+		} finally {
+			if (id === requestId) loadingAudio = false;
+		}
 	}
 
 	/** Bascule de mode : réinitialise la sélection puis recharge le catalogue. */
 	function setMode(next: Mode, useListen = listen): void {
-		if (isDownloading || (mode === next && listen === useListen)) return;
+		if (isDownloading || (mode === next && listen === useListen && !audioSelection)) return;
 		mode = next;
 		if (listen && useListen) return;
 		if (preferences) preferences.listen2Quran = useListen;
@@ -498,7 +531,7 @@
 	}
 </script>
 
-<div class="space-y-3">
+<div class="recitation-form space-y-3">
 	<div class="media-sources">
 		<button
 			type="button"
@@ -515,7 +548,7 @@
 	</div>
 	{#if !listen}
 		<!-- Callout : message dépendant du mode + lien de contribution. -->
-		{#if mode === 'audio_only'}
+		{#if effectiveMode === 'audio_only'}
 			<div
 				class="flex items-start gap-2 rounded-lg border border-blue-500/20 bg-blue-500/5 px-3 py-2"
 			>
@@ -576,15 +609,9 @@
 			options={recitationOptions}
 			placeholder={isLoadingRecitations ? $LL.editor.loadingReciters() : $LL.editor.selectReciter()}
 			searchPlaceholder={$LL.common.searchRecitersPlaceholder()}
-			emptyMessage={isLoadingRecitations
+			emptyMessage={isLoadingRecitations || loadingAudio
 				? $LL.editor.loadingReciters()
 				: $LL.common.noRecitersFound()}
-			footerAction={!listen && mode === 'audio_segments' && !isDownloading && !isLoadingRecitations
-				? {
-						label: (Reflect.get($LL.editor, 'quaTryAudioOnly') as () => string)(),
-						run: () => setMode('audio_only')
-					}
-				: undefined}
 			maxHeightClass="max-h-72"
 			disabled={isLoadingRecitations && (listen || mode !== 'audio_only')}
 			onChange={onRecitationChange}

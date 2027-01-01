@@ -42,7 +42,11 @@ Open **Quran recitation** in the media panel. Choose a source, recitation, and s
 **Listen2Quran**, choose a chapter with timing data. Set **From Ayah** and **To Ayah** to download
 part of that chapter. For example, enter 1 and 4 to use just the first four ayahs.
 
-Choose **Audio + subtitles** if available, then **Download audio**. Use **Add to Timeline** in
+In **Quranic Universal Audio**, **Audio + subtitles** lists recordings with built-in subtitles
+first. The same search also shows audio-only recordings below a divider. Selecting one switches
+the download to **Audio only**.
+
+Choose **Download audio**. Use **Add to Timeline** in
 **Project media** to insert the recording and apply its timing data. Review any prompt about
 replacing existing subtitles before proceeding. Play the first caption to check that it starts with
 the downloaded audio.

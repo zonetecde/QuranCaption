@@ -37,7 +37,7 @@ export default {
 	selectSurah: 'Sélectionner une sourate',
 	surah: 'Sourate',
 	quaModeAudioSegments: 'Audio + sous-titres',
-	quaTryAudioOnly: 'Vous ne trouvez pas ce que vous cherchez ? Essayez Audio seul.',
+	quaTryAudioOnly: 'Les récitations ci-dessous n’ont pas de sous-titres intégrés.',
 	quaModeAudioOnly: 'Audio seul',
 	quaCalloutSegments: 'Sous-titres vérifiés manuellement, avec synchronisation mot à mot.',
 	quaCalloutAudioOnly:

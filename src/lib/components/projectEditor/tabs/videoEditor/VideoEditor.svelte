@@ -604,8 +604,20 @@
 		background: var(--bg-secondary);
 		box-shadow: 0 -6px 25px #0004;
 	}
-	.compact .dock.expanded {
+	.compact .dock.expanded,
+	.compact .dock.drawer:has(:global(.recitation-form input[type='text']:focus)) {
 		top: 0;
+	}
+	/* Certaines WebView gardent la hauteur de l’écran entier quand le clavier s’ouvre. */
+	.compact :global(.recitation-form:has(input[type='text']:focus)) {
+		display: flex;
+		flex-direction: column;
+	}
+	.compact :global(.recitation-form > div:has(input[type='text']:focus)) {
+		order: -1;
+	}
+	.compact :global(.recitation-form input[type='text']:focus + div) {
+		max-height: min(18rem, 27dvh);
 	}
 	.landscape .work-area {
 		flex-direction: row;

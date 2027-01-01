@@ -35,7 +35,7 @@ export default {
 	selectSurah: 'Select a Surah',
 	surah: 'Surah',
 	quaModeAudioSegments: 'Audio + subtitles',
-	quaTryAudioOnly: 'Can’t find what you’re looking for? Try Audio only.',
+	quaTryAudioOnly: 'The recitations below have no built-in subtitles.',
 	quaModeAudioOnly: 'Audio only',
 	quaCalloutSegments: 'Human-reviewed subtitles with word-by-word timing.',
 	quaCalloutAudioOnly: 'Download audio for 1000+ reciters sourced from servers across the web.',

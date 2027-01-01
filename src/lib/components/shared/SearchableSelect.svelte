@@ -5,6 +5,7 @@
 		value: string;
 		label: string;
 		disabled?: boolean;
+		separator?: boolean;
 	};
 
 	type Props = {
@@ -18,7 +19,6 @@
 		/** Classe Tailwind de hauteur max du panneau déroulant (défaut `max-h-60`). */
 		maxHeightClass?: string;
 		onChange?: (value: string) => void;
-		footerAction?: { label: string; run: () => void };
 	};
 
 	let {
@@ -30,7 +30,6 @@
 		emptyMessage,
 		disabled = false,
 		maxHeightClass = 'max-h-60',
-		footerAction,
 		onChange
 	}: Props = $props();
 
@@ -52,7 +51,7 @@
 			const isMatch = normalizeText(option.label).includes(query);
 			if (option.disabled) {
 				currentHeader = option;
-				isHeaderMatch = isMatch;
+				isHeaderMatch = !option.separator && isMatch;
 				continue;
 			}
 
@@ -151,7 +150,6 @@
 			event.preventDefault();
 			const firstEnabledOption = filteredOptions.find((option) => !option.disabled);
 			if (firstEnabledOption) selectOption(firstEnabledOption);
-			else footerAction?.run();
 		}
 	}
 </script>
@@ -186,34 +184,32 @@
 				<p class="px-4 py-3 text-sm text-thirdly">{emptyMessage ?? $LL.common.noOptions()}</p>
 			{:else}
 				{#each filteredOptions as option (option.value)}
-					{@const labelParts = getHighlightedLabelParts(option.label)}
-					<button
-						type="button"
-						disabled={option.disabled}
-						class="w-full text-start px-4 py-2.5 text-sm transition-colors border-b border-color last:border-b-0 disabled:opacity-50 disabled:cursor-not-allowed {option.value ===
-						value
-							? 'bg-accent text-accent-primary'
-							: 'text-primary hover:bg-accent cursor-pointer'}"
-						onmousedown={(event) => {
-							event.preventDefault();
-							selectOption(option);
-						}}
-					>
-						{labelParts.before}{#if labelParts.match}
-							<mark class="rounded bg-[var(--accent-primary)]/25 px-0.5 text-accent-primary"
-								>{labelParts.match}</mark
-							>
-						{/if}{labelParts.after}
-					</button>
+					{#if option.separator}
+						<p class="border-b border-color bg-accent px-4 py-3 text-xs font-medium text-secondary">
+							{option.label}
+						</p>
+					{:else}
+						{@const labelParts = getHighlightedLabelParts(option.label)}
+						<button
+							type="button"
+							disabled={option.disabled}
+							class="w-full text-start px-4 py-2.5 text-sm transition-colors border-b border-color last:border-b-0 disabled:opacity-50 disabled:cursor-not-allowed {option.value ===
+							value
+								? 'bg-accent text-accent-primary'
+								: 'text-primary hover:bg-accent cursor-pointer'}"
+							onmousedown={(event) => {
+								event.preventDefault();
+								selectOption(option);
+							}}
+						>
+							{labelParts.before}{#if labelParts.match}
+								<mark class="rounded bg-[var(--accent-primary)]/25 px-0.5 text-accent-primary"
+									>{labelParts.match}</mark
+								>
+							{/if}{labelParts.after}
+						</button>
+					{/if}
 				{/each}
-			{/if}
-			{#if footerAction}
-				<button
-					type="button"
-					class="w-full cursor-pointer px-4 py-3 text-start text-sm text-accent-primary hover:bg-accent"
-					onmousedown={(event) => event.preventDefault()}
-					onclick={footerAction.run}>{footerAction.label}</button
-				>
 			{/if}
 		</div>
 	{/if}

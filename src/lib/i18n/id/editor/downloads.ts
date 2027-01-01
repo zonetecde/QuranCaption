@@ -35,7 +35,7 @@ export default {
 	selectSurah: 'Pilih Surah',
 	surah: 'Surah',
 	quaModeAudioSegments: 'Audio + takarir',
-	quaTryAudioOnly: 'Tidak menemukan yang Anda cari? Coba Audio saja.',
+	quaTryAudioOnly: 'Tilawah di bawah ini tidak memiliki takarir bawaan.',
 	quaModeAudioOnly: 'Audio saja',
 	quaCalloutSegments: 'Takarir yang ditinjau manusia dengan waktu per kata.',
 	quaCalloutAudioOnly: 'Unduh audio untuk 1000+ Qari dari berbagai server di seluruh web.',

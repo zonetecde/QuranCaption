@@ -60,6 +60,7 @@ it.each([
 	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
 	vi.spyOn(Quran, 'getSurahs').mockReturnValue([new Surah(1, '', 'Fatiha', 'Opening', 7, '', '')]);
 	vi.spyOn(QuranicUniversalAudioService, 'getRecitations').mockResolvedValue([]);
+	vi.spyOn(QuranicUniversalAudioService, 'getAudioRecitations').mockResolvedValue([]);
 	vi.stubGlobal(
 		'fetch',
 		vi
@@ -103,7 +104,7 @@ it.each([
 	expect(globalState.currentProject!.projectEditorState.listen2Quran).toBe(true);
 	expect(ui.container.querySelector('#qua-ayah-from')).toBeNull();
 	await ui.getByLabelText('Recitation').click();
-	expect(ui.container.textContent).not.toContain('Try Audio only');
+	expect(ui.container.textContent).not.toContain('no built-in subtitles');
 	await ui.getByRole('button', { name: /Yasser/ }).click();
 	await ui.getByLabelText('Surah').click();
 	await ui.getByRole('button', { name: /Fatiha/ }).click();
@@ -207,25 +208,48 @@ it.each(['audio_segments', 'audio_only'])(
 	}
 );
 
-it('keeps the reciter search open when switching to the extended QUA catalogue', async () => {
+it('groups QUA results by subtitle availability and downloads the selected audio-only recording', async () => {
 	loadLocale('en');
 	setLocale('en');
+	globalState.currentProject = new Project(new ProjectDetail('Test', 'Reciter'));
 	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+	vi.spyOn(Quran, 'getSurahs').mockReturnValue([new Surah(1, '', 'Fatiha', 'Opening', 7, '', '')]);
 	vi.spyOn(QuranicUniversalAudioService, 'getRecitations').mockResolvedValue([recitation]);
 	vi.spyOn(QuranicUniversalAudioService, 'getAudioRecitations').mockResolvedValue([
+		recitation,
 		{ ...recitation, slug: 'second', label: 'Second' }
 	]);
+	const audio = vi
+		.spyOn(QuranicUniversalAudioService, 'getAudioUrl')
+		.mockResolvedValue({ audio_url: 'https://example.org/1.mp3' });
+	const segments = vi.spyOn(QuranicUniversalAudioService, 'getSegments');
 	const ui = render(Recitation);
 	const search = ui.getByLabelText('Recitation');
+	const divider = 'The recitations below have no built-in subtitles.';
 	await search.click();
-	const action = ui.getByRole('button', { name: /Try Audio only/ });
-	await expect.element(action).toBeVisible();
-	await search.fill('Sec');
-	await action.click();
+	const results = ui.container.querySelector('#qua-recitation-select + div')!;
 	await expect
-		.poll(() => ui.container.querySelector<HTMLButtonElement>('.panel-select')?.value)
-		.toBe('audio_only');
-	await expect.element(search).toHaveValue('Sec');
-	await expect.element(ui.getByRole('button', { name: 'Second' })).toBeVisible();
-	expect(ui.container.textContent).not.toContain('Try Audio only');
+		.poll(() => Array.from(results.children, (row) => row.textContent?.trim()))
+		.toEqual(['First', divider, 'Second']);
+	await search.fill('Fir');
+	expect(results.textContent).not.toContain(divider);
+	await search.fill('below');
+	expect(results.querySelector('button')).toBeNull();
+	await search.fill('Sec');
+	expect(results.textContent).toContain(divider);
+	expect(results.textContent).not.toContain('First');
+	await ui.getByRole('button', { name: 'Second' }).click();
+	await expect.element(search).toHaveValue('Second');
+	expect(ui.container.querySelector<HTMLButtonElement>('.panel-select')?.value).toBe('audio_only');
+	await ui.getByLabelText('Surah').click();
+	await ui.getByRole('button', { name: /Fatiha/ }).click();
+	ui.container.querySelector<HTMLButtonElement>('.download-btn')!.click();
+	await expect.poll(() => vi.mocked(importAsset).mock.calls.length).toBe(1);
+	expect(audio.mock.calls[0].slice(0, 2)).toEqual(['second', 1]);
+	expect(segments).not.toHaveBeenCalled();
+	await search.click();
+	await ui.getByRole('button', { name: 'First', exact: true }).click();
+	expect(ui.container.querySelector<HTMLButtonElement>('.panel-select')?.value).toBe(
+		'audio_segments'
+	);
 });

@@ -34,7 +34,7 @@ export default {
 	selectSurah: 'اختر سورة',
 	surah: 'سورة',
 	quaModeAudioSegments: 'الصوت + الترجمة النصية',
-	quaTryAudioOnly: 'لم تجد ما تبحث عنه؟ جرّب «الصوت فقط».',
+	quaTryAudioOnly: 'التلاوات التالية لا تتضمن نصًّا متزامنًا.',
 	quaModeAudioOnly: 'الصوت فقط',
 	quaCalloutSegments: 'نصوص راجعها مختصون مع توقيت لكل كلمة.',
 	quaCalloutAudioOnly: 'قم بتنزيل الصوت لأكثر من 1000 قارئ من خوادم عبر الويب.',

@@ -1195,7 +1195,7 @@
 		box-shadow: 0 10px 28px #0002;
 		position: relative;
 		width: 100%;
-		height: min(88dvh, var(--visible-height, 100dvh));
+		height: calc(75dvh / var(--ui-scale, 1)) !important;
 		max-height: var(--visible-height, 100dvh);
 	}
 	.head,

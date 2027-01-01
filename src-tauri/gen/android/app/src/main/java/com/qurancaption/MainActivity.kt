@@ -94,17 +94,18 @@ class MainActivity : TauriActivity(), com.qurancaption.androidmedia.PreviewSurfa
 
     /** Détache le service inactif avant la fermeture du canal Rust. */
     @Keep
-    fun nativeRenderRelease(export: Boolean, stalled: Boolean) =
-        (if (export) RenderLink.export else RenderLink.preview).release(applicationContext, stalled)
+    fun nativeRenderRelease(export: Boolean, stalled: Boolean, failed: Boolean) =
+        (if (export) RenderLink.export else RenderLink.preview).release(applicationContext, stalled, failed)
 
     /** Seuls les crashs natifs confirmés justifient un changement de profil durable. */
     @Keep
-    fun nativeRenderCrash(export: Boolean): Boolean {
+    fun nativeRenderExit(export: Boolean): Int {
         val link = if (export) RenderLink.export else RenderLink.preview
-        if (!link.crashed(this)) return false
+        val reason = link.exitReason(this)
+        if (reason != android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) return reason
         protection.renderCrash()
         if (!export) recoverMode(true, 0)
-        return true
+        return reason
     }
 
     /** Mémorise le réglage de secours après un export réussi avec ce codec. */
@@ -226,14 +227,14 @@ class MainActivity : TauriActivity(), com.qurancaption.androidmedia.PreviewSurfa
         val manager = getSystemService(android.app.ActivityManager::class.java)
         val exits = manager.getHistoricalProcessExitReasons(packageName, 0, 10)
         for (exit in exits) {
-            if (exit.processName !in setOf(packageName, "$packageName:preview", "$packageName:export") ||
+            if (exit.processName !in setOf(packageName, "$packageName:preview", "$packageName:export", "$packageName:export_recovery") ||
                 exit.timestamp !in since until now) continue
             val native = exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
             val anr = exit.reason == android.app.ApplicationExitInfo.REASON_ANR
             if (!native && !anr && exit.reason != android.app.ApplicationExitInfo.REASON_CRASH) continue
             dir.mkdirs()
             val id = java.util.UUID.randomUUID().toString().replace("-", "")
-            val component = exit.processName.substringAfter(':', "main")
+            val component = exit.processName.substringAfter(':', "main").removeSuffix("_recovery")
             val reason = when {
                 anr -> "ANR"
                 native -> "Native crash (signal ${exit.status})" + exit.processName.removePrefix(packageName)

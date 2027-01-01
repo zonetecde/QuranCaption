@@ -97,6 +97,13 @@ describe('export log files', () => {
 				reason: 'timeout',
 				restart: true,
 				progressPermille: 120
+			},
+			{
+				incident: 'export_retry',
+				attempt: 6,
+				reason: 'resource_limit',
+				restart: true,
+				progressPermille: 55
 			}
 		]) {
 			listener({
@@ -132,6 +139,12 @@ describe('export log files', () => {
 				reason: 'timeout',
 				diagnostic_step: 'restart',
 				attempt: 5
+			},
+			{
+				diagnostic_code: 'export_retry',
+				reason: 'resource_limit',
+				diagnostic_step: 'restart',
+				attempt: 6
 			}
 		]);
 		for (const diagnostic of diagnostics) {
@@ -180,7 +193,9 @@ describe('export log files', () => {
 				progressPermille: 196
 			}
 		});
-		job.setVideoFailure('QC_EXPORT:{"stage":"prepare","error":"Export engine unavailable"}');
+		job.setVideoFailure(
+			'QC_EXPORT:{"stage":"prepare","error":"Export engine unavailable: connection failed"}'
+		);
 		job.trackAnalyticsTerminal(ExportState.Error, { failureStage: ExportState.CreatingVideo });
 		const diagnostics = track.mock.calls
 			.filter(([name]) => name === 'error_diagnostic')

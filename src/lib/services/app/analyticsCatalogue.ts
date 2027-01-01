@@ -121,7 +121,7 @@ const choices: Record<string, string> = {
 		'pending recording adding_audio processing_background adding_subtitles exported error canceled creating_video merging_files capturing_frames initializing startup download catalog install prepare render encode publish',
 	cancel_source: 'export_monitor app_close interrupted',
 	reason:
-		'network integrity size storage canceled unknown timeout broken_pipe codec gpu process_exit encoder_reopen',
+		'network integrity size storage canceled unknown timeout broken_pipe codec gpu process_exit encoder_reopen resource_limit',
 	error_category: 'authorization manifest download install store restart',
 	stage:
 		'media_import segmentation translation_add translation_fetch ai_trim ai_split style_apply video_export youtube_chapters_export subtitle_json_export',

@@ -431,10 +431,12 @@ fn submit_video(
     loop {
         let started = Instant::now();
         match send() {
-            Err(e) if e == service::BIND_FAILED => {
-                // Ne pas doubler une attente Binder déjà longue ni rejouer un projet déjà envoyé.
-                if *retried_bind || started.elapsed() >= Duration::from_secs(1) {
-                    return Err(preparation_failure("Export engine unavailable".into()));
+            Err(e) if e.starts_with(service::BIND_FAILED) => {
+                // L'ancien processus peut prendre une seconde à quitter avant même bindService.
+                // Un refus explicite garantit que le projet n'a jamais été envoyé.
+                if *retried_bind || (e != service::BIND_REFUSED && started.elapsed() >= Duration::from_secs(1)) {
+                    let detail = e.replacen(service::BIND_FAILED, "Export engine unavailable", 1);
+                    return Err(preparation_failure(detail));
                 }
                 *retried_bind = true;
                 thread::sleep(Duration::from_millis(250));
@@ -453,7 +455,9 @@ fn retry_render(
     mut encode: impl FnMut(bool) -> Result<String, String>,
 ) -> Result<String, String> {
     let reason = match error.as_str() {
-        "EXPORT_PROCESS_EXIT" | "EXPORT_PROCESS_EXIT_NATIVE" => "process_exit",
+        "EXPORT_PROCESS_EXIT" | "EXPORT_PROCESS_EXIT_NATIVE" | "EXPORT_PROCESS_EXIT_JAVA"
+            | "EXPORT_PROCESS_EXIT_ANR" => "process_exit",
+        service::LOW_MEMORY => "resource_limit",
         "ENCODER_REOPEN" | "ENCODER_REOPEN_CPU" => "encoder_reopen",
         service::CHANNEL_TIMEOUT => "timeout",
         service::CHANNEL_PIPE => "broken_pipe",
@@ -481,7 +485,8 @@ fn retry_render(
                 phase.stage.set(Some("encode"));
                 phase.failure("Encoder failed to reopen".into())
             }
-            service::CHANNEL_TIMEOUT | service::CHANNEL_PIPE | service::CHANNEL_INTERRUPTED => {
+            service::CHANNEL_TIMEOUT | service::CHANNEL_PIPE | service::CHANNEL_INTERRUPTED
+            | service::LOW_MEMORY | "EXPORT_PROCESS_EXIT_JAVA" | "EXPORT_PROCESS_EXIT_ANR" => {
                 phase.stage.set(Some("render"));
                 phase.failure(error)
             }
@@ -539,6 +544,23 @@ fn export_bind_limit() {
         Err(service::BIND_FAILED.into())
     }).unwrap_err(), error);
     assert!(!slow);
+    let error = submit_video(&job, &mut retried, || Err(service::BIND_REFUSED.into())).unwrap_err();
+    assert_eq!(error, preparation_failure("Export engine unavailable: connection failed".into()));
+}
+
+/// Après expiration de la session, l'attente de l'ancien Binder ne doit pas épuiser le secours.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_bind_refused_after_retirement() {
+    let mut replies = [Err(service::BIND_REFUSED.into()), Ok(vec![])].into_iter();
+    let mut retried = false;
+    submit_video(&Job::default(), &mut retried, || {
+        if replies.len() == 2 {
+            thread::sleep(Duration::from_secs(1));
+        }
+        replies.next().unwrap()
+    }).unwrap();
+    assert!(retried && replies.next().is_none());
 }
 
 /// Une annulation reçue entre deux liaisons empêche toute nouvelle soumission.
@@ -583,6 +605,7 @@ fn export_restart_failure_stage() {
         (service::CHANNEL_TIMEOUT, "render", service::CHANNEL_TIMEOUT),
         (service::CHANNEL_PIPE, "render", service::CHANNEL_PIPE),
         (service::CHANNEL_INTERRUPTED, "render", service::CHANNEL_INTERRUPTED),
+        (service::LOW_MEMORY, "render", service::LOW_MEMORY),
     ] {
         let mut attempts = vec![];
         let error = retry_render(&Job::default(), service::CHANNEL_INTERRUPTED.into(), |cpu| {
@@ -1169,6 +1192,11 @@ fn attempt(
                 ]
                 .map(String::from),
             );
+        }
+        #[cfg(target_os = "android")]
+        if phase.compatibility.get() && !out.alpha {
+            // Limiter les trames en vol lors de la reprise logicielle, sans changer la résolution.
+            args.extend(["-filter_threads", "1", "-threads:v", "2"].map(String::from));
         }
         if !filters.is_empty() {
             args.extend(["-vf".into(), filters.join(",")]);

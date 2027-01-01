@@ -21,14 +21,22 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.json.JSONArray
 import org.json.JSONObject
 
 private const val CONNECT = IBinder.FIRST_CALL_TRANSACTION
 private const val SURFACE = CONNECT + 1
 
+/** Un seul moteur à la fois. Après une coupure, la reprise utilise un processus distinct. */
+internal fun nextRenderService(current: Class<out RenderService>, failed: Boolean) = when {
+    current == PreviewService::class.java -> current
+    failed && current == ExportService::class.java -> ExportRecoveryService::class.java
+    else -> ExportService::class.java
+}
+
 /** Une liaison par moteur. Binder transporte les descripteurs, les réglages et la Surface. */
-internal class RenderLink(private val type: Class<out RenderService>) {
+internal class RenderLink(private var type: Class<out RenderService>) {
     companion object {
         private val watchdog = Executors.newSingleThreadScheduledExecutor()
         val preview = RenderLink(PreviewService::class.java)
@@ -41,38 +49,46 @@ internal class RenderLink(private val type: Class<out RenderService>) {
     private var target: Surface? = null
     private var pid = 0
     private var started = 0L
+    private var processName = ""
 
     /** Distingue un crash natif d'un arrêt imposé par Android ou d'une ancienne instance. */
-    fun crashed(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 30 || pid == 0) return false
+    fun exitReason(context: Context): Int {
+        if (Build.VERSION.SDK_INT < 30 || pid == 0) return 0
         val manager = context.getSystemService(android.app.ActivityManager::class.java)
-        val name = context.packageName + if (this === preview) ":preview" else ":export"
         // Le canal peut se fermer juste avant l'enregistrement de la cause par Android.
         repeat(8) {
             val exit = runCatching { manager.getHistoricalProcessExitReasons(context.packageName, pid, 1) }
                 .getOrNull()?.firstOrNull()
-            if (exit != null && exit.processName == name && exit.timestamp >= started) {
-                return exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE &&
-                    exit.status in setOf(0, 6, 7, 11)
+            if (exit != null && exit.processName == processName && exit.timestamp >= started) {
+                if (exit.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE &&
+                    exit.status !in setOf(0, 6, 7, 11)) return 0
+                return exit.reason
             }
             Thread.sleep(60)
         }
-        return false
+        return 0
     }
 
     /** Empêche Android de redémarrer un moteur dont le canal va être fermé au repos. */
-    fun release(context: Context, stalled: Boolean = false) {
+    fun release(context: Context, stalled: Boolean = false, failed: Boolean = false) {
         val connection = binding
         binding = null
         val binder = connected
         connected = null
-        connection?.let { context.unbindService(it) }
+        if (connection != null || failed) type = nextRenderService(type, failed)
+        connection?.let {
+            try {
+                context.unbindService(it)
+            } catch (_: IllegalArgumentException) {
+                // Certaines versions ne conservent aucune liaison après un refus.
+            }
+        }
         if (binder != null) retiring = binder
         if (stalled && pid > 0 && binder?.isBinderAlive == true) Process.killProcess(pid)
     }
 
     /** Redemande explicitement le service, même quand MIUI bloque le redémarrage automatique. */
-    fun connect(activity: MainActivity, commands: Int, host: Int, presets: Int) {
+    fun connect(activity: MainActivity, commands: Int, host: Int, presets: Int): Int {
         val context = activity.applicationContext
         release(context)
         // Une nouvelle liaison trop rapide pourrait reprendre le service en train de quitter nativeRun.
@@ -84,6 +100,7 @@ internal class RenderLink(private val type: Class<out RenderService>) {
         }
         retiring = null
         val pending = CompletableFuture<IBinder>()
+        val ready = CompletableFuture<Int>()
         val connection = object : ServiceConnection {
             /** Réveille le thread de commande sans bloquer le fil principal. */
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -92,15 +109,25 @@ internal class RenderLink(private val type: Class<out RenderService>) {
 
             /** Évite un nouvel envoi de surface à un processus disparu. */
             override fun onServiceDisconnected(name: ComponentName) {
-                if (connected?.isBinderAlive == false) connected = null
+                pending.cancel(false)
+                ready.cancel(false)
+                if (binding === this && connected?.isBinderAlive == false) connected = null
             }
+
+            /** Une liaison morte ne recevra plus de confirmation. */
+            override fun onBindingDied(name: ComponentName) = onServiceDisconnected(name)
+
+            /** Évite de patienter trente secondes quand Android refuse la liaison. */
+            override fun onNullBinding(name: ComponentName) = onServiceDisconnected(name)
         }
         started = System.currentTimeMillis()
-        val bound = context.bindService(Intent(context, type), connection, Context.BIND_AUTO_CREATE)
-        binding = connection
         val data = Parcel.obtain()
-        val ready = CompletableFuture<Int>()
+        var bound = false
         try {
+            val flags = if (this === export) Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT
+                else Context.BIND_AUTO_CREATE
+            bound = context.bindService(Intent(context, type), connection, flags)
+            binding = connection
             check(bound)
             val binder = pending.get(30, TimeUnit.SECONDS)
             ParcelFileDescriptor.fromFd(commands).use { first ->
@@ -124,13 +151,25 @@ internal class RenderLink(private val type: Class<out RenderService>) {
                 }
             }
             pid = ready.get(10, TimeUnit.SECONDS)
+            processName = context.packageName + when (type) {
+                PreviewService::class.java -> ":preview"
+                ExportRecoveryService::class.java -> ":export_recovery"
+                else -> ":export"
+            }
             connected = binder
             if (this === preview) activity.runOnUiThread {
                 if (binding === connection && binder.isBinderAlive) target?.let { surface(it) }
             }
+            return 0
         } catch (error: Exception) {
-            release(context)
-            throw error
+            release(context, failed = true)
+            // Codes fermés partagés avec service.rs, sans texte d'exception ni chemin utilisateur.
+            return when {
+                error is SecurityException -> 3
+                error is TimeoutException -> 2
+                !bound -> 1
+                else -> 4
+            }
         } finally {
             data.recycle()
         }
@@ -163,7 +202,8 @@ internal class RenderLink(private val type: Class<out RenderService>) {
 }
 
 class PreviewService : RenderService()
-class ExportService : RenderService()
+open class ExportService : RenderService()
+class ExportRecoveryService : ExportService()
 
 @Keep
 abstract class RenderService : Service(), AudioBridge {

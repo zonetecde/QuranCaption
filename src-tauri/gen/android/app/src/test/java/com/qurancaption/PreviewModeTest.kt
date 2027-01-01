@@ -48,6 +48,19 @@ class PreviewModeTest {
         assertEquals(128, JavaCrash.summary(cause).size)
     }
 
+    /** La reprise change de processus sans détourner le lecteur ni modifier le prochain export sain. */
+    @Test
+    fun isolatedExportRecovery() {
+        val main = ExportService::class.java
+        val backup = ExportRecoveryService::class.java
+        val preview = PreviewService::class.java
+        assertEquals(backup, nextRenderService(main, true))
+        assertEquals(main, nextRenderService(backup, true))
+        assertEquals(main, nextRenderService(backup, false))
+        assertEquals(main, nextRenderService(main, false))
+        assertEquals(preview, nextRenderService(preview, true))
+    }
+
     /** Chaque redémarrage avance au plus d'un niveau, sans réactiver Vulkan. */
     @Test
     fun progressiveRecovery() {

@@ -10,7 +10,9 @@ use std::sync::atomic::Ordering;
 use std::sync::OnceLock;
 
 pub(super) const BIND_FAILED: &str = "EXPORT_BIND_FAILED";
-pub(super) const CHANNEL_INTERRUPTED: &str = "Export service channel interrupted";
+pub(super) const BIND_REFUSED: &str = "EXPORT_BIND_FAILED: connection failed";
+pub(super) const CHANNEL_INTERRUPTED: &str = "Export engine disconnected";
+pub(super) const LOW_MEMORY: &str = "Export engine closed by Android: out of memory";
 pub(super) const CHANNEL_TIMEOUT: &str = "Export service timeout";
 pub(super) const CHANNEL_PIPE: &str = "Broken pipe to export service";
 const MESSAGE_LIMIT: usize = 256 * 1024 * 1024;
@@ -129,14 +131,14 @@ pub(super) fn host(request: Host) -> Result<Vec<u8>, String> {
 }
 
 /// Détache aussi les liaisons invalidées qui n'auront plus de session à expirer.
-fn release(export: bool, stalled: bool) {
+fn release(export: bool, stalled: bool, failed: bool) {
     if let Ok(vm) = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) } {
         if let Ok(mut env) = vm.attach_current_thread() {
             let _ = crate::android::media::call_activity(
                 &mut env,
                 "nativeRenderRelease",
-                "(ZZ)V",
-                &[JValue::Bool(export.into()), JValue::Bool(stalled.into())],
+                "(ZZZ)V",
+                &[JValue::Bool(export.into()), JValue::Bool(stalled.into()), JValue::Bool(failed.into())],
             );
         }
     }
@@ -156,7 +158,7 @@ fn release_idle() {
                 .and_then(|s| s.idle)
                 .is_some_and(|t| t.elapsed() >= Duration::from_secs(15))
             {
-                release(export, false);
+                release(export, false, false);
                 *slot = None;
             }
         }
@@ -179,10 +181,10 @@ fn connect(export: bool) -> Result<Session, String> {
     let vm = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) }
         .map_err(err)?;
     let mut env = vm.attach_current_thread().map_err(err)?;
-    crate::android::media::call_activity(
+    let status = crate::android::media::call_activity(
         &mut env,
         "nativeRenderConnect",
-        "(ZIII)V",
+        "(ZIII)I",
         &[
             JValue::Bool(export.into()),
             JValue::Int(commands.as_raw_fd()),
@@ -193,7 +195,16 @@ fn connect(export: bool) -> Result<Session, String> {
     .map_err(|error| {
         log::error!("Android nativeRenderConnect: {error}");
         BIND_FAILED.to_owned()
-    })?;
+    })?
+    .i()
+    .map_err(err)?;
+    match status {
+        0 => {}
+        1 => return Err(BIND_REFUSED.into()),
+        2 => return Err("Export engine timeout".into()),
+        3 => return Err("Export engine permission denied".into()),
+        _ => return Err(format!("{BIND_FAILED}: initialization failed")),
+    }
     thread::spawn(move || {
         serve(server, |request| handle(request, cache.path()));
     });
@@ -205,17 +216,17 @@ fn connect(export: bool) -> Result<Session, String> {
 }
 
 /// Confirme le motif de sortie via Android, sans confondre un manque de mémoire avec un pilote défaillant.
-fn crashed(export: bool) -> Result<bool, String> {
+fn exit_reason(export: bool) -> Result<i32, String> {
     let vm = unsafe { jni::JavaVM::from_raw(ndk_context::android_context().vm().cast()) }
         .map_err(err)?;
     let mut env = vm.attach_current_thread().map_err(err)?;
     crate::android::media::call_activity(
         &mut env,
-        "nativeRenderCrash",
-        "(Z)Z",
+        "nativeRenderExit",
+        "(Z)I",
         &[JValue::Bool(export.into())],
     )?
-    .z()
+    .i()
     .map_err(err)
 }
 
@@ -290,11 +301,15 @@ fn exchange(stream: &mut UnixStream, task: &Task) -> io::Result<Result<Vec<u8>, 
 }
 
 /// Une réponse incomplète ne prouve pas que le processus de rendu a planté.
-fn channel_failure(kind: io::ErrorKind, native: bool) -> &'static str {
-    match kind {
-        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => CHANNEL_TIMEOUT,
-        _ if native => "EXPORT_PROCESS_EXIT_NATIVE",
-        io::ErrorKind::BrokenPipe => CHANNEL_PIPE,
+fn channel_failure(kind: io::ErrorKind, reason: i32) -> &'static str {
+    // ApplicationExitInfo, pour le PID et la session vérifiés par RenderLink.
+    match (kind, reason) {
+        (io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock, _) => CHANNEL_TIMEOUT,
+        (_, 3) => LOW_MEMORY,
+        (_, 4) => "EXPORT_PROCESS_EXIT_JAVA",
+        (_, 5) => "EXPORT_PROCESS_EXIT_NATIVE",
+        (_, 6) => "EXPORT_PROCESS_EXIT_ANR",
+        (io::ErrorKind::BrokenPipe, _) => CHANNEL_PIPE,
         _ => CHANNEL_INTERRUPTED,
     }
 }
@@ -323,7 +338,7 @@ pub(super) fn call(task: &Task) -> Result<Vec<u8>, String> {
         *slot = Some(connect(export).map_err(|error| {
             log::error!("Android render connection: {error}");
             if video {
-                return if error == BIND_FAILED {
+                return if error.starts_with(BIND_FAILED) {
                     error
                 } else {
                     export::preparation_failure(error)
@@ -360,7 +375,7 @@ pub(super) fn call(task: &Task) -> Result<Vec<u8>, String> {
             if matches!(task, Task::Export(_, _, _, out, _) if out["codec"] == "h265")
                 || matches!(&reply, Err(e) if e.starts_with("ENCODER_REOPEN"))
             {
-                release(true, false);
+                release(true, false, false);
                 *slot = None;
                 return reply;
             }
@@ -378,14 +393,14 @@ pub(super) fn call(task: &Task) -> Result<Vec<u8>, String> {
                 error.kind(),
                 io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
             );
-            release(export, stalled);
+            release(export, stalled, true);
             *slot = None;
             log::error!("Android render service: {error}");
-            let native = !stalled && crashed(export).unwrap_or(false);
+            let reason = if stalled { 0 } else { exit_reason(export).unwrap_or(0) };
             if video {
-                return Err(channel_failure(error.kind(), native).into());
+                return Err(channel_failure(error.kind(), reason).into());
             }
-            Err(match (export, native) {
+            Err(match (export, reason == 5) {
                 (true, true) => "EXPORT_PROCESS_EXIT_NATIVE",
                 (true, false) => "EXPORT_PROCESS_EXIT",
                 _ => "PREVIEW_PROCESS_EXIT",
@@ -526,16 +541,19 @@ mod tests {
         drop(server);
         let kind = read(&mut client).unwrap_err().kind();
         assert_eq!(kind, io::ErrorKind::UnexpectedEof);
-        assert_eq!(channel_failure(kind, false), CHANNEL_INTERRUPTED);
-        assert_eq!(channel_failure(kind, true), "EXPORT_PROCESS_EXIT_NATIVE");
+        assert_eq!(channel_failure(kind, 0), CHANNEL_INTERRUPTED);
+        assert_eq!(channel_failure(kind, 3), LOW_MEMORY);
+        assert_eq!(channel_failure(kind, 4), "EXPORT_PROCESS_EXIT_JAVA");
+        assert_eq!(channel_failure(kind, 5), "EXPORT_PROCESS_EXIT_NATIVE");
+        assert_eq!(channel_failure(kind, 6), "EXPORT_PROCESS_EXIT_ANR");
     }
 
     /// Le délai du service et l'écriture interrompue sont des symptômes de transport distincts.
     #[test]
     fn export_channel_failures() {
-        assert_eq!(channel_failure(io::ErrorKind::TimedOut, false), CHANNEL_TIMEOUT);
-        assert_eq!(channel_failure(io::ErrorKind::WouldBlock, false), CHANNEL_TIMEOUT);
-        assert_eq!(channel_failure(io::ErrorKind::BrokenPipe, false), CHANNEL_PIPE);
-        assert_eq!(channel_failure(io::ErrorKind::ConnectionReset, false), CHANNEL_INTERRUPTED);
+        assert_eq!(channel_failure(io::ErrorKind::TimedOut, 5), CHANNEL_TIMEOUT);
+        assert_eq!(channel_failure(io::ErrorKind::WouldBlock, 0), CHANNEL_TIMEOUT);
+        assert_eq!(channel_failure(io::ErrorKind::BrokenPipe, 0), CHANNEL_PIPE);
+        assert_eq!(channel_failure(io::ErrorKind::ConnectionReset, 0), CHANNEL_INTERRUPTED);
     }
 }

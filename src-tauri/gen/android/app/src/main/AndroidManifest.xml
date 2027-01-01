@@ -14,6 +14,7 @@
         <meta-data android:name="com.qurancaption.recitation.bundled" android:value="${recitationBundled}" />
         <service android:name="com.qurancaption.PreviewService" android:process=":preview" android:exported="false" />
         <service android:name="com.qurancaption.ExportService" android:process=":export" android:exported="false" />
+        <service android:name="com.qurancaption.ExportRecoveryService" android:process=":export_recovery" android:exported="false" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|layoutDirection"
             android:launchMode="singleTask"

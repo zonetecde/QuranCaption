@@ -751,6 +751,7 @@ type ExportIncident = {
 		| 'gpu'
 		| 'process_exit'
 		| 'encoder_reopen'
+		| 'resource_limit'
 		| 'unknown'
 		| null;
 	progressPermille: number;

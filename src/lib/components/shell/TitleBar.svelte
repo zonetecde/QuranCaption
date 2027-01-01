@@ -274,7 +274,8 @@
 		{#if VersionService.latestUpdate}
 			{@const behind = VersionService.updatesBehind}
 			{@const label =
-				$LL.home.updateAvailableTitle() + ' ' + $updateLabels.versionsBehind({ count: behind })}
+				$LL.home.updateAvailableTitle() +
+				(behind >= 2 ? ' (' + $updateLabels.versionsBehind({ count: behind }) + ')' : '')}
 			<button
 				class="icon-button utility relative"
 				type="button"

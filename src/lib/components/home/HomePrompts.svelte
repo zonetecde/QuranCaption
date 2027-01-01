@@ -144,14 +144,16 @@
 				/>{/key}
 		{/if}
 		{#if cards?.update && update}
-			{@const behind = $updateLabels.versionsBehind({ count: VersionService.updatesBehind })}
+			{@const count = VersionService.updatesBehind}
+			{@const title =
+				update.level === 'critical'
+					? $updateLabels.criticalUpdate()
+					: update.level === 'important'
+						? $updateLabels.importantUpdate()
+						: $LL.home.updateAvailableTitle()}
 			{#key update.id}
 				<PromptCard
-					label={update.level === 'critical'
-						? $updateLabels.criticalUpdate() + ' (' + behind + ')'
-						: update.level === 'important'
-							? $updateLabels.importantUpdate() + ' (' + behind + ')'
-							: $LL.home.updateAvailableTitle() + ' ' + behind}
+					label={count >= 2 ? title + ' (' + $updateLabels.versionsBehind({ count }) + ')' : title}
 					icon="system_update_alt"
 					color={VersionService.updateLevel === 'critical'
 						? '#f87171'

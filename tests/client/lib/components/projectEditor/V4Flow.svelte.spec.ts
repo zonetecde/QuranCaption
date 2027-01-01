@@ -4827,6 +4827,28 @@ it('keeps a speech clip selected in both mobile studios on a small screen', asyn
 });
 
 it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
+	'hides mobile targets on scroll down and restores them on scroll up in %s',
+	async (tab) => {
+		const root = await openPanelFixture(tab);
+		await page.viewport(360, 680);
+		const items = root.querySelector<HTMLElement>('.catalogue .items')!;
+		const targets = items.querySelector('.targets')!;
+		const search = root.querySelector('.catalogue input')!;
+		await expect.poll(() => items.scrollHeight - items.clientHeight).toBeGreaterThan(100);
+		await new Promise(requestAnimationFrame);
+		const top = search.getBoundingClientRect().top;
+		const start = items.getBoundingClientRect().top;
+		items.scrollTop = 100;
+		await expect.poll(() => targets.getBoundingClientRect().bottom).toBeLessThanOrEqual(start + 1);
+		expect(search.getBoundingClientRect().top).toBeCloseTo(top);
+		items.scrollTop = 80;
+		await expect.poll(() => targets.getBoundingClientRect().top).toBeCloseTo(start, 0);
+		expect(items.scrollTop).toBeGreaterThan(targets.getBoundingClientRect().height);
+		expect(search.getBoundingClientRect().top).toBeCloseTo(top);
+	}
+);
+
+it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 	'keeps one toolbar below the mobile preview while browsing %s',
 	async (tab) => {
 		const root = await openPanelFixture(tab);

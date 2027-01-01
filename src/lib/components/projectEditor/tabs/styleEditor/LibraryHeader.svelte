@@ -67,6 +67,20 @@
 			(animations ? styles.compactAnimationInspector : styles.compactStyleInspector)
 	);
 	const toolbarOnly = $derived(searchingLayers || inspecting);
+	let targetHeight = $state(0);
+	let hideTargets = $state(false);
+	let lastScroll = 0;
+
+	/** @param {Event & {currentTarget: HTMLDivElement}} event Défilement du catalogue mobile.
+	 * @returns {void} Ignore les petits mouvements et le rebond en bout de liste. */
+	function followScroll(event: Event & { currentTarget: HTMLDivElement }): void {
+		const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+		const top = Math.max(0, Math.min(scrollTop, scrollHeight - clientHeight));
+		if (top && Math.abs(top - lastScroll) < 6) return;
+		hideTargets = top > lastScroll;
+		lastScroll = top;
+	}
+
 	const styleFilter = $derived(inspecting && !animations && styles.libraryTab === 'effects');
 	const overlayActive = $derived.by(() => {
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
@@ -239,7 +253,7 @@
 		{/if}
 	</div>
 {/snippet}
-<aside class="catalogue" class:toolbarOnly>
+<aside class="catalogue" class:toolbarOnly class:mobile={compact}>
 	<header>
 		<div class="flex items-stretch gap-2" class:compact>
 			<InspectorSearch
@@ -281,14 +295,23 @@
 				{animations ? $copy.animationModels() : $copy.styleModels()}
 			</button>
 		</div>
-		{#if !toolbarOnly}<StyleTarget {layer} />{/if}
+		{#if !compact && !toolbarOnly}<StyleTarget {layer} />{/if}
 	</header>
 	{#if !toolbarOnly}{@render items()}{/if}
 	{#if !compact}<footer>{@render presetRow()}</footer>{/if}
 </aside>
 
 {#snippet items()}
-	<div class="items" use:rememberScroll={memory}>
+	<div class="items" use:rememberScroll={memory} onscroll={compact ? followScroll : undefined}>
+		{#if compact}
+			<div
+				class="target-strip"
+				bind:offsetHeight={targetHeight}
+				style:--offset={(hideTargets ? -targetHeight : 0) + 'px'}
+			>
+				<StyleTarget {layer} />
+			</div>
+		{/if}
 		{#if query}
 			<StyleSearchResults
 				bind:this={matches}
@@ -439,6 +462,23 @@
 		scrollbar-width: thin;
 		scrollbar-gutter: stable;
 	}
+	.mobile .items {
+		margin-top: 5px;
+	}
+	.target-strip {
+		position: sticky;
+		top: var(--offset);
+		z-index: 1;
+		background: var(--bg-secondary);
+	}
+	.target-strip:has(:global(:focus-visible)) {
+		top: 0;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.target-strip {
+			transition: top 160ms ease-out;
+		}
+	}
 	h3 {
 		margin: clamp(10px, 1.8cqh, 18px) 5px 7px;
 		font-size: 11px;
@@ -588,10 +628,10 @@
 		}
 	}
 	@container (height < 285px) {
-		.catalogue {
+		.catalogue:not(.mobile) {
 			overflow: auto;
 		}
-		.items {
+		.catalogue:not(.mobile) .items {
 			overflow: visible;
 			flex: none;
 		}

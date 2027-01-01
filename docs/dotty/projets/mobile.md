@@ -15,6 +15,7 @@ changes to the whole language track again. Drag either divider to resize the pan
 
 Tap the track name on the left to target the whole source, a specific translation or the video.
 Hold the name to open the track menu in any editable timeline. Tap another clip to edit it alone.
+Scroll down the list to hide the target buttons. Scroll up to bring them back. Search stays visible.
 Open a category to see its controls. Use **Presets** beside search for saved combinations.
 Hold a card to preview it or see actions for an applied item. Return to the list to change categories. **Find a
 feature** in the title bar can take you to the relevant panel.

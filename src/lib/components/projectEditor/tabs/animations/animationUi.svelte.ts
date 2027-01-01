@@ -9,6 +9,7 @@ import { ProjectEditorTabs } from '$lib/classes/enums';
 import type { ScreenEffect } from '$lib/core/screenEffects';
 import LL from '$lib/i18n/i18n-svelte';
 import { display } from '$lib/runes/display.svelte';
+import { clearSelection } from '$lib/editor/selection/selection';
 import { inspector, showStudioPanel } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
@@ -110,7 +111,7 @@ export function browseAnimation(
 	}
 	if (display.compact) {
 		state.compactAnimationInspector = true;
-		state.compactAnimationTimeline = false;
+		if (studioFamily(globalState.currentProject!) < -1) clearSelection(globalState.currentProject!);
 	} else inspector.libraryOpen = inspector.open = true;
 	globalState.getVideoPreviewState.showLayers = false;
 }
@@ -173,7 +174,6 @@ export function focusLibraryItem(project: Project): void {
 	context.scroll = 0;
 	if (display.compact) {
 		state.stylesEditor[style ? 'compactStyleInspector' : 'compactAnimationInspector'] = true;
-		state.stylesEditor[style ? 'compactStyleTimeline' : 'compactAnimationTimeline'] = false;
 	}
 	state.videoPreview.showLayers = false;
 	inspector.open = true;

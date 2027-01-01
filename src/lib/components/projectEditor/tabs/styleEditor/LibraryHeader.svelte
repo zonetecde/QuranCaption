@@ -61,16 +61,12 @@
 	const compact = $derived(display.compact);
 	const back = getContext<() => void>('studio-back');
 	const searchingLayers = $derived(!!modes && project.projectEditorState.videoPreview.showLayers);
-	const timeline = $derived(
-		!!modes && (animations ? styles.compactAnimationTimeline : styles.compactStyleTimeline)
-	);
 	const inspecting = $derived(
 		!!modes &&
-			!timeline &&
 			!searchingLayers &&
 			(animations ? styles.compactAnimationInspector : styles.compactStyleInspector)
 	);
-	const toolbarOnly = $derived(searchingLayers || timeline || inspecting);
+	const toolbarOnly = $derived(searchingLayers || inspecting);
 	const styleFilter = $derived(inspecting && !animations && styles.libraryTab === 'effects');
 	const overlayActive = $derived.by(() => {
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
@@ -132,10 +128,8 @@
 		styles.scrollPosition = 0;
 		inspector.effectKey = undefined;
 		Object.assign(panelContext(project, 'style-effects'), { query: '', gallery: false });
-		if (compact) {
-			styles.compactStyleTimeline = false;
-			styles.compactStyleInspector = true;
-		} else inspector.open = true;
+		if (compact) styles.compactStyleInspector = true;
+		else inspector.open = true;
 	}
 	/** @param {number} id Destination du panneau. @returns {void} Les scènes de texte et l'environnement ont leur propre entrée. */
 	function openMotion(id: number): void {
@@ -257,7 +251,7 @@
 						else searchMemory.query = value;
 					}
 				}
-				oninput={timeline || (inspecting && !animations && !styleFilter) ? back : undefined}
+				oninput={inspecting && !animations && !styleFilter ? back : undefined}
 				label={searchingLayers
 					? $LL.common.search()
 					: animations

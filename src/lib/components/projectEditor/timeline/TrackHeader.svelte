@@ -3,7 +3,8 @@
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { placeLayer } from '$lib/services/styles/OverlayLayerService';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
+	import { display } from '$lib/runes/display.svelte';
+	import { desktopShortcuts, isAndroid, isMobile } from '$lib/platform/capabilities';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
@@ -37,6 +38,7 @@
 		lanes,
 		selected,
 		select,
+		onTrackSelect,
 		compact,
 		provisional
 	}: {
@@ -46,9 +48,11 @@
 		lanes: Lane[];
 		selected: boolean;
 		select: (key: string) => void;
+		onTrackSelect?: (lane: Lane) => void;
 		compact: boolean;
 		provisional: boolean;
 	} = $props();
+	const mobile = $derived(isMobile || display.compact);
 	const project = $derived(globalState.currentProject!);
 	const timeline = $derived(project.content.timeline);
 	const track = $derived(lane.track);
@@ -282,11 +286,19 @@
 		]);
 	});
 
+	/** @param {MouseEvent} event Appui court sur le nom ou le bord de la piste.
+	 * @returns {void} Sélectionne la piste sans ouvrir son menu. */
+	function activate(event: MouseEvent): void {
+		select(selected && !onTrackSelect ? '' : lane.key);
+		onTrackSelect?.(lane);
+		if (selected && event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
+	}
+
 	/** @param {MouseEvent} e Menu de la piste. @returns {void} */
 	function open(e: MouseEvent): void {
 		e.preventDefault();
 		e.stopPropagation();
-		select(lane.key);
+		if (!mobile) select(lane.key);
 		menu?.show(e);
 	}
 </script>
@@ -295,6 +307,7 @@
 	class="track-left-part"
 	data-timeline-menu
 	class:selected
+	class:mobile
 	class:resizable
 	class:compact
 	class:provisional
@@ -307,11 +320,10 @@
 		class="title"
 		title={laneName(lane)}
 		aria-pressed={selected}
-		onclick={(event) => {
-			select(selected ? '' : lane.key);
-			if (selected) event.currentTarget.blur();
-		}}
-		ondblclick={readOnly ? undefined : rename}
+		data-timeline-menu={mobile && !readOnly ? '' : undefined}
+		aria-haspopup={mobile && !readOnly ? 'menu' : undefined}
+		onclick={activate}
+		ondblclick={readOnly || mobile ? undefined : rename}
 	>
 		{#if lane.edition && !compact}
 			<img
@@ -359,16 +371,20 @@
 				onclick={() => change({ hidden: !flags.hidden })}>{icon}</button
 			>
 		{/if}
-		<button
-			class="material-icons-outlined"
-			aria-label={$labels.tracks()}
-			title={$labels.tracks()}
-			aria-haspopup="menu"
-			onclick={open}>more_horiz</button
-		>
+		{#if !mobile}
+			<button
+				class="material-icons-outlined"
+				aria-label={$labels.tracks()}
+				title={$labels.tracks()}
+				aria-haspopup="menu"
+				onclick={open}>more_horiz</button
+			>
+		{/if}
 		{#if resizable}
 			<button
 				class="size touch-none"
+				data-timeline-menu={mobile ? '' : undefined}
+				onclick={mobile ? activate : undefined}
 				aria-label={fold}
 				onpointerdown={resize}
 				ondblclick={() => change({ height: 0, collapsed: false })}
@@ -454,7 +470,7 @@
 		height: calc(100% + 1px);
 		border-bottom: 1px solid var(--timeline-track-border);
 	}
-	.selected {
+	.selected:not(.mobile) {
 		box-shadow: inset 0 0 0 1px #58a6ff;
 		background: var(--bg-secondary);
 	}
@@ -551,7 +567,10 @@
 	.compact .title {
 		width: 100%;
 	}
-	.compact button[aria-haspopup] {
+	.title[aria-haspopup] {
+		height: 100%;
+	}
+	.compact button[aria-haspopup]:not(.title) {
 		position: absolute;
 		inset: 0;
 		width: 100%;

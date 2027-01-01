@@ -125,6 +125,7 @@
 							(event instanceof PointerEvent && event.pointerType === 'touch' && tools?.multiple) ||
 							(video &&
 								(isAndroid ||
+									isStyleWorkspace(project.projectEditorState.currentTab) ||
 									!(source instanceof PredefinedSubtitleClip) ||
 									!(event instanceof PointerEvent && event.pointerType === 'touch')))
 						) {

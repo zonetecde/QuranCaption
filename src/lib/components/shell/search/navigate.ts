@@ -280,7 +280,6 @@ async function style(d: Destination): Promise<string> {
 	const selected = editions.find((e) => e.name === textSelection(project).layer);
 	const global = group === 'global' || group === 'composite' || group === 'misc';
 	styles.searchQuery = '';
-	styles.compactStyleTimeline = false;
 	styles.compactStyleInspector = true;
 	transitionSelection.current = undefined;
 	inspector.effectKey = undefined;

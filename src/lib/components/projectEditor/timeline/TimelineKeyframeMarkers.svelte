@@ -243,7 +243,6 @@
 			});
 			return;
 		}
-		styles.compactStyleTimeline = false;
 		styles.compactStyleInspector = true;
 		styles.searchQuery = '';
 		if (styles.effectCategory === 'word-by-word-highlight') styles.effectCategory = '';

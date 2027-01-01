@@ -100,6 +100,8 @@
 		exportRange,
 		rangeOverlay,
 		rangeActions,
+		studioScope,
+		onTrackSelect,
 		subtitleActions,
 		transitionsEnabled = false,
 		showTextTrack = false,
@@ -116,6 +118,8 @@
 		};
 		rangeOverlay?: Snippet<[number, number]>;
 		rangeActions?: Snippet;
+		studioScope?: Snippet;
+		onTrackSelect?: (lane: Lane) => void;
 		subtitleActions?: import('svelte').Snippet;
 		transitionsEnabled?: boolean;
 		showTextTrack?: boolean;
@@ -606,7 +610,7 @@
 		return { top, bottom };
 	});
 	const panes = $derived(
-		isMobile
+		isMobile || studioScope
 			? [{ name: 'picture', rows: lanes }]
 			: ['picture', 'audio'].map((name) => ({
 					name,
@@ -666,7 +670,7 @@
 		selectedLane = key;
 		clearTransitionSelection();
 		timelineAssetSelection.current = null;
-		textSelection(project).layer = undefined;
+		if (!onTrackSelect || !key) textSelection(project).layer = undefined;
 		if (key) void reveal(key);
 	}
 
@@ -794,7 +798,7 @@
 							(audio
 								? audio.offsetTop + audio.offsetHeight - pane.clientHeight
 								: pane.scrollHeight);
-					} else pane.scrollTop = saved.vertical[key] ?? 0;
+					} else pane.scrollTop = saved.vertical[studioScope ? 'studio' : key] ?? 0;
 				});
 			});
 			tracksResizeObserver = new ResizeObserver((entries) => {
@@ -1207,6 +1211,7 @@
 				narrow={!display.compact && tracksViewportWidth > 0 && tracksViewportWidth < 760}
 				{canCenter}
 				{selectionRange}
+				{studioScope}
 				{openLibrary}
 				{openMedia}
 				{mediaOpen}
@@ -1236,7 +1241,7 @@
 				>
 				{@render zoomControls()}
 			</div>
-		{:else if display.touchControls}
+		{:else if display.touchControls && !studioScope}
 			<TimelineToolbar
 				openNavigation={(e) => navigationMenu?.show(e)}
 				{subtitleActions}
@@ -1395,7 +1400,7 @@
 				class="tracks-viewport"
 				bind:this={tracksViewport}
 				bind:clientHeight={paneHeight}
-				style:grid-template-rows={isMobile
+				style:grid-template-rows={isMobile || studioScope
 					? 'minmax(0, 1fr)'
 					: 'minmax(32px,' + (1 - audioFraction) + 'fr) 3px minmax(28px,' + audioFraction + 'fr)'}
 				style:width={tracksViewportWidth + 'px'}
@@ -1446,7 +1451,11 @@
 						onscroll={(e) => {
 							// Un dernier événement peut arriver après le changement d'onglet.
 							if (!e.currentTarget.isConnected) return;
-							const key = mediaLayout && pane.name === 'picture' ? 'media' : pane.name;
+							const key = studioScope
+								? 'studio'
+								: mediaLayout && pane.name === 'picture'
+									? 'media'
+									: pane.name;
 							memory.vertical[key] = e.currentTarget.scrollTop;
 							if (timelineTracksDiv && e.currentTarget.scrollLeft !== timelineTracksDiv.scrollLeft)
 								e.currentTarget.scrollLeft = timelineTracksDiv.scrollLeft;
@@ -1552,6 +1561,7 @@
 										{compact}
 										{provisional}
 										{select}
+										{onTrackSelect}
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">

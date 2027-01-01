@@ -8,9 +8,15 @@ through the system picker and check the output folder before rendering.
 
 ### Find a style or animation on a small screen
 
-Choose the target below **Search settings** in **Style** or **Animations**. Tap a category to open
-its controls. Use the **Presets** button beside search for saved combinations. Hold a card to
-preview it or see actions for an applied item. Return to the list to change categories. **Find a
+In **Style** or **Animations**, tap a subtitle or its translation on the timeline below the preview.
+Check the language and **Selected Clips** count below the tracks before applying an effect. The
+selection stays active when switching between these two tabs. Use **Clear selection** to apply
+changes to the whole language track again. Drag either divider to resize the panels.
+
+Tap the track name on the left to target the whole source, a specific translation or the video.
+Hold the name to open the track menu in any editable timeline. Tap another clip to edit it alone.
+Open a category to see its controls. Use **Presets** beside search for saved combinations.
+Hold a card to preview it or see actions for an applied item. Return to the list to change categories. **Find a
 feature** in the title bar can take you to the relevant panel.
 
 ### Install and prepare

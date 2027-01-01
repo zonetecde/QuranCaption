@@ -67,7 +67,12 @@
 		if (globalState.currentProject !== project) return;
 		if (tabValue === ProjectEditorTabs.Export)
 			project.projectEditorState.export.selectedChoice = 'video';
-		else clearSelection(project);
+		else if (
+			!display.compact ||
+			!isStyleWorkspace(project.projectEditorState.currentTab) ||
+			!isStyleWorkspace(tabValue)
+		)
+			clearSelection(project);
 		project.projectEditorState.currentTab = tabValue;
 		if (display.compact && isStyleWorkspace(tabValue)) {
 			// Attendre le montage du nouvel onglet avant de revenir à son catalogue.

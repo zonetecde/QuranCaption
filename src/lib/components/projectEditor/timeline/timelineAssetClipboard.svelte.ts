@@ -181,7 +181,8 @@ export function selectTimelineClip(
 			(additive &&
 				usesTimelineSelection(project) &&
 				(previous?.layers || (text.layer && text.layer !== layer)))) &&
-		(!ids.length ||
+		((compactStyle && !additive) ||
+			!ids.length ||
 			(previous?.trackType === TrackType.Subtitle && ids.every((id) => track.getClipById(id))))
 	) {
 		const active = text.layer && isSubtitleLayer(project, text.layer) ? text.layer : 'arabic';
@@ -208,9 +209,21 @@ export function selectTimelineClip(
 					layers: compactStyle || Object.keys(next).length > 1 ? next : undefined
 				}
 			: null;
-		if (compactStyle && !previous?.layers) {
+		if (compactStyle) {
 			text.local = true;
-			project.projectEditorState.stylesEditor.selectedSubtitles = [];
+			const { stylesEditor, timeline } = project.projectEditorState;
+			stylesEditor.selectedSubtitles = [];
+			// Montrer le texte hors des transitions sans déplacer le curseur lors d’un glissement.
+			if (!additive && !preserve) {
+				const clip = track.getClipById(clipId);
+				if (
+					clip &&
+					(timeline.cursorPosition < clip.startTime || timeline.cursorPosition >= clip.endTime)
+				)
+					timeline.movePreviewTo = timeline.cursorPosition = Math.round(
+						(clip.startTime + clip.endTime) / 2
+					);
+			}
 		}
 		text.compositionId = undefined;
 		text.layer = focus;

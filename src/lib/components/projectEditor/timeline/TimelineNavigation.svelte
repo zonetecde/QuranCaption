@@ -31,7 +31,7 @@
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
-	import { TrackType, ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
+	import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 	import { getVerseCount } from '$lib/core/quran';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
@@ -56,6 +56,7 @@
 		narrow = false,
 		transitionsEnabled = false,
 		zoomControls,
+		studioScope,
 		openMedia,
 		mediaOpen,
 		openLibrary
@@ -73,6 +74,7 @@
 		narrow?: boolean;
 		transitionsEnabled?: boolean;
 		zoomControls?: Snippet;
+		studioScope?: Snippet;
 		openMedia?: (stock?: boolean) => void;
 		mediaOpen?: boolean;
 		openLibrary?: (texts: boolean) => void;
@@ -228,6 +230,7 @@
 	onpointerdowncapture={holdHelp}
 	class="timeline-toolbar"
 	class:mobile={display.compact}
+	class:studio={!!studioScope}
 	class:mobileVideo
 	class:creation={isAndroid && mobileVideo}
 	style:display={mediaLayout ? 'none' : undefined}
@@ -239,20 +242,22 @@
 			<Icon name="Plus" size={15} />{$LL.batch.media()}
 		</button>
 	{/if}
-	<button
-		class="add"
-		aria-label={$workspaceMedia.addTrack()}
-		aria-haspopup="menu"
-		title={$workspaceMedia.addTrack()}
-		onclick={(e) => menu?.show(e)}
-		><Icon name="Plus" size={15} />{#if !narrow}{isAndroid && mobileVideo
-				? $workspaceMedia.shortTrack()
-				: $workspaceMedia.addTrack()}{/if}{#if !display.compact && !narrow}<Icon
-				name="ChevronDown"
-				size={12}
-			/>{/if}</button
-	>
-	{#if display.compact && isStyleWorkspace(project.projectEditorState.currentTab)}
+	{#if !studioScope}
+		<button
+			class="add"
+			aria-label={$workspaceMedia.addTrack()}
+			aria-haspopup="menu"
+			title={$workspaceMedia.addTrack()}
+			onclick={(e) => menu?.show(e)}
+			><Icon name="Plus" size={15} />{#if !narrow}{isAndroid && mobileVideo
+					? $workspaceMedia.shortTrack()
+					: $workspaceMedia.addTrack()}{/if}{#if !display.compact && !narrow}<Icon
+					name="ChevronDown"
+					size={12}
+				/>{/if}</button
+		>
+	{:else}
+		{@render studioScope()}
 		<button aria-label={$LL.common.selectAll()} onclick={() => selectAllSubtitles(project)}>
 			<span class="material-icons">select_all</span>
 		</button>
@@ -353,77 +358,79 @@
 		class:on={showVerses || showWords}
 		onclick={(e) => visibility?.show(e)}><Icon name="Eye" size={17} /></button
 	>
-	<button
-		title={shortcutTitle(
-			actionDescription('PIN_MERGE_CONTROLS'),
-			controls?.PIN_MERGE_CONTROLS.keys
-		)}
-		class:on={pinned}
-		aria-pressed={pinned}
-		onclick={() => (pinned = !pinned)}
-		><span class="material-icons-outlined">link</span><span class="sr-only"
-			>{$LL.editor.visualMerge()}</span
-		></button
-	>
-	<button
-		class="material-icons-outlined"
-		data-command="PREVIOUS_POINT"
-		disabled={display.compact && view.cursorPosition <= 0}
-		title={shortcutTitle($labels.previousPoint(), keys?.PREVIOUS_POINT.keys)}
-		onclick={() => point(-1)}>skip_previous</button
-	>
-	<button
-		class="time"
-		data-command="CENTER_PLAYHEAD"
-		disabled={display.compact && !canCenter}
-		title={shortcutTitle($labels.centerPlayhead(), centerKey?.keys)}
-		onclick={center}>{new Duration(view.cursorPosition).getFormattedTime(false, true)}</button
-	>
-	<button
-		class="material-icons-outlined"
-		data-command="NEXT_POINT"
-		disabled={display.compact && adjacentPoint(1) === undefined}
-		title={shortcutTitle($labels.nextPoint(), keys?.NEXT_POINT.keys)}
-		onclick={() => point(1)}>skip_next</button
-	>
-	<button
-		class="material-icons-outlined"
-		data-command="MARKER"
-		title={shortcutTitle($labels.marker(), keys?.MARKER.keys)}
-		class:on={!!current}
-		onclick={() => mark()}>bookmark_add</button
-	>
-	{#if timeline.markers.length}
+	{#if !studioScope}
+		<button
+			title={shortcutTitle(
+				actionDescription('PIN_MERGE_CONTROLS'),
+				controls?.PIN_MERGE_CONTROLS.keys
+			)}
+			class:on={pinned}
+			aria-pressed={pinned}
+			onclick={() => (pinned = !pinned)}
+			><span class="material-icons-outlined">link</span><span class="sr-only"
+				>{$LL.editor.visualMerge()}</span
+			></button
+		>
 		<button
 			class="material-icons-outlined"
-			title={$labels.marker()}
-			aria-haspopup="menu"
-			onclick={(e) => markers?.show(e)}>bookmarks</button
+			data-command="PREVIOUS_POINT"
+			disabled={display.compact && view.cursorPosition <= 0}
+			title={shortcutTitle($labels.previousPoint(), keys?.PREVIOUS_POINT.keys)}
+			onclick={() => point(-1)}>skip_previous</button
 		>
-	{/if}
-	{#if selection}
-		{#if display.compact}<button
-				class="material-icons-outlined"
-				data-command="SPLIT_SELECTION"
-				disabled={display.compact &&
-					(!selectionRange || !canSplit(selectionRange, view.cursorPosition))}
-				title={shortcutTitle($LL.editor.splitAtCursor(), keys?.SPLIT_SELECTION.keys)}
-				onclick={() => splitSelection()}>content_cut</button
-			>
+		<button
+			class="time"
+			data-command="CENTER_PLAYHEAD"
+			disabled={display.compact && !canCenter}
+			title={shortcutTitle($labels.centerPlayhead(), centerKey?.keys)}
+			onclick={center}>{new Duration(view.cursorPosition).getFormattedTime(false, true)}</button
+		>
+		<button
+			class="material-icons-outlined"
+			data-command="NEXT_POINT"
+			disabled={display.compact && adjacentPoint(1) === undefined}
+			title={shortcutTitle($labels.nextPoint(), keys?.NEXT_POINT.keys)}
+			onclick={() => point(1)}>skip_next</button
+		>
+		<button
+			class="material-icons-outlined"
+			data-command="MARKER"
+			title={shortcutTitle($labels.marker(), keys?.MARKER.keys)}
+			class:on={!!current}
+			onclick={() => mark()}>bookmark_add</button
+		>
+		{#if timeline.markers.length}
 			<button
 				class="material-icons-outlined"
-				data-command="DUPLICATE"
-				disabled={display.compact && !selectionRange}
-				title={shortcutTitle($labels.duplicate(), keys?.DUPLICATE.keys)}
-				onclick={duplicate}>library_add</button
+				title={$labels.marker()}
+				aria-haspopup="menu"
+				onclick={(e) => markers?.show(e)}>bookmarks</button
 			>
-		{/if}{#if link}<button
-				class="material-icons-outlined"
-				data-command="LINK"
-				disabled={display.compact && !selectionRange}
-				title={shortcutTitle($labels[link](), keys?.LINK.keys)}
-				onclick={toggleMediaLink}>{link === 'link' ? 'link' : 'link_off'}</button
-			>{/if}
+		{/if}
+		{#if selection}
+			{#if display.compact}<button
+					class="material-icons-outlined"
+					data-command="SPLIT_SELECTION"
+					disabled={display.compact &&
+						(!selectionRange || !canSplit(selectionRange, view.cursorPosition))}
+					title={shortcutTitle($LL.editor.splitAtCursor(), keys?.SPLIT_SELECTION.keys)}
+					onclick={() => splitSelection()}>content_cut</button
+				>
+				<button
+					class="material-icons-outlined"
+					data-command="DUPLICATE"
+					disabled={display.compact && !selectionRange}
+					title={shortcutTitle($labels.duplicate(), keys?.DUPLICATE.keys)}
+					onclick={duplicate}>library_add</button
+				>
+			{/if}{#if link}<button
+					class="material-icons-outlined"
+					data-command="LINK"
+					disabled={display.compact && !selectionRange}
+					title={shortcutTitle($labels[link](), keys?.LINK.keys)}
+					onclick={toggleMediaLink}>{link === 'link' ? 'link' : 'link_off'}</button
+				>{/if}
+		{/if}
 	{/if}
 {/snippet}
 <ContextMenu bind:this={visibility}>
@@ -630,6 +637,10 @@
 	}
 	.mobile button {
 		padding: 0 5px;
+	}
+	nav.studio button {
+		min-width: 40px;
+		height: 36px;
 	}
 	nav.creation {
 		display: grid;

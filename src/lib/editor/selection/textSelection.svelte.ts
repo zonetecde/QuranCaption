@@ -188,6 +188,11 @@ export function selectPreviewLayer(project: Project, id: string | undefined, tim
 			project,
 			clipId,
 			ids,
+			// Garder la portée locale en passant de la timeline à un autre texte dans l’aperçu.
+			layers:
+				subtitle && id && display.compact && isStyleWorkspace(project.projectEditorState.currentTab)
+					? { [id]: [clipId] }
+					: undefined,
 			trackType: subtitle ? TrackType.Subtitle : TrackType.CustomClip
 		};
 	}

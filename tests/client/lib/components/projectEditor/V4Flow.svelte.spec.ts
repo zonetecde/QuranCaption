@@ -1442,7 +1442,8 @@ it.each([390, 1440])('keeps camera and word animations independent at %i px', as
 	await tick();
 	expect(container.querySelectorAll(chips)).toHaveLength(1);
 	expect(container.querySelector(chips)?.textContent).toContain('Moving Capsule');
-	expect(container.querySelector('[data-target="global"]')?.ariaPressed).toBe('true');
+	const activeTarget = width === 390 ? 'translation' : 'global';
+	expect(container.querySelector('[data-target="' + activeTarget + '"]')?.ariaPressed).toBe('true');
 	await pressPanel(container, '[data-target="global"]');
 	expect(container.querySelectorAll(chips)).toHaveLength(2);
 	if (width === 390) selectTimelineClip(track, id);
@@ -4637,8 +4638,8 @@ it.each([
 	ProjectEditorTabs.SubtitlesEditor
 ])('selects multiple subtitles after a stationary touch hold in %s', async (tab) => {
 	const root = await openPanelFixture(tab);
-	if (root.querySelector('[data-studio-timeline]'))
-		await pressPanel(root, '[data-studio-timeline]');
+	// Le montage vidéo en portrait réserve ses pistes aux médias.
+	if (tab === ProjectEditorTabs.VideoEditor) await page.viewport(844, 390);
 	await expect.poll(() => root.querySelectorAll('[data-subtitle-id]').length).toBeGreaterThan(1);
 	const [first, second] = root.querySelectorAll<HTMLElement>('[data-subtitle-id]');
 	const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 7, detail: 1 };
@@ -4661,16 +4662,167 @@ it.each([
 	}
 });
 
-it('returns to the mobile catalogue when switching between Style and Animations', async () => {
+it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
+	'targets the entire tapped track in mobile %s',
+	async (tab) => {
+		const root = await openPanelFixture(tab);
+		const project = globalState.currentProject!;
+		const track = project.content.timeline.getSubtitleTrack();
+		const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+		const translation = '[data-lane="translation:' + edition + '"] .track-left-part .title';
+		const source = '[data-kind="Subtitle"] .track-left-part .title';
+		selectTimelineClip(track, track.clips[0].id);
+		await tick();
+		await pressPanel(root, translation);
+		expect(textSelection(project).layer).toBe(edition);
+		expect(selectedClipIds()).toEqual([]);
+		expect(root.querySelector('[data-target="translation"]')?.ariaPressed).toBe('true');
+		expect(root.querySelector('.studio-scope strong')).toBeNull();
+		selectTimelineClip(track, track.clips[0].id, false, false, edition);
+		await tick();
+		await pressPanel(root, translation);
+		expect(textClipIds(project, edition)).toEqual([]);
+		expect(textSelection(project).layer).toBe(edition);
+		await pressPanel(root, '[data-kind="Video"] .track-left-part .title');
+		expect(root.querySelector('[data-target="global"]')?.ariaPressed).toBe('true');
+		await pressPanel(root, source);
+		expect(root.querySelector('[data-target="arabic"]')?.ariaPressed).toBe('true');
+		expect(textSelection(project).layer).toBe('arabic');
+		expect(textClipIds(project, 'arabic')).toEqual([]);
+		expect(document.querySelector('.context-menu')).toBeNull();
+	}
+);
+
+it.each([
+	ProjectEditorTabs.Style,
+	ProjectEditorTabs.Animations,
+	ProjectEditorTabs.SubtitlesEditor,
+	ProjectEditorTabs.VideoEditor
+])('opens the mobile track menu only on hold in %s', async (tab) => {
+	const root = await openPanelFixture(tab);
+	const header = root.querySelector<HTMLButtonElement>('.track-left-part .title')!;
+	await userEvent.click(header);
+	expect(document.querySelector('.context-menu')).toBeNull();
+	expect(getComputedStyle(header.closest('.track-left-part')!).boxShadow).toBe('none');
+	const project = globalState.currentProject!;
+	const track = project.content.timeline.getSubtitleTrack();
+	if (tab === ProjectEditorTabs.Style || tab === ProjectEditorTabs.Animations) {
+		selectTimelineClip(track, track.clips[0].id);
+		await tick();
+	}
+	const before = selectedClipIds();
+	// Laisser Chromium produire (ou annuler) le clic de compatibilité après le maintien.
+	const box = header.getBoundingClientRect();
+	const frame = window.frameElement?.getBoundingClientRect();
+	const zoom = frame ? frame.width / innerWidth : 1;
+	const session = cdp();
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchStart',
+		touchPoints: [
+			{
+				x: (frame?.x ?? 0) + (box.x + box.width / 2) * zoom,
+				y: (frame?.y ?? 0) + (box.y + box.height / 2) * zoom
+			}
+		]
+	});
+	try {
+		await expect
+			.poll(() => document.querySelector('.context-menu')?.textContent)
+			.toContain('Rename track');
+	} finally {
+		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	}
+	await new Promise(requestAnimationFrame);
+	expect(selectedClipIds()).toEqual(before);
+	expect(document.querySelector('.context-menu')).toBeTruthy();
+	await userEvent.keyboard('{Escape}');
+	await userEvent.click(header);
+	expect(document.querySelector('.context-menu')).toBeNull();
+});
+
+it('keeps the tapped translation local across mobile Style and Animations', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.Style);
-	const state = globalState.currentProject!.projectEditorState;
-	state.stylesEditor.compactAnimationTimeline = true;
-	for (const tab of ['Animations', 'Style', 'Style']) {
-		await pressPanel(root, '[data-studio-timeline]');
-		expect(root.querySelector('.timeline-area.invisible')).toBeNull();
+	const project = globalState.currentProject!;
+	await expect.poll(() => root.querySelector('[data-edition][data-edit-clip]')).toBeTruthy();
+	const translation = root.querySelector<HTMLElement>('[data-edition][data-edit-clip]')!;
+	const edition = translation.dataset.edition!;
+	const id = Number(translation.dataset.editClip);
+	const selected = project.content.timeline.getSubtitleTrack().getClipById(id);
+	project.projectEditorState.timeline.cursorPosition = selected.endTime;
+	const other = project.content.timeline.getSubtitleTrack().clips.find((item) => item.id !== id)!;
+	const styles = project.content.videoStyle.getStylesOfTarget(edition);
+	const arabic = project.content.videoStyle.getStylesOfTarget('arabic');
+	const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 7, detail: 1 };
+	translation.dispatchEvent(new PointerEvent('click', touch));
+	await tick();
+	expect(textClipIds(project, edition)).toEqual([id]);
+	expect(textClipIds(project, 'arabic')).toEqual([]);
+	expect(translation.classList.contains('active')).toBe(true);
+	expect(project.projectEditorState.timeline.cursorPosition).toBeGreaterThan(selected.startTime);
+	expect(project.projectEditorState.timeline.cursorPosition).toBeLessThan(selected.endTime);
+	await pressPanel(root, '[data-studio="essentials"]');
+	const size = root.querySelector<HTMLInputElement>(
+		'.settings [data-style="font-size"] input[type="range"]'
+	)!;
+	size.value = '77';
+	size.dispatchEvent(new Event('input', { bubbles: true }));
+	size.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(Number(styles.getEffectiveValue('font-size', id))).toBe(77);
+	expect(Number(styles.getEffectiveValue('font-size'))).not.toBe(77);
+	expect(Number(styles.getEffectiveValue('font-size', other.id))).not.toBe(77);
+	expect(Number(arabic.getEffectiveValue('font-size', id))).not.toBe(77);
+	await pressPanel(root, '[data-tab][title="Animations"]');
+	expect(animationScope(project, edition).clips).toEqual([id]);
+	await pressPanel(root, '[data-studio="0"]');
+	if (root.querySelector('[data-gallery]')) await pressPanel(root, '[data-gallery]');
+	await pressPanel(root, '.library [data-animation="0-6"]');
+	expect(getAnimation(animationScope(project, edition), 0)?.variant).toBe(6);
+	expect(styles.getEffectiveValue('animation-0', id)).not.toEqual(
+		styles.getEffectiveValue('animation-0')
+	);
+	expect(styles.getEffectiveValue('animation-0', other.id)).toEqual(
+		styles.getEffectiveValue('animation-0')
+	);
+	expect(arabic.getEffectiveValue('animation-0', id)).toEqual(
+		arabic.getEffectiveValue('animation-0')
+	);
+	for (const tab of ['Style', 'Style', 'Animations']) {
 		await pressPanel(root, '[data-tab][title="' + tab + '"]');
-		expect(root.querySelector('.timeline-area.invisible')).toBeTruthy();
 		expect(root.querySelector('.catalogue .items')).toBeTruthy();
+		expect(textClipIds(project, edition)).toEqual([id]);
+	}
+	root
+		.querySelector<HTMLElement>('[data-subtitle-id="' + id + '"]')!
+		.dispatchEvent(new PointerEvent('click', touch));
+	await tick();
+	expect(textClipIds(project, 'arabic')).toEqual([id]);
+	expect(textClipIds(project, edition)).toEqual([]);
+	selectPreviewLayer(project, edition, (selected.startTime + selected.endTime) / 2);
+	await tick();
+	expect(textClipIds(project, edition)).toEqual([id]);
+	expect(textClipIds(project, 'arabic')).toEqual([]);
+});
+
+it('keeps a speech clip selected in both mobile studios on a small screen', async () => {
+	const root = await openPanelFixture(ProjectEditorTabs.Style, true, 320);
+	const project = globalState.currentProject!;
+	const clip = new SpeechClip(0, 2000, 'First');
+	globalState.getSpeechTrack.clips = [clip, new SpeechClip(2000, 4000, 'Second')];
+	await page.viewport(320, 640);
+	await expect.poll(() => root.querySelector('[data-edit-clip="' + clip.id + '"]')).toBeTruthy();
+	root
+		.querySelector<HTMLElement>('[data-edit-clip="' + clip.id + '"]')!
+		.dispatchEvent(
+			new PointerEvent('click', { bubbles: true, pointerType: 'touch', isPrimary: true, detail: 1 })
+		);
+	await tick();
+	for (const tab of ['Animations', 'Style']) {
+		await pressPanel(root, '[data-tab][title="' + tab + '"]');
+		expect(textClipIds(project, 'arabic')).toEqual([clip.id]);
+		const bar = root.querySelector('nav.timeline-toolbar.mobile')!;
+		expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
+		expect(root.querySelector('.settings')!.getBoundingClientRect().height).toBeGreaterThan(150);
 	}
 });
 
@@ -4693,10 +4845,13 @@ it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 			root.querySelector('.preview-area')!.getBoundingClientRect().bottom
 		);
 		expect(root.querySelector('.style-tools .modes')).toBeNull();
-		const timeline = root.querySelector<HTMLButtonElement>('.catalogue [data-studio-timeline]')!;
-		expect(timeline.textContent).toContain('Timeline');
-		const [icon, label] = timeline.querySelectorAll('span');
-		expect(label.getBoundingClientRect().left).toBeGreaterThan(icon.getBoundingClientRect().right);
+		const timeline = root.querySelector('.timeline-area')!.getBoundingClientRect();
+		expect(timeline.top).toBeGreaterThan(
+			root.querySelector('.preview-area')!.getBoundingClientRect().bottom
+		);
+		expect(timeline.bottom).toBeLessThan(top);
+		expect(timeline.height).toBeGreaterThan(130);
+		expect(root.querySelector('[data-testid="style-timeline-resizer"]')).toBeTruthy();
 		expect(root.querySelector('.catalogue .layers')).toBeTruthy();
 		const styles = globalState.getStylesState;
 		await userEvent.fill(search, 'fade');
@@ -4717,13 +4872,13 @@ it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 );
 
 it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
-	'shows mobile scope only for selected clips in %s',
+	'shows mobile scope and clears local targeting in %s',
 	async (tab) => {
 		const root = await openPanelFixture(tab);
 		const project = globalState.currentProject!;
 		const track = project.content.timeline.getSubtitleTrack();
 		selectTimelineClip(track, null);
-		const bar = root.querySelector<HTMLElement>('.style-tools')!;
+		const bar = root.querySelector<HTMLElement>('nav.timeline-toolbar.mobile')!;
 		const toolbar = root.querySelector<HTMLElement>('.catalogue header')!;
 		const width = toolbar.querySelector('input')!.getBoundingClientRect().width;
 		await pressPanel(
@@ -4732,30 +4887,15 @@ it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 		);
 		await pressPanel(toolbar, '.layers');
 		expect(project.projectEditorState.videoPreview.showLayers).toBe(true);
-		await pressPanel(toolbar, '[data-studio-timeline]');
 		expect(toolbar.querySelector('.mode[aria-label="Back"]')).toBeTruthy();
-		expect(toolbar.querySelector('.layers')?.ariaPressed).toBe('false');
 		expect(toolbar.querySelector('input')!.getBoundingClientRect().width).toBeCloseTo(width);
-		expect(project.projectEditorState.videoPreview.showLayers).toBe(false);
-		expect(bar.querySelector('.scope')).toBeNull();
+		expect(bar.querySelector('.studio-scope strong')).toBeNull();
 		selectTimelineClip(track, track.clips[0].id);
 		await tick();
-		expect(bar.querySelector('.scope')?.textContent).toContain('Selected Clips (1)');
+		expect(project.projectEditorState.videoPreview.showLayers).toBe(false);
+		expect(bar.querySelector('.studio-scope')?.textContent).toContain('Selected Clips (1)');
 		expect(textClipIds(project, 'arabic')).toEqual([track.clips[0].id]);
 		expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
-		const scope = bar.querySelector('.scope')!.getBoundingClientRect();
-		expect(scope.left + scope.width / 2).toBeCloseTo(
-			bar.getBoundingClientRect().left + bar.clientWidth / 2,
-			0
-		);
-		await pressPanel(bar, '.scope button');
-		expect(textClipIds(project, 'arabic')).toEqual([]);
-		await pressPanel(toolbar, '.mode[aria-label="Back"]');
-		expect(root.querySelector('.style-selection-context')).toBeNull();
-		await pressPanel(bar, '.scope button:last-child');
-		expect(root.querySelector('.style-selection-context')).toBeNull();
-		expect(bar.querySelector('.scope button:last-child')?.ariaPressed).toBe('true');
-		expect(textClipIds(project, 'arabic')).toEqual([track.clips[0].id]);
 		expect(root.querySelector('.catalogue .items')).toBeTruthy();
 		expect(root.querySelector('.catalogue [data-studio][aria-pressed=true]')).toBeNull();
 		await pressPanel(root, '[data-family="background"]');
@@ -4764,9 +4904,9 @@ it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
 		expect(root.querySelector('.catalogue .items')).toBeTruthy();
 		expect(root.querySelector('.catalogue [data-family][aria-pressed=true]')).toBeNull();
 		expect(textClipIds(project, 'arabic')).toEqual([track.clips[0].id]);
-		await pressPanel(toolbar, '[data-studio-timeline]');
-		await pressPanel(root, 'nav.timeline-toolbar.mobile [aria-label="Clear selection" i]');
-		expect(bar.querySelector('.scope')).toBeNull();
+		await pressPanel(bar, '[aria-label="Clear selection" i]');
+		expect(textClipIds(project, 'arabic')).toEqual([]);
+		expect(bar.querySelector('.studio-scope strong')).toBeNull();
 	}
 );
 
@@ -4814,7 +4954,7 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	expect(container.querySelector('[data-word-list] [data-word]')).toBeTruthy();
 	expect(container.querySelector('.library [data-word-inspector]')).toBeTruthy();
 	expect(state.stylesEditor.wordList).toBe(false);
-	await pressPanel(container, '[data-studio-timeline]');
+	await pressPanel(container, '.studio-title .back');
 	await tick();
 	const timelineNav = container.querySelector<HTMLElement>('nav.timeline-toolbar.mobile')!;
 	expect(getComputedStyle(timelineNav).overflowY).toBe('hidden');
@@ -4833,8 +4973,7 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	expect(container.querySelector('[data-word-tools]')).toBeNull();
 	await pressPanel(timelineNav, 'button[aria-label="Select all" i]');
 	expect(globalState.selectedStyleSubtitles.length).toBeGreaterThan(0);
-	expect(container.querySelector('.style-tools .scope')).toBeTruthy();
-	await pressPanel(container, '.catalogue .mode[aria-label="Back"]');
+	expect(container.querySelector('.studio-scope strong')).toBeTruthy();
 	await pressPanel(container, '[data-studio="elements"]');
 	await tick();
 	expect(container.querySelectorAll('.elements .pick')).toHaveLength(7);
@@ -4859,11 +4998,14 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	expect(preview.ariaPressed).toBe('false');
 	await page.viewport(844, 390);
 	await expect.poll(() => container.querySelector('.style-editor.landscape')).toBeTruthy();
-	const tools = container.querySelector('.style-tools')!.getBoundingClientRect();
-	expect(tools.bottom).toBeLessThanOrEqual(
-		container.querySelector('.preview-area')!.getBoundingClientRect().top
+	const timeline = container.querySelector('.timeline-area')!.getBoundingClientRect();
+	expect(timeline.top).toBeGreaterThanOrEqual(
+		container.querySelector('.preview-area')!.getBoundingClientRect().bottom
 	);
-	for (const section of container.querySelectorAll('.style-tools, .library, .style-editor')) {
+	expect(timeline.right).toBeLessThanOrEqual(
+		container.querySelector('.settings')!.getBoundingClientRect().left
+	);
+	for (const section of container.querySelectorAll('.studio-scope, .library, .style-editor')) {
 		expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth + 1);
 	}
 });

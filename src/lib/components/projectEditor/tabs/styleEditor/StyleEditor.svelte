@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { setCardMenu, type CardActions } from '../cardPreview';
 
-	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
+	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import TimelineRow from '../../TimelineRow.svelte';
 	import PublishForm from './presets/components/PublishForm.svelte';
 	import CollapsedPanel from '../../CollapsedPanel.svelte';
@@ -13,7 +13,10 @@
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 
 	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
-	import { selectAllSubtitles } from '$lib/editor/selection/selection';
+	import { editionLabel } from '$lib/i18n/languageOptions';
+	import { chooseTarget } from './StyleTarget.svelte';
+	import type { Lane } from '../../timeline/timelineLanes';
+	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
@@ -35,6 +38,8 @@
 		textSelection,
 		usesTimelineSelection,
 		textClipIds,
+		selectedTextLayers,
+		timelineAssetSelection,
 		isSubtitleLayer,
 		lastSubtitleLayer,
 		textStyle
@@ -52,7 +57,7 @@
 	import TextScope from '../videoEditor/TextScope.svelte';
 	import StyleEditorSettings from './StyleEditorSettings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
+	import { ProjectEditorTabs, TrackType, isStyleWorkspace } from '$lib/classes/enums';
 	const project = $derived(globalState.currentProject);
 	const styles = $derived(project?.projectEditorState.stylesEditor ?? new StylesEditorState());
 	const animations = $derived(
@@ -77,8 +82,6 @@
 	let height = $state(0);
 	const inspectorKey = $derived(animations ? 'compactAnimationInspector' : 'compactStyleInspector');
 	const controls = $derived(styles[inspectorKey]);
-	const timelineKey = $derived(animations ? 'compactAnimationTimeline' : 'compactStyleTimeline');
-	const timelineOpen = $derived(styles[timelineKey]);
 
 	let cardMenu: ReturnType<typeof ContextMenu>;
 	let actions = $state.raw<CardActions>();
@@ -86,7 +89,6 @@
 		actions = next;
 		cardMenu.show(event);
 	});
-	const panelOpen = $derived(controls && !timelineOpen);
 	const videoMotion = $derived(animations && project && studioFamily(project) < -1);
 	const layers = $derived(!!project?.projectEditorState.videoPreview.showLayers);
 	/** @returns {void} Retour au catalogue, sans modifier la sélection ou la portée des clips. */
@@ -94,13 +96,30 @@
 		if (!project) return;
 		project.projectEditorState.videoPreview.showLayers = false;
 		styles[inspectorKey] = false;
-		styles[timelineKey] = false;
 	}
 	setContext('studio-back', back);
+
+	/** @param {Lane} lane Piste touchée sur mobile.
+	 * @returns {void} Cible toute la piste, indépendamment du dernier clip sélectionné. */
+	function selectTrack({ track, edition }: Lane): void {
+		if (!project) return;
+		clearSelection(project);
+		let id = edition?.name ?? 'arabic';
+		if (track.type === TrackType.Video) id = 'global';
+		else if (track.type === TrackType.CustomClip) {
+			const clip =
+				track.getCurrentClip(project.projectEditorState.timeline.cursorPosition) ?? track.clips[0];
+			if (!clip) return;
+			textSelection(project).localText = false;
+			id = 'custom:' + clip.id;
+		} else if (track.type !== TrackType.Subtitle) return;
+		if (id === 'global' || layers || videoMotion || !isSubtitleLayer(project, target)) back();
+		chooseTarget(id, target);
+	}
+
 	/** @returns {void} Affiche les calques près du lecteur, même si l’inspecteur était replié. */
 	function toggleLayers(): void {
 		if (!project) return;
-		styles[timelineKey] = false;
 		if (!compact) inspector.open = true;
 		project.projectEditorState.videoPreview.showLayers = !layers;
 	}
@@ -108,7 +127,7 @@
 		project &&
 			!animations &&
 			isSubtitleLayer(project, target) &&
-			(!compact || panelOpen) &&
+			(!compact || controls) &&
 			!layers &&
 			styles.currentPanel === 'effect' &&
 			styles.libraryTab === 'effects' &&
@@ -163,17 +182,67 @@
 	const grid = $derived(workspaceWidths(layout, display.width));
 	$effect(() => {
 		if (compact && !animations && styles.scrollAndHighlight) {
-			styles.compactStyleTimeline = false;
 			styles.compactStyleInspector = true;
 		}
 	});
 	let animationInspector = $state<ReturnType<typeof AnimationInspector>>();
-	const showingTimeline = $derived(compact && timelineOpen);
-	$effect(() => {
-		if (showingTimeline && project) project.projectEditorState.videoPreview.showLayers = false;
+	// Une sélection dans la timeline ramène au texte si les réglages ouverts concernent la vidéo.
+	$effect.pre(() => {
+		if (!compact || !project || !timelineAssetSelection.current?.layers) return;
+		const motion = animations;
+		untrack(() => {
+			if (videoMotion) {
+				styles.animationTab = 'timing';
+				back();
+			} else if (
+				!motion &&
+				['video', 'overlay', 'misc', 'elements'].includes(styles.currentPanel)
+			) {
+				styles.libraryTab = 'effects';
+				styles.currentPanel = 'essentials';
+				back();
+			} else if (layers) back();
+		});
 	});
 	const presetLibraryOpen = $derived(!animations && styles.libraryTab === 'presets');
-	const split = $derived(previewSplit(layout[splitKey], display.width, height));
+	// Laisser deux pistes accessibles et de la place aux réglages, même sur un petit écran.
+	const minTimeline = $derived(Math.min(landscape ? 46 : 27, (174 * 100) / Math.max(1, height)));
+	const timelineKey = $derived(landscape ? 'styleLandscapeTimeline' : 'styleTimeline');
+	const maxSplit = $derived(landscape ? 60 : 64 - minTimeline);
+	const split = $derived(
+		Math.min(maxSplit, Math.max(landscape ? 34 : 22, layout[splitKey] || (landscape ? 46 : 30)))
+	);
+	const maxTimeline = $derived(landscape ? 60 : 64 - split);
+	const timelineSize = $derived(
+		Math.min(maxTimeline, Math.max(minTimeline, layout[timelineKey] || (landscape ? 50 : 23)))
+	);
+
+	const scopeLayers = $derived(
+		project && !videoMotion && isSubtitleLayer(project, target)
+			? selectedTextLayers(project, target)
+			: []
+	);
+	const count = $derived(
+		scopeLayers.reduce((sum, id) => sum + textClipIds(project!, id).length, 0)
+	);
+	const scopeLabel = $derived.by(() => {
+		if (!scopeLayers.length) return $LL.status.video();
+		if (scopeLayers.length > 1)
+			return scopeLayers.includes('arabic')
+				? $LL.editor.subtitles() + ' + ' + $LL.editor.translations()
+				: $LL.editor.translations();
+		if (target === 'arabic')
+			return project?.kind === 'recitation' ? $LL.editor.arabic() : $LL.editor.subtitles();
+		const editions = globalState.getProjectTranslation.addedTranslationEditions;
+		const edition = editions.find((item) => item.name === target);
+		if (!edition) return $LL.editor.translation();
+		const duplicate = editions.some(
+			(item) => item !== edition && item.language === edition.language
+		);
+		return duplicate
+			? editionLabel(edition.language, edition.author)
+			: edition.language || edition.author;
+	});
 	/** Ouvre la librairie de presets. */
 	function openPresetLibrary() {
 		styles.libraryTab = 'presets';
@@ -275,8 +344,9 @@
 	class:compact
 	class:landscape
 	style:--preview-height={split + '%'}
+	style:--timeline-size={timelineSize + '%'}
 >
-	{#snippet returnButton(withLabel = false)}
+	{#snippet returnButton()}
 		<button
 			type="button"
 			class="mode"
@@ -286,12 +356,11 @@
 			use:androidBackButton={back}
 		>
 			<span class="material-icons-outlined rtl:rotate-180">arrow_back</span>
-			{#if withLabel}{$LL.common.back()}{/if}
 		</button>
 	{/snippet}
 	{#snippet modes()}
 		<div class="modes" class:inlineModes={compact}>
-			{#if compact && layers && !timelineOpen}
+			{#if compact && layers}
 				{@render returnButton()}
 			{:else}
 				<button
@@ -308,22 +377,6 @@
 				>
 					<span class="material-icons-outlined">layers</span>
 					{#if !compact}<span>{$LL.settings.shortcutAction.TOGGLE_LAYERS()}</span>{/if}
-				</button>
-			{/if}
-			{#if showingTimeline}
-				{@render returnButton(true)}
-			{:else if compact}
-				<button
-					type="button"
-					class="mode"
-					data-studio-timeline
-					title={$LL.editor.timeline()}
-					aria-label={$LL.editor.timeline()}
-					aria-pressed={timelineOpen}
-					onclick={() => (styles[timelineKey] = !timelineOpen)}
-				>
-					<span class="material-icons-outlined">view_timeline</span>
-					<span>{$LL.editor.timeline()}</span>
 				</button>
 			{/if}
 		</div>
@@ -351,11 +404,10 @@
 						{closePresetLibrary}
 					/>
 				{/if}
-				{#if compact && (controls || layers) && !timelineOpen && project}
+				{#if compact && (controls || layers) && project}
 					{#if !layers}<span use:androidBackButton={back}></span>{/if}
 					{@render properties(true)}
 				{/if}
-				{#if compact}{@render timeline()}{/if}
 			</section>
 			{#if !compact}
 				<DiviseurRedimensionnable
@@ -380,16 +432,14 @@
 			/>
 		{/if}
 		<section class="panel-center work-area relative flex-1 min-w-0 flex flex-col min-h-0">
-			<nav
-				class="style-tools text-primary"
-				class:inlineModes={compact}
-				aria-label={$touchTimeline.inspector()}
-			>
-				{#if (compact || !timelineOpen) && !videoMotion && (!layers || compact) && project && usesTimelineSelection(project)}
-					<TextScope layer={target} selectionOnly={compact} />
-				{/if}
-				{#if !compact}{@render modes()}{/if}
-			</nav>
+			{#if !compact}
+				<nav class="style-tools text-primary" aria-label={$touchTimeline.inspector()}>
+					{#if !videoMotion && !layers && project && usesTimelineSelection(project)}
+						<TextScope layer={target} />
+					{/if}
+					{@render modes()}
+				</nav>
+			{/if}
 			<div
 				class="preview-area workspace-viewer relative"
 				class:editing-words={!!words}
@@ -406,7 +456,7 @@
 				{/if}
 				<VideoPreview showControls={!(compact && words && styles[listKey])} />
 			</div>
-			{#if project && !timelineOpen && (animations || target !== 'global')}
+			{#if project && (animations || target !== 'global')}
 				<AnimationStack layer={target} {animations} />
 			{/if}
 		</section>
@@ -444,25 +494,48 @@
 			orientation={landscape ? 'vertical' : 'horizontal'}
 			bind:value={layout[splitKey]}
 			displayedValue={split}
-			min={28}
-			max={65}
+			min={landscape ? 34 : 22}
+			max={maxSplit}
 			unit="percent"
 			dataTestId="style-preview-resizer"
 		/>
-	{:else}
-		{@render timeline()}
+		<DiviseurRedimensionnable
+			orientation="horizontal"
+			reverse={landscape}
+			bind:value={layout[timelineKey]}
+			displayedValue={timelineSize}
+			min={minTimeline}
+			max={maxTimeline}
+			unit="percent"
+			dataTestId="style-timeline-resizer"
+		/>
 	{/if}
-	{#snippet timeline()}
-		<TimelineRow>
-			<div
-				class="timeline-area"
-				class:invisible={compact && !timelineOpen}
-				inert={compact && !timelineOpen}
-			>
-				<Timeline transitionsEnabled={!compact} />
+	{#snippet studioScope()}
+		{#if target.startsWith('custom:') && !videoMotion}
+			<TextScope layer={target} />
+		{:else}
+			<div class="studio-scope" aria-live="polite">
+				<span class="material-icons-outlined" aria-hidden="true"
+					>{!scopeLayers.length
+						? 'videocam'
+						: target === 'arabic'
+							? 'subtitles'
+							: 'translate'}</span
+				>
+				<bdi class="truncate">{scopeLabel}</bdi>
+				{#if count > 0}<strong>{$touchTimeline.selectedClips({ count })}</strong>{/if}
 			</div>
-		</TimelineRow>
+		{/if}
 	{/snippet}
+	<TimelineRow>
+		<div class="timeline-area">
+			<Timeline
+				transitionsEnabled={!compact}
+				studioScope={compact ? studioScope : undefined}
+				onTrackSelect={compact ? selectTrack : undefined}
+			/>
+		</div>
+	</TimelineRow>
 </div>
 
 <style>
@@ -661,16 +734,72 @@
 	.compact {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: auto var(--preview-height) auto minmax(0, 1fr) auto;
-		grid-template-areas: 'tools' 'preview' 'divider' 'editor' 'stack';
+		grid-template-rows: var(--preview-height) 14px var(--timeline-size) 14px minmax(0, 1fr) auto;
+		grid-template-areas: 'preview' 'divider' 'timeline' 'resizer' 'editor' 'stack';
 	}
 	.compact.landscape {
-		grid-template-columns: var(--preview-height) auto minmax(0, 1fr);
-		grid-template-rows: auto minmax(0, 1fr) auto;
-		grid-template-areas: 'tools tools tools' 'preview divider editor' 'preview divider stack';
+		grid-template-columns: var(--preview-height) 14px minmax(0, 1fr);
+		grid-template-rows: calc(100% - var(--timeline-size) - 14px) 14px minmax(0, 1fr) auto;
+		grid-template-areas: 'preview divider editor' 'resizer divider editor' 'timeline divider editor' 'timeline divider stack';
 	}
 	.compact :global([data-testid='style-preview-resizer']) {
 		grid-area: divider;
+	}
+	.compact :global([data-testid='style-timeline-resizer']) {
+		grid-area: resizer;
+	}
+	.compact > :global(.resizable-divider) {
+		display: grid;
+		place-items: center;
+		width: 100%;
+		height: 100%;
+		background: var(--bg-primary);
+		border-block: 1px solid var(--border-color);
+	}
+	.compact > :global(.resizable-divider::after) {
+		content: '';
+		width: 48px;
+		height: 5px;
+		border-radius: 8px;
+		background: var(--text-thirdly);
+	}
+	.compact > :global(.resizable-divider:is(.active, :focus-visible)::after) {
+		background: var(--accent-primary);
+	}
+	.compact.landscape > :global(.resizable-divider.vertical::after) {
+		width: 5px;
+		height: 40px;
+	}
+	.studio-scope {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		min-width: 0;
+		gap: 6px;
+		padding-inline: 5px;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--text-primary);
+	}
+	.studio-scope span {
+		font-size: 18px;
+	}
+	.studio-scope strong {
+		border-radius: var(--ui-radius);
+		padding: 4px 8px;
+		font-size: 12px;
+		color: var(--accent-primary);
+		background: color-mix(in srgb, currentColor 14%, transparent);
+		white-space: nowrap;
+	}
+	@media (max-width: 360px) {
+		.studio-scope span {
+			display: none;
+		}
+		.studio-scope strong {
+			padding-inline: 5px;
+			font-size: 11px;
+		}
 	}
 	.compact .settings {
 		position: relative;
@@ -774,8 +903,18 @@
 	.compact .settings :global(.library .categories button[aria-pressed='true']) {
 		background: var(--bg-accent);
 	}
-	.compact .settings :global(.targets :is(.target, .composition)) {
-		height: 38px;
+	.compact .settings :global(.catalogue > header) {
+		padding-block: 5px 0;
+		gap: 5px;
+	}
+	.compact .settings :global(.catalogue .targets) {
+		padding-bottom: 5px;
+	}
+	.compact .settings :global(.targets .switcher) {
+		padding: 2px;
+	}
+	.compact .settings :global(.targets .target) {
+		min-height: 32px;
 	}
 	.compact .settings :global(.library :is(button.card, button.sample)) {
 		user-select: none;
@@ -862,33 +1001,12 @@
 		line-height: 1.2;
 		min-height: 27px;
 	}
-	.compact .style-tools.inlineModes:not(:has(:global(.scope))) {
-		display: none;
-	}
-	.compact .style-tools.inlineModes {
-		display: flex;
-		justify-content: center;
-	}
-	.compact .style-tools {
-		padding-inline: 4px;
-	}
 	.modes.inlineModes .mode {
-		width: 42px;
-		height: 42px;
+		width: 38px;
+		height: 36px;
 		background: var(--bg-accent);
 		border: 1px solid var(--border-color);
 		border-radius: var(--ui-radius);
-	}
-	.compact .style-tools :global(.scope button) {
-		font-size: 11px;
-		padding-inline: 4px;
-		min-height: 32px;
-	}
-	/* Le retour garde la largeur du bouton Timeline pour ne pas déplacer la recherche. */
-	.modes.inlineModes .mode:last-child {
-		width: 86px;
-		padding-inline: 4px;
-		gap: 4px;
 	}
 	.style-editor {
 		--studio-pad: clamp(12px, 4.7cqw, 19px);
@@ -988,16 +1106,11 @@
 		grid-area: editor;
 	}
 	.compact .timeline-area {
-		flex: 1;
+		grid-area: timeline;
 		min-width: 0;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-	}
-	/* Garder la timeline mesurable sans prendre de place dans le catalogue. */
-	.compact .timeline-area.invisible {
-		position: absolute;
-		inset: 0;
 	}
 	.compact .timeline-area :global(.timeline-section) {
 		height: auto !important;

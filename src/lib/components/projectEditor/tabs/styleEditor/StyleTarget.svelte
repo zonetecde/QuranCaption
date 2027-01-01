@@ -19,6 +19,7 @@
 		inspectedMedia,
 		clearTransitionSelection
 	} from '../../timeline/timelineAssetClipboard.svelte';
+	import { browseAnimation, studioFamily } from '../animations/animationUi.svelte';
 	import { styleLabelId } from './styleDependencies';
 	import { studioLabels as copy } from './studioLabels';
 
@@ -49,6 +50,29 @@
 		selection.layer = id;
 	}
 
+	/** @param {string} id Calque choisi dans le sélecteur ou la timeline.
+	 * @param {string} layer Calque affiché avant le changement.
+	 * @returns {void} Active les commandes adaptées au texte ou à la vidéo. */
+	export function chooseTarget(id: string, layer: string): void {
+		const project = globalState.currentProject!;
+		const animations = project.projectEditorState.currentTab === ProjectEditorTabs.Animations;
+		const state = project.projectEditorState.stylesEditor;
+		project.projectEditorState.videoPreview.showLayers = false;
+		if (animations && (id === 'global' || studioFamily(project) < -1)) {
+			browseAnimation(id === 'global' ? -2 : state.animationTiming);
+			if (display.compact) state.compactAnimationInspector = false;
+			if (id === 'global') return;
+		}
+		select(id);
+		if (!animations) {
+			state.libraryTab = 'effects';
+			if (id === 'global') state.currentPanel = 'video';
+			else if (!isSubtitleLayer(project, layer)) state.currentPanel = 'essentials';
+		}
+		inspector.effectKey = undefined;
+		if (!display.compact) inspector.open = true;
+	}
+
 	/** @returns {void} Toggle composition without losing the previous subtitle selection. */
 	export function toggleComposition(): void {
 		const project = globalState.currentProject!;
@@ -76,7 +100,6 @@
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import StyleControl from './Style.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
-	import { browseAnimation, studioFamily } from '../animations/animationUi.svelte';
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const speech = $derived(project.kind === 'speech');
@@ -173,32 +196,16 @@
 							? layers.some((l) => editions.some((e) => e.name === l))
 							: layers.includes('arabic'))}
 				onclick={() => {
-					project.projectEditorState.videoPreview.showLayers = false;
-					if (id === 'global' && animations) {
-						browseAnimation(-2);
-						if (mobile) globalState.getStylesState.compactAnimationInspector = false;
-						return;
-					}
-					if (video && animations) {
-						browseAnimation(globalState.getStylesState.animationTiming);
-						if (mobile) globalState.getStylesState.compactAnimationInspector = false;
-					}
-					const state = globalState.getStylesState;
 					const edition =
-						editions.find((e) => e.name === state.currentSelectionTranslation) ?? editions[0];
-					select(translation ? edition?.name : id);
-					if (!animations) {
-						state.libraryTab = 'effects';
-						if (id === 'global') state.currentPanel = 'video';
-						else if (!subtitle) state.currentPanel = 'essentials';
-					}
-					inspector.effectKey = undefined;
-					if (!mobile) inspector.open = true;
+						editions.find(
+							(e) => e.name === globalState.getStylesState.currentSelectionTranslation
+						) ?? editions[0];
+					chooseTarget(translation ? edition.name : id, layer);
 				}}>{title}</button
 			>
 		{/each}
 	</div>
-	{#if !video && (mixed || (subtitle && layer !== 'arabic'))}
+	{#if !video && (mixed || (subtitle && layer !== 'arabic' && (!mobile || editions.length > 1)))}
 		<Select
 			class="edition mt-[7px] w-full"
 			label={$LL.editor.selectTranslation()}

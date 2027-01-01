@@ -8,7 +8,8 @@ introductions they match. Check the following verse after making a correction.
 
 ### Select the Quran reading and words for a subtitle
 
-Open **Subtitles**. If the editor asks how to start, choose **Manual segmentation**. Set the reading
+Open **Subtitles**. You can play the recording and preview the video before choosing a method.
+Choose **Add subtitles manually** if prompted. Set the reading
 beside the surah and verse selectors. The list offers Hafs, Warsh, Qaloon, Shouba, Doori, Soosi,
 Bazzi and Qumbul. Changing it updates the project reading and its font, while keeping any reading
 overrides on individual subtitles. Wait for the reading resources to load before selecting words.
@@ -44,8 +45,9 @@ unlocked track and can be undone.
 
 ### Add an introduction
 
-If the recording already includes an opening formula, use **Add predefined subtitles** to caption
-it. To add the recited audio too, open **Tools → Insert at project start**. Choose a formula or
+If the recording already includes an opening formula, choose **Basmala** beside **Full verse**
+on desktop or Android. Confirm the selected phrase or pick another one before confirming.
+To add the recited audio too, open **Tools → Insert at project start**. Choose a formula or
 **Both**, then choose a reciter and listen before adding. Set optional pauses in seconds and choose
 **Add at the beginning**. Existing audio, video and subtitles move together.
 

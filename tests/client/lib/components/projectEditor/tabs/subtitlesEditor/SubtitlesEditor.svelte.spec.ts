@@ -11,7 +11,8 @@ import SubtitlesList from '$lib/components/projectEditor/tabs/subtitlesEditor/Su
 import SubtitlesWorkspace from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesWorkspace.svelte';
 
 import { Quran } from '$lib/classes/quran/Quran';
-import { ProjectEditorTabs } from '$lib/classes/enums';
+import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
@@ -164,6 +165,29 @@ describe('Subtitles editor workflow', () => {
 		await tick();
 		expect(globalState.shared.guidedReviewId).toBeNull();
 		expect(clips[2].hasBeenVerified).toBe(false);
+	});
+
+	test('plays and previews the recitation before choosing how to add subtitles on mobile', async () => {
+		setupSubtitlesEditorProjectFixture({ clips: [] });
+		globalState.currentProject!.content.timeline.tracks.push(new AssetTrack(TrackType.Audio));
+		const video = globalState.getVideoPreviewState;
+		vi.spyOn(video, 'togglePlayPause').mockImplementation(() => {
+			video.isPlaying = !video.isPlaying;
+		});
+		const workspace = render(SubtitlesWorkspace, { compact: true, welcome: true });
+		const preview = workspace.getByRole('button', { name: /Video preview/i });
+		await workspace.getByRole('button', { name: 'Play', exact: true }).click();
+		expect(video.isPlaying).toBe(true);
+		await preview.click();
+		expect(workspace.container.querySelector('.welcome')).toBeNull();
+		await workspace.getByRole('button', { name: 'Pause', exact: true }).click();
+		expect(video.isPlaying).toBe(false);
+		workspace.container.querySelector<HTMLButtonElement>('header button')!.click();
+		await tick();
+		expect(workspace.container.querySelector('.welcome')?.textContent).toContain(
+			'Detect Quran verses with AI'
+		);
+		expect(globalState.getSubtitlesEditorState.workflowChosen).toBe(false);
 	});
 
 	test('loops a guided passage and submits the edited word range before moving on', async () => {
@@ -332,6 +356,22 @@ describe('Subtitles editor workflow', () => {
 		await vi.waitFor(() =>
 			expect(spies.addCustomClip).toHaveBeenCalledWith(2999, 4500, 'Line one\nLine two')
 		);
+	});
+
+	test('opens Basmala next to Full verse on desktop and waits for confirmation', async () => {
+		const { workspace, spies } = createRenderedFixture(1, 1);
+		await waitForEditorReady(workspace, 1);
+		globalState.getTimelineState.cursorPosition = 4000;
+		const button = workspace.container.querySelector<HTMLButtonElement>('.range .full + .phrases')!;
+		expect(button.checkVisibility()).toBe(true);
+		button.click();
+		await tick();
+		expect(workspace.container.querySelector('.preset-button.selected')?.textContent).toContain(
+			'Add Basmala'
+		);
+		expect(spies.addPredefinedSubtitle).not.toHaveBeenCalled();
+		await workspace.getByRole('button', { name: 'Apply', exact: true }).click();
+		expect(spies.addPredefinedSubtitle).toHaveBeenCalledWith('Basmala', 4000, undefined);
 	});
 
 	test('uses the remapped preset to replace the edited subtitle instead of inserting one', async () => {

@@ -32,10 +32,12 @@
 
 	let {
 		mobile = false,
+		preselectBasmala = false,
 		onClose,
 		onAddQuranSubtitle
 	}: {
 		mobile?: boolean;
+		preselectBasmala?: boolean;
 		onClose: () => void;
 		onAddQuranSubtitle: () => Promise<void> | undefined;
 	} = $props();
@@ -58,7 +60,7 @@
 			selectedPreset = type === 'Other' ? null : type;
 		} else if (editedSubtitle instanceof SubtitleClip) {
 			selectedPreset = 'Quran';
-		} else if (mobile) {
+		} else if (mobile || preselectBasmala) {
 			selectedPreset = 'Basmala';
 		}
 	});
@@ -139,12 +141,7 @@
 	</div>
 {/snippet}
 
-<section
-	class="preset-picker"
-	class:mobile
-	role={mobile ? 'dialog' : undefined}
-	aria-label={mobile ? desk.preset() : undefined}
->
+<div class="preset-picker" class:mobile role="dialog" aria-label={desk.preset()}>
 	{#if mobile}
 		<ModalHeader icon="format_quote" title={desk.preset()} close={onClose} />
 	{:else}
@@ -201,7 +198,7 @@
 		{/each}
 	</div>
 	{#if mobile}{@render buttons()}{/if}
-</section>
+</div>
 
 <style>
 	.preset-picker {

@@ -55,7 +55,8 @@
 	} = $props();
 	let review: ReturnType<typeof GuidedReview>;
 	let words = $state<ReturnType<typeof WordsSelector>>();
-	let menu = $state<'words' | 'display' | 'presets'>();
+	let menu = $state<'words' | 'display' | 'presets' | 'basmala'>();
+	const showingPresets = $derived(menu === 'presets' || menu === 'basmala');
 	$effect(() => {
 		const panel = globalState.uiState.searchPanel;
 		if (panel === 'words' || panel === 'display') menu = panel;
@@ -166,7 +167,7 @@
 {/snippet}
 
 <section class="subtitles-workspace" class:compact>
-	{#if welcome}
+	{#if welcome && !(compact && preview)}
 		<div class="welcome">
 			<h2>{$desk.choose()}</h2>
 			<button class="tint" onclick={segment}
@@ -188,9 +189,12 @@
 			<button onclick={() => (preview = false)}
 				><span class="material-icons rtl-mirror">chevron_left</span
 				>{$LL.editor.videoPreview()}</button
-			><button class="ms-auto" onclick={() => (preview = false)}
-				><Icon name="BookOpen" />{$LL.editor.words()}</button
 			>
+			{#if !welcome}
+				<button class="ms-auto" onclick={() => (preview = false)}
+					><Icon name="BookOpen" />{$LL.editor.words()}</button
+				>
+			{/if}
 		</header>
 		<div class="grow"></div>
 	{:else}
@@ -291,13 +295,13 @@
 					void words?.selectAllWords();
 				}}><span class="material-icons-outlined">select_all</span>{$desk.full()}</button
 			>
-			{#if isAndroid && compact}
+			{#if !compact || isAndroid}
 				<button
 					class="phrases"
 					aria-label={$LL.editor.recitationIntro.basmala() + ', ' + $desk.preset()}
 					aria-haspopup="dialog"
 					title={$desk.presetHelp()}
-					onclick={() => (menu = 'presets')}
+					onclick={() => (menu = 'basmala')}
 				>
 					<Icon name="Plus" size={14} />{$LL.editor.recitationIntro.basmala()}
 					<Icon name="ChevronDown" size={14} />
@@ -347,7 +351,7 @@
 			>
 		{/if}
 	</div>
-	{#if showPlaybackControls && !welcome && (compact || !ui.subtitlesPlaybackControlsCollapsed)}<Transport
+	{#if showPlaybackControls && (compact || (!welcome && !ui.subtitlesPlaybackControlsCollapsed))}<Transport
 			{compact}
 			bind:preview
 		/>{/if}
@@ -362,7 +366,7 @@
 		>
 			<section
 				class="popup"
-				class:phrase-sheet={isAndroid && compact && menu === 'presets'}
+				class:phrase-sheet={isAndroid && compact && showingPresets}
 				class:display-options={menu === 'display'}
 				style:overflow-x={menu === 'words' ? 'hidden' : undefined}
 				use:modalSheet={close}
@@ -409,8 +413,9 @@
 							onclick={() => scaleWords(10)}><Icon name="Plus" /></button
 						>
 					</div>
-				{:else if menu === 'presets'}
+				{:else if showingPresets}
 					<SubtitlePresetPicker
+						preselectBasmala={menu === 'basmala'}
 						mobile={isAndroid && compact}
 						onClose={close}
 						onAddQuranSubtitle={addSubtitle}
@@ -739,6 +744,11 @@
 		border-inline: 1px solid var(--border-color);
 		border-radius: 0;
 	}
+	.range .phrases {
+		border-inline-end: 1px solid var(--border-color);
+		border-radius: 0;
+		font-weight: 500;
+	}
 	.commit {
 		border-top: 1px solid var(--border-color);
 	}
@@ -918,11 +928,6 @@
 		.range:has(.phrases) {
 			max-width: calc(100% - 8px);
 			gap: 1px;
-		}
-		.range .phrases {
-			border-inline-end: 1px solid var(--border-color);
-			border-radius: 0;
-			font-weight: 500;
 		}
 		.popup.phrase-sheet {
 			display: flex;

@@ -207,13 +207,37 @@ export class ProjectService {
 	}
 
 	/**
+	 * @param {string} fileName Nom du fichier dans le dossier des projets.
+	 * @returns {number | null} Identifiant si le nom correspond exactement à un fichier projet.
+	 */
+	private static projectIdFromFileName(fileName: string): number | null {
+		const id = Number(fileName.slice(0, -5));
+		return Number.isSafeInteger(id) && fileName === id + '.json' ? id : null;
+	}
+
+	/**
+	 * @returns {Promise<Set<number>>} Projets connus et fichiers omis lors du chargement des résumés.
+	 */
+	static async getProjectIdsForBackup(): Promise<Set<number>> {
+		// Conserver l'ordre de la bibliothèque et signaler aussi les projets devenus introuvables.
+		const ids = new Set(globalState.userProjectsDetails.map((project) => project.id));
+		const entries = await readDir(await this.getProjectsFolderPath());
+		for (const entry of entries) {
+			if (!entry.isFile || !entry.name) continue;
+			const id = this.projectIdFromFileName(entry.name);
+			if (id !== null) ids.add(id);
+		}
+		return ids;
+	}
+
+	/**
 	 * Lit les détails d'un projet à partir d'un fichier.
 	 * @param {string} fileName Nom du fichier.
 	 * @returns {Promise<ProjectDetail | null>} Résumé des projets valides.
 	 */
 	private static async readProjectDetailFromFile(fileName: string): Promise<ProjectDetail | null> {
-		const projectId = Number(fileName.slice(0, -5));
-		if (!Number.isSafeInteger(projectId) || fileName !== projectId + '.json') return null;
+		const projectId = this.projectIdFromFileName(fileName);
+		if (projectId === null) return null;
 		try {
 			const detail = await this.store.detail(projectId);
 			return ProjectDetail.fromJSON(detail) as ProjectDetail;

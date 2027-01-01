@@ -2084,6 +2084,91 @@ it.each(['Basmala', "Isti'adha", 'normal'] as const)('[QC review] formula %s', (
 		}
 });
 
+it('backs up a project that becomes readable again after the library scan', async () => {
+	loadLocale('en');
+	setLocale('en');
+	const member = batchMember();
+	const batch = new Batch('Recitations', [], 49123);
+	await BatchService.restoreBackup({
+		version: 2,
+		projects: [member],
+		batches: [{ ...batch.toJSON(), projects: [{ projectId: member.detail.id, order: 4 }] }]
+	});
+	const speech = await ProjectService.createEmptyProject({ name: 'Talk', kind: 'speech' });
+	vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+	vi.spyOn(toast, 'error').mockReturnValue('error');
+	await vi.mocked(readTextFile).withImplementation(
+		async (path) => {
+			if (String(path).endsWith('/' + member.detail.id + '.json')) throw new Error('busy');
+			return disk.get(String(path))!;
+		},
+		async () => {
+			await ProjectService.loadUserProjectsDetails();
+		}
+	);
+	expect(globalState.userProjectsDetails.map((p) => p.id)).toEqual([speech.detail.id]);
+
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('backup.json');
+	expect(await Exporter.backupAllProjects()).toBe('saved');
+	const file = JSON.parse(save.mock.calls[0][1]);
+	expect(file.projects).toHaveLength(2);
+	expect(globalState.userProjectsDetails.map((p) => p.id)).toEqual([speech.detail.id]);
+
+	disk.clear();
+	globalState.userProjectsDetails = [];
+	const restored = await BatchService.restoreBackup(file);
+	expect(restored.projectResult).toMatchObject({ imported: 2, skipped: 0, invalid: 0 });
+	expect((await ProjectService.load(speech.detail.id)).kind).toBe('speech');
+	expect((await ProjectService.load(member.detail.id)).detail.batchId).toBe(batch.id);
+	expect((await BatchService.load(batch.id)).projects.map((p) => p.projectId)).toEqual([
+		member.detail.id
+	]);
+});
+
+it('backs up only canonical project files before the library has been indexed', async () => {
+	loadLocale('en');
+	setLocale('en');
+	await ProjectService.save(decodeProject(tutorial));
+	const folder = await ProjectService.getProjectsFolderPath();
+	for (const name of ['42.preview', '42.json.id.tmp', '042.json', '42copy.json', 'notes.json'])
+		disk.set(folder + '/' + name, 'unrelated');
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('backup.json');
+	expect(await Exporter.backupAllProjects()).toBe('saved');
+	expect(JSON.parse(save.mock.calls[0][1]).projects).toMatchObject([
+		{ detail: { id: tutorial.detail.id } }
+	]);
+});
+
+it('refuses a partial backup when an unindexed project is unreadable', async () => {
+	await ProjectService.saveAndIndex(decodeProject(tutorial));
+	disk.set((await ProjectService.getProjectsFolderPath()) + '/42.json', '{');
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('backup.json');
+	await expect(Exporter.backupAllProjects()).rejects.toThrow(SyntaxError);
+	expect(save).not.toHaveBeenCalled();
+});
+
+it('still fails the backup if an indexed project has disappeared', async () => {
+	await ProjectService.saveAndIndex(decodeProject(tutorial));
+	disk.delete((await ProjectService.getProjectsFolderPath()) + '/' + tutorial.detail.id + '.json');
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('backup.json');
+	await expect(Exporter.backupAllProjects()).rejects.toThrow('not found');
+	expect(save).not.toHaveBeenCalled();
+});
+
+it('refuses a partial backup when the projects directory cannot be listed', async () => {
+	await ProjectService.saveAndIndex(decodeProject(tutorial));
+	const folder = await ProjectService.getProjectsFolderPath();
+	const fs = await import('@tauri-apps/plugin-fs');
+	const { readDir } = fs;
+	vi.spyOn(fs, 'readDir').mockImplementation(async (path, options) => {
+		if (path === folder) throw new Error('unavailable');
+		return readDir(path, options);
+	});
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('backup.json');
+	await expect(Exporter.backupAllProjects()).rejects.toThrow('unavailable');
+	expect(save).not.toHaveBeenCalled();
+});
+
 it('distinguishes empty, cancelled, failed and saved backups and restores batches without projects', async () => {
 	loadLocale('en');
 	setLocale('en');

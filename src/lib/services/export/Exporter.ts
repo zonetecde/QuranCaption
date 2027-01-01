@@ -378,15 +378,12 @@ export default class Exporter {
 	}
 
 	static async backupAllProjects() {
-		const projectsDetails = globalState.userProjectsDetails;
+		const projectIds = await ProjectService.getProjectIdsForBackup();
 		const batches = await BatchService.loadAll();
-		if (!projectsDetails.length && !batches.length) return 'empty';
+		if (!projectIds.size && !batches.length) return 'empty';
 
 		const projects: Project[] = [];
-		for (const project of projectsDetails) {
-			const json = await ProjectService.load(project.id);
-			projects.push(json);
-		}
+		for (const id of projectIds) projects.push(await ProjectService.load(id));
 		const path = await ExportFileService.saveTextFile(
 			`qurancaption_backup_${Date.now()}.json`,
 			JSON.stringify({

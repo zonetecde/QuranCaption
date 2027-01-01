@@ -244,6 +244,15 @@ export function getTranslationTrimUnits(text: string): TranslationTrimUnit[] {
 }
 
 /**
+ * Compare les passages sans l'espace que l'IA peut insérer après un cadratin indexé.
+ * @param {string} text Passage source ou réponse IA.
+ * @returns {string} Clé de comparaison, jamais utilisée pour l'affichage.
+ */
+export function trimComparisonKey(text: string): string {
+	return text.replace(/—\s+/gu, '—').replace(/\s+/gu, ' ');
+}
+
+/**
  * Compte les unités de trim d'une traduction.
  *
  * @param {string} text Texte de traduction complet.

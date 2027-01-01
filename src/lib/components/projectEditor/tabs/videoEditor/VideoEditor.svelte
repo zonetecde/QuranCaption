@@ -9,7 +9,10 @@
 	} from '$lib/editor/selection/textSelection.svelte';
 	import { workspaceMedia, transitionLabels, touchTimeline } from '$lib/i18n/touchTimeline';
 	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import { TrackType } from '$lib/classes/enums';
 	import ProjectAssetSection from './assetsManager/ProjectAssetSection.svelte';
 	import MobileSheetHeader from '$lib/components/shared/MobileSheetHeader.svelte';
 	import { display } from '$lib/runes/display.svelte';
@@ -63,7 +66,38 @@
 	let sources: ReturnType<typeof AssetsManager>;
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
 	let height = $state(0);
-	const split = $derived(previewSplit(layout[splitKey], display.width, height));
+	let width = $state(0);
+	const stacked = $derived(compact && !landscape);
+	const tray = $derived(stacked && !sheet);
+	let tool = $state<'media' | 'tracks' | 'library'>('media');
+	const activeTool = $derived(
+		tool === 'library' ? (preferences.showTextLibrary ? 'text' : 'transition') : tool
+	);
+	const libraryOpen = $derived(compact && (sheet === 'library' || (tray && tool === 'library')));
+	const tabs = $derived([
+		['media', 'FolderOpen', $LL.batch.media()],
+		['tracks', 'Clapperboard', $workspaceMedia.shortTrack()],
+		['transition', 'Images', $transitionLabels.title()],
+		['text', 'Type', $touchTimeline.texts()]
+	] as const);
+	let dock: HTMLDivElement;
+	onMount(() => {
+		// Android décide dès le premier contact si holdForDrag pourra annuler le défilement.
+		if (compact) dock.addEventListener('touchmove', () => undefined, { passive: false });
+	});
+	// La timeline ignore le zoom de l’interface Android. Mesurer sa place en pixels tactiles.
+	const screenHeight = $derived((height * display.width) / Math.max(1, width));
+	// 194 px pour les poignées, les outils, la règle et une piste de chaque groupe.
+	const timelineMin = $derived(Math.min(45, Math.max(26, (194 / Math.max(1, screenHeight)) * 100)));
+	const mediaMax = $derived(100 - 28 - timelineMin);
+	const mediaHeight = $derived(Math.max(26, Math.min(mediaMax, layout.videoMediaHeightPercent)));
+	const previewMax = $derived(stacked ? 100 - timelineMin - 26 : 65);
+	const split = $derived(
+		Math.min(
+			stacked ? 100 - timelineMin - mediaHeight : 65,
+			previewSplit(layout[splitKey], display.width, stacked ? screenHeight : height)
+		)
+	);
 	const selected = $derived(inspectedMedia(true));
 	const selectionState = $derived(project && textSelection(project));
 	const studioLayer = $derived(
@@ -150,6 +184,11 @@
 
 	$effect(() => {
 		const panelRequest = globalState.uiState.searchPanel;
+		if (stacked && (panelRequest === 'library' || panelRequest === 'tools')) {
+			tool = panelRequest === 'library' ? 'library' : 'tracks';
+			drawer();
+			return;
+		}
 		if (compact && panelRequest === 'stockFilters') drawer('media');
 		if (
 			compact &&
@@ -163,7 +202,9 @@
 	class="video-editor"
 	class:compact
 	class:landscape
+	class:stacked
 	bind:clientHeight={height}
+	bind:clientWidth={width}
 	style:--split={split + '%'}
 >
 	<section class="work-area" class:timeline-layout={!compact}>
@@ -234,11 +275,14 @@
 				/>
 			{/if}
 			<div
+				bind:this={dock}
 				class="dock panel-end"
-				class:drawer={compact}
-				class:mobile-editor-sheet={compact}
+				class:tray
+				class:drawer={compact && !tray}
+				class:mobile-editor-sheet={compact && !tray}
+				style:height={tray ? mediaHeight + '%' : undefined}
 				class:is-dragging={!!sheetOffset}
-				hidden={compact ? !sheet : !right}
+				hidden={compact ? !sheet && !tray : !right}
 				class:expanded
 				style:transform={compact && sheetOffset ? 'translateY(' + sheetOffset + 'px)' : undefined}
 				style:width={compact ? undefined : grid.right + 'px'}
@@ -257,12 +301,48 @@
 						bind:sheetOffset
 					/>
 				{/if}
-				{#if compact && sheet === 'library'}<div class="flex-1 min-h-0">
+				{#if tray}
+					<nav class="tools" use:choiceKeys aria-label={$LL.editor.timeline()}>
+						{#each tabs as [key, icon, label]}
+							<button
+								data-video-tool={key}
+								aria-pressed={activeTool === key}
+								aria-label={key === 'tracks' ? $workspaceMedia.addTrack() : label}
+								onclick={() => {
+									if (key === 'text' || key === 'transition') {
+										tool = 'library';
+										preferences.showTextLibrary = key === 'text';
+									} else tool = key;
+								}}
+							>
+								<Icon name={icon} size={16} /><span>{label}</span>
+							</button>
+						{/each}
+					</nav>
+				{/if}
+				{#if tray && tool === 'tracks'}
+					<div class="track-options">
+						<button onclick={() => timeline.addTrack(TrackType.Video)}>
+							<Icon name="Video" size={23} />{$touchTimeline.videoTrack()}
+						</button>
+						<button onclick={() => timeline.addTrack(TrackType.Audio)}>
+							<Icon name="AudioLines" size={23} />{$touchTimeline.audioTrack()}
+						</button>
+					</div>
+				{:else if libraryOpen}
+					<div class="flex-1 min-h-0">
 						{@render library()}
-					</div>{/if}
-				<div class="flex-1 min-h-0" hidden={compact && sheet === 'library'}>
+					</div>
+				{/if}
+				<div class="flex-1 min-h-0" hidden={libraryOpen || (tray && tool === 'tracks')}>
 					<AssetsManager
 						bind:this={sources}
+						openFromTray={tray
+							? (source) => {
+									preferences.mediaSource = source;
+									drawer('media');
+								}
+							: undefined}
 						bind:browsing={preferences.browseMedia}
 						{editable}
 						inspecting={compact ? sheet === 'inspect' : right && !!inspecting}
@@ -279,10 +359,17 @@
 		{#if compact}
 			<DiviseurRedimensionnable
 				orientation={landscape ? 'vertical' : 'horizontal'}
-				bind:value={layout[splitKey]}
+				bind:value={
+					() => layout[splitKey],
+					(value) => {
+						layout[splitKey] = value;
+						if (stacked && value + mediaHeight > 100 - timelineMin)
+							layout.videoMediaHeightPercent = 100 - timelineMin - value;
+					}
+				}
 				displayedValue={split}
 				min={28}
-				max={65}
+				max={previewMax}
 				unit="percent"
 				dataTestId="video-preview-resizer"
 			/>
@@ -290,10 +377,10 @@
 		<TimelineRow
 			><Timeline
 				bind:this={timeline}
-				showTextTrack={holdingText ||
-					(preferences.showTextLibrary && (!compact || sheet === 'library'))}
+				showTextTrack={holdingText || (preferences.showTextLibrary && (!compact || libraryOpen))}
 				transitionsEnabled
-				holdMedia={compact && sheet === 'media' ? holdForDrop : undefined}
+				mediaLayout={stacked}
+				holdMedia={compact ? holdForDrop : undefined}
 				mediaOpen={sheet === 'media'}
 				openMedia={(stock) => {
 					drawer('media');
@@ -306,10 +393,27 @@
 				}}
 			/>
 		</TimelineRow>
+		{#if stacked}
+			<DiviseurRedimensionnable
+				orientation="horizontal"
+				reverse
+				unit="percent"
+				bind:value={layout.videoMediaHeightPercent}
+				displayedValue={mediaHeight}
+				min={26}
+				max={mediaMax}
+				dataTestId="video-media-resizer"
+			/>
+			{#if sheet}
+				<!-- Conserver les pistes à leur place pendant un glisser depuis le tiroir. -->
+				<div class="shrink-0" style:height={mediaHeight + '%'}></div>
+			{/if}
+		{/if}
 	</section>
 </div>
 {#snippet library()}
 	<TransitionLibrary
+		addSubtitleTrack={tray ? () => timeline.addTrack(TrackType.CustomClip) : undefined}
 		bind:texts={preferences.showTextLibrary}
 		beginTextDrag={(event, item) => {
 			if (event) holdForDrop(event, () => timeline.beginTextDrag(event, item));
@@ -394,13 +498,104 @@
 			gap: 0;
 		}
 	}
-	.compact .preview-area {
+	.compact .preview-area,
+	.stacked .viewer {
 		flex: 0 0 var(--split);
+	}
+	.stacked .preview-area {
+		display: contents;
+	}
+	.stacked .dock.tray {
+		order: 1;
+	}
+	.stacked .work-area > :global(.resizable-divider.horizontal) {
+		height: 15px;
+		background: var(--bg-primary);
+		border-block: 1px solid var(--border-color);
+		display: grid;
+		place-items: center;
+	}
+	.stacked .work-area > :global(.resizable-divider.horizontal)::after {
+		content: '';
+		width: 48px;
+		height: 5px;
+		border-radius: 5px;
+		background: var(--text-secondary);
+	}
+	.stacked .work-area > :global(.resizable-divider.horizontal.active)::after {
+		background: var(--accent-primary);
+	}
+	.tools,
+	.track-options {
+		display: flex;
+		align-items: center;
+	}
+	.tools {
+		height: 48px;
+		flex: none;
+		padding-inline: 6px;
+		border-bottom: 1px solid var(--border-color);
+	}
+	.tools button,
+	.track-options button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		height: 100%;
+		gap: 6px;
+		font-weight: 600;
+		font-size: 13px;
+		color: var(--text-secondary);
+	}
+	.tools button {
+		flex: 1 0 auto;
+		padding: 0 5px;
+		border-bottom: 2px solid transparent;
+	}
+	.tools button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		border-color: currentColor;
+	}
+	.tools button:active,
+	.track-options button:active {
+		background: var(--active-surface);
+	}
+	@media (width < 375px) {
+		.tools button {
+			font-size: 12px;
+			gap: 4px;
+		}
+	}
+	@media (width < 350px) {
+		.tools button :global(svg) {
+			display: none;
+		}
+	}
+	.track-options {
+		flex: 1;
+		min-height: 0;
+		gap: 12px;
+		padding: 12px;
+	}
+	.track-options button {
+		flex-direction: column;
+		max-height: 112px;
+		border-radius: 12px;
+		border: 1px solid var(--border-color);
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+	.track-options button :global(svg) {
+		color: #43bf8a;
+	}
+	.track-options button + button :global(svg) {
+		color: #a78bfa;
 	}
 	.video-editor.compact:has(.drawer:not([hidden])) {
 		overflow: visible;
 	}
-	.compact .dock {
+	.compact .dock.drawer {
 		position: absolute;
 		inset: calc(var(--split) - var(--transport-height, 46px)) 0
 			calc(-1 * var(--mobile-nav-height, 56px));

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import Exporter from '$lib/services/export/Exporter';
@@ -192,6 +193,7 @@
 			/></label
 		>
 	</section>
+	{#if display.compact}{@render outputSettings()}{/if}
 </aside>
 <div class="center copy">
 	<strong>{$LL.export.youtubeChaptersOption()}</strong><textarea
@@ -204,48 +206,51 @@
 			>{warning}</small
 		>{/if}
 </div>
-<aside class="right">
-	<h2>{chapterCopy.chapterFormat()}</h2>
-	<section>
-		<label
-			>{chapterCopy.textFormat()}<textarea
-				spellcheck="false"
-				bind:this={field}
-				bind:value={opts.ytbChaptersFormat}
-				onchange={saveChapterFormat}
-			></textarea></label
-		>
-		{#if withTranslation}
-			<label>
-				{chapterCopy.translationForVerse()}
-				{#if editions.length}
-					<Select
-						class="w-full"
-						bind:value={opts.ytbChaptersTranslationEditionName}
-						options={editions.map((edition) => ({
-							value: edition.name,
-							label: edition.language + ' ' + edition.author
-						}))}
-					/>
-				{:else}
-					<span class="danger-color">{$LL.editor.noTranslationsAvailable()}</span>
-				{/if}
-			</label>
-		{/if}
-		<strong>{$LL.export.desk.insert()}</strong>
-		<div>
-			{#each chapterPlaceholders as token}<button
-					onclick={() => {
-						field.setRangeText(token, field.selectionStart, field.selectionEnd, 'end');
-						opts.ytbChaptersFormat = field.value;
-						saveChapterFormat();
-						field.focus();
-					}}>＋ {token}</button
-				>{/each}
-		</div>
-		<ExportFolderPicker />
-	</section>
-</aside>
+{#snippet outputSettings()}
+	<aside class="right">
+		<h2>{chapterCopy.chapterFormat()}</h2>
+		<section>
+			<label
+				>{chapterCopy.textFormat()}<textarea
+					spellcheck="false"
+					bind:this={field}
+					bind:value={opts.ytbChaptersFormat}
+					onchange={saveChapterFormat}
+				></textarea></label
+			>
+			{#if withTranslation}
+				<label>
+					{chapterCopy.translationForVerse()}
+					{#if editions.length}
+						<Select
+							class="w-full"
+							bind:value={opts.ytbChaptersTranslationEditionName}
+							options={editions.map((edition) => ({
+								value: edition.name,
+								label: edition.language + ' ' + edition.author
+							}))}
+						/>
+					{:else}
+						<span class="danger-color">{$LL.editor.noTranslationsAvailable()}</span>
+					{/if}
+				</label>
+			{/if}
+			<strong>{$LL.export.desk.insert()}</strong>
+			<div>
+				{#each chapterPlaceholders as token}<button
+						onclick={() => {
+							field.setRangeText(token, field.selectionStart, field.selectionEnd, 'end');
+							opts.ytbChaptersFormat = field.value;
+							saveChapterFormat();
+							field.focus();
+						}}>＋ {token}</button
+					>{/each}
+			</div>
+			<ExportFolderPicker />
+		</section>
+	</aside>
+{/snippet}
+{#if !display.compact}{@render outputSettings()}{/if}
 <footer>
 	<button disabled={!text.trim()} onclick={() => navigator.clipboard.writeText(text)}
 		>{$LL.common.copy()}</button

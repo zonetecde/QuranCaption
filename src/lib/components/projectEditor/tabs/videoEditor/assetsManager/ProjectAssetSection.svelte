@@ -28,7 +28,11 @@
 
 	let bin: HTMLDivElement;
 	let dropping = $state(false);
-	let { openSource }: { openSource: (source: 'recitation' | 'link') => void } = $props();
+	let {
+		openSource,
+		tray = false
+	}: { openSource: (source: 'project' | 'recitation' | 'stock' | 'link') => void; tray?: boolean } =
+		$props();
 	let menu: ReturnType<typeof ContextMenu>;
 	const context = $derived(panelContext(globalState.currentProject!, 'project-media'));
 	let searching = $state(false);
@@ -270,7 +274,7 @@
 	}
 </script>
 
-<div class="bin" bind:this={bin}>
+<div class="bin" class:tray bind:this={bin}>
 	{#if dropping}
 		<div
 			class="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-(--accent-primary) bg-secondary p-3 text-center"
@@ -279,7 +283,28 @@
 			<strong>{$LL.editor.dropFilesHere()}</strong>
 		</div>
 	{/if}
-	{#if !display.compact}
+	{#if tray && !selectedAssets.length}
+		<header class="sources">
+			<button
+				class="device"
+				aria-label={$workspaceMedia.fromDevice()}
+				onclick={addAssetButtonClick}
+			>
+				<Icon name="Plus" /><span>{$workspaceMedia.files()}</span>
+			</button>
+			{#if !speech}
+				<button title={$workspaceMedia.recitation()} onclick={() => openSource('recitation')}>
+					<Icon name="Mic" /><span>{$workspaceMedia.shortRecitation()}</span>
+				</button>
+			{/if}
+			<button title={$LL.editor.stockMedia()} onclick={() => openSource('stock')}>
+				<Icon name="Images" /><span>{$workspaceMedia.stock()}</span>
+			</button>
+			<button aria-label={$workspaceMedia.search()} onclick={() => openSource('project')}>
+				<Icon name="Search" />
+			</button>
+		</header>
+	{:else if !display.compact}
 		<header>
 			<span class="text-accent"><Icon name="FolderOpen" size={18} /></span>
 			<strong class="truncate">{$workspaceMedia.project()}</strong>
@@ -316,7 +341,7 @@
 			>
 		</div>
 	{/if}
-	{#if searching || context.query || display.compact}
+	{#if !tray && (searching || context.query || display.compact)}
 		<div class="flex items-center mt-3 gap-1">
 			<input
 				type="search"
@@ -335,7 +360,7 @@
 				>{/if}
 		</div>
 	{/if}
-	<nav use:choiceKeys>
+	<nav use:choiceKeys hidden={tray}>
 		{#each filters as [type, label] (type)}<button
 				aria-pressed={type === preferences.assetFilter}
 				onclick={() => (preferences.assetFilter = type)}>{label}</button
@@ -351,7 +376,11 @@
 				onToggleSelection={() => toggleAssetSelection(asset.id)}
 			/>
 		{:else}
-			{#if !assets.length}
+			{#if !assets.length && tray}
+				<p class="flex h-full items-center justify-center text-sm text-secondary">
+					{speech ? $LL.editor.supportMediaTypes() : emptyCopy.mediaEmptyTitle()}
+				</p>
+			{:else if !assets.length}
 				<div class="media-empty-preferences">
 					<span class="media-empty-icon material-icons-outlined">graphic_eq</span>
 					<p class="text-sm font-semibold text-primary">
@@ -390,7 +419,7 @@
 					}}
 				/>{/if}
 		{/each}
-		{#if isMobile && display.compact && filtered.length}
+		{#if isMobile && display.compact && filtered.length && !tray}
 			<p
 				class="col-span-full flex items-center justify-center gap-2 px-3 py-3 text-xs text-thirdly"
 			>
@@ -399,7 +428,7 @@
 			</p>
 		{/if}
 	</div>
-	{#if display.compact}<button class="device" onclick={addAssetButtonClick}
+	{#if display.compact && !tray}<button class="device" onclick={addAssetButtonClick}
 			><Icon name="Plus" />{$workspaceMedia.fromDevice()}</button
 		>{/if}
 	{#if outside || (matching && allMatching && !areAllAssetsSelected)}
@@ -485,6 +514,48 @@
 </ContextMenu>
 
 <style>
+	.sources {
+		height: 54px;
+		gap: 6px;
+	}
+	.sources button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-width: 0;
+		height: 42px;
+		padding: 0 9px;
+		border-radius: 9px;
+		font-size: 13px;
+		font-weight: 600;
+	}
+	.sources button:not(.device) {
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+	.sources button:not(:last-child) {
+		flex: 1 1 auto;
+	}
+	.sources button:last-child {
+		width: 42px;
+		flex: none;
+	}
+	.sources span {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	@container (width < 380px) {
+		.sources button {
+			font-size: 12px;
+			padding-inline: 5px;
+			gap: 3px;
+		}
+	}
+	nav[hidden] {
+		display: none;
+	}
 	.bin {
 		position: relative;
 		min-height: 0;

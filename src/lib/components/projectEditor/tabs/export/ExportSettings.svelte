@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -101,6 +102,7 @@
 			<p role="status">{$LL.common.loading()}</p>
 		{/if}
 	</section>
+	{#if display.compact}{@render outputSettings()}{/if}
 </aside>
 <div class="center showcase">
 	{#if selected}
@@ -123,34 +125,37 @@
 		<p role="status">{$LL.common.loading()}</p>
 	{/if}
 </div>
-<aside class="right">
-	<h2>{thumbnailCopy.thumbnailSummary()}</h2>
-	<section>
-		<dl class="space-y-3 rounded-lg border border-color bg-accent p-4 text-sm">
-			<div>
-				<dt class="text-thirdly">{$LL.editor.surah()}</dt>
-				<dd class="text-primary">
-					{thumbnailSurah
-						? `${thumbnailSurah} ${Quran.surahs[thumbnailSurah - 1]?.name ?? ''}`
-						: $LL.editor.notSet()}
-				</dd>
-			</div>
-			<div>
-				<dt class="text-thirdly">{$LL.home.reciter()}</dt>
-				<dd class="break-words text-primary">
-					{thumbnailReciter && thumbnailReciter !== 'not set'
-						? thumbnailReciter
-						: $LL.editor.notSet()}
-				</dd>
-			</div>
-			<div>
-				<dt class="text-thirdly">{thumbnailCopy.thumbnailTranslationLanguage()}</dt>
-				<dd class="text-primary">{thumbnailLanguage}</dd>
-			</div>
-		</dl>
-		<p>{thumbnailCopy.thumbnailDescription()}</p>
-	</section>
-</aside>
+{#snippet outputSettings()}
+	<aside class="right">
+		<h2>{thumbnailCopy.thumbnailSummary()}</h2>
+		<section>
+			<dl class="space-y-3 rounded-lg border border-color bg-accent p-4 text-sm">
+				<div>
+					<dt class="text-thirdly">{$LL.editor.surah()}</dt>
+					<dd class="text-primary">
+						{thumbnailSurah
+							? `${thumbnailSurah} ${Quran.surahs[thumbnailSurah - 1]?.name ?? ''}`
+							: $LL.editor.notSet()}
+					</dd>
+				</div>
+				<div>
+					<dt class="text-thirdly">{$LL.home.reciter()}</dt>
+					<dd class="break-words text-primary">
+						{thumbnailReciter && thumbnailReciter !== 'not set'
+							? thumbnailReciter
+							: $LL.editor.notSet()}
+					</dd>
+				</div>
+				<div>
+					<dt class="text-thirdly">{thumbnailCopy.thumbnailTranslationLanguage()}</dt>
+					<dd class="text-primary">{thumbnailLanguage}</dd>
+				</div>
+			</dl>
+			<p>{thumbnailCopy.thumbnailDescription()}</p>
+		</section>
+	</aside>
+{/snippet}
+{#if !display.compact}{@render outputSettings()}{/if}
 
 <style>
 	.gallery {

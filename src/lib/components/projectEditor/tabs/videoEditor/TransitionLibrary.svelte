@@ -29,10 +29,12 @@
 
 	let {
 		texts = $bindable(false),
+		addSubtitleTrack,
 		beginTransitionDrag,
 		beginTextDrag
 	}: {
 		texts?: boolean;
+		addSubtitleTrack?: () => void;
 		beginTransitionDrag: (event: PointerEvent, item: TransitionDrag) => void;
 		beginTextDrag: (event: PointerEvent | undefined, item: TextTemplate) => void;
 	} = $props();
@@ -155,9 +157,9 @@
 	{/each}
 {/snippet}
 
-<div class="library">
+<div class="library" class:embedded={!!addSubtitleTrack}>
 	<header>
-		<div class="modes" use:choiceKeys>
+		<div class="modes" hidden={!!addSubtitleTrack} use:choiceKeys>
 			<button
 				type="button"
 				aria-pressed={!texts}
@@ -195,6 +197,11 @@
 	</header>
 	<div class="list" use:rememberScroll={memory}>
 		{#if texts}
+			{#if addSubtitleTrack && !memory.query}
+				<button class="effect w-full text-accent" onclick={addSubtitleTrack}>
+					<Icon name="Plus" />{$copy.freeTrack()}
+				</button>
+			{/if}
 			{#each templates.filter((t) => t.name
 					.toLocaleLowerCase()
 					.includes(memory.query.trim().toLocaleLowerCase())) as item (item.kind)}
@@ -281,6 +288,19 @@
 </ContextMenu>
 
 <style>
+	.embedded .modes {
+		display: none;
+	}
+	.embedded .search {
+		grid-column: 1;
+		grid-row: 1;
+	}
+	.embedded header {
+		padding-block: 5px;
+	}
+	.embedded .list {
+		overscroll-behavior: contain;
+	}
 	.modes {
 		display: flex;
 		gap: 0.2rem;

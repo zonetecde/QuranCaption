@@ -26,6 +26,9 @@ before adding other layers.
 
 ### Edit by touch
 
+Tap the logo or project name to save and return to the library. Hold either one or tap the down
+arrow beside the name to open the project menu.
+
 On Android, tap a clip and use **Actions** for its menu. Hold and drag to move it. In other touch
 layouts, hold a clip for its menu, or tap a media clip and then drag to move it. Pinch to zoom and
 drag a clip edge to shorten it. To add a transition by touch, place the playhead at a cut between
@@ -54,7 +57,14 @@ For example, choose **Style → Background → Smoked glass**. Hold the applied 
 and open **Effects**. Adjust **Background Opacity** until the text stays readable on the brightest
 part of the shot.
 
-Tap **Export → Video** and choose a range, resolution and frame rate. On Android check **Save to**,
+Tap **Export** in the bottom navigation bar. **Video** opens by default. Drag the handles
+between the preview, timeline and settings to resize them. Choose a range, resolution and frame
+rate in the lower panel. Scroll down for the file name and other settings.
+
+Tap a format at the bottom to switch exports. Tap **Editor** to return to the previous editor.
+You can also swipe left or right across the bottom bar to switch between the editor and export.
+
+On Android check **Save to**,
 then start the export and keep the app open while it captures frames. Open the result from the
 notification or share it from the monitor. If the device disables the selected codec or rejects the
 settings, try a lower resolution or frame rate and choose an available codec.

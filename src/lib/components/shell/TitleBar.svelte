@@ -6,7 +6,7 @@
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { capabilities, desktopShortcuts, isWindows } from '$lib/platform/capabilities';
+	import { capabilities, desktopShortcuts, isMobile, isWindows } from '$lib/platform/capabilities';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import Navigator from '../projectEditor/Navigator.svelte';
 	import Icon from '../shared/Icon.svelte';
@@ -115,6 +115,43 @@
 		// Discord Rich Presence
 		discordService.setIdleState();
 	}
+	let pressing = $state(false);
+	let held = false;
+	$effect(() => {
+		if (!pressing || !project) return;
+		const timer = setTimeout(() => {
+			held = true;
+			menu = true;
+		}, 450);
+		return () => clearTimeout(timer);
+	});
+
+	/** Annule le délai dès que le doigt quitte le bouton. @returns {void} */
+	function endPress(): void {
+		pressing = false;
+	}
+
+	const homeEvents = $derived(
+		isMobile && project
+			? {
+					onpointerdown: (event: PointerEvent) => {
+						if (!event.isPrimary || event.button !== 0) return;
+						held = false;
+						pressing = true;
+					},
+					onpointerup: endPress,
+					onpointercancel: endPress,
+					onpointerleave: endPress,
+					oncontextmenu: (event: MouseEvent) => event.preventDefault(),
+					onclick: (event: MouseEvent) => {
+						// Le clic émis au relâchement ne doit ni quitter le projet ni refermer le menu.
+						if (held && event.detail) event.stopPropagation();
+						else void home();
+					}
+				}
+			: { onclick: home }
+	);
+
 	/** Renomme le projet encore actif. @returns {Promise<void>} */
 	async function rename(): Promise<void> {
 		menu = false;
@@ -320,19 +357,28 @@
 	class:library={!project && globalState.currentPage === 'home'}
 	class="relative shrink-0 flex items-center z-50 bg-titlebar"
 >
-	<button class="brand" onclick={home} title={$LL.batch.backToHome()}>
+	<button class="brand" {...homeEvents} title={$LL.batch.backToHome()}>
 		<img src="favicon.png" alt="Quran Caption" width="32" height="32" /><strong
 			>Quran Caption</strong
 		>
 	</button>
 	{#if project}
 		<div class="project relative min-w-0">
-			<button class="name" aria-expanded={menu} bind:this={trigger} onclick={() => (menu = !menu)}
-				><span dir="auto" class="truncate">{project.detail.name}</span><Icon
-					name="ChevronDown"
-					size={14}
-				/></button
+			{#if isMobile}
+				<button class="name" {...homeEvents} title={$LL.batch.backToHome()}>
+					<span dir="auto" class="truncate">{project.detail.name}</span>
+				</button>
+			{/if}
+			<button
+				class={isMobile ? 'icon-button' : 'name'}
+				aria-label={isMobile ? $LL.common.actions() : undefined}
+				aria-expanded={menu}
+				bind:this={trigger}
+				onclick={() => (menu = !menu)}
 			>
+				{#if !isMobile}<span dir="auto" class="truncate">{project.detail.name}</span>{/if}
+				<Icon name="ChevronDown" size={14} />
+			</button>
 			{#if menu}
 				<div class="popup project-menu" bind:this={popup}>
 					<button onclick={rename}
@@ -453,7 +499,25 @@
 			}
 		}}
 	>
-		<span class="material-icons-outlined">forum</span>
+		<svg
+			aria-hidden="true"
+			width="22"
+			height="22"
+			viewBox="0 0 24 24"
+			class="pointer-events-none shrink-0"
+		>
+			<path
+				d="M6 3h12a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8l-6 3V7a4 4 0 0 1 4-4Z"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.85"
+				stroke-linejoin="round"
+			/>
+			<path
+				d="M12 5.3C12.9 9 14 10.1 17.7 11 14 11.9 12.9 13 12 16.7 11.1 13 10 11.9 6.3 11 10 10.1 11.1 9 12 5.3Z"
+				fill="var(--accent-primary)"
+			/>
+		</svg>
 		{#if globalState.settings?.persistentUiState.showDottyHint}
 			<span
 				aria-hidden="true"
@@ -476,8 +540,9 @@
 		<span class="material-icons" aria-hidden="true">settings</span>
 	</button>
 
-	{#if project}
-		{@render monitor()}<button
+	{@render monitor()}
+	{#if project && (!isMobile || !display.compact)}
+		<button
 			id="export-mode"
 			class="export"
 			aria-current={tab === ProjectEditorTabs.Export ? 'page' : undefined}
@@ -509,7 +574,7 @@
 				>{#if !display.compact}<Icon name="Upload" />{/if}{$LL.status.export()}</span
 			>
 		</button>
-	{:else}{@render monitor()}{@render extras()}{/if}
+	{:else if !project}{@render extras()}{/if}
 	{#if capabilities.windowControls && !display.compact}
 		<div class="window" class:mac={macWindow} dir="ltr">
 			{#if macWindow}
@@ -780,6 +845,14 @@
 		height: 34px;
 		padding: 0 17px;
 		font-weight: 650;
+	}
+	.project > .icon-button[aria-expanded='false'] {
+		background: transparent;
+		color: var(--text-secondary);
+	}
+	.project > .icon-button[aria-expanded='true'] {
+		background: var(--bg-accent);
+		color: var(--text-primary);
 	}
 	.export:hover {
 		filter: brightness(1.09);

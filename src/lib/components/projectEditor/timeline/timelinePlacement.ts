@@ -95,6 +95,7 @@ export function timelinePlacement(
 	const options = { capture: true, signal: controller.signal };
 	let cancel: (() => void) | undefined;
 	let repeatedClip: HTMLElement | undefined;
+	let lastTap: { clip: Element; event: MouseEvent } | undefined;
 
 	/** @param {TimelineEditPlan} plan Résultat affiché. @param {string} [edition] Piste saisie. @param {Asset} [asset] Média déposé. @returns {Promise<void>} Insère le montage puis révèle la destination. */
 	async function commit(plan: TimelineEditPlan, edition?: string, asset?: Asset): Promise<void> {
@@ -361,12 +362,13 @@ export function timelinePlacement(
 				}
 			} else if ((pane && root.contains(pane)) || ruler) {
 				if (!mobileClip && pane && !overHeader && (asset || Math.abs(y - down.clientY) >= 6)) {
-					const kind =
-						pane.dataset.pane === 'audio' ? TrackType.Audio : asset ? TrackType.Video : lane!.type;
+					// Sur mobile, la ligne survolée distingue le son dans le volet commun.
+					const audio = pane.dataset.pane === 'audio' || row?.dataset.kind === TrackType.Audio;
+					const kind = audio ? TrackType.Audio : asset ? TrackType.Video : lane!.type;
 					if (
 						types.includes(kind) &&
 						kind !== TrackType.Subtitle &&
-						(kind === TrackType.Audio) === (pane.dataset.pane === 'audio')
+						(kind === TrackType.Audio) === audio
 					) {
 						if (previousEdge && row?.hasAttribute('data-provisional') && previousEdge.type === kind)
 							edge = previousEdge;
@@ -530,6 +532,34 @@ export function timelinePlacement(
 		(event) => {
 			const item = repeatedClip;
 			repeatedClip = undefined;
+			const clip =
+				event instanceof PointerEvent &&
+				event.pointerType === 'touch' &&
+				event.target instanceof Element &&
+				!event.target.closest('.timeline-grip, button:not([data-edition]), input, .envelope') &&
+				event.target.closest('[data-edit-clip], [data-overlay-clip], [data-animation-clip]');
+			// Ouvrir les actions avant que le second appui ne désélectionne le clip.
+			if (
+				clip &&
+				lastTap?.clip === clip &&
+				event.timeStamp - lastTap.event.timeStamp < 300 &&
+				Math.hypot(event.clientX - lastTap.event.clientX, event.clientY - lastTap.event.clientY) <
+					24
+			) {
+				lastTap = undefined;
+				event.preventDefault();
+				event.stopPropagation();
+				// Le double-clic émis ensuite par Android ouvrirait aussi l'éditeur de traduction.
+				if (clip.hasAttribute('data-edition'))
+					clip.addEventListener('dblclick', (e) => e.stopPropagation(), {
+						capture: true,
+						once: true,
+						signal: AbortSignal.timeout(150)
+					});
+				clip.dispatchEvent(new MouseEvent('contextmenu', event));
+				return;
+			}
+			lastTap = clip ? { clip, event } : undefined;
 			if (!item || !(event.target instanceof Node) || !item.contains(event.target)) return;
 			event.stopPropagation();
 			dismissClipSelection(project);

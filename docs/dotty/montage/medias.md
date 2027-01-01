@@ -8,6 +8,15 @@ rights of selected media before publishing.
 
 ### Import files
 
+On a phone in portrait mode, **Editor** shows the preview, timeline and tool panel together.
+Drag the handles above and below the timeline to resize the panels. In **Media**, tap **Local files**,
+**Recitation** (recitation projects only) or **Stock**. Use the search icon for filters and other
+sources. Tap **+** beside a file or hold and drag it onto a track.
+
+Choose **Track** to add video or audio tracks, **Transitions** for effects or **Text** for text
+templates and free subtitle tracks. The source and translation rows are omitted from this timeline.
+They remain visible in the preview when enabled.
+
 1. Open **Video editor → Import media** and choose a video, audio file, or image. You can also drag
    a file into the desktop editor. Check the proposed destination before dropping it.
 2. If a video contains the recitation, keep **Video & Audio**. Choose **Audio Only** for a separate

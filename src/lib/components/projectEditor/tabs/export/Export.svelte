@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PanelRails from '../../PanelRails.svelte';
-	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
+	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
@@ -14,8 +14,6 @@
 	import ExportProjectData from './ExportProjectData.svelte';
 	import ExportSubtitles from './ExportSubtitles.svelte';
 	import ExportYtbChapters from './ExportYtbChapters.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
-	import Icon from '$lib/components/shared/Icon.svelte';
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const grid = $derived(workspaceWidths(layout, display.width));
 	const opts = $derived(globalState.getExportState);
@@ -32,20 +30,29 @@
 			};
 		};
 	});
-	let panel = $state<'range' | 'output' | null>(null);
-	const output = $derived(panel === 'output');
-	const expanded = $derived(panel !== null);
 	const temporal = $derived(choice === 'video' || choice === 'images');
 	let height = $state(0);
 	const landscape = $derived(display.compact && display.orientation === 'landscape');
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
-	const split = $derived(previewSplit(layout[splitKey], display.width, height));
 	const sheetKey = $derived(landscape ? 'exportLandscapeSheet' : 'exportSheet');
-	const sheet = $derived(Math.min(70, Math.max(24, layout[sheetKey] || 46)));
+	// Réserver la place des deux poignées et des commandes de la timeline.
+	const timelineMin = $derived(
+		Math.min(
+			landscape ? 66 : 42,
+			Math.max(20, ((landscape ? 162 : 188) * 100) / Math.max(1, height))
+		)
+	);
+	const minSheet = 32;
+	const maxSplit = $derived(landscape ? 60 : 100 - timelineMin - minSheet);
+	const split = $derived(
+		Math.min(maxSplit, Math.max(landscape ? 32 : 24, layout[splitKey] || (landscape ? 44 : 31)))
+	);
+	const maxSheet = $derived(100 - timelineMin - (landscape ? 0 : split));
+	const sheet = $derived(
+		Math.min(maxSheet, Math.max(minSheet, layout[sheetKey] || (landscape ? 40 : 45)))
+	);
 
 	$effect(() => {
-		void choice;
-		panel = null;
 		if (
 			(isAndroid && choice === 'images') ||
 			(globalState.currentProject?.kind === 'speech' &&
@@ -53,29 +60,18 @@
 		)
 			opts.selectedChoice = 'video';
 	});
-
-	$effect(() => {
-		const panelRequest = globalState.uiState.searchPanel;
-		if (display.compact && (panelRequest === 'range' || panelRequest === 'output'))
-			panel = panelRequest;
-	});
 </script>
 
 <div
 	class="export-desk"
-	class:output
 	class:timeline-layout={temporal && !display.compact}
 	class:temporal
-	class:expanded
 	bind:clientHeight={height}
 	style:--split={split + '%'}
 	style:--sheet={sheet + '%'}
 	style:--left={grid.left + 'px'}
 	style:--right={grid.right + 'px'}
-	use:androidBackButton={() => {
-		if (display.compact && expanded) panel = null;
-		else document.getElementById('export-mode')?.click();
-	}}
+	use:androidBackButton={() => document.getElementById('export-mode')?.click()}
 >
 	{#if !display.compact}<PanelRails />{/if}
 	{#key globalState.currentProject}
@@ -114,44 +110,23 @@
 			unit="percent"
 			bind:value={layout[splitKey]}
 			displayedValue={split}
-			min={28}
-			max={65}
+			min={landscape ? 32 : 24}
+			max={maxSplit}
 			class="preview-divider"
+			dataTestId="export-preview-resizer"
 		/>
-		{#if expanded}
-			<Divider
-				orientation="horizontal"
-				reverse
-				unit="percent"
-				bind:value={layout[sheetKey]}
-				displayedValue={sheet}
-				min={24}
-				max={70}
-				class="sheet-divider"
-			/>
-		{/if}
+		<Divider
+			orientation="horizontal"
+			reverse
+			unit="percent"
+			bind:value={layout[sheetKey]}
+			displayedValue={sheet}
+			min={minSheet}
+			max={maxSheet}
+			class="sheet-divider"
+			dataTestId="export-settings-resizer"
+		/>
 	{/if}
-	<div class="panels">
-		<button
-			aria-pressed={temporal ? panel === 'range' : !output}
-			onclick={() => {
-				panel = temporal && panel !== 'range' ? 'range' : null;
-			}}
-			><Icon name={choice === 'thumbnail' ? 'Image' : 'Scissors'} />{choice === 'thumbnail'
-				? $LL.export.thumbnailTemplates()
-				: choice === 'video' || choice === 'images'
-					? $LL.export.desk.range()
-					: $LL.export.contentSelection()}</button
-		><button
-			aria-pressed={output}
-			onclick={() => {
-				panel = temporal && output ? null : 'output';
-			}}
-			><Icon name="SlidersHorizontal" />{choice === 'thumbnail'
-				? $LL.export.thumbnailSummary()
-				: $LL.export.desk.output()}</button
-		>
-	</div>
 </div>
 
 <style>
@@ -202,9 +177,6 @@
 	}
 	.b {
 		grid-area: b;
-	}
-	.panels {
-		display: none;
 	}
 	.export-desk :global(.left) {
 		grid-area: l;
@@ -261,8 +233,7 @@
 		font-size: var(--ui-meta);
 		line-height: 1.55;
 	}
-	.export-desk :global(:is(aside, footer) button),
-	.panels button {
+	.export-desk :global(:is(aside, footer) button) {
 		cursor: pointer;
 		min-height: 32px;
 		font-size: var(--ui-label);
@@ -278,8 +249,7 @@
 		color: var(--text-primary);
 	}
 
-	.export-desk :global(button[aria-pressed='true']),
-	.panels button[aria-pressed='true'] {
+	.export-desk :global(button[aria-pressed='true']) {
 		background: var(--active);
 		color: var(--blue);
 	}
@@ -355,51 +325,6 @@
 	.export-desk :global(.center.copy) {
 		padding: 22px 30px;
 	}
-	@media (width<64rem) {
-		.export-desk {
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'c' 'p' 'l' 'f';
-			grid-template-rows: 40% 40px minmax(0, 1fr) auto;
-		}
-		.split,
-		.export-desk :global(.right),
-		.output :global(.left) {
-			display: none;
-		}
-		.output :global(.right) {
-			display: block;
-			grid-area: l;
-		}
-		.panels {
-			grid-area: p;
-			display: flex;
-			border-block: 1px solid var(--line);
-		}
-		.panels button {
-			flex: 1;
-		}
-		.export-desk :global(aside h2:not(:has(button))) {
-			display: none;
-		}
-		.export-desk :global(aside section),
-		.export-desk :global(footer),
-		.export-desk :global(.center.copy) {
-			padding: 12px;
-			gap: 10px;
-		}
-		.export-desk :global(footer) {
-			max-height: 27dvh;
-			padding-bottom: max(10px, env(safe-area-inset-bottom));
-		}
-	}
-	@media (width<64rem) and (orientation: landscape) {
-		.export-desk {
-			grid-template-columns: 1fr 44%;
-			grid-template-areas: 'c p' 'c l' 'c f';
-			grid-template-rows: 36px 1fr auto;
-		}
-	}
-
 	@media (width>=64rem) {
 		.temporal :global(aside h2) {
 			padding-inline: clamp(8px, 12% - 17px, 18px);
@@ -419,47 +344,79 @@
 		}
 	}
 	@media (width<64rem) {
+		.export-desk {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'c' 'l' 'f';
+			grid-template-rows: 36% minmax(0, 1fr) auto;
+		}
+		.split {
+			display: none;
+		}
 		.temporal {
-			position: relative;
-			grid-template-areas: 'c' 'd' 't' 'p' 'f';
-			grid-template-rows: var(--split) 1px minmax(0, 1fr) 40px auto;
+			grid-template-areas: 'c' 'd' 't' 's' 'l' 'f';
+			grid-template-rows:
+				var(--split) 14px calc(100% - var(--split) - var(--sheet) - 28px)
+				14px minmax(0, 1fr) auto;
 		}
 		.temporal :global(.preview-divider) {
 			grid-area: d;
 		}
-		.temporal :global(aside) {
-			display: none;
-		}
-		.temporal.expanded:not(.output) :global(aside.left),
-		.temporal.expanded.output :global(aside.right) {
-			display: block;
-			position: absolute;
-			grid-area: 1/1/5/-1;
-			inset: auto 0 40px;
-			height: var(--sheet);
-			z-index: 42;
-			border-radius: 16px 16px 0 0;
-			box-shadow: 0 -8px 24px #0004;
-		}
 		.temporal :global(.sheet-divider) {
-			position: absolute;
-			grid-area: 1/1/5/-1;
-			inset: auto 0 calc(var(--sheet) + 40px);
-			z-index: 43;
+			grid-area: s;
 		}
-		.temporal :global(.sheet-divider::after) {
+		.temporal > :global(.resizable-divider) {
+			display: grid;
+			place-items: center;
+			width: 100%;
+			height: 100%;
+			background: var(--bg-primary);
+			border-block: 1px solid var(--line);
+		}
+		.temporal > :global(.resizable-divider::after) {
 			content: '';
-			position: absolute;
-			top: 3px;
-			left: 45%;
-			width: 10%;
-			height: 4px;
-			background: var(--text-thirdly);
+			width: 48px;
+			height: 5px;
 			border-radius: 8px;
+			background: var(--text-thirdly);
 		}
-		.temporal :global(footer) {
+		.temporal > :global(.resizable-divider:is(.active, :focus-visible)::after) {
+			background: var(--blue);
+		}
+		.export-desk :global(aside.left) {
+			overscroll-behavior: contain;
+		}
+		.export-desk :global(aside.right) {
+			overflow: visible;
+		}
+		.export-desk :global(aside h2) {
+			min-height: 36px;
+			padding-inline: 14px;
+			gap: 8px;
+			border: 0;
+		}
+		.export-desk :global(:is(aside, .center.copy) section),
+		.export-desk :global(.center.copy) {
+			padding: 10px 14px;
+			gap: 10px;
+		}
+		.export-desk :global(aside.right section.quality) {
+			order: -1;
+			display: grid;
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+			align-items: end;
+		}
+		.export-desk :global(aside.left > h2 + section:first-of-type),
+		.export-desk :global(aside.right section.quality) {
+			padding-top: 0;
+		}
+		.export-desk :global(footer) {
 			max-height: 20dvh;
-			padding: 6px 12px;
+			padding: 7px 12px;
+		}
+		.export-desk :global(footer:has(> button.primary)) {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: center;
 		}
 		.temporal :global(footer .action) {
 			display: flex;
@@ -471,15 +428,29 @@
 		}
 	}
 	@media (width<64rem) and (orientation: landscape) {
-		.temporal {
-			grid-template-columns: var(--split) 1px minmax(0, 1fr);
-			grid-template-areas: 'c d t' 'c d p' 'c d f';
-			grid-template-rows: minmax(0, 1fr) 38px auto;
+		.export-desk {
+			grid-template-columns: minmax(0, 1fr) 52%;
+			grid-template-areas: 'c l' 'c f';
+			grid-template-rows: minmax(0, 1fr) auto;
 		}
-		.temporal.expanded:not(.output) :global(aside.left),
-		.temporal.expanded.output :global(aside.right),
-		.temporal :global(.sheet-divider) {
-			grid-area: 1/3/3/4;
+		.temporal {
+			grid-template-columns: var(--split) 14px minmax(0, 1fr);
+			grid-template-areas: 'c d t' 'c d s' 'c d l' 'f d l';
+			grid-template-rows: calc(100% - var(--sheet) - 14px) 14px minmax(0, 1fr) auto;
+		}
+		.temporal :global(footer .action small) {
+			display: none;
+		}
+		.temporal :global(.export-timeline) {
+			--toolbar-height: 38px;
+		}
+		.temporal > :global(.preview-divider) {
+			border: 0;
+			border-inline: 1px solid var(--line);
+		}
+		.temporal > :global(.preview-divider::after) {
+			width: 5px;
+			height: 40px;
 		}
 	}
 </style>

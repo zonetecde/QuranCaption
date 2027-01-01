@@ -1,5 +1,4 @@
 <script lang="ts">
-	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
@@ -23,6 +22,7 @@
 		[ProjectEditorTabs.Export]: 'export'
 	};
 
+	const mobile = $derived(isMobile && display.compact);
 	const tabs = $derived([
 		{
 			name: display.compact ? $workspaceMedia.editor() : $LL.status.videoEditor(),
@@ -36,24 +36,39 @@
 		},
 		{ name: $LL.status.translations(), icon: 'Languages', value: ProjectEditorTabs.Translations },
 		{ name: $LL.status.style(), icon: 'WandSparkles', value: ProjectEditorTabs.Style },
-		{ name: $animationLabels.title(), icon: 'RotateCcw', value: ProjectEditorTabs.Animations }
+		{ name: $animationLabels.title(), icon: 'RotateCcw', value: ProjectEditorTabs.Animations },
+		...(mobile
+			? [{ name: $LL.status.export(), icon: 'Upload', value: ProjectEditorTabs.Export }]
+			: [])
 	]);
+
+	let previousTab: ProjectEditorTabs = ProjectEditorTabs.VideoEditor;
+	let swipeStart = $state<Touch>();
+	let moved = false;
+	let barWidth = $state(1);
+	let drag = $state(0);
+	let side = $state(1);
 
 	$effect(() => {
 		const currentSection = globalState.currentProject!.projectEditorState.currentTab;
+		if (currentSection !== ProjectEditorTabs.Export) previousTab = currentSection;
 		AnalyticsService.checkpoint(ANALYTICS_SECTION_NAMES[currentSection]);
 	});
 
 	async function setActiveTab(tabValue: ProjectEditorTabs) {
-		if (globalState.currentProject?.projectEditorState.currentTab === tabValue)
-			return onReselect?.();
+		const project = globalState.currentProject;
+		if (!project) return;
+		if (project.projectEditorState.currentTab === tabValue) return onReselect?.();
 		if (
 			globalState.shared.wbwEdit.requestClose &&
 			!(await globalState.shared.wbwEdit.requestClose())
 		)
 			return;
-		clearSelection(globalState.currentProject!);
-		globalState.currentProject!.projectEditorState.currentTab = tabValue;
+		if (globalState.currentProject !== project) return;
+		if (tabValue === ProjectEditorTabs.Export)
+			project.projectEditorState.export.selectedChoice = 'video';
+		else clearSelection(project);
+		project.projectEditorState.currentTab = tabValue;
 		if (display.compact && isStyleWorkspace(tabValue)) {
 			// Attendre le montage du nouvel onglet avant de revenir à son catalogue.
 			await tick();
@@ -61,7 +76,7 @@
 		}
 	}
 
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isAndroid, isMobile } from '$lib/platform/capabilities';
 	type ExportChoiceId = 'video' | 'subtitles' | 'chapters' | 'project' | 'thumbnail' | 'images';
 
 	const choices: { id: ExportChoiceId; label: () => string; icon: string; hint: () => string }[] =
@@ -69,25 +84,25 @@
 			{
 				id: 'video',
 				label: () => $LL.export.videoExportOption(),
-				icon: 'Clapperboard',
+				icon: 'Video',
 				hint: () => $LL.export.videoExportDescription()
 			},
 			{
 				id: 'subtitles',
 				label: () => $LL.export.subtitlesExportOption(),
-				icon: 'Subtitles',
+				icon: 'Type',
 				hint: () => $LL.export.subtitlesExportDescription()
 			},
 			{
 				id: 'chapters',
 				label: () => $LL.export.youtubeChaptersOption(),
-				icon: 'List',
+				icon: 'Bookmark',
 				hint: () => $LL.export.youtubeChaptersDescription()
 			},
 			{
 				id: 'project',
 				label: () => $LL.export.projectDataOption(),
-				icon: 'FolderOpen',
+				icon: 'FileBraces',
 				hint: () => $LL.export.projectDataDescription()
 			},
 			{
@@ -124,65 +139,178 @@
 		globalState.getExportState.selectedChoice = id;
 	}
 
+	/** @returns {void} Rétablit l’onglet actif avant l’ouverture de l’export mobile. */
+	function leaveExport(): void {
+		if (exporting && globalState.currentProject)
+			globalState.currentProject.projectEditorState.currentTab = previousTab;
+	}
+
 	const exporting = $derived(
 		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export
 	);
 </script>
 
-<nav use:choiceKeys class:exporting data-tauri-drag-region>
-	{#if exporting}
-		{#if display.compact}<Select
-				label={$LL.export.exportType()}
-				class="m-auto"
-				value={selectedChoice}
-				onChange={select}
-				options={availableChoices.map((c) => ({ value: c.id, label: c.label() }))}
-			/>
-		{:else}{#each availableChoices as c}<button
+<nav
+	aria-label={exporting ? $LL.export.exportType() : undefined}
+	class:mobile
+	class:exporting
+	class:dragging={!!swipeStart}
+	style:--drag={(drag * 100) / barWidth + '%'}
+	style:--side={side * 100 + '%'}
+	data-tauri-drag-region
+	ontouchstart={(event) => {
+		if (!mobile) return;
+		moved = false;
+		drag = 0;
+		swipeStart = event.touches.length === 1 ? event.touches[0] : undefined;
+		barWidth = event.currentTarget.getBoundingClientRect().width;
+		side = event.currentTarget.matches(':dir(rtl)') ? -1 : 1;
+	}}
+	ontouchmove={(event) => {
+		if (!swipeStart) return;
+		const dx = event.touches[0].clientX - swipeStart.clientX;
+		const dy = event.touches[0].clientY - swipeStart.clientY;
+		if (Math.hypot(dx, dy) > 8) moved = true;
+		if (Math.abs(dx) <= Math.abs(dy) * 1.5) {
+			drag = 0;
+			return;
+		}
+		// Placer la barre masquée du côté que le doigt découvre, dans les deux sens.
+		side = exporting ? Math.sign(dx) : -Math.sign(dx);
+		drag = dx;
+	}}
+	ontouchend={(event) => {
+		if (!swipeStart) return;
+		const distance = Math.abs(drag);
+		swipeStart = undefined;
+		drag = 0;
+		if (event.cancelable) {
+			// Après un balayage, Chromium peut ignorer le clic synthétique suivant.
+			event.preventDefault();
+			if (!moved && event.target instanceof Element) event.target.closest('button')?.click();
+		}
+		if (distance < 40) return;
+		if (exporting) leaveExport();
+		else void setActiveTab(ProjectEditorTabs.Export);
+	}}
+	ontouchcancel={() => {
+		swipeStart = undefined;
+		drag = 0;
+	}}
+>
+	{#if exporting || mobile}
+		<div class="formats" use:choiceKeys inert={!exporting}>
+			{#if mobile}
+				<button
+					id={exporting ? 'export-mode' : undefined}
+					class="back"
+					type="button"
+					aria-label={$LL.export.desk.back()}
+					onclick={leaveExport}
+				>
+					<Icon name="ChevronLeft" size={24} />
+					<Icon name="Clapperboard" size={19} />
+					<span>{$workspaceMedia.editor()}</span></button
+				>
+			{/if}
+			{#each availableChoices as c}<button
 					type="button"
 					data-choice={c.id}
 					title={c.label()}
 					aria-label={c.label()}
-					aria-current={selectedChoice === c.id ? 'page' : undefined}
+					aria-current={exporting && selectedChoice === c.id ? 'page' : undefined}
 					onclick={() => select(c.id)}
 				>
-					<Icon name={c.icon} size={16} />
+					<Icon name={c.icon} size={display.compact ? 19 : 16} />
 					{#if c.id === 'chapters' || c.id === 'project'}
 						<span class="full">{c.label()}</span>
 						<span class="short">{shortTabs[c.id]()}</span>
 					{:else}
 						<span>{c.label()}</span>
 					{/if}
-				</button>{/each}{/if}
-	{:else}{#each tabs as tab (tab.value)}
-			<button
-				data-tab
-				title={tab.name}
-				aria-current={globalState.currentProject!.projectEditorState.currentTab === tab.value
-					? 'page'
-					: undefined}
-				type="button"
-				onclick={() => setActiveTab(tab.value)}
-			>
-				<Icon name={tab.icon} size={display.compact ? 19 : 17} /><span>{tab.name}</span></button
-			>
-		{/each}{/if}
+				</button>{/each}
+		</div>
+	{/if}
+	{#if !exporting || mobile}
+		<div class="editor" use:choiceKeys inert={exporting}>
+			{#each tabs as tab (tab.value)}
+				<button
+					data-tab
+					class:forward={tab.value === ProjectEditorTabs.Export}
+					title={tab.name}
+					aria-current={globalState.currentProject!.projectEditorState.currentTab === tab.value
+						? 'page'
+						: undefined}
+					type="button"
+					onclick={() => setActiveTab(tab.value)}
+				>
+					{#if tab.value === ProjectEditorTabs.Export}<Icon name="ChevronRight" size={24} />{/if}
+					<Icon name={tab.icon} size={display.compact ? 19 : 17} />
+					<span>{tab.name}</span></button
+				>
+			{/each}
+		</div>
+	{/if}
 </nav>
 
 <style>
-	@media (width<64rem) {
-		nav.exporting {
-			height: var(--mobile-nav-height, 56px);
-			border-bottom: 1px solid var(--border-color);
-		}
-	}
-
 	nav {
 		display: flex;
 		align-items: stretch;
 		gap: 3px;
 		height: 100%;
 		min-width: 0;
+	}
+	.formats,
+	.editor {
+		display: contents;
+	}
+	.mobile {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		overflow: clip;
+		touch-action: pan-y;
+	}
+	.mobile > div {
+		grid-area: 1 / 1;
+		display: flex;
+		gap: inherit;
+		translate: var(--drag) 0;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.mobile:not(.dragging) > div {
+			transition: translate 220ms ease-out;
+		}
+	}
+	.formats[inert] {
+		translate: calc(var(--drag) + var(--side)) 0;
+	}
+	.editor[inert] {
+		translate: calc(var(--drag) - var(--side)) 0;
+	}
+	.mobile :is(.back, .forward) {
+		display: grid;
+		grid-template-rows: 19px auto;
+		align-content: center;
+		justify-items: center;
+		column-gap: 0;
+	}
+	.back {
+		grid-template-columns: 16px minmax(0, 1fr);
+		border-inline-end: 1px solid var(--border-color);
+	}
+	.forward {
+		grid-template-columns: minmax(0, 1fr) 16px;
+		border-inline-start: 1px solid var(--border-color);
+	}
+	:is(.back, .forward) > :global(svg:first-child) {
+		grid-row: 1 / -1;
+	}
+	.forward > :global(svg:first-child) {
+		grid-column: 2;
+	}
+	:is(.back, .forward):dir(rtl) > :global(svg:first-child) {
+		transform: scaleX(-1);
 	}
 	button {
 		display: flex;
@@ -201,9 +329,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	button:hover {
-		color: var(--text-primary);
-		background: var(--bg-accent);
+	@media (hover: hover) {
+		button:hover {
+			color: var(--text-primary);
+			background: var(--bg-accent);
+		}
 	}
 	button[aria-current] {
 		color: var(--accent-primary);
@@ -233,6 +363,9 @@
 		}
 	}
 	@media (width < 64rem) {
+		.full {
+			display: none;
+		}
 		nav {
 			height: var(--mobile-nav-height, 56px);
 			padding: 0 3px;

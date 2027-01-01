@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Exporter from '$lib/services/export/Exporter';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -113,8 +114,14 @@
 	<section>
 		{#if units.length}
 			{@const speech = globalState.currentProject?.kind === 'speech'}
-			{#if !speech}<p class="text-thirdly text-sm mb-4">{$LL.export.selectVerseRange()}</p>{/if}
-			<div class="rounded-lg border border-color bg-secondary px-4 py-5">
+			{#if !speech && !display.compact}<p class="text-thirdly text-sm mb-4">
+					{$LL.export.selectVerseRange()}
+				</p>{/if}
+			<div
+				class={display.compact
+					? 'px-2 pb-2'
+					: 'rounded-lg border border-color bg-secondary px-4 py-5'}
+			>
 				<VerseRangeSlider
 					editRangeLabel={!speech}
 					showRangeLabel={speech}
@@ -133,6 +140,7 @@
 		<strong>{copy.imageExportOption()}</strong>
 		<p>{copy.imageExportDescription()}</p>
 	</section>
+	{#if display.compact}{@render outputSettings()}{/if}
 </aside>
 {#if globalState.currentProject?.content.videoStyle}<ExportPreview
 		imageUnits={units}
@@ -140,7 +148,7 @@
 		bind:imageEnd={end}
 		ranges={count ? [range] : []}
 	/>{/if}
-<div class="contents output-stack">
+{#snippet outputSettings()}
 	<aside class="right">
 		<h2>{d.settings()}</h2>
 		<section><ExportFolderPicker /></section>
@@ -150,6 +158,9 @@
 			<div class="pair">{$LL.export.dimensionsColumn()}<b>{dim.width} × {dim.height}</b></div>
 		</section>
 	</aside>
+{/snippet}
+<div class="contents output-stack">
+	{#if !display.compact}{@render outputSettings()}{/if}
 	<footer>
 		<div class="pair">{d.selection()}<b>{count} PNG</b></div>
 		<button class="primary" onclick={exportImages} disabled={starting || !count}

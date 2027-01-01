@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
@@ -43,6 +44,7 @@
 				onclick={() => (mode = i)}>{format}<small>{descriptions[i]}</small></button
 			>{/each}
 	</section>
+	{#if display.compact}{@render outputSettings()}{/if}
 </aside>
 <div class="center copy">
 	<strong>{names[mode] || fallback}.{ext}</strong>
@@ -74,14 +76,18 @@
 		</section>
 	{/if}
 </div>
-<aside class="right">
-	<h2>{labels.desk.settings()}</h2>
-	<section>
-		<label>{labels.exportFileName()}<input bind:value={names[mode]} placeholder={fallback} /></label
-		><ExportFolderPicker />
-	</section>
-	<section><p>{labels.desk.share()}</p></section>
-</aside>
+{#snippet outputSettings()}
+	<aside class="right">
+		<h2>{labels.desk.settings()}</h2>
+		<section>
+			<label
+				>{labels.exportFileName()}<input bind:value={names[mode]} placeholder={fallback} /></label
+			><ExportFolderPicker />
+		</section>
+		<section><p>{labels.desk.share()}</p></section>
+	</aside>
+{/snippet}
+{#if !display.compact}{@render outputSettings()}{/if}
 <footer>
 	<div class="pair">{labels.desk.output()}<strong>.{ext}</strong></div>
 	<button

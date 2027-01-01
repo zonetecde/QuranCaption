@@ -74,37 +74,57 @@
 	</Item>
 {/if}
 {#if canBind}<Item onclick={() => bindTimelineSubtitles(project, selectedClipIds())}
-		><div class="btn-icon">{$labels.bindSubtitles()}</div></Item
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">link</span>{$labels.bindSubtitles()}
+		</div></Item
 	>
 {:else if bound}<Item onclick={() => unbindTimelineSubtitles(project, id)}
-		><div class="btn-icon">{$labels.unbindSubtitles()}</div></Item
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">link_off</span
+			>{$labels.unbindSubtitles()}
+		</div></Item
 	>{/if}
 <Item
 	shortcut={videoEditor ? montage?.DUPLICATE.keys : undefined}
 	onclick={() => pasteTimelineAsset(undefined, undefined, true)}
-	><div class="btn-icon">{$labels.duplicate()}</div></Item
+	><div class="btn-icon">
+		<span class="material-icons-outlined" aria-hidden="true">library_add</span>{$labels.duplicate()}
+	</div></Item
 >
 {#if track.type === TrackType.Subtitle}
 	<Item
 		shortcut={videoEditor ? montage?.COPY.keys : undefined}
-		onclick={() => editTimelineAsset('copy')}><div class="btn-icon">{$LL.common.copy()}</div></Item
+		onclick={() => editTimelineAsset('copy')}
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">content_copy</span
+			>{$LL.common.copy()}
+		</div></Item
 	>
 	<Item
 		shortcut={videoEditor ? montage?.CUT.keys : undefined}
-		onclick={() => editTimelineAsset('cut')}><div class="btn-icon">{$LL.common.cut()}</div></Item
+		onclick={() => editTimelineAsset('cut')}
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">content_cut</span>{$LL.common.cut()}
+		</div></Item
 	>
 {/if}
 {#if track.type === TrackType.CustomClip || selectedClipIds().length > 1}
 	<Item
 		shortcut={videoEditor ? montage?.SPLIT_SELECTION.keys : undefined}
 		onclick={() => void splitSelection()}
-		><div class="btn-icon">{$LL.editor.splitAtCursor()}</div></Item
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">call_split</span
+			>{$LL.editor.splitAtCursor()}
+		</div></Item
 	>
 	<Item
 		shortcut={videoEditor || track.type !== TrackType.Subtitle
 			? montage?.DELETE_SELECTION.keys
 			: undefined}
 		onclick={() => editTimelineAsset('delete')}
-		><div class="btn-icon">{$LL.common.delete()}</div></Item
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">delete_outline</span
+			>{$LL.common.delete()}
+		</div></Item
 	>
 {/if}

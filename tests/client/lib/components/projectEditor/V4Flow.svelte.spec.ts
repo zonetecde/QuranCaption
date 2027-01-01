@@ -3578,9 +3578,7 @@ it.each([
 			ProjectEditorTabs.Export
 		);
 		expect(globalState.getExportState.selectedChoice).toBe('video');
-		const picker = document.querySelector('nav.exporting .panel-select');
-		if (picker) await chooseOption(picker, 'subtitles');
-		else document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
+		document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
 		await tick();
 		expect(globalState.getExportState.selectedChoice).toBe('subtitles');
 		const include = editor.container.querySelector<HTMLInputElement>('#include-' + lang.name);
@@ -6038,9 +6036,16 @@ it('keeps edit and export framing separate and restores auto fit on request', as
 	container.style.height = '842px';
 	const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
 	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(520);
+	const editorIcons = Array.from(document.querySelectorAll('nav [data-tab] use'), (icon) =>
+		icon.getAttribute('href')
+	);
 	toggle.click();
 	await tick();
-	expect(document.querySelectorAll('nav [data-choice]')).toHaveLength(6);
+	const formatIcons = Array.from(document.querySelectorAll('nav [data-choice] use'), (icon) =>
+		icon.getAttribute('href')
+	);
+	expect(new Set(formatIcons).size).toBe(6);
+	expect(formatIcons.some((icon) => editorIcons.includes(icon))).toBe(false);
 	expect(container.querySelector('.lane[inert]')).toBeTruthy();
 	const rail = container.querySelector<HTMLElement>('.rail')!;
 	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
@@ -7191,7 +7196,6 @@ it('shows source passages without review controls before adding a translation', 
 
 it.each([390, 1440])('keeps advanced video settings open across changes at %i', async (width) => {
 	const root = await openPanelFixture(ProjectEditorTabs.Export, false, width);
-	if (width === 390) await pressPanel(root, '.export-desk .panels button', 1);
 	const panel = root.querySelector<HTMLDetailsElement>('.export-desk .right details')!;
 	const summary = panel.querySelector('summary')!;
 	if (!panel.open) summary.click();
@@ -7283,23 +7287,44 @@ it('split video export queues the displayed files and drops fully skipped subtit
 });
 
 it.each(['video', 'images'] as const)(
-	'compact panels restore the preview after closing %s output',
+	'compact %s export shows the preview, timeline and scrollable settings together',
 	async (kind) => {
 		const root = await openPanelFixture(ProjectEditorTabs.Export);
-		globalState.currentProject!.projectEditorState.export.selectedChoice = kind;
+		expect(root.querySelector('nav.exporting .panel-select')).toBeNull();
+		root.querySelector<HTMLButtonElement>(`nav [data-choice="${kind}"]`)!.click();
 		await tick();
-		const right = root.querySelector<HTMLElement>('.export-desk .right')!;
-		const left = root.querySelector<HTMLElement>('.export-desk .left')!;
-		const initial = left.offsetWidth;
-		for (const i of [1, 0]) {
-			const controls = '.export-desk .panels button';
-			await pressPanel(root, controls, i);
-			expect((i ? right : left).offsetWidth).toBeGreaterThan(0);
-			await pressPanel(root, controls, i);
-			expect(right.offsetWidth).toBe(0);
-			expect(left.offsetWidth).toBe(initial);
-			expect(root.querySelector('.panels button[aria-pressed=true]')).toBeNull();
-		}
+		const desk = root.querySelector<HTMLElement>('.export-desk')!;
+		const settings = desk.querySelector<HTMLElement>('aside.left')!;
+		const timeline = desk.querySelector<HTMLElement>('.export-timeline')!;
+		const preview = desk.querySelector<HTMLElement>('.center')!;
+		const footer = desk.querySelector<HTMLElement>('footer')!;
+		expect(settings.querySelector('aside.right')).toBeTruthy();
+		expect(desk.querySelector('.panels')).toBeNull();
+		expect(preview.offsetHeight).toBeGreaterThan(0);
+		expect(timeline.offsetHeight).toBeGreaterThan(0);
+		expect(settings.offsetHeight).toBeGreaterThan(0);
+		expect(preview.getBoundingClientRect().bottom).toBeLessThan(
+			timeline.getBoundingClientRect().top
+		);
+		expect(timeline.getBoundingClientRect().bottom).toBeLessThan(
+			settings.getBoundingClientRect().top
+		);
+		const top = footer.getBoundingClientRect().top;
+		settings.scrollTop = settings.scrollHeight;
+		expect(footer.getBoundingClientRect().top).toBe(top);
+		const divider = desk.querySelector<HTMLElement>('[data-testid="export-settings-resizer"]')!;
+		const before = settings.offsetHeight;
+		divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+		await tick();
+		expect(settings.offsetHeight).toBeGreaterThan(before);
+		await page.viewport(844, 390);
+		await expect
+			.poll(() => desk.querySelector('.preview-divider')?.getAttribute('aria-orientation'))
+			.toBe('vertical');
+		expect(preview.getBoundingClientRect().right).toBeLessThan(
+			timeline.getBoundingClientRect().left
+		);
+		expect(settings.offsetHeight).toBeGreaterThan(0);
 	}
 );
 

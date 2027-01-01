@@ -14,6 +14,7 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { featureSearchLabels } from '$lib/i18n/shortcutKey';
 import { globalState as state } from '$lib/runes/globalState.svelte';
 import { display } from '$lib/runes/display.svelte';
+import { isMobile } from '$lib/platform/capabilities';
 import {
 	inspector,
 	textSelection,
@@ -466,7 +467,12 @@ export async function reveal(d: Destination): Promise<boolean> {
 		if (state.currentProject !== project) return false;
 		const { group } = d;
 		if (!group && !d.choice)
-			selector = d.area === Tabs.Export ? '#export-mode' : '[data-tab][aria-current=page]';
+			selector =
+				d.area !== Tabs.Export
+					? '[data-tab][aria-current=page]'
+					: isMobile && display.compact
+						? 'nav.exporting [aria-current="page"]'
+						: '#export-mode';
 		else {
 			inspector.open = true;
 			inspector.libraryOpen = true;
@@ -524,13 +530,9 @@ export async function reveal(d: Destination): Promise<boolean> {
 				scope = display.compact && panel ? '.drawer' : panel ? '.panel-end' : '.panel-center';
 			}
 			if (d.area === Tabs.Export) {
-				panel = group === 'range' ? 'range' : 'output';
 				if (d.id === 'export.addSkip') selector = '.export-desk .add';
 				if (d.id === 'export.desk.folder') selector = '.export-desk .destination';
-				if (!group)
-					selector = display.compact
-						? 'nav.exporting .panel-select'
-						: 'nav.exporting [aria-current="page"]';
+				if (!group) selector = 'nav.exporting [aria-current="page"]';
 			}
 			if (d.area === Tabs.VideoEditor) {
 				if (d.id === 'editor.workspaceMedia.projectFiles') {
@@ -538,6 +540,17 @@ export async function reveal(d: Destination): Promise<boolean> {
 						.querySelector<HTMLButtonElement>('.bin .import button[aria-haspopup=menu]')
 						?.click();
 					scope = '[role=menu]';
+				} else if (
+					display.compact &&
+					display.orientation === 'portrait' &&
+					(group === 'tracks' || d.id === 'editor.workspaceMedia.addTrack')
+				) {
+					if (d.id === 'editor.touchTimeline.freeTrack') {
+						editor.showTextLibrary = true;
+						panelContext(project, 'text-templates').query = '';
+						panel = 'library';
+					} else panel = 'tools';
+					scope = '.dock';
 				} else if (d.id === 'editor.nativePreview.playbackQuality' || group === 'tracks') {
 					// Seuls les deux boutons d’ouverture de menus sont sollicités.
 					const trigger =
@@ -586,7 +599,9 @@ export async function reveal(d: Destination): Promise<boolean> {
 								: 'media';
 					}
 					scope = group === 'project' ? '.bin' : '.media-dock';
-					if (d.id === 'editor.workspaceMedia.fromDevice') selector = '.bin .import button';
+					if (d.id === 'editor.workspaceMedia.fromDevice')
+						selector = display.compact ? '.bin .device' : '.bin .import button';
+					if (d.id === 'editor.workspaceMedia.search') selector = '.bin input[type=search]';
 				}
 			}
 		}

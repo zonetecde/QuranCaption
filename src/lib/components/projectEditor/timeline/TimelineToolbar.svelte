@@ -42,6 +42,7 @@
 		canCenter,
 		selectionRange,
 		tools,
+		mediaLayout,
 		mediaOpen,
 		openMedia,
 		openInspector,
@@ -55,6 +56,7 @@
 		moreNavigation?: Snippet;
 		openNavigation?: (event: MouseEvent) => void;
 		children?: Snippet;
+		mediaLayout?: boolean;
 		mediaOpen?: boolean;
 		openMedia?: (stock?: boolean) => void;
 		openInspector?: () => void;
@@ -140,10 +142,10 @@
 	const subtitles = $derived(globalState.getSubtitleTrack);
 	const cursor = $derived(globalState.getTimelineState.cursorPosition);
 	const current = $derived(subtitles.getCurrentClip(cursor));
-	// Sans sélection, privilégier la récitation et éviter de couper un média ambigu.
+	// Ne jamais couper implicitement une piste masquée dans le montage portrait.
 	const implicit = $derived.by(() => {
 		if (!androidVideo || clipActions) return;
-		if (current) return { track: subtitles, clip: current };
+		if (current && !mediaLayout) return { track: subtitles, clip: current };
 		const media = project.content.timeline.tracks.flatMap((track) =>
 			track.type === TrackType.Audio || track.type === TrackType.Video
 				? track.getCurrentClips(cursor).map((clip) => ({ track, clip }))
@@ -152,7 +154,11 @@
 		return media.length === 1 ? media[0] : undefined;
 	});
 	const splitRange = $derived(
-		implicit ? editableSelectionRange(project, [implicit.clip.id]) : selectionRange
+		mediaLayout && timelineAssetSelection.current?.trackType === TrackType.Subtitle
+			? null
+			: implicit
+				? editableSelectionRange(project, [implicit.clip.id])
+				: selectionRange
 	);
 	const canTransfer = $derived(
 		!subtitles.isLocked() && subtitles.clips.some((_, i) => transferable(i))
@@ -478,6 +484,7 @@
 	onpointerdowncapture={holdHelp}
 	class:mobileVideo
 	class:androidVideo
+	class:mediaLayout
 	class="timeline-toolbar flex items-center justify-between bg-secondary text-primary border-b border-color shrink-0"
 >
 	<div class="flex items-center flex-1 min-w-0 overflow-x-auto">
@@ -490,7 +497,7 @@
 				><span class="material-icons-outlined">tune</span
 				>{#if !mobileVideo}{$labels.inspector()}{/if}</button
 			>{/if}
-		{#if openMedia && !androidVideo}<button
+		{#if openMedia && !androidVideo && !mediaLayout}<button
 				class="media asset-switch"
 				aria-label={$LL.batch.media()}
 				aria-expanded={mediaOpen}
@@ -505,7 +512,7 @@
 			<button class="media clip-actions" aria-haspopup="menu" onclick={showClipMenu}>
 				<span>{$LL.common.actions()}</span><Icon name="ChevronDown" size={15} />
 			</button>
-		{:else if mobileVideo && !isAndroid}
+		{:else if mobileVideo && !isAndroid && !mediaLayout}
 			<button aria-label={$LL.editor.stockMedia()} onclick={() => openMedia?.(true)}
 				><Icon name="Images" size={17} /></button
 			>
@@ -530,7 +537,7 @@
 				}}><Icon name="Scissors" size={16} /></button
 			>
 		{/if}
-		{#if mobileVideo && !isAndroid}
+		{#if mobileVideo && !isAndroid && !mediaLayout}
 			{@render tool(
 				'call_split',
 				shortcuts.SPLIT_SUBTITLE(),
@@ -693,6 +700,12 @@
 	.timeline-toolbar {
 		height: var(--toolbar-height, 44px);
 		padding-inline-start: 8px;
+	}
+	.timeline-toolbar.mediaLayout {
+		height: 39px;
+	}
+	.mediaLayout button[data-command] {
+		height: 33px;
 	}
 	.mobileVideo > div:first-child {
 		flex: 1 1 auto;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Select from '$lib/components/shared/Select.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
@@ -239,6 +240,7 @@
 			>{/if}
 		{#if qpc}<p>{d.qpc()}</p>{/if}
 	</section>
+	{#if display.compact}{@render outputSettings()}{/if}
 </aside>
 <div class="center copy">
 	{#if lastPage > 0}
@@ -274,21 +276,24 @@
 				</div>
 			</section>{/each}{/if}
 </div>
-<aside class="right">
-	<h2>{d.settings()}</h2>
-	<section>
-		<label
-			>{$LL.export.exportFileName()}<input
-				placeholder={'qurancaption_subtitles_' +
-					project.detail.name +
-					'.' +
-					opts.subtitleFormat.toLowerCase()}
-				bind:value={opts.customFileName}
-				onchange={() => void Settings.save()}
-			/></label
-		><ExportFolderPicker />
-	</section>
-</aside>
+{#snippet outputSettings()}
+	<aside class="right">
+		<h2>{d.settings()}</h2>
+		<section>
+			<label
+				>{$LL.export.exportFileName()}<input
+					placeholder={'qurancaption_subtitles_' +
+						project.detail.name +
+						'.' +
+						opts.subtitleFormat.toLowerCase()}
+					bind:value={opts.customFileName}
+					onchange={() => void Settings.save()}
+				/></label
+			><ExportFolderPicker />
+		</section>
+	</aside>
+{/snippet}
+{#if !display.compact}{@render outputSettings()}{/if}
 <footer>
 	<div class="pair">{d.output()}<strong>{opts.subtitleFormat}</strong></div>
 	<button

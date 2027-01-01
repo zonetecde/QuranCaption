@@ -19,12 +19,14 @@
 	type Source = 'project' | 'stock' | 'recitation' | 'link';
 	let {
 		children,
+		openFromTray,
 		browsing = $bindable(),
 		editable,
 		inspecting,
 		visible
 	}: {
 		children: Snippet;
+		openFromTray?: (source: Source) => void;
 		browsing: boolean;
 		editable: boolean;
 		inspecting: boolean;
@@ -49,7 +51,11 @@
 		)
 	);
 	const source = $derived(
-		tabs.includes(preferences.mediaSource) ? preferences.mediaSource : 'stock'
+		openFromTray
+			? 'project'
+			: tabs.includes(preferences.mediaSource)
+				? preferences.mediaSource
+				: 'stock'
 	);
 	let recitationLoaded = $state(false);
 	$effect(() => {
@@ -66,7 +72,7 @@
 </script>
 
 <div class="media-dock">
-	{#if !compact || !inspecting}
+	{#if !openFromTray && (!compact || !inspecting)}
 		<nav class="panel-tabs" use:choiceKeys class:mobile={isAndroid && compact}>
 			{#if context}
 				{#if editable}
@@ -117,7 +123,7 @@
 		{#if inspecting}{@render children()}{/if}
 	</section>
 	{#if compact}<section hidden={source !== 'project' || inspecting}>
-			<ProjectAssetSection openSource={show} />
+			<ProjectAssetSection tray={!!openFromTray} openSource={openFromTray ?? show} />
 		</section>{/if}
 	<section hidden={source !== 'stock' || inspecting}>
 		<StockMediaLibrary active={visible && !inspecting && source === 'stock'} />

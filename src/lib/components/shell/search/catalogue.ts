@@ -245,10 +245,15 @@ export function catalogue(
 		'tools.selectAsset tools.startTime tools.endTime tools.totalDurationToTrim',
 		'tools.assetTrimmer'
 	);
-	section(
+	add(
 		{ area: video, group: 'project' },
-		'editor.workspaceMedia.fromDevice editor.workspaceMedia.project editor.addToTimeline'
+		'editor.workspaceMedia.fromDevice',
+		e.workspaceMedia.fromDevice(),
+		[],
+		e.workspaceMedia.files()
 	);
+	section({ area: video, group: 'project' }, 'editor.workspaceMedia.project editor.addToTimeline');
+	if (compact) section({ area: video, group: 'project' }, 'editor.workspaceMedia.search');
 	if (!compact)
 		section(
 			{ area: video, kind: 'recitation', group: 'project' },

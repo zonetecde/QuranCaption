@@ -35,8 +35,7 @@
 	import { getVerseCount } from '$lib/core/quran';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
-	import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
-	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -49,7 +48,8 @@
 		showWords = $bindable(true),
 		showVerses = $bindable(true),
 		pinned = $bindable(false),
-		select,
+		add,
+		mediaLayout,
 		center,
 		canCenter,
 		selectionRange,
@@ -65,7 +65,8 @@
 		showWords?: boolean;
 		showVerses?: boolean;
 		pinned?: boolean;
-		select: (key: string) => void;
+		add: (type: TrackType) => void;
+		mediaLayout: boolean;
 		center: () => void;
 		canCenter: boolean;
 		selectionRange: { startTime: number; endTime: number } | null;
@@ -92,21 +93,6 @@
 			? globalState.getSubtitleTrack.getCurrentClip(view.cursorPosition)
 			: null
 	);
-
-	/** @param {TrackType} type Groupe de destination. @returns {void} */
-	function add(type: TrackType): void {
-		const track = type === TrackType.CustomClip ? new CustomTextTrack() : new AssetTrack(type);
-		track.freeSubtitle = type === TrackType.CustomClip;
-		getProjectSession(project).history.track('add timeline track', () => {
-			const first = timeline.tracks.findIndex(
-				(t) => t.type === type && (type !== TrackType.CustomClip || t.freeSubtitle)
-			);
-			if (type === TrackType.Audio || first === -1) timeline.tracks.push(track);
-			else timeline.tracks.splice(first, 0, track);
-		});
-		projectChanged(project, 'clips');
-		select(String(track.id));
-	}
 
 	/** @param {boolean} remove Retire le repère au curseur. @returns {Promise<void>} */
 	async function mark(remove = false): Promise<void> {
@@ -244,6 +230,7 @@
 	class:mobile={display.compact}
 	class:mobileVideo
 	class:creation={isAndroid && mobileVideo}
+	style:display={mediaLayout ? 'none' : undefined}
 	bind:this={nav}
 	aria-label={$labels.tracks()}
 >

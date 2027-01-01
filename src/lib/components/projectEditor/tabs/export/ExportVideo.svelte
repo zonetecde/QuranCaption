@@ -1071,8 +1071,14 @@
 				</p>
 			{/if}
 		{:else if exportVerses.length > 0}
-			<p class="text-thirdly text-sm mb-4">{rangeCopy.selectVerseRange()}</p>
-			<div class="rounded-lg border border-color bg-secondary px-4 py-5">
+			{#if !display.compact}<p class="text-thirdly text-sm mb-4">
+					{rangeCopy.selectVerseRange()}
+				</p>{/if}
+			<div
+				class={display.compact
+					? 'px-2 pb-2'
+					: 'rounded-lg border border-color bg-secondary px-4 py-5'}
+			>
 				<VerseRangeSlider
 					editRangeLabel
 					verses={exportVerses}
@@ -1112,6 +1118,7 @@
 			</div>
 		{/if}
 	</section>
+	{#if display.compact}{@render outputSettings()}{/if}
 	{#if opts.exportRangeMode === 'time' || activeMeaning}<section>
 			<strong class="flex items-center gap-2"
 				><Icon name="Scissors" />{d.skip()}<small class="ms-auto">{opts.skipRanges.length}</small
@@ -1210,7 +1217,7 @@
 		onTrim={activeMeaning ? saveMeaningAdjustment : undefined}
 	/>
 {/if}
-<div class="contents output-stack">
+{#snippet outputSettings()}
 	<aside class="right">
 		<h2><Icon name="SlidersHorizontal" />{d.settings()}</h2>
 		<section>
@@ -1228,7 +1235,7 @@
 			>
 			<ExportFolderPicker />
 		</section>
-		<section>
+		<section class="quality">
 			<label
 				>{d.resolution()}<Select
 					class="w-full"
@@ -1246,7 +1253,7 @@
 			<div class="pair">
 				<small>{dim.width} × {dim.height} px</small><small>{ratio} {d.ratio()}</small>
 			</div>
-			<label class="pair"
+			<label class:pair={!display.compact}
 				>{d.fps()}<input
 					type="number"
 					min="1"
@@ -1466,6 +1473,9 @@
 			<div class="pair"><small>{d.files()}</small>{groups.length} × {extension.toUpperCase()}</div>
 		</section>
 	</aside>
+{/snippet}
+<div class="contents output-stack">
+	{#if !display.compact}{@render outputSettings()}{/if}
 	<footer>
 		{#if checking}<p role="status">{$LL.export.videoCodec()} · {$LL.common.loading()}</p>
 		{:else if unavailable}<p role="alert">
@@ -1563,6 +1573,23 @@
 </div>
 
 <style>
+	@media (width < 64rem) {
+		.right {
+			display: flex;
+			flex-direction: column;
+		}
+		.right h2 {
+			order: -2;
+		}
+		.quality div.pair,
+		.quality > small {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+		.quality > small {
+			grid-row: 3;
+		}
+	}
 	details[open] {
 		display: flex;
 		flex-direction: column;

@@ -908,6 +908,44 @@ it.each([TrackType.Video, TrackType.Audio])(
 	}
 );
 
+it.each([TrackType.Audio, TrackType.Video, TrackType.Subtitle, TrackType.CustomClip])(
+	'opens the %s clip menu only after two nearby touch taps on the same clip',
+	async (type) => {
+		globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		const { panel } = await mountEnvelope(type === TrackType.Audio ? type : TrackType.Video);
+		globalState.getSubtitleTrack.clips = [
+			new PredefinedSubtitleClip(0, 1600, 'Amin', '', false, null, null)
+		];
+		globalState.getCustomClipTrack.clips = [
+			new CustomTextClip(VideoStyleFactory.createCustomCategory(), 0, 1600)
+		];
+		await tick();
+		const clip = document.querySelector(`[data-kind="${type}"] [data-edit-clip]`)!;
+		const other =
+			type === TrackType.Subtitle
+				? panel.closest('[data-edit-clip]')!
+				: document.querySelector('[data-subtitle-id]')!;
+		const touch = {
+			bubbles: true,
+			cancelable: true,
+			pointerType: 'touch',
+			isPrimary: true,
+			clientX: 120
+		};
+		other.dispatchEvent(new PointerEvent('click', touch));
+		clip.dispatchEvent(new PointerEvent('click', touch));
+		await tick();
+		expect(document.querySelector('[role=menu]')).toBeNull();
+		for (const clientX of [200, 206]) {
+			clip.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX }));
+			clip.dispatchEvent(new PointerEvent('pointerup', { ...touch, clientX }));
+			clip.dispatchEvent(new PointerEvent('click', { ...touch, clientX }));
+			await tick();
+			expect(!!document.querySelector('[role=menu]')).toBe(clientX === 206);
+		}
+	}
+);
+
 it('groups touch movement into one undo and ignores unrelated pointers and taps', async () => {
 	const asset = new Asset();
 	asset.id = 77;
@@ -1644,8 +1682,17 @@ it('targets one edition of the same language from the source formula in portrait
 		expect(rows[0].querySelector('button[title="Unlock track"]')).toBeTruthy();
 		globalState.getSubtitleTrack.locked = false;
 		await vi.waitFor(() => expect(rows[1].querySelector('button.inherited')).toBeNull());
-		button.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch' }));
+		const touch = { bubbles: true, cancelable: true, pointerType: 'touch' };
+		button.dispatchEvent(new PointerEvent('click', touch));
 		expect(input).toHaveBeenCalledTimes(2);
+		sibling.dispatchEvent(new PointerEvent('click', touch));
+		// Desktop touch opens the formula on the first tap. The second must not reopen it.
+		expect(input).toHaveBeenCalledTimes(3);
+		sibling.dispatchEvent(new PointerEvent('click', touch));
+		sibling.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		await tick();
+		expect(document.querySelector('[role=menu]')).toBeTruthy();
+		expect(input).toHaveBeenCalledTimes(3);
 	} finally {
 		input.mockRestore();
 	}

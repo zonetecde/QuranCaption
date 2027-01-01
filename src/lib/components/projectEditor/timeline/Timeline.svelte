@@ -2,7 +2,7 @@
 	import toast from 'svelte-5-french-toast';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
-	import { desktopShortcuts, isAndroid, isIOS } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid, isIOS, isMobile } from '$lib/platform/capabilities';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -38,7 +38,7 @@
 		insertText
 	} from './timelineLanes';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { timelinePlacement, trackBoundary, type Draft } from './timelinePlacement';
 	import {
@@ -73,7 +73,7 @@
 		ClipWithTranslation,
 		markClipAsVerified
 	} from '$lib/classes/timeline/clips/Clip.svelte';
-	import { CustomTextTrack, Track } from '$lib/classes/timeline/tracks';
+	import { AssetTrack, CustomTextTrack, Track } from '$lib/classes/timeline/tracks';
 	import { registerTimelineShortcuts } from './timelineShortcuts';
 	import { moveCursorByFrame } from './timelineActions';
 	import {
@@ -103,6 +103,7 @@
 		subtitleActions,
 		transitionsEnabled = false,
 		showTextTrack = false,
+		mediaLayout = false,
 		holdMedia,
 		mediaOpen,
 		openMedia,
@@ -118,6 +119,7 @@
 		subtitleActions?: import('svelte').Snippet;
 		transitionsEnabled?: boolean;
 		showTextTrack?: boolean;
+		mediaLayout?: boolean;
 		holdMedia?: (down: PointerEvent, start: () => void) => void;
 		mediaOpen?: boolean;
 		openMedia?: (stock?: boolean) => void;
@@ -171,6 +173,7 @@
 			display.compact &&
 			openMedia &&
 			!mediaOpen &&
+			!mediaLayout &&
 			project.kind === 'recitation' &&
 			!project.content.assets.length &&
 			timeline.tracks.every((track) => !track.clips.length)
@@ -321,6 +324,7 @@
 		if (left < 0) return;
 		const start = Math.round(pixelsToTime(left, view.zoom));
 		const row = node?.closest<HTMLElement>('[data-lane]');
+		if (row?.dataset.kind === TrackType.Audio) return;
 		if (textDraft?.lane) {
 			const preview = pane
 				.querySelector<HTMLElement>('[data-provisional]')
@@ -556,7 +560,7 @@
 	// Cette piste projette les plages du projet sans ajouter de piste au fichier.
 	const animationTrack = new Track(TrackType.Unknown);
 	const animationLayout = $derived(getTimelineCustomClipLayout(getTimelineAnimationClips()));
-	const lanes = $derived(
+	const allLanes = $derived(
 		timelineLanes(
 			project,
 			draft?.plan?.tracks ?? textTracks,
@@ -564,6 +568,11 @@
 			$labels,
 			animationLayout.laneCount ? animationTrack : undefined
 		)
+	);
+	const lanes = $derived(
+		mediaLayout
+			? allLanes.filter(({ track }) => track.type !== TrackType.Subtitle && !track.footnoteEdition)
+			: allLanes
 	);
 	// Raccorde uniquement les clips liés et alignés sur deux lignes voisines.
 	const noteJoins = $derived.by(() => {
@@ -597,10 +606,12 @@
 		return { top, bottom };
 	});
 	const panes = $derived(
-		['picture', 'audio'].map((name) => ({
-			name,
-			rows: lanes.filter((lane) => (lane.track.type === TrackType.Audio) === (name === 'audio'))
-		}))
+		isMobile
+			? [{ name: 'picture', rows: lanes }]
+			: ['picture', 'audio'].map((name) => ({
+					name,
+					rows: lanes.filter((lane) => (lane.track.type === TrackType.Audio) === (name === 'audio'))
+				}))
 	);
 	const rowHeight = $derived(
 		display.compact ? (globalState.settings?.persistentUiState.comfortableEditor ? 48 : 44) : 36
@@ -617,7 +628,7 @@
 		)
 	);
 	const audioFraction = $derived(
-		audioShare ?? paneSizes[1] / Math.max(1, paneSizes[0] + paneSizes[1])
+		audioShare ?? (mediaLayout ? 0.5 : paneSizes[1] / Math.max(1, paneSizes[0] + paneSizes[1]))
 	);
 	const divider = createTimelineDrag();
 
@@ -633,6 +644,21 @@
 		const area = row.getBoundingClientRect();
 		if (area.bottom > box.bottom) pane.scrollTop += area.bottom - box.bottom;
 		else if (area.top < box.top) pane.scrollTop += area.top - box.top;
+	}
+
+	/** @param {TrackType} type Groupe de destination. @returns {void} */
+	export function addTrack(type: TrackType): void {
+		const track = type === TrackType.CustomClip ? new CustomTextTrack() : new AssetTrack(type);
+		track.freeSubtitle = type === TrackType.CustomClip;
+		getProjectSession(project).history.track('add timeline track', () => {
+			const first = timeline.tracks.findIndex(
+				(t) => t.type === type && (type !== TrackType.CustomClip || t.freeSubtitle)
+			);
+			if (type === TrackType.Audio || first === -1) timeline.tracks.push(track);
+			else timeline.tracks.splice(first, 0, track);
+		});
+		projectChanged(project, 'clips');
+		select(String(track.id));
 	}
 
 	/** @param {string} key En-tête choisi. @returns {void} */
@@ -695,6 +721,14 @@
 		textSelection(project).layer = undefined;
 	});
 
+	// Garder la destination du glisser visible au changement d’outil.
+	$effect(() => {
+		if (!mediaLayout) return;
+		const type = showTextTrack ? TrackType.CustomClip : TrackType.Video;
+		const target = timeline.tracks.find((track) => track.type === type && !track.footnoteEdition);
+		if (target) void reveal(String(target.id));
+	});
+
 	let knownTracks: Set<number> | undefined;
 	$effect(() => {
 		const tracks = timeline.tracks;
@@ -750,9 +784,18 @@
 					timelineTracksDiv.scrollLeft = left;
 					syncScroll();
 				}
-				tracksViewport
-					?.querySelectorAll<HTMLElement>('[data-pane]')
-					.forEach((pane) => (pane.scrollTop = saved.vertical[pane.dataset.pane!] ?? 0));
+				tracksViewport?.querySelectorAll<HTMLElement>('[data-pane]').forEach((pane) => {
+					const key = pane.dataset.pane!;
+					// En portrait, garder V1 et A1 visibles même avec plusieurs pistes audio.
+					if (mediaLayout && key === 'picture') {
+						const audio = pane.querySelector<HTMLElement>('[data-kind="Audio"]');
+						pane.scrollTop =
+							saved.vertical.media ??
+							(audio
+								? audio.offsetTop + audio.offsetHeight - pane.clientHeight
+								: pane.scrollHeight);
+					} else pane.scrollTop = saved.vertical[key] ?? 0;
+				});
 			});
 			tracksResizeObserver = new ResizeObserver((entries) => {
 				const [entry] = entries;
@@ -1172,7 +1215,8 @@
 				bind:showVerses
 				bind:pinned
 				bind:snap
-				{select}
+				add={addTrack}
+				{mediaLayout}
 				center={() => scrollTimelineToCursor()}
 				{transitionsEnabled}
 			/>
@@ -1201,6 +1245,7 @@
 				{canCenter}
 				{selectionRange}
 				{tools}
+				{mediaLayout}
 				{mediaOpen}
 				{openMedia}
 				{openInspector}
@@ -1350,11 +1395,9 @@
 				class="tracks-viewport"
 				bind:this={tracksViewport}
 				bind:clientHeight={paneHeight}
-				style:grid-template-rows={'minmax(32px,' +
-					(1 - audioFraction) +
-					'fr) 3px minmax(28px,' +
-					audioFraction +
-					'fr)'}
+				style:grid-template-rows={isMobile
+					? 'minmax(0, 1fr)'
+					: 'minmax(32px,' + (1 - audioFraction) + 'fr) 3px minmax(28px,' + audioFraction + 'fr)'}
 				style:width={tracksViewportWidth + 'px'}
 			>
 				{#if showRecitationImport}
@@ -1403,7 +1446,8 @@
 						onscroll={(e) => {
 							// Un dernier événement peut arriver après le changement d'onglet.
 							if (!e.currentTarget.isConnected) return;
-							memory.vertical[pane.name] = e.currentTarget.scrollTop;
+							const key = mediaLayout && pane.name === 'picture' ? 'media' : pane.name;
+							memory.vertical[key] = e.currentTarget.scrollTop;
 							if (timelineTracksDiv && e.currentTarget.scrollLeft !== timelineTracksDiv.scrollLeft)
 								e.currentTarget.scrollLeft = timelineTracksDiv.scrollLeft;
 						}}
@@ -2204,9 +2248,6 @@
 		content: '';
 		position: absolute;
 		inset: -4px 0;
-	}
-	.android .divider::before {
-		inset: -9px 0;
 	}
 	.divider:hover,
 	.divider:active {

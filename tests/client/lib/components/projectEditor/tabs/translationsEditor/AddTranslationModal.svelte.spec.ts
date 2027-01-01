@@ -6,6 +6,7 @@ import {
 	type Resource
 } from '$lib/services/translations/translationCatalog.svelte';
 import { page } from 'vitest/browser';
+import { cache } from '$lib/services/ai/trimCache';
 import TranslationsEditor from '$lib/components/projectEditor/tabs/translationsEditor/TranslationsEditor.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -71,6 +72,11 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
 		}
 		if (command === 'resource_catalog') return { items: [], synced: 1 };
 	})
+}));
+
+vi.mock('$lib/services/ai/trimCache', async (original) => ({
+	...(await original<typeof import('$lib/services/ai/trimCache')>()),
+	cache: vi.fn()
 }));
 
 const originalSettings = globalState.settings;
@@ -141,6 +147,58 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 		globalState.getVideoStyle.getStylesOfTarget(edition.name).findStyle('text-direction')?.value
 	).toBe(true);
 });
+
+test.each([390, 1440])(
+	'opens the remaining translation after community splits at %i px',
+	async (width) => {
+		await page.viewport(width, 850);
+		loadLocale('en');
+		setLocale('en');
+		initializeClassRegistry();
+		const { Quran } = await import('$lib/classes/quran/Quran');
+		await Quran.load();
+		const track = new SubtitleTrack();
+		const clips = [
+			new SubtitleClip(0, 1000, 1, 4, 0, 2, 'آية', [], true, true),
+			new SubtitleClip(1000, 2000, 1, 5, 0, 1, 'إِيَّاكَ نَعْبُدُ', [], false, false),
+			new SubtitleClip(2000, 3000, 1, 5, 2, 3, 'وَإِيَّاكَ نَسْتَعِينُ', [], false, true)
+		];
+		track.clips = clips;
+		const project = new Project(
+			new ProjectDetail('Community', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		globalState.currentProject = project;
+		const { localLibrary } = await import('$lib/services/translations/translationCatalog.svelte');
+		await localLibrary();
+		const edition = translationCatalog.getEdition('qc-arabic')!;
+		translationCatalog.availableTranslations = {
+			Arabic: { ...translationCatalog.getTranslationMetadata('Arabic'), translations: [edition] }
+		};
+		vi.mocked(cache).mockResolvedValueOnce([[{ range: [0, 1] }, null]]);
+		const { container } = render(TranslationsEditor);
+		container.style.height = '100dvh';
+		container
+			.querySelector<HTMLButtonElement>('#translations-workspace button.btn-accent')!
+			.click();
+		await expect.poll(() => container.querySelector('.pick')).toBeTruthy();
+		container.querySelector<HTMLButtonElement>('.pick')!.click();
+		await expect
+			.poll(() => container.querySelector<HTMLButtonElement>('footer .primary')?.disabled)
+			.toBe(false);
+		container.querySelector<HTMLButtonElement>('footer .primary')!.click();
+
+		const cards = '[data-translation-clip-id]';
+		await expect.poll(() => clips[1].translations[edition.name]?.status).toBe('community');
+		await expect.poll(() => container.querySelectorAll(cards).length).toBe(1);
+		expect(container.querySelector<HTMLElement>(cards)?.dataset.translationClipId).toBe(
+			String(clips[2].id)
+		);
+		expect(project.projectEditorState.translationsEditor.lastReadClipId).toBe(clips[2].id);
+		await page.getByRole('button', { name: 'Show all subtitles' }).click();
+		await expect.poll(() => container.querySelectorAll(cards).length).toBe(3);
+	}
+);
 
 test('keeps the translation workspace and zoom while switching panels and rotating', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;

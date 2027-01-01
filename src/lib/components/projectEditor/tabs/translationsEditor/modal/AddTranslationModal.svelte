@@ -29,8 +29,9 @@
 	import Request from './Request.svelte';
 	import './catalog.css';
 	import { labels as desk } from '../labels';
+	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	let community = $state(true);
-	let { close }: { close: () => void } = $props();
+	let { close, nav }: { close: () => void; nav?: Navigation } = $props();
 	const project = globalState.currentProject!,
 		translations = project.content.projectTranslation;
 	const speech = project.kind === 'speech';
@@ -269,7 +270,10 @@
 						break;
 					}
 				}
-				if (filled && !signal.aborted) toast.success($desk.filled() + ' · ' + filled);
+				if (filled && !signal.aborted) {
+					if (nav) reviewAfterTrim(project, added[0], nav);
+					toast.success($desk.filled() + ' · ' + filled);
+				}
 			}
 			for (const e of added)
 				if (e.provider)

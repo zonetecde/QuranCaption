@@ -350,7 +350,7 @@
 		</div>
 	{/if}
 </div>
-{#if adding !== null}<AddTranslationModal close={finishAdding} />{/if}
+{#if adding !== null}<AddTranslationModal {nav} close={finishAdding} />{/if}
 
 <style>
 	:global(:is(.theme-polar-ice, .theme-desert-gold, .theme-vintage-paper, .theme-minimal-zen))

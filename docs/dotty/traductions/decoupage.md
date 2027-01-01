@@ -25,9 +25,12 @@ editing the wording.
 Open **Tools → Fetch**, choose the edition, and select **Fetch translations from other projects**.
 To look for an exact match online, open the edition’s details and select **Fetch translations from
 the community**. Matches are checked per Arabic word range and edition. A partial match leaves the
-other subtitles available for editing. When you trim an incomplete verse with AI, the model
-reconsiders community matches together with the missing passages. Your reviewed selections stay
-protected unless you include them.
+other subtitles available for editing. After community matches are applied, the list opens at the
+first subtitle that still needs attention. Choose **Show all subtitles** to see completed matches
+again. If every subtitle is complete, the full list stays available.
+
+When you trim an incomplete verse with AI, the model reconsiders community matches together with the
+missing passages. Your reviewed selections stay protected unless you include them.
 
 In **Settings → Telemetry**, turn off **Share my translation splits** to disable contributions for
 this installation. When enabled, a successful recitation video export shares the public edition

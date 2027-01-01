@@ -76,7 +76,7 @@
 					>
 					<div>
 						{#each editions as edition (edition.name)}
-							<EditionViewer {edition} {ai} fetchOnly={tools} />
+							<EditionViewer {nav} {edition} {ai} fetchOnly={tools} />
 						{/each}
 					</div>
 					{#if !tools}<button class="add" onclick={add}

@@ -224,6 +224,7 @@ export function navigation(project: Project) {
 			});
 		}
 		if (speech) return passages.filter(include);
+		const hideCommunity = reviewing && !editor.focus && editions.length > 0;
 
 		// Figer les passages, sans figer leur contenu, jusqu’au prochain changement de filtre.
 		return untrack(() => {
@@ -231,7 +232,13 @@ export function navigation(project: Project) {
 			for (let start = 0; start < passages.length; ) {
 				const end = start + passages[start].group.size;
 				const group = passages.slice(start, end);
-				if (group.some(include)) result.push(...group);
+				// La vue par verset garde le contexte. Dans la liste, masquer les fragments déjà fournis.
+				if (
+					hideCommunity &&
+					group.some(({ clip }) => editions.some((e) => status(clip, e) === 'community'))
+				)
+					result.push(...group.filter(include));
+				else if (group.some(include)) result.push(...group);
 				start = end;
 			}
 			return result;
@@ -414,7 +421,10 @@ export function reviewAfterTrim(
 	) {
 		nav.edition = edition.name;
 	}
-	if (!nav.unfinished.size) return;
+	if (!nav.unfinished.size) {
+		if (nav.reviewing) nav.filter();
+		return;
+	}
 	nav.editor.searchQuery = '';
 	nav.filter(nav.pending);
 	const first = nav.unfinished.values().next().value;

@@ -6,6 +6,7 @@
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { labels } from '../labels';
+	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { fetchTranslationsFromOtherProjects } from '$lib/services/translations/TranslationFetchService';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -17,10 +18,16 @@
 	const LL_ = get(LL);
 
 	let {
+		nav,
 		edition,
 		ai,
 		fetchOnly = false
-	}: { edition: Edition; ai: (edition: Edition) => void; fetchOnly?: boolean } = $props();
+	}: {
+		nav: Navigation;
+		edition: Edition;
+		ai: (edition: Edition) => void;
+		fetchOnly?: boolean;
+	} = $props();
 	const project = globalState.currentProject!;
 	const speech = project.kind === 'speech';
 	const details = $derived(edition.quranEdition ?? edition);
@@ -36,8 +43,10 @@
 		fetching = true;
 		try {
 			const count = await fetchCommunitySplits(project, edition);
-			if (count) toast.success($labels.filled() + ' ' + count);
-			else toast($labels.noSplits());
+			if (count) {
+				reviewAfterTrim(project, edition, nav);
+				toast.success($labels.filled() + ' ' + count);
+			} else toast($labels.noSplits());
 		} catch {
 			toast.error(
 				translationLock(project, [edition.name]) || $LL.editor.failedToFetchTranslations()

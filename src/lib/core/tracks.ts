@@ -1,3 +1,5 @@
+import { durationBetweenMs, timelineMs } from './time';
+
 export type Interval = { startTime: number; endTime: number };
 export type TrackType = 'Video' | 'Audio' | 'Subtitle' | 'CustomClip';
 export type Track<C = unknown> = { id: number; type: TrackType; clips: C[] };
@@ -94,7 +96,12 @@ export function validateTracks(
  * @returns {boolean} Deux intervalles de durée suffisante peuvent être créés.
  */
 export function canSplit(clip: Interval, at: number, minimum = 100): boolean {
-	return at - clip.startTime >= minimum && clip.endTime - at >= minimum;
+	return (
+		at >= clip.startTime &&
+		at <= clip.endTime &&
+		durationBetweenMs(clip.startTime, at) >= minimum &&
+		durationBetweenMs(at, clip.endTime) >= minimum
+	);
 }
 
 /**
@@ -118,11 +125,12 @@ export function splitClip<T extends Interval & { id: number; duration: number }>
 		leftEnd > right.startTime ||
 		!canSplit(left, leftEnd) ||
 		!canSplit(left, right.startTime) ||
-		right.endTime !== left.endTime
+		// Un ancien fichier peut contenir plus de décimales que la copie créée par l'éditeur.
+		timelineMs(right.endTime) !== timelineMs(left.endTime)
 	)
 		throw new RangeError('Invalid split');
 	left.endTime = leftEnd;
-	left.duration = left.endTime - left.startTime;
+	left.duration = durationBetweenMs(left.startTime, left.endTime);
 	clips.splice(index + 1, 0, right);
 }
 

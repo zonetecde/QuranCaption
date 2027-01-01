@@ -188,6 +188,30 @@ describe('BatchStyleService', () => {
 		}
 	});
 
+	it('persists both applied styles after one transient manifest write failure', async () => {
+		const items = [createItem(1), createItem(2)];
+		const failed = Promise.withResolvers<void>();
+		let saved: string[] = [];
+		const service = new BatchStyleService({
+			loadProject: async (id) => ({ detail: { id } }) as Project,
+			applyPreset: async () => undefined,
+			saveProject: async (project) => {
+				if (project.detail.id === 2) await failed.promise;
+			},
+			saveBatch: async () => {
+				if (items[0].style.status === 'completed' && items[1].style.status === 'processing') {
+					failed.resolve();
+					throw new Error('manifest locked');
+				}
+				saved = items.map((item) => item.style.status);
+			}
+		});
+		await expect(service.run(new Batch('Batch', items), items, preset)).rejects.toThrow(
+			'manifest locked'
+		);
+		expect(saved).toEqual(['completed', 'completed']);
+	});
+
 	it('leaves unselected project style states untouched', async () => {
 		const selected = createItem(1);
 		const ignored = createItem(2);

@@ -150,16 +150,22 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 					if (candidate.offset === 0) {
 						clip.arabicInlineStyleRuns = originals[side].arabicInlineStyleRuns;
 						clip.wordLinks = originals[side].wordLinks;
-					} else SubtitleContentFactory.retainWords(clip, originals[side], originals[1 - side]);
+						clip.madd = originals[side].madd;
+						clip.alignmentMetadata = originals[side].alignmentMetadata;
+						clip.wbwTimestampsManuallyEdited = originals[side].wbwTimestampsManuallyEdited;
+						continue;
+					}
+					SubtitleContentFactory.retainWords(clip, originals[side], originals[1 - side]);
 					const words = absoluteWords.filter((word) => {
 						const index = wordIndexInVerse(word.location, clip.surah, clip.verse);
 						return index !== null && index >= start && index <= end;
 					});
 					const metadata = originals[side].alignmentMetadata;
+					if (!metadata) clip.wordLinks = undefined;
 					const donor = originals[candidate.offset > 0 ? 1 : 0];
 					clip.wbwTimestampsManuallyEdited =
 						originals[side].wbwTimestampsManuallyEdited ||
-						(!!metadata && candidate.offset !== 0 && donor.wbwTimestampsManuallyEdited);
+						(!!metadata && donor.wbwTimestampsManuallyEdited);
 					clip.alignmentMetadata = metadata
 						? {
 								...metadata,
@@ -215,8 +221,8 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 		let previous: SubtitleClip | undefined;
 		for (const clip of this.clips) {
 			if (clip.startTime > cursorPos && previous) break;
-			if (!(clip instanceof SubtitleClip)) continue;
-			if (cursorPos <= clip.endTime) return clip;
+			if (!(clip instanceof SubtitleClip) || clip.endTime <= clip.startTime) continue;
+			if (cursorPos < clip.endTime) return clip;
 			previous = clip;
 		}
 		return previous;

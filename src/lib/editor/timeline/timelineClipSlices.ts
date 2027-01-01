@@ -151,6 +151,10 @@ async function sliceSpeechAt(
 	const result = clip.cloneWithTimes(side ? at : clip.startTime, side ? clip.endTime : at);
 	Object.assign(result, splitSpeechContent(clip, halves)[side]);
 	const words = side ? metadata.words.slice(boundary) : metadata.words.slice(0, boundary);
+	const from = side ? boundary : 0;
+	result.wordLinks = clip.wordLinks
+		?.filter((i) => i > from && i < from + words.length)
+		.map((i) => i - from);
 	result.alignmentMetadata = {
 		...metadata,
 		timeFrom: timelineMsToSeconds(result.startTime),
@@ -241,5 +245,6 @@ export async function sliceTimelineClip(
 	retimeClip(result, startTime, endTime, false);
 	if (result instanceof CustomClip && result.category)
 		retimeStyleKeys(result.category.styles, result, 0);
+	if (result instanceof CustomTextClip) retimeStyleKeys(result.inheritedStyles, result, 0);
 	return result;
 }

@@ -294,6 +294,7 @@ export function editTimelineAsset(
 	const owner =
 		track ?? project.content.timeline.tracks.find((t) => t.clips.some((c) => c.id === ids[0]));
 	if (!owner || !project.content.timeline.tracks.includes(owner)) return false;
+	if (id !== undefined && !owner.getClipById(id)) return false;
 	// L’éditeur de sous-titres doit aussi libérer la saisie et rétablir les repères de fin.
 	if (
 		action === 'delete' &&
@@ -307,7 +308,9 @@ export function editTimelineAsset(
 		if (!owner.getClipById(ids[0])) timelineAssetSelection.current = null;
 		return true;
 	}
-	const data = action === 'delete' ? null : copyTimelineClips(project, ids);
+	// Le menu du second flux d'une paire doit aussi en faire l'ancre du collage.
+	const data =
+		action === 'delete' ? null : copyTimelineClips(project, id === undefined ? ids : [id, ...ids]);
 	if (!data && action !== 'delete') return false;
 	if (action !== 'copy') {
 		if (!deleteTimelineClips(project, ids)) {

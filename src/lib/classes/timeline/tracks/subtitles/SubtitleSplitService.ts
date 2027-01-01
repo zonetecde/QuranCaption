@@ -64,6 +64,8 @@ export class SubtitleSplitService {
 		if (leftEndWordIndex < clip.startWordIndex || leftEndWordIndex >= clip.endWordIndex) {
 			return null;
 		}
+		if (WordTiming.shared(metadata.words, leftEndWordIndex - clip.startWordIndex, clip))
+			return null;
 
 		const verse = await Quran.getVerse(clip.surah, clip.verse);
 		if (!verse) return null;
@@ -105,7 +107,8 @@ export class SubtitleSplitService {
 			0,
 			timelineMsToSeconds(originalStartTime),
 			timelineMsToSeconds(splitTimeMs),
-			clip.wbwTimestampsManuallyEdited
+			clip.wbwTimestampsManuallyEdited,
+			clip
 		);
 		rightClip.alignmentMetadata = WordTiming.buildAlignmentMetadata(
 			metadata,
@@ -117,7 +120,8 @@ export class SubtitleSplitService {
 			timelineMsToSeconds(rightStartMs) - metadata.timeFrom,
 			timelineMsToSeconds(rightStartMs),
 			timelineMsToSeconds(originalEndTime),
-			clip.wbwTimestampsManuallyEdited
+			clip.wbwTimestampsManuallyEdited,
+			clip
 		);
 		rightClip.clearVisualMerge();
 		return { left, right: rightClip };

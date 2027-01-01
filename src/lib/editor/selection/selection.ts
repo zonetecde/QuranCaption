@@ -178,6 +178,16 @@ export function reconcileSelection(project: Project, replaced: boolean): void {
 	if (replaced) return clearSelection(project);
 	const { subtitlesEditor, stylesEditor } = project.projectEditorState;
 	const timeline = project.content.timeline;
+	const selection = timelineAssetSelection.current;
+	if (selection?.project === project && !selection.animation) {
+		// Invalider le groupe entier pour qu'un raccourci ne vise pas seulement les survivants.
+		const missing = new Set(selection.ids).add(selection.clipId);
+		for (const track of timeline.tracks) {
+			for (const clip of track.clips) missing.delete(clip.id);
+			if (!missing.size) break;
+		}
+		if (missing.size) timelineAssetSelection.current = null;
+	}
 	if (
 		subtitlesEditor.editSubtitle ||
 		subtitlesEditor.pendingSplitEditNextId != null ||

@@ -2,6 +2,40 @@ import { describe, expect, it, vi } from 'vitest';
 import { History } from '$lib/core/History';
 
 describe('session history', () => {
+	it('forgets evicted session values when clearing history', () => {
+		const history = new History();
+		const data = history.observe({ text: 'initial' });
+		const session = {};
+		for (let i = 0; i <= 100; i++)
+			history.track('edit', () => (data.text = String(i)), { session });
+		history.clear();
+		history.cancelSession(session);
+		expect(data.text).toBe('100');
+		expect(history.canUndo).toBe(false);
+	});
+
+	it('cancels only fields untouched by another session beyond the undo limit', () => {
+		const history = new History();
+		const data = history.observe({ text: 'initial', note: '', zoom: 0 });
+		const session = {};
+		history.track(
+			'edit',
+			() => {
+				data.text = 'draft';
+				data.note = 'draft note';
+			},
+			{ session }
+		);
+		history.track('correction', () => (data.text = 'approved'), { session: {} });
+		for (let i = 0; i < 100; i++) history.track('zoom', () => data.zoom++);
+		history.cancelSession(session);
+		expect(data).toEqual({ text: 'approved', note: '', zoom: 100 });
+		expect(history.undo()).toBe(true);
+		expect(data).toEqual({ text: 'approved', note: 'draft note', zoom: 100 });
+		expect(history.redo()).toBe(true);
+		expect(data).toEqual({ text: 'approved', note: '', zoom: 100 });
+	});
+
 	it('does not visit unrelated clips, preserves references and merges nested gestures', () => {
 		const history = new History();
 		const unrelated = vi.fn(() => {

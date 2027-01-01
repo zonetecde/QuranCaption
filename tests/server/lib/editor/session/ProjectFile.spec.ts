@@ -23,6 +23,9 @@ import { splitSubtitleClipLocally } from '$lib/services/segmentation/split';
 import { SerializableBase } from '$lib/classes/serialization/SerializableBase';
 import ExportQueue from '$lib/services/export/ExportQueue';
 import ModalManager from '$lib/components/modals/ModalManager';
+import { removeAllSubtitles } from '$lib/components/projectEditor/timeline/timelineActions';
+import { removeSubtitles } from '$lib/services/subtitles/SubtitleActions';
+import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
 import {
 	prepareWindowClose,
 	saveBeforeLeave,
@@ -37,6 +40,9 @@ import { readTextFile, rename, writeTextFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Project } from '$lib/classes/project/Project';
+import { getSpeechTrack } from '$lib/editor/subtitles/speech';
+import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import {
@@ -60,6 +66,8 @@ import { ProjectService } from '$lib/services/project/ProjectService';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	applyTimelineEdit,
+	copyTimelineClips,
+	pasteTimelineClips,
 	planTimelineMove,
 	duplicateTimelineClips
 } from '$lib/editor/timeline/timelineEdits';
@@ -116,6 +124,58 @@ beforeEach(() => {
 	globalState.currentProject = null;
 });
 
+it('refreshes stale verse bounds from the recitation track without editing the saved clips', () => {
+	const file = encodeProject(decodeProject(tutorial));
+	file.detail.verseRange = { parts: [{ surah: 1, verseStart: 2, verseEnd: 7 }] };
+	const project = decodeProject(file);
+	const parts = [{ surah: 1, verseStart: 1, verseEnd: 7 }];
+	expect(project.detail.verseRange.parts).toEqual(parts);
+	const saved = encodeProject(project);
+	expect(saved.detail.verseRange).toEqual({ parts });
+	expect(saved.content).toEqual(file.content);
+	expect(file.detail.verseRange).toEqual({ parts: [{ surah: 1, verseStart: 2, verseEnd: 7 }] });
+});
+
+it.each(['speech', 'recitation'] as const)(
+	'repairs stale %s progress without relabeling or rewriting translations',
+	async (kind) => {
+		const project =
+			kind === 'speech'
+				? await ProjectService.createEmptyProject({ name: 'Speech', kind })
+				: decodeProject(tutorial);
+		const catalog = project.content.projectTranslation;
+		if (kind === 'speech') {
+			const fr = (await catalog.addLanguage(
+				project,
+				'French',
+				new Edition('local', 'local', '', 'French', 'ltr', '', '', '', '')
+			))!;
+			const track = getSpeechTrack(project);
+			track.addTranscript('One', 1000);
+			track.addTranscript('Two', 2000);
+			const first = track.clips[0] as SpeechClip;
+			first.translations[fr.name].textPart(first.parts[0].id).text = 'Un';
+			first.translations[fr.name].updateStatus('reviewed', fr, project);
+		} else {
+			const name = catalog.addedTranslationEditions[0].name;
+			project.content.timeline.getRecitationTrack().clips = [0, 1].map((i) => {
+				const clip = new SubtitleClip(i * 1000, (i + 1) * 1000, 1, 1, i, i, 'A', [], false, false);
+				clip.translations[name] = new VerseTranslation('Texte', i ? 'to review' : 'reviewed');
+				return clip;
+			});
+		}
+		const name = catalog.addedTranslationEditions[0].name;
+		project.detail.translations[name] = { label: 'Mon édition', percentage: 100 };
+		const file = encodeProject(project);
+		const reopened = decodeProject(file);
+		expect(reopened.detail.translations[name]).toEqual({ label: 'Mon édition', percentage: 50 });
+		expect(getProjectSession(reopened).history.dirty).toBe(false);
+		expect(encodeProject(reopened).content).toEqual(file.content);
+		expect(decodeProject(encodeProject(reopened)).detail.translations[name].percentage).toBe(50);
+		expect(file).toEqual(encodeProject(project));
+	}
+);
+
 it('refreshes Turkish credits only for matching versions and leaves saved splits intact', () => {
 	const copy = structuredClone(tutorial);
 	const pt = copy.content.projectTranslation;
@@ -143,6 +203,27 @@ it('refreshes Turkish credits only for matching versions and leaves saved splits
 	} finally {
 		library.catalogs.qc = saved;
 	}
+});
+
+it('splits a saved recitation with sub-microsecond residue without accepting a different end', async () => {
+	const file = encodeProject(decodeProject(tutorial));
+	const original = file.content.timeline.tracks.find((track) => track.type === 'Subtitle')!
+		.clips[0];
+	original.endTime = 3220.0000000000005;
+	const project = decodeProject(file);
+	globalState.currentProject = project;
+	const track = project.content.timeline.getRecitationTrack();
+	const { history } = getProjectSession(project);
+	expect(await track.splitSubtitle(original.id, 1400, { duplicateText: true })).toBe(true);
+	expect(track.clips[1].endTime).toBe(3220);
+	expect(history.undo()).toBe(true);
+	expect(encodeProject(project).content).toEqual(file.content);
+	expect(history.redo()).toBe(true);
+	const reopened = decodeProject(encodeProject(project)).content.timeline.getRecitationTrack();
+	expect(reopened.clips[1].endTime).toBe(3220);
+	expect(() =>
+		splitClip([original], 0, { ...original, id: -1, startTime: 1400, endTime: 3220.001 })
+	).toThrow('Invalid split');
 });
 
 it('preserves both halves, WBW, translations and editor preferences after undo, redo, save and reopen', async () => {
@@ -194,6 +275,205 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 		expect(Object.values(part.translations)[0]).toBeInstanceOf(VerseTranslation);
 	}
 	expect(nativeMedia(loaded).audios).toHaveLength(1);
+});
+
+it('keeps pasted speech saveable after adding and removing languages without changing the clipboard', async () => {
+	const project = await ProjectService.createEmptyProject({ name: 'Speech', kind: 'speech' });
+	const track = getSpeechTrack(project);
+	const catalog = project.content.projectTranslation;
+	const local = new Edition('local', 'local', '', 'French', 'ltr', '', '', '', '');
+	const fr = (await catalog.addLanguage(project, 'French', local))!;
+	expect(track.addTranscript('One', 1000)).toBe(true);
+	const first = track.clips[0] as SpeechClip;
+	first.translations[fr.name].textPart(first.parts[0].id).text = 'Un';
+	const clipboard = copyTimelineClips(project, [first.id])!;
+	const en = (await catalog.addLanguage(project, 'English', local))!;
+	expect(pasteTimelineClips(project, clipboard, 1000)).toHaveLength(1);
+	await ProjectService.save(project);
+	const copy = getSpeechTrack(await ProjectService.load(project.detail.id)).clips[1] as SpeechClip;
+	expect(copy.parts[0].id).not.toBe(first.parts[0].id);
+	expect(copy.translations[fr.name].textPart(copy.parts[0].id).text).toBe('Un');
+	expect(copy.translations[en.name].textPart(copy.parts[0].id).text).toBe('');
+	catalog.removeTranslation(project, fr);
+	expect(pasteTimelineClips(project, clipboard, 2000)).toHaveLength(1);
+	await ProjectService.save(project);
+	const last = getSpeechTrack(await ProjectService.load(project.detail.id)).clips[2] as SpeechClip;
+	expect(Object.keys(last.translations)).toEqual([en.name]);
+	const { history } = getProjectSession(project);
+	expect(history.undo()).toBe(true);
+	expect(history.undo()).toBe(true);
+	expect(pasteTimelineClips(project, clipboard, 2000)).toHaveLength(1);
+	const repeated = track.clips[2] as SpeechClip;
+	expect(repeated.translations[fr.name].textPart(repeated.parts[0].id).text).toBe('Un');
+});
+
+it('pastes verses with the current editions and their saved texts after replacing a translation', async () => {
+	const project = decodeProject(tutorial);
+	const track = project.content.timeline.getRecitationTrack();
+	const catalog = project.content.projectTranslation;
+	const clipboard = copyTimelineClips(project, [track.clips[0].id])!;
+	catalog.removeTranslation(project, catalog.addedTranslationEditions[0]);
+	const fr = new Edition('fr', 'fr', 'FR', 'French', 'ltr', '', '', '', '');
+	expect(await catalog.addTranslationToProject(project, fr, { '1:1': 'Au nom de Dieu' })).toBe(
+		true
+	);
+	expect(pasteTimelineClips(project, clipboard, 50000)).toHaveLength(1);
+	await ProjectService.save(project);
+	const saved = (
+		await ProjectService.load(project.detail.id)
+	).content.timeline.getRecitationTrack();
+	const last = saved.clips.at(-1) as SubtitleClip;
+	expect(Object.keys(last.translations)).toEqual([fr.name]);
+	expect(last.translations[fr.name].text).toBe('Au nom de Dieu');
+});
+
+it('keeps pasted text out of a different SRT import with the same filename', async () => {
+	const project = decodeProject(tutorial);
+	const track = project.content.timeline.getRecitationTrack();
+	const catalog = project.content.projectTranslation;
+	const first = track.clips[0] as SubtitleClip;
+	const old = new Edition('srt-1', 'demo', 'demo', 'French', 'ltr', 'srt-import', '', '', '');
+	catalog.addedTranslationEditions.push(old);
+	first.translations.demo = new VerseTranslation('Premier', 'fetched');
+	const clipboard = copyTimelineClips(project, [first.id])!;
+	catalog.removeTranslation(project, old);
+	catalog.addedTranslationEditions.push(
+		new Edition('srt-2', 'demo', 'demo', 'English', 'ltr', 'srt-import', '', '', '')
+	);
+	first.translations.demo = new VerseTranslation('First', 'fetched');
+	expect(pasteTimelineClips(project, clipboard, 50000)).toHaveLength(1);
+	await ProjectService.save(project);
+	const saved = (
+		await ProjectService.load(project.detail.id)
+	).content.timeline.getRecitationTrack();
+	expect((saved.clips[0] as SubtitleClip).translations.demo.text).toBe('First');
+	expect((saved.clips.at(-1) as SubtitleClip).translations.demo).toMatchObject({
+		text: '',
+		status: 'to translate'
+	});
+});
+
+it('cleans bound captions, local styles, selection and timing context when removing the source asset', async () => {
+	const project = decodeProject(tutorial);
+	const { timeline, assets, videoStyle } = project.content;
+	const audio = timeline.getMediaTrack(TrackType.Audio).clips[0] as AssetClip;
+	const asset = assets.find((item) => item.id === audio.assetId)!;
+	const track = timeline.getRecitationTrack();
+	const first = track.clips[0] as SubtitleClip;
+	first.audioClipId = audio.id;
+	expect(applyManualWordTimings(project, first, first.alignmentMetadata!.words)).toBe(true);
+	expect(project.content.segmentationContext.alignedSegments[0].clipId).toBe(first.id);
+	const arabic = videoStyle.getStylesOfTarget('arabic');
+	arabic.overrides[first.id] = { 'font-size': 42 };
+	project.projectEditorState.stylesEditor.selectedSubtitles = [first];
+	globalState.currentProject = project;
+	const { history } = getProjectSession(project);
+	const before = encodeProject(project);
+	expect(project.content.removeAsset(asset)).toBe(true);
+	expect(track.clips).toHaveLength(7);
+	expect(project.projectEditorState.stylesEditor.selectedSubtitles).toHaveLength(0);
+	expect(arabic.overrides[first.id]).toBeUndefined();
+	expect(
+		project.content.segmentationContext.alignedSegments.some((s) => s.clipId === first.id)
+	).toBe(false);
+	expect(project.detail.duration.ms).toBe(0);
+	const after = encodeProject(project);
+	expect(history.undo()).toBe(true);
+	expect(encodeProject(project)).toEqual(before);
+	expect(history.redo()).toBe(true);
+	await ProjectService.save(project);
+	expect(encodeProject(await ProjectService.load(project.detail.id))).toEqual(after);
+});
+
+it.each(['recitation', 'speech'] as const)(
+	'clears local keys and the project summary when removing all %s subtitles',
+	async (kind) => {
+		loadLocale('en');
+		setLocale('en');
+		vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(true);
+		const project =
+			kind === 'speech'
+				? await ProjectService.createEmptyProject({ name: 'Speech', kind })
+				: decodeProject(tutorial);
+		globalState.currentProject = project;
+		if (kind === 'speech') getSpeechTrack(project).addTranscript('One', 1000);
+		else refreshSegmentationContextFromTrack(true, project);
+		const { timeline, videoStyle } = project.content;
+		const track = timeline.getSubtitleTrack();
+		const id = track.clips[0].id;
+		const style = videoStyle.getStylesOfTarget('arabic');
+		style.setStyleForClips([id], 'font-size', 36);
+		style.setKeyframe('font-size', 500, 48, [id]);
+		const { history } = getProjectSession(project);
+		const before = encodeProject(project);
+		await removeAllSubtitles();
+		expect(track.clips).toHaveLength(0);
+		expect.soft(project.detail.verseRange.parts).toEqual([]);
+		expect.soft(project.detail.percentageCaptioned).toBe(0);
+		expect.soft(project.content.segmentationContext.alignedSegments).toHaveLength(0);
+		expect.soft(style.overrides[id]).toBeUndefined();
+		expect.soft(style.overrideKeyframes[id]).toBeUndefined();
+		const saved = encodeProject(project);
+		expect(history.undo()).toBe(true);
+		expect(encodeProject(project)).toEqual(before);
+		expect(history.redo()).toBe(true);
+		expect(encodeProject(project)).toEqual(saved);
+		expect(encodeProject(decodeProject(saved))).toEqual(saved);
+	}
+);
+
+it('drops only the removed subtitle from the saved alignment and restores it on undo', () => {
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	refreshSegmentationContextFromTrack(true, project);
+	const track = project.content.timeline.getRecitationTrack();
+	const before = encodeProject(project);
+	removeSubtitles(project, track.clips[2]);
+	const reopened = decodeProject(encodeProject(project));
+	expect(reopened.content.segmentationContext.alignedSegments.map((s) => s.clipId)).toEqual(
+		track.clips.map((clip) => clip.id)
+	);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(encodeProject(project)).toEqual(before);
+});
+
+it('respects a locked translation when removing all subtitles', async () => {
+	loadLocale('en');
+	setLocale('en');
+	vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(true);
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const { timeline, projectTranslation } = project.content;
+	timeline.translations[projectTranslation.addedTranslationEditions[0].name] = { locked: true };
+	const before = encodeProject(project);
+	await removeAllSubtitles();
+	expect(encodeProject(project)).toEqual(before);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+});
+
+it('drops keyframe markers for absorbed speech segments and restores them on undo', async () => {
+	const project = await ProjectService.createEmptyProject({ name: 'Speech', kind: 'speech' });
+	const track = getSpeechTrack(project);
+	track.addTranscript('One', 1000);
+	track.addTranscript('Two', 2000, 1000);
+	const [first, second] = track.clips as SpeechClip[];
+	const style = project.content.videoStyle.getStylesOfTarget('arabic');
+	style.setStyleForClips([first.id], 'font-size', 36);
+	style.setStyleForClips([second.id], 'font-size', 50);
+	style.setKeyframe('font-size', 1500, 48, [second.id]);
+	const { history } = getProjectSession(project);
+	expect(track.mergeSubtitlesPermanently([first, second])).toBe(true);
+	expect(style.getAllKeyframeTimes()).toEqual([]);
+	expect(style.overrides[second.id]).toBeUndefined();
+	expect(style.getEffectiveValue('font-size', first.id)).toBe(36);
+	expect(history.undo()).toBe(true);
+	expect(style.getAllKeyframeTimes()).toEqual([1500]);
+	expect(style.overrides[second.id]['font-size']).toBe(50);
+	expect(history.redo()).toBe(true);
+	await ProjectService.save(project);
+	expect(
+		(await ProjectService.load(project.detail.id)).content.videoStyle.getAllKeyframeTimes()
+	).toEqual([]);
 });
 
 it('leaves the previous file usable when staging or publication fails', async () => {
@@ -1526,6 +1806,55 @@ it('keeps community splits complete and visible when reopening a project with al
 	expect(
 		decodeProject(encodeProject(reopened)).projectEditorState.translationsEditor.filters.community
 	).toBe(false);
+});
+
+it('keeps free translations on either side of overlapping selections in a visual merge', () => {
+	const project = decodeProject(tutorial);
+	const { timeline, projectTranslation, videoStyle } = project.content;
+	const track = timeline.getRecitationTrack();
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	videoStyle.getStylesOfTarget('arabic').findStyle('font-family')!.value = 'Hafs';
+	const clips = ['Red apple', 'one two', 'two three', 'Blue pear'].map((text, i) => {
+		const clip = new SubtitleClip(i * 1000, (i + 1) * 1000, 1, 1, i, i, 'A', [], false, i === 3);
+		const translation = new VerseTranslation(text, 'reviewed');
+		if (i === 0 || i === 3) translation.isBruteForce = translation.manuallyEdited = true;
+		else translation.selectRange('one two three', i - 1, i);
+		clip.translations[edition] = translation;
+		return clip;
+	});
+	track.clips = clips;
+	expect(track.applyVisualMerge(clips, edition)).toBe(true);
+	for (const source of [project, decodeProject(encodeProject(project))]) {
+		const row = nativeCaptions(source)[0].rows.find((r) => r.id === edition);
+		expect(row?.runs.map((run) => run.text).join('')).toContain(
+			'Red apple one two three Blue pear'
+		);
+	}
+});
+
+it('renders a repeated free phrase once but keeps separate indexed occurrences', () => {
+	const project = decodeProject(tutorial);
+	const { timeline, projectTranslation, videoStyle } = project.content;
+	const track = timeline.getRecitationTrack();
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	videoStyle.getStylesOfTarget('arabic').findStyle('font-family')!.value = 'Hafs';
+	const clips = [0, 1, 2, 3].map((i) => {
+		const clip = new SubtitleClip(i * 1000, (i + 1) * 1000, 1, 1, i, i, 'A', [], false, i === 3);
+		const translation = new VerseTranslation(i < 2 ? 'Same phrase' : 'echo', 'reviewed');
+		if (i < 2) translation.isBruteForce = true;
+		else translation.selectRange('echo echo', i - 2, i - 2);
+		clip.translations[edition] = translation;
+		return clip;
+	});
+	track.clips = clips;
+	expect(track.applyVisualMerge(clips, edition)).toBe(true);
+	const row = nativeCaptions(project)[0].rows.find((r) => r.id === edition);
+	expect(
+		row?.runs
+			.map((run) => run.text)
+			.join('')
+			.trim()
+	).toMatch(/^(?:1\. )?Same phrase echo echo$/);
 });
 
 it('renders a sparse merged edition throughout the group with one lookup per layer', () => {

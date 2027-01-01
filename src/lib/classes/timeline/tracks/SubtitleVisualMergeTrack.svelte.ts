@@ -68,13 +68,19 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			const clip = this.clips[index];
 			if (this.isSegment(clip))
 				for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
-			for (const target of projectOf(this)?.content.videoStyle.styles ?? []) {
-				delete target.overrides[id];
-				delete target.quickPresets[id];
-				delete target.overrideKeyframes[id];
-			}
+			this.removeClipStyles(id);
 			this.clips.splice(index, 1);
 		});
+	}
+
+	/** @param {number} id Sous-titre supprimé ou absorbé par une fusion.
+	 * @returns {void} Retire ses réglages et ses repères dans la même commande. */
+	removeClipStyles(id: number): void {
+		for (const target of projectOf(this)?.content.videoStyle.styles ?? []) {
+			delete target.overrides[id];
+			delete target.quickPresets[id];
+			delete target.overrideKeyframes[id];
+		}
 	}
 
 	/**

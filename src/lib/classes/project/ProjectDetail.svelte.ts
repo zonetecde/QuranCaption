@@ -146,11 +146,20 @@ export class ProjectDetail extends SerializableBase {
 		if (percentage >= 97) percentage = 100;
 		this.duration = new Duration(totalDuration);
 		this.percentageCaptioned = Math.floor(percentage);
-		if (this.kind === 'speech') return;
+		if (this.kind !== 'speech') this.updateVerseRange(subtitleTrack, captionedDuration);
+	}
+
+	/** @param {SubtitleTrack | SpeechTrack} subtitleTrack Piste corrigée.
+	 * @param {number} [end] Fin du dernier sous-titre.
+	 * @returns {void} Actualise les références sans modifier la durée du montage. */
+	updateVerseRange(
+		subtitleTrack: SubtitleTrack | SpeechTrack,
+		end = subtitleTrack.getDuration().ms
+	): void {
 		this.verseRange = VerseRange.getVerseRangeFromClips(
 			subtitleTrack.clips.filter((clip) => clip.type === 'Subtitle') as SubtitleClip[],
 			0,
-			captionedDuration
+			end
 		);
 	}
 

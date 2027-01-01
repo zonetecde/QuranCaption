@@ -1,5 +1,8 @@
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import {
+	getTranslationTrimUnitCount,
+	shiftTranslationAnnotations,
+	sliceTranslationTrimUnits,
 	VerseTranslation,
 	type TranslationInlineStyleRun
 } from '$lib/classes/translations/Translation.svelte';
@@ -64,6 +67,7 @@ export function getMergedClipsWithoutWordOverlap(
 ): SubtitleClip[] {
 	const lastEndWordByVerse = new Map<string, number>();
 	const lastEndTranslationByVerseEdition = new Map<string, number>();
+	const lastFreeText = new Map<string, string>();
 	const normalizedClips: SubtitleClip[] = [];
 
 	for (const clip of clips) {
@@ -81,6 +85,17 @@ export function getMergedClipsWithoutWordOverlap(
 			if (!(translation instanceof VerseTranslation) || localTranslations?.has(edition)) continue;
 
 			const translationKey = `${verseKey}:${edition}`;
+			// Les indices d'une saisie libre sont locaux. Seule une phrase entière répétée
+			// à l'identique doit rester affichée une seule fois.
+			if (translation.isBruteForce) {
+				if (lastFreeText.get(translationKey) === translation.text) {
+					nextTranslationStartByEdition.set(edition, translation.endWordIndex + 1);
+					shouldCloneClip = true;
+				}
+				lastFreeText.set(translationKey, translation.text);
+				continue;
+			}
+			lastFreeText.delete(translationKey);
 			const previousTranslationEnd = lastEndTranslationByVerseEdition.get(translationKey) ?? -1;
 			const nextTranslationStart = Math.max(translation.startWordIndex, previousTranslationEnd + 1);
 			nextTranslationStartByEdition.set(edition, nextTranslationStart);
@@ -119,12 +134,17 @@ export function getMergedClipsWithoutWordOverlap(
 				const removedTranslationWords = nextTranslationStart - translation.startWordIndex;
 				const keptTranslationWordCount = translationEnd - nextTranslationStart + 1;
 
-				lastEndTranslationByVerseEdition.set(
-					translationKey,
-					Math.max(lastEndTranslationByVerseEdition.get(translationKey) ?? -1, translationEnd)
-				);
+				if (!translation.isBruteForce)
+					lastEndTranslationByVerseEdition.set(
+						translationKey,
+						Math.max(lastEndTranslationByVerseEdition.get(translationKey) ?? -1, translationEnd)
+					);
 
-				if (keptTranslationWordCount <= 0) {
+				if (
+					keptTranslationWordCount <= 0 ||
+					(removedTranslationWords > 0 &&
+						removedTranslationWords >= getTranslationTrimUnitCount(translation.text))
+				) {
 					translation.text = '';
 					translation.inlineStyleRuns = [];
 					translation.wbwRanges = [];
@@ -133,15 +153,18 @@ export function getMergedClipsWithoutWordOverlap(
 
 				if (removedTranslationWords > 0) {
 					translation.startWordIndex = nextTranslationStart;
-					translation.text = trimTextWords(
+					translation.text = sliceTranslationTrimUnits(
 						translation.text,
 						removedTranslationWords,
-						keptTranslationWordCount
+						removedTranslationWords + keptTranslationWordCount - 1
 					);
-					translation.inlineStyleRuns = trimInlineRunsAfterWordRemoval(
-						translation.inlineStyleRuns ?? [],
-						removedTranslationWords,
-						keptTranslationWordCount
+					Object.assign(
+						translation,
+						shiftTranslationAnnotations(
+							translation,
+							removedTranslationWords,
+							keptTranslationWordCount
+						)
 					);
 				}
 

@@ -24,6 +24,8 @@ import { ClipWithTranslation, SubtitleClip } from './Clip.svelte';
 import type { SpeechTranslation } from '../../translations/Translation.svelte';
 import type { SerializableBase } from '../../serialization/SerializableBase';
 import { normalizeTranscriptWordTimings } from '$lib/services/speech/TranscriptTiming';
+import { sameSpeechPartWords, distributeBandTranslation } from '$lib/services/subtitles/transcript';
+import { bandFragmentOrigins } from '$lib/services/speech/TranscriptBandService';
 import type { TranscriptAlignmentMetadata } from '$lib/services/speech/transcription';
 
 export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
@@ -52,6 +54,14 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 		const next = withTextSlots(parts);
 		const previous = new Map(this.parts.map((p) => [p.id, p]));
 		const current = new Map(next.map((p) => [p.id, p]));
+		const fragments = new Map<string, QuranPart[]>();
+		for (const part of next) {
+			const origin = bandFragmentOrigins.get(part);
+			if (origin && part.type === 'quran' && !previous.has(part.id)) {
+				if (!fragments.has(origin)) fragments.set(origin, []);
+				fragments.get(origin)!.push(part);
+			}
+		}
 		for (const [id, old] of previous) {
 			const part = current.get(id);
 			if (old.type !== 'quran') continue;
@@ -64,7 +74,9 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 				if (part?.type === 'quran') delete part.inlineStyleRuns;
 				continue;
 			}
-			if (referenceKey(old.reference) === referenceKey(part.reference)) continue;
+			const extra = fragments.get(id);
+			const unchanged = referenceKey(old.reference) === referenceKey(part.reference);
+			if (!extra && unchanged) continue;
 			const start = old.reference.startWord ?? 1;
 			const offset = (part.reference.startWord ?? 1) - start;
 			const end =
@@ -75,6 +87,14 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 				part.inlineStyleRuns = sliceWordRuns(old.inlineStyleRuns, offset, end);
 			for (const [edition, tr] of Object.entries(this.translations)) {
 				const translated = tr.parts[id];
+				if (
+					extra &&
+					translated?.wbwRanges?.length &&
+					resolve &&
+					distributeBandTranslation(tr, old, [part, ...extra], resolve(edition, tr, old))
+				)
+					continue;
+				if (unchanged) continue;
 				// Une sélection officielle sans personnalisation peut reprendre le verset entier.
 				if (
 					part.reference.startWord === null &&
@@ -125,7 +145,11 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 						translation.parts[id] = { type: 'quran' };
 				} else if (old.type !== 'quran' && part.type !== 'quran') {
 					translation.textPart(id).type = part.type;
-					if (part.text !== old.text) delete translated.wbwRanges;
+				}
+				if (translated.wbwRanges && (old.type !== 'quran' || part.type !== 'quran')) {
+					if (sameSpeechPartWords(old, part))
+						translation.parts[id].wbwRanges = translated.wbwRanges;
+					else delete translation.parts[id].wbwRanges;
 				}
 			}
 			translation.ensureParts(next);
@@ -209,6 +233,24 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 	/** @returns {boolean} Appartenance à un groupe visuel. */
 	isVisuallyMerged(): boolean {
 		return Object.keys(this.visualMerges).length > 0;
+	}
+
+	/**
+	 * @param {Pick<SpeechClip, 'alignmentMetadata' | 'startTime' | 'duration'>} initial Calage avant la saisie.
+	 * @returns {void} Recale les mots du texte initial sur les bornes conservées par le montage.
+	 */
+	restoreTranscriptAlignment(
+		initial: Pick<SpeechClip, 'alignmentMetadata' | 'startTime' | 'duration'>
+	): void {
+		if (this.alignmentMetadata === initial.alignmentMetadata) return;
+		// Un calage indépendant validé sur le texte restauré reste prioritaire.
+		if (this.alignmentMetadata?.matchedText === this.text && this.alignmentMetadata.words.length)
+			return;
+		this.alignmentMetadata = initial.alignmentMetadata;
+		// Un déplacement conserve les temps relatifs, un rognage les décale.
+		this.retimeAlignmentAfterStartChange(
+			this.duration === initial.duration ? this.startTime : initial.startTime
+		);
 	}
 
 	/** @param {number} previousStartTime Ancienne borne en ms. @returns {void} */

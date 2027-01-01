@@ -5,11 +5,12 @@ import {
 	durationMs,
 	normalizeTimeMs,
 	relativeTo,
-	shiftWord,
+	relativeSeconds,
 	timelineMs,
 	timelineMsToSeconds,
 	toSeconds
 } from '$lib/core/time';
+import { WordTiming } from '$lib/core/WordTiming';
 import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 import type { Edition } from '../../translations/Edition';
 import {
@@ -31,9 +32,14 @@ import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 import IndopakQuranProvider from '$lib/services/quran/IndopakQuranProvider';
 import RiwayahProvider, {
 	getRiwayahFontFamily,
-	isNonHafsRiwayah
+	isNonHafsRiwayah,
+	RIWAYAH_OPTIONS
 } from '$lib/services/quran/RiwayahProvider';
-import type { SubtitleAlignmentMetadata } from '$lib/services/segmentation/types';
+import { sharesWordTiming } from '$lib/services/segmentation/quality';
+import type {
+	SegmentationWordTimestamp,
+	SubtitleAlignmentMetadata
+} from '$lib/services/segmentation/types';
 import type { ProjectTranslation } from '../../translations/ProjectTranslation.svelte';
 
 type ClipType = 'Silence' | 'Pre-defined Subtitle' | 'Subtitle' | 'Custom Text' | 'Asset';
@@ -445,6 +451,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		super.markAsManualEdit();
 		// Un changement de contenu (texte/plage de mots) invalide une éventuelle édition manuelle WBW.
 		this.wbwTimestampsManuallyEdited = false;
+		this.wordLinks = undefined;
 		this.madd = undefined;
 		if (!this.alignmentMetadata) return;
 
@@ -740,35 +747,6 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		);
 	}
 
-	/**
-	 * Normalise les timings WBW pour qu'ils restent dans la durée du clip.
-	 * @param {SubtitleAlignmentMetadata['words']} words Timings WBW à normaliser.
-	 * @param {number} clipDurationS Durée actuelle du clip en secondes.
-	 * @param {boolean} pinLastWordToEnd Indique si le dernier mot doit finir à la fin du clip.
-	 * @returns {SubtitleAlignmentMetadata['words']} Timings WBW normalisés.
-	 */
-	private normalizeAlignmentWordsForClipDuration(
-		words: SubtitleAlignmentMetadata['words'],
-		clipDurationS: number,
-		pinLastWordToEnd: boolean
-	): SubtitleAlignmentMetadata['words'] {
-		let previousEnd = 0;
-
-		return words.map((word, index) => {
-			const isLastWord = index === words.length - 1;
-			const start = Math.max(previousEnd, Math.min(clipDurationS, word.start));
-			const targetEnd = pinLastWordToEnd && isLastWord ? clipDurationS : word.end;
-			const end = Math.max(start, Math.min(clipDurationS, targetEnd));
-			previousEnd = end;
-
-			return {
-				...word,
-				start,
-				end
-			};
-		});
-	}
-
 	/** Conserve les repères absolus des mots restants après une coupe.
 	 * @param {SubtitleClip[]} sources Sous-titres du même verset avant modification.
 	 * @param {number} [previousStart] Ancien début en cas de rognage sur place.
@@ -791,6 +769,20 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	}
 
 	/**
+	 * @param {SegmentationWordTimestamp} left Premier repère.
+	 * @param {SegmentationWordTimestamp} right Repère suivant.
+	 * @returns {boolean} La lecture associe les deux références à une seule forme prononcée.
+	 */
+	sharesWordTiming(left: SegmentationWordTimestamp, right: SegmentationWordTimestamp): boolean {
+		const reading = this.getEffectiveArabicStyleValue('riwayah', this.startTime);
+		if (reading) return sharesWordTiming(reading, left, right);
+		// Les fragments de subdivision détachés de la piste n'ont plus accès au style du projet.
+		return RIWAYAH_OPTIONS.some(
+			(r) => isNonHafsRiwayah(r) && RiwayahProvider.isReady(r) && sharesWordTiming(r, left, right)
+		);
+	}
+
+	/**
 	 * Recale les timings WBW après un changement de début du sous-titre.
 	 * @param {number} previousStartTime Ancien début du clip en millisecondes.
 	 * @returns {void}
@@ -801,17 +793,19 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 
 		const clipDurationS = toSeconds(durationMs(this.duration));
 		const offset = relativeTo(timelineMs(previousStartTime), timelineMs(this.startTime));
-		const shiftedWords = this.alignmentMetadata.words.map((word, index) => ({
-			...word,
-			start: index === 0 && !this.wbwTimestampsManuallyEdited ? 0 : shiftWord(word.start, offset),
-			end: shiftWord(word.end, offset)
-		}));
 
 		this.alignmentMetadata = {
 			...this.alignmentMetadata,
 			timeFrom: timelineMsToSeconds(this.startTime),
 			timeTo: timelineMsToSeconds(this.endTime),
-			words: this.normalizeAlignmentWordsForClipDuration(shiftedWords, clipDurationS, false)
+			words: WordTiming.retime(
+				this.alignmentMetadata.words,
+				clipDurationS,
+				offset,
+				!this.wbwTimestampsManuallyEdited,
+				false,
+				this
+			)
 		};
 	}
 
@@ -828,10 +822,13 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 			...this.alignmentMetadata,
 			timeFrom: timelineMsToSeconds(this.startTime),
 			timeTo: timelineMsToSeconds(this.endTime),
-			words: this.normalizeAlignmentWordsForClipDuration(
+			words: WordTiming.retime(
 				this.alignmentMetadata.words,
 				clipDurationS,
-				!this.wbwTimestampsManuallyEdited
+				relativeSeconds(0),
+				false,
+				!this.wbwTimestampsManuallyEdited,
+				this
 			)
 		};
 	}

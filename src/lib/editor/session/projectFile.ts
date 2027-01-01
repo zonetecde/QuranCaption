@@ -1,7 +1,8 @@
 import { resourceInfo } from '$lib/services/translations/translationCatalog.svelte';
 import { environmentDefaults, readCamera, readEnvironment } from '$lib/core/cameraMotion';
 import { readText, readStyles, saveStyles, saveText } from '$lib/classes/styles/styleDocument';
-import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { initialVerse } from '$lib/classes/translations/ProjectTranslation.svelte';
 import { durationBetweenMs } from '$lib/core/time';
 import { readProjectFile, type ProjectFile } from '$lib/core/document';
 import type { ProjectCodec } from '$lib/core/ProjectStore';
@@ -192,16 +193,38 @@ function hydrateProject(value: ProjectFile): Project {
 	});
 	// Les projets antérieurs regroupaient les découpages communautaires sous « fetched ».
 	const { filters } = project.projectEditorState.translationsEditor;
-	if (project.kind === 'recitation') filters.community ??= !!filters.fetched;
+	if (project.kind === 'recitation') {
+		// Rectifier les bornes enregistrées sans initialiser le résumé vide d'un brouillon.
+		const track = project.content.timeline.getSubtitleTrack();
+		if (project.detail.verseRange?.parts.length) project.detail.updateVerseRange(track);
+		// Une édition récupérée peut n'avoir conservé que certaines lignes. Ne pas deviner leur texte.
+		const catalog = project.content.projectTranslation;
+		for (const edition of catalog.addedTranslationEditions) {
+			if (edition.personal !== 'project') continue;
+			let missing = false;
+			for (const clip of track.clips) {
+				if (!(clip instanceof SubtitleClip) || clip.translations[edition.name]) continue;
+				clip.translations[edition.name] = initialVerse(edition, undefined, clip.isFullVerse);
+				missing = true;
+			}
+			if (missing && !project.detail.translations[edition.name])
+				catalog.updateProjectPercentage(project, edition);
+		}
+		filters.community ??= !!filters.fetched;
+		// Seul le filtre « Tous » doit inclure automatiquement les traductions vierges.
+		filters['to translate'] ??= Object.values(filters).every(Boolean);
+	}
 	const content = project.content;
-	// Corrige les crédits turcs sans toucher aux textes, aux clés ni aux bornes sauvegardées.
 	for (const entry of content.projectTranslation.addedTranslationEditions) {
+		// Les anciennes coupes pouvaient laisser une progression périmée. Préserver le libellé du fichier.
+		const summary = project.detail.translations?.[entry.name];
+		if (summary) summary.percentage = content.projectTranslation.projectPercentage(project, entry);
+		// Corrige les crédits turcs sans toucher aux textes, aux clés ni aux bornes sauvegardées.
 		const edition = entry.quranEdition ?? entry;
 		if (edition.personal || typeof edition.key !== 'string' || !edition.key.startsWith('qc-tur-'))
 			continue;
 		const item = resourceInfo(edition.key);
 		if (!item || item.version !== edition.version) continue;
-		const summary = project.detail.translations?.[entry.name];
 		if (summary && summary.label === edition.author) summary.label = item.author;
 		edition.author = item.author;
 		edition.title = item.title;

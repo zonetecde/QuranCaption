@@ -10,11 +10,8 @@ review the result before attributing text to an edition.
 
 In **Add Translation**, choose **Blank translation**. Pick a language or choose **Other language**
 and type its name. Set the text direction and optionally name the edition. Select **Add
-translation**. If **No matching subtitles** appears, choose **All** and keep an edition that already
-contains text visible alongside the blank one. Its rows expose the **To Translate** fields for the
-same verses. If this is your first edition, add a published translation or use **Import JSON** with
-text for the verses you need. Enter your wording, compare it with the Arabic and listen before
-marking it reviewed.
+translation**. Choose **All** to show the **To Translate** fields, even if this is your first
+edition. Enter your wording, compare it with the Arabic and listen before marking it reviewed.
 
 ### Import verse data
 

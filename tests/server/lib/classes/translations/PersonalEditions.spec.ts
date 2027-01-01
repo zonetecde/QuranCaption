@@ -12,6 +12,7 @@ import { resetTextOverride } from '$lib/editor/styles/textTrackStyles';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks/CustomTextTrack.svelte';
 import { reviewTranslation } from '$lib/editor/translations/translationEdits';
+import { navigation } from '$lib/components/projectEditor/tabs/translationsEditor/navigation.svelte';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { annotatedVerse } from '$lib/services/translations/footnotes';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -53,6 +54,56 @@ async function setup(kind: 'recitation' | 'speech') {
 afterEach(() => {
 	globalState.currentProject = null;
 	vi.restoreAllMocks();
+});
+
+it('shows a blank edition on its own with All, including older recitations with no filter for it', async () => {
+	const project = await setup('recitation');
+	const clip = new SubtitleClip(0, 1000, 1, 4, 0, 2, 'test', [], true, true);
+	project.content.timeline.getRecitationTrack().clips.push(clip);
+	await project.content.projectTranslation.addEditions(project, [blank], { a: {} });
+	const editor = project.projectEditorState.translationsEditor;
+	expect.soft(navigation(project).current?.clip).toBe(clip);
+	delete editor.filters['to translate'];
+	const reopened = decodeProject(encodeProject(project));
+	expect.soft(navigation(reopened).current?.clip.id).toBe(clip.id);
+	editor.filters['to translate'] = false;
+	expect(navigation(decodeProject(encodeProject(project))).current).toBeUndefined();
+	navigation(project).filter();
+	expect(navigation(project).current?.clip).toBe(clip);
+});
+
+it('allows editing a missing verse of a recovered personal edition without filling or unhiding it', async () => {
+	const p = await setup('recitation');
+	const track = p.content.timeline.getRecitationTrack();
+	track.clips = [4, 5].map(
+		(v, i) => new SubtitleClip(i * 1000, (i + 1) * 1000, 1, v, 0, 2, 'test', [], true, true)
+	);
+	await p.content.projectTranslation.addEditions(p, [imported], {
+		b: { '1:4': 'Source', '1:5': 'Other' }
+	});
+	const file = encodeProject(p);
+	const clips = file.content.timeline.tracks.find((t) => t.type === 'Subtitle')!.clips;
+	delete clips[0].translations!.b;
+	clips[1].translations!.b.text = 'Saved edit';
+	Object.assign(file.content.projectTranslation.addedTranslationEditions[0], {
+		showInTranslationsEditor: false
+	});
+	const reopened = decodeProject(file);
+	const edition = reopened.content.projectTranslation.addedTranslationEditions[0];
+	expect(edition.showInTranslationsEditor).toBe(false);
+	edition.showInTranslationsEditor = true;
+	expect(navigation(reopened).current?.clip.id).toBe(clips[0].id);
+	const first = reopened.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	expect(first.translations.b).toMatchObject({ text: '', status: 'to translate' });
+	first.translations.b.text = 'New';
+	const saved = decodeProject(encodeProject(reopened));
+	expect(
+		saved.content.timeline
+			.getRecitationTrack()
+			.clips.map((c) => (c as SubtitleClip).translations.b.text)
+	).toEqual(['New', 'Saved edit']);
+	expect(saved.content.projectTranslation.versesTranslations.b['1:4']).toBe('Source');
+	expect(clips[0].translations!.b).toBeUndefined();
 });
 
 it('keeps manual tracks empty, separates fragments and preserves edits after reopening', async () => {

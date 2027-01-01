@@ -2,7 +2,7 @@ import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/
 import { WordTiming } from '$lib/core/WordTiming';
 import { wordIndexInVerse } from '$lib/core/quran';
 import { canSplit, overlaps, splitClip } from '$lib/core/tracks';
-import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
+import { getProjectSession, projectChanged, projectOf } from '$lib/editor/session/projectSession';
 import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 import {
 	type Clip,
@@ -14,6 +14,7 @@ import type { Verse } from '../../quran/Quran.js';
 import { projectTask, toolTask } from '$lib/services/providers/projectTask';
 import type { Project } from '../../project/Project.js';
 import { ProjectTranslation } from '../../translations/ProjectTranslation.svelte.js';
+import { VerseTranslation } from '../../translations/Translation.svelte.js';
 import { SubtitleVisualMergeTrack } from './SubtitleVisualMergeTrack.svelte.js';
 import {
 	SubtitleContentFactory,
@@ -145,6 +146,22 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			if (subtitle instanceof SubtitleClip) {
 				for (const key of Object.values(subtitle.visualMerges)) this.clearVisualGroup(key);
 				SubtitleContentFactory.retainWords(next, subtitle);
+				// Le texte SRT suit le même créneau même si aucun mot arabe n'est commun.
+				for (const { name, source } of project.content.projectTranslation
+					.addedTranslationEditions) {
+					const cue = subtitle.translations[name];
+					if (
+						source !== 'srt-import' ||
+						next.translations[name]?.status !== 'to translate' ||
+						!(cue instanceof VerseTranslation) ||
+						!cue.text
+					)
+						continue;
+					const copy = cue.clone() as VerseTranslation;
+					copy.clearWbwRanges();
+					copy.status = 'to review';
+					next.translations[name] = copy;
+				}
 				const metadata = subtitle.alignmentMetadata;
 				if (
 					metadata &&
@@ -163,7 +180,8 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 						0,
 						metadata.timeFrom,
 						metadata.timeTo,
-						true
+						true,
+						subtitle
 					);
 					if (trimmed.words.length === lastWordIndex - firstWordIndex + 1) {
 						next.alignmentMetadata = trimmed;
@@ -175,6 +193,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				next.id = subtitle.id;
 				next.audioClipId = subtitle.audioClipId;
 				this.clips[index] = next;
+				projectChanged(project, 'clips');
 			}
 			const result = subtitle instanceof SubtitleClip ? subtitle : next;
 			if (next.alignmentMetadata) {
@@ -182,10 +201,14 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				result.alignmentMetadata = next.alignmentMetadata;
 				result.wbwTimestampsManuallyEdited = next.wbwTimestampsManuallyEdited;
 				refreshSegmentationContextFromTrack(true, project);
-			} else result.markAsManualEdit();
+			} else {
+				result.markAsManualEdit();
+				result.madd = next.madd;
+			}
 			result.needsCoverageReview = coverage;
 			result.needsLongReview = long;
 			result.needsWbwTimestampReview = timing;
+			project.detail.updateVerseRange(project.content.timeline.getRecitationTrack());
 			if (
 				!result.wbwTimestampsManuallyEdited &&
 				project.content.segmentationContext?.source &&
@@ -321,6 +344,11 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		const next = this.clips.findIndex((item) => item.startTime > clip.startTime);
 		this.clips.splice(next < 0 ? this.clips.length : next, 0, clip);
 		if (covered.length) this.normalizeVisualMerges();
+		const project = projectOf(this);
+		if (project) {
+			project.detail.updateVideoDetailAttributes(project.content.timeline);
+			if (covered.length) projectChanged(project, 'clips');
+		}
 	}
 
 	/**

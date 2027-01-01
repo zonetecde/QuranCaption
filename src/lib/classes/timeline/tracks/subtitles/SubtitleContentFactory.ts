@@ -91,13 +91,21 @@ export class SubtitleContentFactory {
 					continue;
 				let copy = retained.get(edition);
 				if (!copy) {
+					// Le voisin peut compléter les liens d'un même texte, pas remplir une plage SRT vide.
+					if (clip !== source) continue;
 					copy = translation.clone() as VerseTranslation;
 					copy.status = 'to review';
 					copy.wbwRanges = [];
 					retained.set(edition, copy);
 					target.translations[edition] = copy;
 				}
-				if (copy.text !== translation.text) continue;
+				// Deux extraits identiques peuvent viser des occurrences distinctes du verset.
+				if (
+					copy.text !== translation.text ||
+					copy.startWordIndex !== translation.startWordIndex ||
+					copy.endWordIndex !== translation.endWordIndex
+				)
+					continue;
 				copy.wbwRanges.push(...sliceWordLinks(translation.wbwRanges, offset, end));
 			}
 		}

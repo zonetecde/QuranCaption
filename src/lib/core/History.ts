@@ -54,7 +54,8 @@ export class History {
 	}
 
 	private readonly undoStack: Entry[] = [];
-	private readonly sessionStarts = new WeakMap<object, Changes>();
+	private sessionStarts = new WeakMap<object, Changes>();
+	private sessionFields = new WeakMap<object, Map<PropertyKey, WeakRef<Changes>>>();
 	private readonly redoStack: Entry[] = [];
 	private readonly frames: Action[] = [];
 	private readonly observed = new WeakMap<object, object>();
@@ -410,23 +411,42 @@ export class History {
 				for (const [target, fields] of frame.changes)
 					for (const [key, before] of fields) remember(previous.changes, target, key, before);
 			} else this.undoStack.push({ ...frame, revision: this.current });
-			if (this.undoStack.length > 100) {
-				const oldest = this.undoStack.shift()!;
-				// Garder les seules valeurs initiales, même si la saisie alterne entre plusieurs champs.
-				if (oldest.group) {
-					const { session } = oldest.group;
-					const start = this.sessionStarts.get(session) ?? new Map();
-					for (const [target, fields] of oldest.changes)
-						for (const [key, value] of fields) remember(start, target, key, value);
-					this.sessionStarts.set(session, start);
-				}
-			}
+			if (this.undoStack.length > 100) this.evict(this.undoStack.shift()!);
 			this.redoStack.length = 0;
 			this.current = ++this.sequence;
 		}
 		for (const finish of this.idleWaiters) finish();
 		this.onChange?.(frame.changes.size ? 'commit' : undefined);
 		if (frame.changes.size) this.onMutation?.();
+	}
+
+	/**
+	 * @param {Entry} entry Commande qui quitte la pile d'annulation.
+	 * @returns {void} Conserve le début de chaque saisie jusqu'à la prochaine écriture indépendante.
+	 */
+	private evict(entry: Entry): void {
+		const session = entry.group?.session;
+		const start: Changes | undefined = session && (this.sessionStarts.get(session) ?? new Map());
+		if (session && start) this.sessionStarts.set(session, start);
+		// Un champ du document ne doit pas prolonger la vie d'une session de saisie fermée.
+		const owner = start && new WeakRef(start);
+		for (const [target, fields] of entry.changes) {
+			let owners = this.sessionFields.get(target);
+			if (!owners && !owner) continue;
+			if (!owners) this.sessionFields.set(target, (owners = new Map()));
+			for (const [key, value] of fields) {
+				const previous = owners.get(key)?.deref();
+				if (previous && previous !== start) {
+					const values = previous.get(target);
+					values?.delete(key);
+					if (!values?.size) previous.delete(target);
+				}
+				if (start && owner) {
+					remember(start, target, key, value);
+					owners.set(key, owner);
+				} else owners.delete(key);
+			}
+		}
 	}
 
 	/**
@@ -565,9 +585,10 @@ export class History {
 	/**
 	 * Annule les saisies de la session sans dépiler les commandes indépendantes.
 	 * @param {object} session Identité locale de l'éditeur.
+	 * @param {() => void} [afterRestore] Réconcilie les champs dépendants dans la même commande.
 	 * @returns {void}
 	 */
-	cancelSession(session: object): void {
+	cancelSession(session: object, afterRestore?: () => void): void {
 		if (this.inTransaction) return;
 		while (this.undoStack.at(-1)?.group?.session === session) if (!this.undo()) return;
 		// Une commande intercalée reste en place. Ne restaurer que les champs
@@ -587,6 +608,7 @@ export class History {
 			for (const [target, fields] of restore)
 				for (const key of fields.keys()) this.capture(target, key);
 			this.swap(restore);
+			afterRestore?.();
 		});
 	}
 
@@ -605,6 +627,8 @@ export class History {
 		while (this.frames.length) this.cancel();
 		this.undoStack.length = 0;
 		this.redoStack.length = 0;
+		this.sessionStarts = new WeakMap();
+		this.sessionFields = new WeakMap();
 		this.current = this.saved = ++this.sequence;
 		this.writes++;
 		this.onChange?.('restore');

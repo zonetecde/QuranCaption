@@ -1,5 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Quran, Verse } from '$lib/classes/quran/Quran';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import { WordTiming } from '$lib/core/WordTiming';
+import { splitSubtitleClipLocally } from '$lib/services/segmentation/split';
 
 import RiwayahProvider, {
 	RIWAYAH_OPTIONS,
@@ -158,6 +166,84 @@ describe('RiwayahProvider', () => {
 			['57:24:11', 0.2, 0.8]
 		]);
 	});
+
+	it('keeps the normal Hafs cut when repeated labels happen to have identical timings', () => {
+		const clip = new SubtitleClip(0, 1000, 1, 1, 0, 1, 'same same', [], false, false);
+		clip.alignmentMetadata = {
+			source: 'import',
+			segment: 1,
+			refFrom: '1:1:1',
+			refTo: '1:1:2',
+			timeFrom: 0,
+			timeTo: 1,
+			matchedText: clip.text,
+			words: [1, 2].map((n) => ({ location: '1:1:' + n, word: 'same', start: 0, end: 1 }))
+		};
+		expect(WordTiming.getExactCursorSplitWordIndex(clip, 500)).toBe(0);
+	});
+
+	it.each(['resize', 'words', 'cursor', 'automatic'])(
+		'keeps both Hafs references of a Warsh word together on %s',
+		async (mode) => {
+			const chapter = JSON.parse(await readFile('static/quran/chapters/57.json', 'utf8'));
+			const verse = Verse.fromJson('24', chapter['24']);
+			const text = verse.getArabicTextBetweenTwoIndexes(8, 11);
+			const response = await normalizeRiwayahSegmentationResponse(
+				{
+					segments: [
+						{
+							ref_from: '57:23:9',
+							ref_to: '57:23:11',
+							words: [9, 10, 11].map((n, i) => ({ location: '57:23:' + n, start: i, end: i + 1 }))
+						}
+					]
+				},
+				'warsh'
+			);
+			const clip = new SubtitleClip(0, 3000, 57, 24, 8, 11, text, [], false, true);
+			clip.alignmentMetadata = {
+				source: 'api',
+				segment: 1,
+				refFrom: '57:24:9',
+				refTo: '57:24:12',
+				timeFrom: 0,
+				timeTo: 3,
+				matchedText: text,
+				words: response.segments![0].words!
+			};
+			const project = new Project(
+				new ProjectDetail('Warsh', ''),
+				await ProjectContent.getDefaultProjectContent()
+			);
+			project.content.videoStyle.getStylesOfTarget('arabic').setStyle('riwayah', 'Warsh');
+			const track = project.content.timeline.getRecitationTrack();
+			track.clips = [clip];
+			const { history } = getProjectSession(project);
+			history.clear();
+			const load = vi.spyOn(Quran, 'getVerse').mockResolvedValue(verse);
+			try {
+				if (mode === 'automatic') {
+					expect(await splitSubtitleClipLocally(clip, 9, project)).toBeNull();
+					expect(history.canUndo).toBe(false);
+					return;
+				}
+				if (mode === 'resize') expect(track.resizeBoundary(clip, 'end', 3200, 'cursor')).toBe(true);
+				else {
+					expect(
+						await track.splitSubtitle(clip.id, 1800, { forceExactCursor: mode === 'cursor' })
+					).toBe(true);
+					expect(clip.endWordIndex).toBe(10);
+					expect((track.clips[1] as SubtitleClip).startWordIndex).toBe(11);
+				}
+				expect(history.undo()).toBe(true);
+				expect(history.redo()).toBe(true);
+				const words = clip.alignmentMetadata!.words;
+				expect(sharesWordTiming('Warsh', words[1], words[2])).toBe(true);
+			} finally {
+				load.mockRestore();
+			}
+		}
+	);
 
 	it('accepts a shared interval only for one mapped word and leaves other overlaps visible', async () => {
 		const response = await normalizeRiwayahSegmentationResponse(

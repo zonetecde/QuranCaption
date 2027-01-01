@@ -27,7 +27,13 @@ import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SubtitleTrack } from '$lib/classes/timeline/tracks/SubtitleTrack.svelte';
 import type { Track } from '$lib/classes/timeline/tracks/Track.svelte';
 import { Utilities } from '$lib/core/Utilities';
-import { normalizeTimeMs, timelineMsToSeconds } from '$lib/core/time';
+import {
+	durationBetweenMs,
+	normalizeTimeMs,
+	timelineMs,
+	timelineMsToSeconds,
+	timelineSeconds
+} from '$lib/core/time';
 import { transitionCutTime, type TrackTransition } from '$lib/core/transitions';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
@@ -57,6 +63,7 @@ export type TimelinePlacement = Span & {
 	audioClipId: number | null;
 	sourceStart: number;
 	slice?: Span;
+	hidden?: boolean;
 	styles?: ClipStyles[];
 };
 
@@ -67,6 +74,7 @@ export type TimelineEditPlan = {
 	movingIds: readonly number[];
 	targetTrack?: Track;
 	overlap?: TrackTransition;
+	pastedSegments?: TimelineClipboard['segments'];
 	current: () => boolean;
 };
 
@@ -174,9 +182,7 @@ function timelineEdit(project: Project): Edit {
 			const { startTime, endTime } = clip;
 			const full =
 				clip instanceof AssetClip && track.type === TrackType.Video && clip.endTime === 0;
-			const effectiveEnd = full
-				? Math.max(endTime, contentEnd, startTime + DEFAULT_IMAGE_CLIP_DURATION_MS)
-				: endTime;
+			const effectiveEnd = full ? contentEnd || DEFAULT_IMAGE_CLIP_DURATION_MS : endTime;
 			originals.set(clip.id, { track, clip, startTime, endTime, effectiveEnd });
 		}
 	}
@@ -529,11 +535,11 @@ function overwrite(edit: Edit, destinations: readonly TimelinePlacement[]): bool
 		for (const range of ranges) {
 			if (range.endTime <= start) continue;
 			if (range.startTime >= endTime) break;
-			if (range.startTime - start >= minimum)
+			if (durationBetweenMs(start, range.startTime) >= minimum)
 				remaining.push({ startTime: start, endTime: range.startTime });
 			start = range.endTime;
 		}
-		if (endTime - start >= minimum) remaining.push({ startTime: start, endTime });
+		if (durationBetweenMs(start, endTime) >= minimum) remaining.push({ startTime: start, endTime });
 		edit.replacements.set(
 			id,
 			remaining.map((span, index) => {
@@ -658,12 +664,14 @@ function cleanMediaLinks(edit: Edit): boolean {
  * @param {Edit} edit Plan avec les remplacements et les ajouts validés.
  * @param {readonly number[]} movingIds Clips à présenter pendant le geste.
  * @param {Track} [targetTrack] Piste visée par le pointeur.
+ * @param {boolean} [withinGesture] Suppression synchrone dans la transaction du chutier.
  * @returns {TimelineEditPlan|null} Plan et garde de révision.
  */
 function finishPlan(
 	edit: Edit,
 	movingIds: readonly number[],
-	targetTrack?: Track
+	targetTrack?: Track,
+	withinGesture = false
 ): TimelineEditPlan | null {
 	if (!applyAudioCuts(edit) || !cleanMediaLinks(edit)) return null;
 	const affected = new Set<Track>();
@@ -684,14 +692,25 @@ function finishPlan(
 		}
 	}
 	for (const item of edit.insertions) lists.get(item.track)!.push(item);
-	for (const items of lists.values()) items.sort((left, right) => left.startTime - right.startTime);
+	for (const [track, items] of lists) {
+		items.sort((left, right) => left.startTime - right.startTime);
+		// La fin implicite d'un fond n'est valable que tant qu'il reste seul sur sa piste.
+		if (
+			track.type === TrackType.Video &&
+			track.clips.length === 1 &&
+			items.length > 1 &&
+			items[0].clip === track.clips[0] &&
+			items[0].endTime === 0
+		)
+			items[0].endTime = edit.originals.get(items[0].id)!.effectiveEnd;
+	}
 	return {
 		project: edit.project,
 		tracks: edit.tracks,
 		clips: lists,
 		movingIds,
 		targetTrack,
-		current: projectTask(edit.project)
+		current: projectTask(edit.project, false, withinGesture)
 	};
 }
 
@@ -858,7 +877,7 @@ export function planTimelineDrop(
  */
 function trimDeltas(edit: Edit, entry: LocatedClip, edge: 'start' | 'end'): [number, number] {
 	const { clip, startTime, effectiveEnd, track } = entry;
-	const duration = effectiveEnd - startTime;
+	const duration = durationBetweenMs(startTime, effectiveEnd);
 	if (clip instanceof AssetClip) {
 		const media = edit.project.content.getAssetById(clip.assetId);
 		const unlimited = media?.type === AssetType.Image || clip.loopToClipEnd;
@@ -921,6 +940,9 @@ export function planTimelineTrim(
 	const groupEnds = new Map<number, number>();
 	const targets = entries.filter(({ clip, effectiveEnd }) => {
 		if (clip.id !== clipId && clip.audioClipId != null && targetIds.has(clip.audioClipId))
+			return false;
+		// Après collage, le son lié figure aussi dans la sélection explicite.
+		if (loop && clip.id !== clipId && clip.linkId != null && clip.linkId === anchorClip.linkId)
 			return false;
 		if (edge === 'start' || clip.linkId == null) return true;
 		if (!groupEnds.has(clip.linkId)) groupEnds.set(clip.linkId, effectiveEnd);
@@ -987,19 +1009,34 @@ function retimeRawSpeech(plan: TimelineEditPlan): void {
 				const to = source.slice
 					? Math.min(original.end, timelineMsToSeconds(source.slice.endTime))
 					: original.end;
-				if (from >= to) return [];
-				const words = original.words
-					.filter((word) => word.start < to && word.end > from)
-					.map((word) => ({
-						...word,
-						start: Math.max(from, word.start) + delta,
-						end: Math.min(to, word.end) + delta
-					}));
+				const start = timelineSeconds(from);
+				const end = timelineSeconds(to);
+				if (start >= end) return [];
+				const kept = original.words.filter(
+					(word) => timelineSeconds(word.start) < end && timelineSeconds(word.end) > start
+				);
+				let owner = placements.find((item) => item.clip === cue && item.audioClipId === source.id);
+				// Après plusieurs coupes du texte, le premier mot conservé repère le sous-titre
+				// qui rattache le segment brut au nouvel extrait audio.
+				if (!owner && source.slice) {
+					const anchor = Math.max(start, timelineSeconds(kept[0]?.start ?? from));
+					const matches = placements.filter(
+						(item) =>
+							item.audioClipId === source.id &&
+							timelineMs(item.startTime) <= anchor &&
+							anchor < timelineMs(item.endTime)
+					);
+					if (matches.length === 1) owner = matches[0];
+				}
+				const words = kept.map((word) => ({
+					...word,
+					start: Math.max(from, word.start) + delta,
+					end: Math.min(to, word.end) + delta
+				}));
 				return [
 					{
 						...original,
-						clipId: placements.find((item) => item.clip === cue && item.audioClipId === source.id)
-							?.id,
+						clipId: owner?.id,
 						start: from + delta,
 						end: to + delta,
 						text: source.slice ? words.map((word) => word.word).join(' ') : original.text,
@@ -1008,7 +1045,8 @@ function retimeRawSpeech(plan: TimelineEditPlan): void {
 				];
 			});
 		});
-		if (changed) {
+		if (plan.pastedSegments?.length) segments.push(...plan.pastedSegments);
+		if (changed || plan.pastedSegments?.length) {
 			segments.sort((left, right) => left.start - right.start);
 			track.rawTranscription = { ...track.rawTranscription, segments };
 		}
@@ -1124,11 +1162,10 @@ function commitPlan(
 		}
 		retimeRawSpeech(plan);
 		const content = project.content;
-		for (const { clip, id } of placements) {
+		for (const { clip, id, hidden } of placements) {
 			if (
 				clip instanceof CustomTextClip &&
-				id !== clip.id &&
-				content.layerFlags['custom:' + clip.id]?.hidden
+				(hidden || (id !== clip.id && content.layerFlags['custom:' + clip.id]?.hidden))
 			)
 				content.layerFlags['custom:' + id] = { hidden: true };
 		}
@@ -1286,7 +1323,7 @@ export async function splitTimelineClips(
 	ids: readonly number[],
 	time: number
 ): Promise<boolean> {
-	if (!Number.isFinite(time)) return false;
+	if (!Number.isFinite(time) || time < 0 || time > MAXIMUM_TIME_MS) return false;
 	const edit = timelineEdit(project);
 	const entries = selectedClips(edit, ids);
 	const affected = new Set(entries.map(({ clip }) => clip.id));
@@ -1295,7 +1332,11 @@ export async function splitTimelineClips(
 	for (const entry of entries) {
 		const { clip, track, startTime, effectiveEnd } = entry;
 		if (clip.audioClipId != null && affected.has(clip.audioClipId)) continue;
-		if (track.isLocked() || at - startTime < MINIMUM_CLIP_MS || effectiveEnd - at < MINIMUM_CLIP_MS)
+		if (
+			track.isLocked() ||
+			durationBetweenMs(startTime, at) < MINIMUM_CLIP_MS ||
+			durationBetweenMs(at, effectiveEnd) < MINIMUM_CLIP_MS
+		)
 			return false;
 		const left = slice(entry, { startTime, endTime: at }, clip.id);
 		const right = slice(entry, { startTime: at, endTime: effectiveEnd }, Utilities.randomId());
@@ -1313,18 +1354,20 @@ export async function splitTimelineClips(
  * @param {Project} project Projet à modifier.
  * @param {readonly number[]} ids Clips ciblés.
  * @param {boolean} [expandLinks] Étendre la suppression à leurs liens média.
+ * @param {boolean} [withinGesture] L'appelant possède la transaction de suppression.
  * @returns {boolean} Suppression appliquée avec ses sous-titres dépendants.
  */
 export function deleteTimelineClips(
 	project: Project,
 	ids: readonly number[],
-	expandLinks = true
+	expandLinks = true,
+	withinGesture = false
 ): boolean {
 	const edit = timelineEdit(project);
 	const entries = selectedClips(edit, ids, false, expandLinks);
 	if (!canEditClips(project, entries)) return false;
 	for (const { clip } of entries) edit.replacements.set(clip.id, []);
-	const plan = finishPlan(edit, ids);
+	const plan = finishPlan(edit, ids, undefined, withinGesture);
 	return !!plan && commitPlan(project, plan, new Map(), 'remove timeline clips');
 }
 
@@ -1392,6 +1435,16 @@ export async function closeTimelineGap(
 		previousEnd,
 		track
 	);
+	// Un groupe lié ne doit ni entraîner les clips précédents ni rogner une piste voisine.
+	if (plan)
+		for (const [lane, items] of plan.clips) {
+			if (items.length !== lane.clips.length || items.some((item) => item.slice)) return false;
+			if (
+				lane === track &&
+				items.some((item) => item.sourceStart < time && item.startTime !== item.sourceStart)
+			)
+				return false;
+		}
 	return applyTimelineEdit(project, plan);
 }
 
@@ -1411,8 +1464,21 @@ export function copyTimelineClips(
 	const entries = selectedClips(edit, ids, true);
 	if (!entries.length || (duplicating && !canEditClips(project, entries))) return null;
 	const copied = new Set(entries.map(({ clip }) => clip.id));
+	const speech = edit.tracks.find((track) => track instanceof SpeechTrack);
+	const segments = speech?.rawTranscription?.segments.filter(({ clipId }) => {
+		if (clipId == null || !copied.has(clipId)) return false;
+		const audio = edit.originals.get(clipId)?.clip.audioClipId;
+		return audio != null && copied.has(audio);
+	});
 	return {
 		project,
+		editions: new Map(
+			project.content.projectTranslation.addedTranslationEditions.map((e) => [e.name, e.key])
+		),
+		segments: segments?.map((segment) => ({
+			...segment,
+			words: segment.words.map((word) => ({ ...word }))
+		})),
 		transitions: edit.tracks.flatMap(({ transitions }) =>
 			transitions
 				.filter(({ outgoingId, incomingId }) => copied.has(outgoingId) && copied.has(incomingId))
@@ -1424,12 +1490,13 @@ export function copyTimelineClips(
 					})
 				)
 		),
-		clips: entries.map(({ track, clip, startTime, endTime }) => ({
+		clips: entries.map(({ track, clip, startTime, effectiveEnd }) => ({
 			track,
 			trackIndex: edit.tracks.filter((candidate) => compatible(candidate, track)).indexOf(track),
 			clip: clip.clone(),
+			hidden: project.content.layerFlags['custom:' + clip.id]?.hidden,
 			startTime,
-			endTime: endTime > startTime ? endTime : startTime + DEFAULT_IMAGE_CLIP_DURATION_MS,
+			endTime: effectiveEnd > startTime ? effectiveEnd : startTime + DEFAULT_IMAGE_CLIP_DURATION_MS,
 			styles: captureStyles(project, clip.id)
 		}))
 	};
@@ -1471,8 +1538,8 @@ function pasteDestinations(
 		const expected = index < 0 ? 0 : index - (first.trackIndex - min);
 		const spans = members.map(({ startTime, endTime, trackIndex }) => ({
 			row: trackIndex - min,
-			startTime: startTime + delta,
-			endTime: endTime + delta
+			startTime: normalizeTimeMs(startTime + delta),
+			endTime: normalizeTimeMs(endTime + delta)
 		}));
 		const candidates = [];
 		for (let offset = -width; offset <= peers.length; offset++) {
@@ -1548,11 +1615,26 @@ export function pasteTimelineClips(
 		edit.insertions.push({
 			...position({ ...span, track, clip, effectiveEnd: span.endTime }),
 			sourceStart: item.startTime,
+			hidden: item.hidden,
 			styles: JSON.parse(JSON.stringify(item.styles)) as ClipStyles[]
 		});
 	}
 	const inserted = copies.clips.map(({ clip }) => clip.id);
 	const plan = finishPlan(edit, inserted, target);
+	if (plan && clipboard.segments?.length) {
+		const offset = timelineMsToSeconds(delta);
+		plan.pastedSegments = clipboard.segments.map((segment) => ({
+			...segment,
+			clipId: copies.ids.get(segment.clipId!),
+			start: segment.start + offset,
+			end: segment.end + offset,
+			words: segment.words.map((word) => ({
+				...word,
+				start: word.start + offset,
+				end: word.end + offset
+			}))
+		}));
+	}
 	return plan && commitPlan(project, plan, new Map(), 'paste timeline clips', copies.transitions)
 		? inserted
 		: null;

@@ -1,4 +1,8 @@
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
+import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { TrackType } from '$lib/classes/enums';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
@@ -369,6 +373,44 @@ test('previews Arabic script conversion and applies it with undo while resetting
 	ProjectHistoryManager.redo();
 	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).text).toBe('الحمد لله رب العالمين');
 });
+
+test.each([99, 100, 101])(
+	'keeps an approved correction after cancelling %i further transcript edits and reopening',
+	async (count) => {
+		project.content.timeline.tracks.push(
+			new AssetTrack(TrackType.Audio),
+			new AssetTrack(TrackType.Video),
+			new CustomTextTrack()
+		);
+		const clip = track.clips[0] as SpeechClip;
+		clip.setParts([textPart('Initial')]);
+		const { history } = getProjectSession(project);
+		const session = {};
+		history.track('edit transcript', () => track.editTranscript(clip, 'He read a massage.'), {
+			session,
+			field: clip.parts[0].id
+		});
+		const plan = await detectSubtitleCorrections(
+			project,
+			globalState.settings!.aiTranslationSettings,
+			new AbortController().signal,
+			vi.fn()
+		);
+		expect(applySubtitleCorrections(project, plan, [1])).toBe(1);
+		expect(clip.text).toBe('He read a message.');
+		const first = clip.parts[0];
+		for (let i = 0; i < count; i++) {
+			// Ajouter puis retirer une citation produit deux actions distinctes du compositeur.
+			const parts = i % 2 ? [first] : [first, citationPart('Quote')];
+			expect(
+				history.track('edit transcript', () => track.editTranscript(clip, parts), { session })
+			).toBe(true);
+		}
+		history.cancelSession(session);
+		const reopened = decodeProject(encodeProject(project));
+		expect(getSpeechTrack(reopened).clips[0]).toMatchObject({ text: 'He read a message.' });
+	}
+);
 
 test('previews changes without mutation and applies only approved subtitles in one undoable action', async () => {
 	const first = track.clips[0] as SpeechClip;

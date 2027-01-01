@@ -41,12 +41,12 @@ import type { StylesData } from '../styles/StylesData.svelte';
 
 /**
  * @param {Edition} edition Source de la piste.
- * @param {string} text Texte de référence.
+ * @param {string | undefined} text Texte de référence, éventuellement absent lors d'un collage.
  * @param {boolean} full Verset entier.
  * @returns {VerseTranslation} Les fragments personnels attendent une sélection explicite.
  */
-function initialVerse(edition: Edition, text: string, full: boolean) {
-	if (!text && edition.personal) {
+export function initialVerse(edition: Edition, text: string | undefined, full: boolean) {
+	if (text === undefined || (!text && edition.personal)) {
 		const manual = new VerseTranslation('', 'to translate');
 		manual.isBruteForce = true;
 
@@ -117,17 +117,29 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	/**
-	 * Réévalue les sources modifiées une seule fois par commande, y compris les corrections IA.
-	 * @param {Project} project Projet de discours.
+	 * Actualise les compteurs après modification de la piste et signale les portions de discours à relire.
+	 * @param {Project} project Projet concerné.
 	 * @param {ReadonlyMap<object,ReadonlyMap<PropertyKey,unknown>>} changes Valeurs avant édition.
 	 * @returns {void}
 	 */
-	reviewSpeechChanges(
+	reviewSubtitleChanges(
 		project: Project,
 		changes: ReadonlyMap<object, ReadonlyMap<PropertyKey, unknown>>
 	): void {
+		if (!this.addedTranslationEditions.length) return;
+		const track = project.content.timeline.getSubtitleTrack();
+		const { history } = getProjectSession(project);
+		const clips = history.identity(track.clips);
 		const affected = new Set<Edition>();
+		let recount = false;
 		for (const [clip, fields] of changes) {
+			// La coupe, la fusion et le transfert remplacent des traductions déjà initialisées.
+			if (
+				history.identity(clip) === clips ||
+				(clip === track && fields.has('clips')) ||
+				(clip instanceof ClipWithTranslation && fields.has('translations'))
+			)
+				recount = true;
 			const old = fields.get('parts');
 			if (!(clip instanceof SpeechClip) || !Array.isArray(old)) continue;
 			/** @param {SpeechPart[]} parts Portions ordonnées. @returns {string} Identités et contenu hors mise en forme. */
@@ -142,17 +154,17 @@ export class ProjectTranslation extends SerializableBase {
 			if (source(old) === source(clip.parts)) continue;
 			for (const edition of this.addedTranslationEditions) {
 				const tr = clip.translations[edition.name];
-				if (
-					!tr ||
-					changes.get(tr)?.has('status') ||
-					(!tr.isStatusComplete() && tr.status !== 'ai translated')
-				)
-					continue;
-				tr.status = 'to review';
+				if (!tr) continue;
+				// Un statut restauré par Annuler reste valable, mais le nombre de segments a pu changer.
+				if (!changes.get(tr)?.has('status')) {
+					if (!tr.isStatusComplete() && tr.status !== 'ai translated') continue;
+					tr.status = 'to review';
+				}
 				affected.add(edition);
 			}
 		}
-		for (const edition of affected) this.updateProjectPercentage(project, edition);
+		for (const edition of recount ? this.addedTranslationEditions : affected)
+			this.updateProjectPercentage(project, edition);
 	}
 
 	private TEXT_NO_TRANSLATION_AVAILABLE = 'No translation found';
@@ -463,12 +475,11 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	/**
-	 * Recalcule le résumé de complétion d'une édition dans un projet explicite.
 	 * @param {Project} project Projet contenant les traductions.
 	 * @param {Edition} edition Édition à résumer.
-	 * @returns {void}
+	 * @returns {number} Pourcentage des traductions terminées sur la piste courante.
 	 */
-	updateProjectPercentage(project: Project, edition: Edition): void {
+	projectPercentage(project: Project, edition: Edition): number {
 		let total = 0;
 		let completed = 0;
 		for (const clip of project.content.timeline.getSubtitleTrack().clips) {
@@ -484,8 +495,17 @@ export class ProjectTranslation extends SerializableBase {
 			)
 				completed++;
 		}
+		return Math.floor(total > 0 ? (completed / total) * 100 : 0);
+	}
+
+	/**
+	 * @param {Project} project Projet contenant les traductions.
+	 * @param {Edition} edition Édition à résumer.
+	 * @returns {void} Actualise le libellé et la progression dans la fiche du projet.
+	 */
+	updateProjectPercentage(project: Project, edition: Edition): void {
 		const label = edition.title || edition.author;
-		const percentage = Math.floor(total > 0 ? (completed / total) * 100 : 0);
+		const percentage = this.projectPercentage(project, edition);
 		const current = project.detail.translations[edition.name];
 		if (current?.label === label && current?.percentage === percentage) return;
 		project.detail.translations[edition.name] = { label, percentage };
@@ -983,6 +1003,37 @@ export class ProjectTranslation extends SerializableBase {
 				);
 			}
 		});
+	}
+
+	/**
+	 * Adapte la copie aux éditions ajoutées ou retirées depuis la mise en presse-papiers.
+	 * @param {ClipWithTranslation} clip Copie détachée avec ses nouvelles identités de portions.
+	 * @param {ReadonlySet<string>} shared Éditions encore présentes avec la même clé.
+	 * @returns {void} Les traductions communes conservent leurs corrections et leur calage.
+	 */
+	preparePastedTranslations(clip: ClipWithTranslation, shared: ReadonlySet<string>): void {
+		for (const name of Object.keys(clip.translations)) {
+			if (shared.has(name)) continue;
+			delete clip.translations[name];
+			delete clip.verseNumberStyles[name];
+		}
+		for (const edition of this.addedTranslationEditions) {
+			const { name } = edition;
+			if (clip.translations[name]) continue;
+			if (clip instanceof SpeechClip)
+				clip.translations[name] = this.createTranslationForText(clip.parts, edition);
+			else if (clip instanceof PredefinedSubtitleClip)
+				clip.translations[name] = this.getPredefinedSubtitleTranslation(
+					edition,
+					clip.predefinedSubtitleType
+				);
+			else if (clip instanceof SubtitleClip)
+				clip.translations[name] = initialVerse(
+					edition,
+					this.versesTranslations[name]?.[clip.getVerseKey()],
+					clip.isFullVerse
+				);
+		}
 	}
 
 	/**

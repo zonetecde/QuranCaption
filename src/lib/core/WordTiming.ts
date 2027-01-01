@@ -1,6 +1,7 @@
 import { wordIndexInVerse } from './quran';
 import { canSplit, type Interval } from './tracks';
 import {
+	type RelativeTime,
 	durationBetween,
 	relativeSeconds,
 	relativeTo,
@@ -11,14 +12,17 @@ import {
 	wordTimeMs
 } from './time';
 
+type TimedWord = { location: string; start: number; end: number; word?: string };
+
 type WordRange = {
 	surah: number;
 	verse: number;
 	startWordIndex: number;
 	endWordIndex: number;
+	sharesWordTiming?(left: TimedWord, right: TimedWord): boolean;
 	alignmentMetadata: {
 		timeFrom: number;
-		words: { location: string; start: number; end: number }[];
+		words: TimedWord[];
 	} | null;
 };
 
@@ -29,6 +33,63 @@ export type WordBoundarySplitCandidate = {
 
 /** Règles des coupes du texte aligné, temps audio exprimés en secondes. */
 export class WordTiming {
+	/**
+	 * @param {TimedWord[]} words Mots déjà alignés en coordonnées Hafs.
+	 * @param {number} index Position de la référence de gauche.
+	 * @param {WordRange} [source] Sous-titre qui connaît la lecture sélectionnée.
+	 * @returns {boolean} Deux références du même mot prononcé, sans frontière acoustique.
+	 */
+	static shared(words: TimedWord[], index: number, source?: WordRange): boolean {
+		const left = words[index],
+			right = words[index + 1];
+		return (
+			!!left?.word &&
+			left.word === right?.word &&
+			left.start === right.start &&
+			left.end === right.end &&
+			left.end > left.start &&
+			!!source?.sharesWordTiming?.(left, right)
+		);
+	}
+
+	/**
+	 * Recale chaque mot prononcé une seule fois, même s'il recouvre plusieurs références Hafs.
+	 * @param {TimedWord[]} words Repères d'origine.
+	 * @param {number} duration Durée du clip en secondes.
+	 * @param {RelativeTime} offset Décalage des repères.
+	 * @param {boolean} pinStart Étendre le premier mot au début du clip.
+	 * @param {boolean} pinEnd Étendre le dernier mot à la fin.
+	 * @param {WordRange} [source] Sous-titre avant recalage.
+	 * @returns {TimedWord[]} Repères bornés au clip.
+	 */
+	static retime(
+		words: TimedWord[],
+		duration: number,
+		offset: RelativeTime,
+		pinStart: boolean,
+		pinEnd: boolean,
+		source?: WordRange
+	): TimedWord[] {
+		const result: TimedWord[] = [];
+		let previousEnd = 0;
+		for (let i = 0; i < words.length; i++) {
+			const first = i;
+			while (this.shared(words, i, source)) i++;
+			const word = words[first];
+			const start =
+				pinStart && first === 0
+					? 0
+					: Math.max(previousEnd, Math.min(duration, shiftWord(word.start, offset)));
+			const end =
+				pinEnd && i === words.length - 1
+					? duration
+					: Math.max(start, Math.min(duration, shiftWord(word.end, offset)));
+			for (let j = first; j <= i; j++) result.push({ ...words[j], start, end });
+			previousEnd = end;
+		}
+		return result;
+	}
+
 	/**
 	 * @param {Interval} clip Sous-titre à découper.
 	 * @param {number} cursor Position du curseur en millisecondes.
@@ -65,7 +126,7 @@ export class WordTiming {
 
 		let bestCandidate: WordBoundarySplitCandidate | null = null;
 		let bestDistance = Number.POSITIVE_INFINITY;
-		for (const word of metadata.words) {
+		for (const [i, word] of metadata.words.entries()) {
 			const wordIndex = wordIndexInVerse(word.location, clip.surah, clip.verse);
 			if (wordIndex === null) continue;
 			const candidates = [
@@ -81,7 +142,8 @@ export class WordTiming {
 			for (const candidate of candidates) {
 				if (
 					candidate.leftEndWordIndex < clip.startWordIndex ||
-					candidate.leftEndWordIndex >= clip.endWordIndex
+					candidate.leftEndWordIndex >= clip.endWordIndex ||
+					this.shared(metadata.words, candidate.leftEndWordIndex === wordIndex ? i : i - 1, clip)
 				) {
 					continue;
 				}
@@ -124,9 +186,11 @@ export class WordTiming {
 			leftEndWordIndex = leftDuration >= rightDuration ? wordIndex : wordIndex - 1;
 			break;
 		}
-		return leftEndWordIndex === null
-			? null
-			: Math.max(clip.startWordIndex, Math.min(clip.endWordIndex - 1, leftEndWordIndex));
+		if (leftEndWordIndex === null) return null;
+		const index = Math.max(clip.startWordIndex, Math.min(clip.endWordIndex - 1, leftEndWordIndex));
+		return this.shared(metadata.words, index - clip.startWordIndex, clip)
+			? (this.getNearestWordBoundarySplitCandidate(clip, splitTimeMs)?.leftEndWordIndex ?? null)
+			: index;
 	}
 
 	/**
@@ -141,6 +205,7 @@ export class WordTiming {
 	 * @param {number} timeFromS Début absolu du clip en secondes.
 	 * @param {number} timeToS Fin absolue du clip en secondes.
 	 * @param {boolean} [manual] Préserve les silences du calage manuel.
+	 * @param {WordRange} [source] Sous-titre avant découpage.
 	 * @returns {M} Métadonnées de la nouvelle moitié.
 	 */
 	static buildAlignmentMetadata<M extends NonNullable<WordRange['alignmentMetadata']>>(
@@ -153,28 +218,17 @@ export class WordTiming {
 		offsetS: number,
 		timeFromS: number,
 		timeToS: number,
-		manual = false
+		manual = false,
+		source?: WordRange
 	): M {
 		const clipDurationS = toSeconds(
 			durationBetween(timelineSeconds(timeFromS), timelineSeconds(timeToS))
 		);
 		const offset = relativeSeconds(-offsetS);
-		let previousEnd = 0;
-		const words = metadata.words
-			.filter((word) => {
-				const index = wordIndexInVerse(word.location, surah, verseNumber);
-				return index !== null && index >= startWordIndex && index <= endWordIndex;
-			})
-			.map((word) => {
-				const start = Math.max(previousEnd, Math.min(clipDurationS, shiftWord(word.start, offset)));
-				const end = Math.max(start, Math.min(clipDurationS, shiftWord(word.end, offset)));
-				previousEnd = end;
-				return { ...word, start, end };
-			});
-		if (words.length && !manual) {
-			words[0] = { ...words[0], start: 0 };
-			words[words.length - 1] = { ...words[words.length - 1], end: clipDurationS };
-		}
+		const words = metadata.words.filter((word) => {
+			const index = wordIndexInVerse(word.location, surah, verseNumber);
+			return index !== null && index >= startWordIndex && index <= endWordIndex;
+		});
 		return {
 			...metadata,
 			refFrom: `${surah}:${verseNumber}:${startWordIndex + 1}`,
@@ -182,7 +236,7 @@ export class WordTiming {
 			matchedText: verse.getArabicTextBetweenTwoIndexes(startWordIndex, endWordIndex),
 			timeFrom: timeFromS,
 			timeTo: timeToS,
-			words
+			words: this.retime(words, clipDurationS, offset, !manual, !manual, source)
 		};
 	}
 }

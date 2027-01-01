@@ -6,7 +6,7 @@
 		durationBetween,
 		timelineMs
 	} from '$lib/core/time';
-	import { textPart, speechText, withTextSlots, type SpeechPart } from '$lib/core/speechParts';
+	import { textPart, speechText, type SpeechPart } from '$lib/core/speechParts';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { normalizeTranscriptWordTimings } from '$lib/services/speech/TranscriptTiming';
 	import type { TranscriptAlignmentMetadata } from '$lib/services/speech/transcription';
@@ -18,7 +18,10 @@
 	import toast from 'svelte-5-french-toast';
 	import StructuredTranscriptEditor from './transcriptComposer/StructuredTranscriptEditor.svelte';
 	import TranscriptBand from './TranscriptBand.svelte';
-	import type { TranscriptBandSelection } from '$lib/services/speech/TranscriptBandService';
+	import {
+		keepTextSlots,
+		type TranscriptBandSelection
+	} from '$lib/services/speech/TranscriptBandService';
 	import {
 		finishSubtitleEdit,
 		markSubtitleStart,
@@ -49,7 +52,10 @@
 	type Draft = { parts: SpeechPart[]; selection: TranscriptBandSelection | null };
 	let past = $state.raw<Draft[]>([]),
 		future = $state.raw<Draft[]>([]);
-	let session = {};
+	let session = new WeakSet<SpeechPart[]>();
+	let initial:
+		| Pick<SpeechClip, 'parts' | 'alignmentMetadata' | 'startTime' | 'duration'>
+		| undefined;
 	let savedDraft: SpeechPart[] | null = null;
 	/** @param {boolean} redo Sens de navigation. @returns {void} Restaure le brouillon ou la transaction du projet. */
 	function step(redo: boolean): void {
@@ -89,15 +95,19 @@
 	function resetHistory(): void {
 		past = [];
 		future = [];
-		session = {};
+		session = new WeakSet();
+		initial = undefined;
 		savedDraft = null;
 	}
 	/** @returns {void} Annule seulement les sauvegardes du segment courant. */
 	function discard(): void {
-		if (editedTranscript() && globalState.currentProject) {
+		const clip = editedTranscript();
+		if (clip && globalState.currentProject) {
 			if (notifySubtitleLock(globalState.currentProject)) return;
 			const { history } = getProjectSession(globalState.currentProject);
-			history.cancelSession(session);
+			history.cancelSession(session, () => {
+				if (initial && clip.parts === initial.parts) clip.restoreTranscriptAlignment(initial);
+			});
 			globalState.updateVideoPreviewUI();
 		}
 		cancelEditing();
@@ -130,7 +140,10 @@
 		const clip = editedTranscript();
 		const parts = clip?.parts ?? null;
 		if (clip && (clip.id !== loadedEditId || parts !== lastSavedParts)) {
-			if (loadedEditId !== clip.id) resetHistory();
+			// Annuler/Rétablir peut ramener une saisie connue. Une correction externe
+			// remplace les portions et démarre une nouvelle session, même sur le même clip.
+			if (loadedEditId !== clip.id || !session.has(clip.parts)) resetHistory();
+			session.add(clip.parts);
 			savedDraft = null;
 			loadedEditId = clip.id;
 			gap = null;
@@ -194,42 +207,6 @@
 		if (!(await enterManualWordByWordEdit(clip))) {
 			toast.error(get(LL).editor.cannotEnterWordEditMode());
 		}
-	}
-
-	/**
-	 * @param {SpeechPart} part Portion du sous-titre.
-	 * @returns {boolean} Zone libre sans mot dans la bande, éventuellement traduite.
-	 */
-	function isEmptySlot(part: SpeechPart): boolean {
-		return part.type === 'text' && !part.text.trim();
-	}
-
-	/**
-	 * Rétablit les zones libres absentes de la bande autour des portions intégralement retenues.
-	 * @param {SpeechPart[]} original Portions du segment édité.
-	 * @param {SpeechPart[]} selected Mots choisis, avec leurs identités sources lorsqu'ils sont complets.
-	 * @returns {SpeechPart[]} Nouvelle séquence avec les zones traduisibles d'origine.
-	 */
-	function keepTextSlots(original: SpeechPart[], selected: SpeechPart[]): SpeechPart[] {
-		const indexes = new Map(original.map((part, index) => [part.id, index]));
-		const result: SpeechPart[] = [];
-		for (const part of selected) {
-			if (isEmptySlot(part)) continue;
-			const index = indexes.get(part.id);
-			if (index === undefined) {
-				result.push(part);
-				continue;
-			}
-			// Une zone entre deux portions retenues n'est insérée qu'une fois.
-			let start = index;
-			if (result.at(-1)?.id !== original[index - 1]?.id) {
-				while (start > 0 && isEmptySlot(original[start - 1])) start--;
-			}
-			let end = index + 1;
-			while (end < original.length && isEmptySlot(original[end])) end++;
-			result.push(...original.slice(start, index), part, ...original.slice(index + 1, end));
-		}
-		return withTextSlots(result);
 	}
 
 	/**
@@ -428,6 +405,10 @@
 						return p.type !== 'quran' && old.type !== 'quran' && p.text !== old.text;
 					})?.id
 				: undefined;
+		if (clip && (!initial || clip.parts === initial.parts)) {
+			const { parts, alignmentMetadata, startTime, duration } = clip;
+			initial = { parts, alignmentMetadata, startTime, duration };
+		}
 		const success = clip
 			? history.track(
 					selectionAlignment ? 'edit transcript from transcript band' : 'edit transcript',
@@ -439,6 +420,7 @@
 		savedDraft = transcriptParts;
 		selectedTranscriptSelection = null;
 		lastSavedParts = clip instanceof SpeechClip ? clip.parts : null;
+		if (lastSavedParts) session.add(lastSavedParts);
 		globalState.updateVideoPreviewUI();
 		if (keepEditing) return;
 		toast.success(clip ? get(LL).editor.transcriptUpdated() : get(LL).editor.transcriptAdded());

@@ -5420,6 +5420,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 		[
 			'',
 			[
+				'to translate',
 				'to review',
 				'ai error',
 				'error',
@@ -5437,6 +5438,24 @@ it('translations desk uses the same passages in continuous and focus', async () 
 		expect(advanced.querySelectorAll('input:checked')).toHaveLength(checked.length);
 		for (const status of checked) expect(state.translationsEditor.filters[status]).toBe(true);
 	}
+	const waiting = globalState.getSubtitleClips[2];
+	const completed = waiting.translations;
+	waiting.translations = {
+		[en.name]: new VerseTranslation('', 'to translate'),
+		[fr]: new VerseTranslation('', 'to translate')
+	};
+	const pending = [...advanced.querySelectorAll('label')]
+		.find((label) => label.textContent?.includes(get(LL).status.toTranslate()))!
+		.querySelector('input')!;
+	expect(pending.checked).toBe(true);
+	pending.click();
+	await tick();
+	expect(state.translationsEditor.filters['to translate']).toBe(false);
+	expect(root.querySelectorAll('.list .entry')).toHaveLength(7);
+	pending.click();
+	await tick();
+	expect(root.querySelectorAll('.list .entry')).toHaveLength(8);
+	waiting.translations = completed;
 	await userEvent.hover(button('.advanced .style-info-trigger'));
 	expect(advanced.querySelector('[role="tooltip"]')?.matches(':popover-open')).toBe(true);
 	button('.list .search button').click();

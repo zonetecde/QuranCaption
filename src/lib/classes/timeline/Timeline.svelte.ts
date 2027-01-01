@@ -1,4 +1,6 @@
 import { bindAnalyzedSubtitles } from '$lib/editor/subtitles/subtitleBindings';
+import { projectOf } from '$lib/editor/session/projectSession';
+import { deleteTimelineClips } from '$lib/editor/timeline/timelineEdits';
 import type { CustomTextTrack } from './tracks/CustomTextTrack.svelte';
 import type { SpeechTrack } from './tracks/SpeechTrack.svelte';
 import { lockedTranslation, subtitleTrack, selectTrack, validateTracks } from '$lib/core/tracks';
@@ -50,6 +52,10 @@ export class Timeline extends SerializableBase {
 				if (clip.linkId != null) groupIds.add(clip.linkId);
 			}
 		}
+		// Réutiliser la suppression du montage sans emporter les autres médias liés.
+		const project = projectOf(this);
+		if (project?.content.timeline === this)
+			return !removed.size || deleteTimelineClips(project, [...removed], false, true);
 		const survivors = new Map<number, { track: Track; clip: Clip }[]>();
 		for (const track of this.tracks) {
 			for (const clip of track.clips) {

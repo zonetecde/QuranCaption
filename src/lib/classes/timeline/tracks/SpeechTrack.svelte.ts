@@ -132,7 +132,9 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		if (JSON.stringify(next) === JSON.stringify(clip.parts)) return true;
 		getProjectSession(project).history.track('edit transcript', () => {
 			for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
-			const words = retainedSpeechTimings(clip, next);
+			const retained = retainedSpeechTimings(clip, next);
+			clip.wordLinks = retained?.wordLinks;
+			const words = retained?.words ?? [];
 			const catalog = project.content.projectTranslation;
 			clip.setParts(next, (edition, tr, part) => catalog.resolveSpeechQuranText(edition, tr, part));
 			if (!words.length) {
@@ -499,6 +501,12 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			merged.verseNumberStyles = content.verseNumberStyles;
 			merged.id = clips[0].id;
 			merged.audioClipId = clips[0].audioClipId;
+			// Le montage retrouve les mots bruts de l'audio par l'identité du sous-titre.
+			if (this.rawTranscription) {
+				const absorbed = new Set(clips.slice(1).map((clip) => clip.id));
+				for (const segment of this.rawTranscription.segments)
+					if (segment.clipId != null && absorbed.has(segment.clipId)) segment.clipId = merged.id;
+			}
 
 			if (clips.every((clip) => clip.alignmentMetadata?.words.length)) {
 				let offset = 0;
@@ -531,6 +539,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 
 			for (const clip of clips) {
 				for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
+				if (clip.id !== merged.id) this.removeClipStyles(clip.id);
 			}
 			this.clips.splice(selected.startIndex, clips.length, merged);
 			projectChanged(project, 'clips');

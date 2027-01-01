@@ -1,7 +1,7 @@
 import { previousEdit } from '../batch/collective.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import type { History, Synchronous } from '$lib/core/History';
-import { getProjectSession } from '$lib/editor/session/projectSession';
+import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { writable } from 'svelte/store';
 import { handleWordTimingHistory } from '../segmentation/auto-realign.svelte';
@@ -98,6 +98,7 @@ export class ProjectHistoryManager {
 	/** Ferme les menus liés aux clips et resynchronise la prévisualisation. @returns {boolean} Succès. */
 	private static refresh(): boolean {
 		globalState.closeAllMenus();
+		if (globalState.currentProject) projectChanged(globalState.currentProject, 'clips');
 		syncManualWordByWordDraftTimings();
 		globalState.getTimelineState.movePreviewTo = globalState.getTimelineState.cursorPosition;
 		return true;

@@ -34,6 +34,7 @@ export function navigation(project: Project) {
 				'undefined'
 			]
 		: [
+				'to translate',
 				'to review',
 				'ai error',
 				'error',

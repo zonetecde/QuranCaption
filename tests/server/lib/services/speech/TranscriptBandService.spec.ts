@@ -8,10 +8,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
 import {
 	buildTranscriptBandWords,
 	createTranscriptBandSelection,
 	getTranscriptBandClipRange,
+	keepTextSlots,
 	serializeTranscriptBandSelection
 } from '$lib/services/speech/TranscriptBandService';
 
@@ -41,6 +43,64 @@ function createClip(
 }
 
 describe('TranscriptBandService', () => {
+	it.each(['text', 'citation'])(
+		'retains the translated %s when a raw word repeats',
+		async (kind) => {
+			const part = kind === 'text' ? textPart('Hi John') : citationPart('Hi John');
+			const style = {
+				startWordIndex: 1,
+				endWordIndex: 1,
+				bold: true,
+				italic: false,
+				underline: false
+			};
+			part.inlineStyleRuns = [style];
+			const clip = createClip(
+				10,
+				0,
+				[part],
+				[
+					{ word: 'Hi', start: 0, end: 1 },
+					{ word: 'John', start: 1, end: 2 }
+				]
+			);
+			const tr = new SpeechTranslation(clip.parts, 'reviewed');
+			clip.translations.fr = tr;
+			tr.textPart(part.id).text = 'Bonjour Jean';
+			const band = await buildTranscriptBandWords([clip]);
+			const words = [0, 0, 1].map((i, globalIndex) => ({ ...band[i], globalIndex }));
+			const edit = createTranscriptBandSelection(words, 0, 2, clip.id);
+			clip.setParts(keepTextSlots(clip.parts, edit.parts));
+			expect(clip.text).toBe('Hi Hi John');
+			expect(tr.parts[part.id]).toMatchObject({ type: kind, text: 'Bonjour Jean' });
+			expect(clip.parts.find((p) => p.id === part.id)?.inlineStyleRuns).toEqual([
+				{ ...style, startWordIndex: 2, endWordIndex: 2 }
+			]);
+		}
+	);
+
+	it('keeps the translated slot after all fragments of a repeated Quran passage', async () => {
+		const first = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+		const next = quranPart({ surah: 1, verse: 1, startWord: 3, endWord: 4 });
+		const clip = createClip(
+			10,
+			0,
+			[first, next],
+			['بسم', 'الله', 'الرحمن', 'الرحيم'].map((word, i) => ({ word, start: i, end: i + 1 }))
+		);
+		const slot = clip.parts[2];
+		const tr = new SpeechTranslation(clip.parts, 'reviewed');
+		clip.translations.fr = tr;
+		tr.textPart(slot.id).text = 'puis';
+		const band = await buildTranscriptBandWords([clip]);
+		const words = [0, 0, 1, 2, 3].map((i, globalIndex) => ({ ...band[i], globalIndex }));
+		const edit = createTranscriptBandSelection(words, 0, 4, clip.id);
+		clip.setParts(keepTextSlots(clip.parts, edit.parts));
+		expect(clip.text).toBe('1:1:1-1 1:1:1-2 1:1:3-4');
+		expect(clip.parts[4].id).toBe(slot.id);
+		expect(tr.textPart(slot.id).text).toBe('puis');
+	});
+
 	it('shows selectable words from manual subtitles without word timestamps', async () => {
 		const clip = createClip(5, 1000, [textPart('manual'), citationPart('quoted words')], []);
 		clip.alignmentMetadata = null;
@@ -143,6 +203,44 @@ describe('TranscriptBandService', () => {
 		]);
 
 		expect(speechText(serializeTranscriptBandSelection(words, 0, 3))).toBe('2:255:1-4');
+	});
+
+	it('keeps repetitions and gaps from the raw band within one Quran occurrence', async () => {
+		const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 4 });
+		const clip = createClip(
+			10,
+			0,
+			[verse],
+			['بسم', 'الله', 'الرحمن', 'الرحيم'].map((word, i) => ({
+				word,
+				start: i,
+				end: i + 1
+			}))
+		);
+		const words = await buildTranscriptBandWords([clip], {
+			language: 'ar',
+			device: 'local',
+			model: 'test',
+			wordTimestampsAvailable: true,
+			segments: [
+				{
+					start: 0,
+					end: 4,
+					text: 'بسم بسم الرحمن الرحيم',
+					words: [
+						{ word: 'بسم', start: 0, end: 0.4 },
+						{ word: 'بسم', start: 0.5, end: 0.9 },
+						{ word: 'الرحمن', start: 2, end: 3 },
+						{ word: 'الرحيم', start: 3, end: 4 }
+					]
+				}
+			]
+		});
+		expect(words.map((w) => w.partWordIndex)).toEqual([0, 0, 2, 3]);
+		const edit = createTranscriptBandSelection(words, 0, 3, clip.id);
+		expect(edit.text).toBe('1:1:1-1 1:1:1-1 1:1:3-4');
+		expect(edit.parts.filter((p) => p.id === verse.id)).toHaveLength(1);
+		expect(createTranscriptBandSelection(words, 3, 0).text).toBe(edit.text);
 	});
 
 	it('keeps raw words visible when they are absent from the current subtitles', async () => {

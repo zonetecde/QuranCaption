@@ -5,6 +5,7 @@ import { writable } from '$lib/editor/session/taskLocks';
 import { taskMessages } from '$lib/i18n/tasks';
 import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { projectTask } from '$lib/services/providers/projectTask';
+import { checkRequest } from '$lib/services/providers/request';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { Edition } from '$lib/classes/translations/Edition';
 import {
@@ -247,7 +248,7 @@ export class BatchTranslationService {
 	 */
 	private saveBatch(batch: Batch): Promise<void> {
 		batch.updatedAt = new Date();
-		this.saveChain = this.saveChain.then(() => BatchService.save(batch));
+		this.saveChain = this.saveChain.catch(() => undefined).then(() => BatchService.save(batch));
 		return this.saveChain;
 	}
 
@@ -330,22 +331,27 @@ export class BatchTranslationService {
 						continue;
 					}
 					const state = this.getState(item, edition);
+					const task = { isCurrent: projectTask(project, true) };
 					state.status = 'adding';
 					state.progress = 0;
 					state.error = null;
 					this.onUpdate?.(item, edition.name, 'adding');
 					await this.saveBatch(batch);
 
+					checkRequest(task);
 					if (!writable(project, edition.name))
 						throw new Error(taskMessages(get(LL).editor).taskLocked());
 					assertTranslationsUnlocked(project, [edition.name]);
 					const translations =
 						await project.content.projectTranslation.getAllProjectSubtitlesTranslationsForProject(
 							project,
-							edition
+							edition,
+							undefined,
+							task
 						);
 					state.progress = 80;
 					this.onUpdate?.(item, edition.name, 'adding');
+					checkRequest(task);
 					const added = await project.content.projectTranslation.addTranslationToProject(
 						project,
 						edition,
@@ -461,13 +467,13 @@ export class BatchTranslationService {
 				});
 				state.progress = 90;
 				progressByProject.set(item.projectId, state.progress);
-				state.review = fetchResult.review;
 				this.onUpdate?.(item, editionName, 'fetching');
 				project.content.projectTranslation.updateProjectPercentage(project, edition);
 				state.progress = 98;
 				progressByProject.set(item.projectId, state.progress);
 				this.onUpdate?.(item, editionName, 'saving');
 				await ProjectService.saveAndIndex(project);
+				state.review = fetchResult.review;
 				state.status = state.review.pending === 0 ? 'auto_verified' : 'needs_review';
 				state.progress = 100;
 				state.fetchedAt = new Date();
@@ -597,8 +603,13 @@ export class BatchTranslationService {
 
 				session?.finish();
 				if (appliedSplits > 0) {
-					for (const edition of project.content.projectTranslation.addedTranslationEditions) {
+					const editions = project.content.projectTranslation.addedTranslationEditions;
+					for (const edition of editions)
 						project.content.projectTranslation.updateProjectPercentage(project, edition);
+					this.onUpdate?.(item, '', 'saving');
+					await ProjectService.saveAndIndex(project);
+					// Un autre worker peut publier le manifeste pendant l'écriture du projet.
+					for (const edition of editions) {
 						const state = item.translations[edition.name];
 						if (!state) continue;
 						state.review = getProjectTranslationReviewCounts(project, edition.name);
@@ -607,8 +618,6 @@ export class BatchTranslationService {
 						state.error = null;
 						state.completedAt = state.review.pending === 0 ? new Date() : null;
 					}
-					this.onUpdate?.(item, '', 'saving');
-					await ProjectService.saveAndIndex(project);
 					await this.saveBatch(batch);
 				}
 				if (errors.length > 0) throw new Error(errors[0]);
@@ -800,13 +809,13 @@ export class BatchTranslationService {
 
 				if (appliedSegments > 0) {
 					project.content.projectTranslation.updateProjectPercentage(project, edition);
+					this.onUpdate?.(item, editionName, 'saving');
+					await ProjectService.saveAndIndex(project);
 					state.review = getProjectTranslationReviewCounts(project, editionName);
 					state.status = state.review.pending === 0 ? 'auto_verified' : 'needs_review';
 					state.progress = 100;
 					state.error = validationErrors[0] ?? null;
 					state.completedAt = state.review.pending === 0 ? new Date() : null;
-					this.onUpdate?.(item, editionName, 'saving');
-					await ProjectService.saveAndIndex(project);
 					await this.saveBatch(batch);
 				}
 				if (validationErrors.length > 0) throw new Error(validationErrors[0]);

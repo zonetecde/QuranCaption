@@ -16,6 +16,7 @@
 		"i18n:audit": "vitest run --project server tests/server/lib/i18n/catalogue.spec.ts",
 		"test:unit": "vitest --project server",
 		"test:browser": "vitest --project client",
+		"test:simulate": "vitest run --project simulation",
 		"test": "npm run test:unit -- --run",
 		"verify": "npm run check && npm run test",
 		"sync:indopak-quran": "node scripts/quran/sync-indopak-quran.js",

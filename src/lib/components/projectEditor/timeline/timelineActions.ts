@@ -3,8 +3,6 @@ import LL from '$lib/i18n/i18n-svelte';
 import toast from 'svelte-5-french-toast';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { usesTimelineSelection } from '$lib/editor/selection/textSelection.svelte';
-import { clearSelection } from '$lib/editor/selection/selection';
-import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 import { normalizeTimelineAudio } from '$lib/services/media/AudioNormalizationService';
 import {
@@ -53,15 +51,7 @@ export async function removeAllSubtitles(): Promise<void> {
 
 	if (!confirmed || globalState.currentProject !== project || !current()) return;
 
-	ProjectHistoryManager.track('remove all subtitles', () => {
-		track.clips = [];
-		if (project.kind === 'speech') {
-			globalState.getSpeechTrack.rawTranscription = null;
-			project.detail.transcriptionProgress = 0;
-			project.detail.translations = {};
-		}
-	});
-	clearSelection(project);
+	removeSubtitles(project, 'all');
 	globalState.updateVideoPreviewUI();
 }
 

@@ -236,6 +236,29 @@ describe('subtitle visual merge helpers', () => {
 		expect(track.applyVisualMerge([first, second], 'fr')).toBe(false);
 	});
 
+	it.each([
+		['one two three', 'three'],
+		['甲乙丙', '丙']
+	])('keeps the surviving text and links after a translated overlap in %s', (source, tail) => {
+		const first = createSubtitle(0, 999, 1);
+		const second = createSubtitle(1000, 1999, 1);
+		second.startWordIndex = second.endWordIndex = 1;
+		const left = new VerseTranslation(source, 'reviewed');
+		const right = new VerseTranslation(source, 'reviewed');
+		left.selectRange(source, 0, 1);
+		right.selectRange(source, 1, 2);
+		right.setWbwRange(0, 1, 1);
+		first.translations.edition = left;
+		second.translations.edition = right;
+
+		const rendered = getMergedClipsWithoutWordOverlap([first, second]);
+		expect(rendered[1].translations.edition).toMatchObject({
+			text: tail,
+			wbwRanges: [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }]
+		});
+		expect(right.wbwRanges[0].startUnitIndex).toBe(1);
+	});
+
 	it('does not mutate a source translation with an empty range while rendering a merge', () => {
 		const first = createSubtitle(0, 999, 1);
 		const second = createSubtitle(1000, 1999, 1);

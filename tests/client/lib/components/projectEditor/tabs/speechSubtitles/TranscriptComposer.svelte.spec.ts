@@ -12,7 +12,9 @@ import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { TrackType } from '$lib/classes/enums';
-import { AssetTrack } from '$lib/classes/timeline/tracks';
+import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
@@ -24,6 +26,8 @@ import {
 } from '../../../../../fixtures/subtitlesEditor/projectFixture';
 import SubtitlesEditor from '$lib/components/projectEditor/tabs/speechSubtitles/SubtitlesEditor.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
+import { setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
+import { applyManualWordTimings } from '$lib/services/segmentation/review';
 import { get } from 'svelte/store';
 
 vi.mock('$lib/components/projectEditor/timeline/Timeline.svelte', async () => ({
@@ -157,6 +161,122 @@ describe('speech transcript composer', () => {
 		band.scrollLeft = 0;
 		band.dispatchEvent(new Event('scroll'));
 		await expect.poll(() => !!band.querySelector('[data-word-index="100"]')).toBe(true);
+	});
+
+	test('cancel preserves a vocalized transcript and its translation after removing a quote', async () => {
+		initializeClassRegistry();
+		const { root, history, ll } = await mountComposer(1280);
+		const project = globalState.currentProject!;
+		project.content.timeline.tracks.push(new AssetTrack(TrackType.Video), new CustomTextTrack());
+		const fr = new Edition('fr', 'fr', 'Test', 'French', 'ltr', 'project-language', '', '', '');
+		globalState.getProjectTranslation.addedTranslationEditions.push(fr);
+		const source = textPart('قال');
+		const quote = citationPart('Quote');
+		globalState.getSpeechTrack.addTranscript([source, quote], 3000, 0);
+		const clip = globalState.getSpeechClips[0];
+		const tr = clip.getTranslation('fr');
+		tr.textPart(source.id).text = 'Il a dit';
+		tr.textPart(quote.id).text = 'Citation';
+		tr.updateStatus('reviewed', fr, project);
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await tick();
+		root
+			.querySelector<HTMLButtonElement>(
+				'[data-structured-transcript-editor] button[aria-label="' + ll.common.remove() + '"]'
+			)!
+			.click();
+		await tick();
+		expect(tr.parts[quote.id]).toBeUndefined();
+		// La vocalisation remplace les portions en conservant les liens de traduction.
+		history.track('tashkeel', () => {
+			clip.parts = clip.parts.map((p) => (p.id === source.id ? { ...p, text: 'قَالَ' } : p));
+		});
+		await tick();
+		const saved = encodeProject(project);
+		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+		expect(clip.text).toBe('قَالَ');
+		expect(encodeProject(project)).toEqual(saved);
+		expect(tr.status).toBe('to review');
+		expect(decodeProject(saved).content.timeline.getSubtitleTrack().clips[0]).toMatchObject({
+			text: 'قَالَ'
+		});
+	});
+
+	test.each(['start', 'end'] as const)(
+		'cancel restores the original words at the new %s boundary',
+		async (edge) => {
+			initializeClassRegistry();
+			const { root, history } = await mountComposer(1280);
+			const project = globalState.currentProject!;
+			project.content.timeline.tracks.push(new AssetTrack(TrackType.Video), new CustomTextTrack());
+			globalState.getSpeechTrack.addTranscript('Hello world', 3000, 1000);
+			const clip = globalState.getSpeechClips[0];
+			clip.alignmentMetadata = {
+				source: 'manual',
+				matchedText: clip.text,
+				timeFrom: 1,
+				timeTo: 3,
+				words: [
+					{ word: 'Hello', start: 0.1, end: 0.7 },
+					{ word: 'world', start: 1, end: 1.75 }
+				]
+			};
+			clip.wbwTimestampsManuallyEdited = true;
+			clip.wordLinks = [1];
+			globalState.getSubtitlesEditorState.editSubtitle = clip;
+			await tick();
+			const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+			input.value = 'Good morning';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+			expect(clip.text).toBe('Good morning');
+			globalState.getTimelineState.cursorPosition = edge === 'start' ? 500 : 3500;
+			await setSubtitleBoundary(edge);
+			await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+			const saved = encodeProject(project);
+			const reopened = decodeProject(saved).content.timeline.getSubtitleTrack().clips[0];
+			const earlier = edge === 'start';
+			expect(reopened).toMatchObject({
+				text: 'Hello world',
+				startTime: earlier ? 500 : 1000,
+				endTime: earlier ? 3000 : 3500,
+				wbwTimestampsManuallyEdited: true,
+				wordLinks: [1],
+				alignmentMetadata: {
+					matchedText: 'Hello world',
+					timeFrom: earlier ? 0.5 : 1,
+					timeTo: earlier ? 3 : 3.5,
+					words: [
+						{ word: 'Hello', start: earlier ? 0.6 : 0.1, end: earlier ? 1.2 : 0.7 },
+						{ word: 'world', start: earlier ? 1.5 : 1, end: earlier ? 2.25 : 1.75 }
+					]
+				}
+			});
+			expect(history.undo()).toBe(true);
+			expect(clip.text).toBe('Good morning');
+			expect(history.redo()).toBe(true);
+			expect(encodeProject(project)).toEqual(saved);
+		}
+	);
+
+	test('cancel keeps a new manual timing made on the restored text', async () => {
+		const { root } = await mountComposer(1280);
+		globalState.getSpeechTrack.addTranscript('Hello', 3000, 0);
+		const clip = globalState.getSpeechClips[0];
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await tick();
+		const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+		for (const text of ['Hey', 'Hello']) {
+			input.value = text;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+			expect(clip.text).toBe(text);
+		}
+		const words = [{ word: 'Hello', location: '1', start: 0.1, end: 2.8 }];
+		expect(applyManualWordTimings(globalState.currentProject!, clip, words)).toBe(true);
+		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
+		expect(clip.alignmentMetadata?.words).toEqual(words);
 	});
 
 	test('cancel leaves a separate command intact', async () => {
@@ -527,7 +647,7 @@ describe('speech transcript composer', () => {
 	});
 
 	test.each([390, 1280])('creates and edits one mixed segment at width %i', async (width) => {
-		const { root, history, ll } = await mountComposer(width);
+		const { history, ll } = await mountComposer(width);
 		await page.getByRole('textbox').fill('Opening ');
 		if (width < 1024) {
 			await page.getByRole('button', { name: 'Inspector', exact: true }).click();

@@ -55,6 +55,14 @@ export default defineConfig({
 			{
 				extends: './vite.config.ts',
 				test: {
+					name: 'simulation',
+					include: ['tests/simulation/*.spec.ts'],
+					testTimeout: 0
+				}
+			},
+			{
+				extends: './vite.config.ts',
+				test: {
 					name: 'client',
 					browser: {
 						enabled: true,

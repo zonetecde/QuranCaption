@@ -45,7 +45,7 @@ test('reports a missing tool after installation but accepts a compatible externa
 		install_step: 'postcheck',
 		diagnostic_kind: 'missing'
 	});
-	await screen.getByRole('button', { name: 'Install', exact: true }).click();
+	await screen.getByRole('button', { name: 'Retry', exact: true }).click();
 	await vi.waitFor(() => expect(document.querySelector('[role=alert]')).toBeNull());
 	expect(track).toHaveBeenCalledTimes(1);
 });

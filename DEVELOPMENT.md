@@ -134,6 +134,10 @@ check `scripts/check-architecture.js` against the new tree and make sure a forbi
 fails. Include indirect imports from the renderer and codec. `npm run lint` checks formatting and
 ESLint. Run browser and native checks separately.
 
+Run `npm run test:simulate` for a short
+[reproducible editor campaign](documentations/simulation.md). The simulation runs independently of
+the server tests and the pre-commit hook.
+
 | Change                        | Additional checks                                                                                                                                                                                                                              |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Models, opening, storage      | `npm run test:unit -- --run ProjectFile ProjectSession ProjectHistoryManager`. Create, save and reopen recitation and speech projects in a fresh process.                                                                                      |

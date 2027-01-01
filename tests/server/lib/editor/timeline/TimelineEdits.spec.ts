@@ -19,16 +19,25 @@ import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistr
 import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
+import {
+	selectPreviewLayer,
+	textSelection,
+	textStyle
+} from '$lib/editor/selection/textSelection.svelte';
+import { resetTextOverride } from '$lib/editor/styles/textTrackStyles';
 import { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { nativeMedia } from '$lib/render/nativeProject';
+import { buildTranscriptBandWords } from '$lib/services/speech/TranscriptBandService';
 import { bindAnalyzedSubtitles } from '$lib/editor/subtitles/subtitleBindings';
 import {
 	applyTimelineEdit,
 	bindTimelineSubtitles,
+	closeTimelineGap,
 	copyTimelineClips,
 	deleteTimelineClips,
 	deleteTimelineTrack,
 	duplicateTimelineClips,
+	linkTimelineClips,
 	pasteTimelineClips,
 	planTimelineDrop,
 	planTimelineMove,
@@ -85,7 +94,425 @@ function fixture() {
 	return { project, timeline, subtitles, v2, v1, a1, a2, movie, sound };
 }
 
+/** @returns {object} Deux segments liés à la même voix, suivis d'un segment indépendant. */
+function transcribedVoice() {
+	const { project, a1, subtitles, sound } = fixture();
+	const recording = new AssetClip(0, 2000, sound.id);
+	a1.clips.push(recording);
+	const cues = ['un', 'deux', 'autre'].map((word, i) => {
+		const cue = new SpeechClip(i * 1000, (i + 1) * 1000, word, {}, true, 0.9, {
+			source: 'api',
+			timeFrom: i,
+			timeTo: i + 1,
+			words: [{ word, start: 0, end: 1 }]
+		});
+		if (i < 2) cue.audioClipId = recording.id;
+		return cue;
+	});
+	subtitles.clips.push(...cues);
+	subtitles.rawTranscription = {
+		language: 'fr',
+		device: 'api',
+		model: 'test',
+		wordTimestampsAvailable: true,
+		segments: cues.map(({ id, text }, start) => ({
+			clipId: id,
+			text,
+			start,
+			end: start + 1,
+			words: [{ word: text, start, end: start + 1 }]
+		}))
+	};
+	return { project, sound, recording, subtitles, cues };
+}
+
 describe('timeline multipiste', () => {
+	it('colle une voix et son sous-titre à la microseconde près avant le suivant', () => {
+		const { project, a1, subtitles, sound } = fixture();
+		const audio = new AssetClip(0, 100.001, sound.id);
+		const cue = new SpeechClip(0, 100.001, [textPart('un')]);
+		cue.audioClipId = audio.id;
+		a1.clips.push(audio);
+		subtitles.clips.push(cue, new SpeechClip(300.003, 1000, [textPart('deux')]));
+		expect(duplicateTimelineClips(project, [audio.id], 200.003)).toBeNull();
+		expect(duplicateTimelineClips(project, [audio.id], 200.002)).toHaveLength(2);
+		expect(subtitles.clips[1].endTime).toBe(300.003);
+	});
+
+	it('garde le texte masqué après une coupe puis un couper-coller', async () => {
+		const { project, timeline } = fixture();
+		const track = timeline.getCustomClipTrack()!;
+		const clip = track.addCustomClip(new Category(), 0, 2000);
+		toggleLayer(project.content, 'custom:' + clip.id, 'hidden');
+		expect(await splitTimelineClips(project, [clip.id], 1000)).toBe(true);
+		const right = track.clips[1];
+		expect(layerFlags(project.content, 'custom:' + right.id).hidden).toBe(true);
+		const clipboard = copyTimelineClips(project, [right.id])!;
+		expect(deleteTimelineClips(project, [right.id])).toBe(true);
+		const [copy] = pasteTimelineClips(project, clipboard, 3000)!;
+		expect(layerFlags(project.content, 'custom:' + copy).hidden).toBe(true);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(project.content.layerFlags['custom:' + copy]).toBeUndefined();
+	});
+
+	it('refuse de fermer un espace vidéo qui détruirait un autre enregistrement', async () => {
+		const { project, v1, a1, sound, movie } = fixture();
+		const video = new AssetClip(3000, 5000, movie.id);
+		const audio = new AssetClip(3000, 5000, sound.id);
+		video.linkId = audio.linkId = 123;
+		const voice = new AssetClip(500, 2000, sound.id);
+		a1.clips.push(voice, audio);
+		v1.clips.push(video);
+		const { history } = getProjectSession(project);
+		expect(await closeTimelineGap(project, v1, 1500)).toBe(false);
+		expect(history.undo()).toBe(false);
+		expect(a1.clips).toEqual([voice, audio]);
+		expect(await closeTimelineGap(project, a1, 2500)).toBe(true);
+		expect([video.startTime, audio.startTime]).toEqual([2000, 2000]);
+		expect(history.undo()).toBe(true);
+		expect([video.startTime, audio.startTime]).toEqual([3000, 3000]);
+	});
+
+	it('laisse en place les clips liés de part et d’autre de l’espace à fermer', async () => {
+		const { project, v1, movie } = fixture();
+		const left = new AssetClip(1000, 2000, movie.id);
+		const right = new AssetClip(3000, 4000, movie.id);
+		v1.clips.push(left, right);
+		expect(linkTimelineClips(project, [left.id, right.id])).toBe(true);
+		expect(await closeTimelineGap(project, v1, 2500)).toBe(false);
+		expect([left.startTime, right.startTime]).toEqual([1000, 3000]);
+		expect(await closeTimelineGap(project, v1, 500)).toBe(true);
+		expect([left.startTime, right.startTime]).toEqual([0, 2000]);
+	});
+
+	it('rétablit les clés de piste dans chaque fragment après coupe et rognage du texte', async () => {
+		const { project, timeline } = fixture();
+		const track = timeline.getCustomClipTrack()!;
+		const size = new Style({
+			id: 'font-size',
+			valueType: 'number',
+			keyframes: [
+				{ time: 1000, value: 10 },
+				{ time: 3000, value: 30 }
+			]
+		});
+		const text = track.addCustomClip(new Category({ styles: [size] }), 1000, 3000);
+		const { history } = getProjectSession(project);
+		selectPreviewLayer(project, 'custom:' + text.id, 1000);
+		textSelection(project).localText = true;
+		history.track('local size', () => {
+			size.keyframes = [];
+		});
+		expect(text.inheritedStyles).toHaveLength(1);
+		expect(await splitTimelineClips(project, [text.id], 2000)).toBe(true);
+		const right = track.clips[1];
+		const trim = planTimelineTrim(project, right.id, [], 'start', 2500);
+		expect(await applyTimelineEdit(project, trim)).toBe(true);
+		for (const clip of track.clips as CustomTextClip[]) {
+			const local = textStyle(project, 'custom:' + clip.id, 'font-size')!;
+			history.track('reset size', () => resetTextOverride(clip, local));
+			expect(local.keyframes).toEqual([
+				{ time: clip.startTime, value: clip.startTime / 100 },
+				{ time: clip.endTime, value: clip.endTime / 100 }
+			]);
+			expect(history.undo()).toBe(true);
+			expect(local.keyframes).toEqual([]);
+			expect(history.redo()).toBe(true);
+		}
+	});
+
+	it('retrouve les mots bruts après coupe et collages successifs d’un audio transcrit', async () => {
+		const { project, a1, subtitles, sound } = fixture();
+		const first = new AssetClip(0, 1000, sound.id);
+		const second = new AssetClip(1000, 2000, sound.id);
+		a1.clips.push(first, second);
+		const cues = [first, second].map((audio, index) => {
+			const cue = new SpeechClip(audio.startTime, audio.endTime, [textPart(index ? 'deux' : 'un')]);
+			cue.audioClipId = audio.id;
+			return cue;
+		});
+		subtitles.clips.push(...cues);
+		subtitles.rawTranscription = {
+			language: 'fr',
+			device: 'api',
+			model: 'test',
+			wordTimestampsAvailable: true,
+			segments: cues.map(({ id, text }, start) => ({
+				clipId: id,
+				text,
+				start,
+				end: start + 1,
+				words: [{ word: text, start, end: start + 1 }]
+			}))
+		};
+		const clipboard = copyTimelineClips(project, [second.id])!;
+		expect(deleteTimelineClips(project, [second.id])).toBe(true);
+		const inserted = pasteTimelineClips(project, clipboard, 3000)!;
+		const band = await buildTranscriptBandWords(
+			subtitles.clips as SpeechClip[],
+			subtitles.rawTranscription
+		);
+		expect(band.map(({ text, startMs }) => [text, startMs])).toEqual([
+			['un', 0],
+			['deux', 3000]
+		]);
+		const repeated = pasteTimelineClips(project, clipboard, 1000)!;
+		expect(subtitles.rawTranscription.segments.map(({ clipId }) => clipId)).toEqual([
+			cues[0].id,
+			repeated[1],
+			inserted[1]
+		]);
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		expect(subtitles.rawTranscription.segments).toHaveLength(2);
+		expect(history.redo()).toBe(true);
+		expect(subtitles.rawTranscription.segments).toHaveLength(3);
+		expect(duplicateTimelineClips(project, [cues[0].id], 5000)).toHaveLength(1);
+		expect(subtitles.rawTranscription.segments).toHaveLength(3);
+		subtitles.rawTranscription = null;
+		expect(pasteTimelineClips(project, clipboard, 6000)).toHaveLength(2);
+		expect(subtitles.rawTranscription).toBeNull();
+	});
+
+	it('recale les deux mots bruts après fusion définitive et couper-coller de la voix', async () => {
+		const { project, recording, subtitles, cues } = transcribedVoice();
+		expect(subtitles.mergeSubtitlesPermanently(cues.slice(0, 2))).toBe(true);
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		expect(subtitles.rawTranscription!.segments.map((s) => s.clipId)).toEqual(
+			cues.map((c) => c.id)
+		);
+		expect(history.redo()).toBe(true);
+		const reopened = decodeProject(JSON.parse(JSON.stringify(encodeProject(project))));
+		const track = reopened.content.timeline.getSubtitleTrack() as SpeechTrack;
+		const clipboard = copyTimelineClips(reopened, [recording.id])!;
+		expect(deleteTimelineClips(reopened, [recording.id])).toBe(true);
+		const inserted = pasteTimelineClips(reopened, clipboard, 3000)!;
+		const band = await buildTranscriptBandWords(
+			track.clips as SpeechClip[],
+			track.rawTranscription
+		);
+		expect(band.map(({ text, startMs }) => [text, startMs])).toEqual([
+			['autre', 2000],
+			['un', 3000],
+			['deux', 4000]
+		]);
+		expect(track.rawTranscription!.segments.map((s) => s.clipId)).toEqual([
+			cues[2].id,
+			inserted[1],
+			inserted[1]
+		]);
+		const duplicate = duplicateTimelineClips(reopened, [inserted[0]], 6000)!;
+		expect(duplicate).toHaveLength(2);
+		expect(await splitTimelineClips(reopened, [inserted[0]], 4000)).toBe(true);
+		expect(track.rawTranscription!.segments.map((s) => [s.text, s.start, s.clipId])).toEqual([
+			['autre', 2, cues[2].id],
+			['un', 3, inserted[1]],
+			['deux', 4, track.clips[2].id],
+			['un', 6, duplicate[1]],
+			['deux', 7, duplicate[1]]
+		]);
+	});
+
+	it.each([true, false])(
+		'déplace le second mot brut après coupe du texte puis de son audio (fusion %s)',
+		async (merged) => {
+			const { project, recording, subtitles, cues } = transcribedVoice();
+			if (merged) expect(subtitles.mergeSubtitlesPermanently(cues.slice(0, 2))).toBe(true);
+			else {
+				const words = ['un', 'deux'].map((word, start) => ({ word, start, end: start + 1 }));
+				const cue = new SpeechClip(0, 2000, 'un deux', {}, true, 0.9, {
+					source: 'api',
+					timeFrom: 0,
+					timeTo: 2,
+					words
+				});
+				cue.audioClipId = recording.id;
+				cue.id = cues[0].id;
+				subtitles.clips.splice(0, 2, cue);
+				subtitles.rawTranscription!.segments.splice(0, 2, {
+					clipId: cue.id,
+					text: cue.text,
+					start: 0,
+					end: 2,
+					words: structuredClone(words)
+				});
+			}
+			expect(await subtitles.splitSubtitle(cues[0].id, 1000)).toBe(true);
+			const right = subtitles.clips[1];
+			const before = encodeProject(project);
+			expect(await splitTimelineClips(project, [recording.id], 1000)).toBe(true);
+			const { history } = getProjectSession(project);
+			expect(history.undo()).toBe(true);
+			expect(encodeProject(project)).toEqual(before);
+			expect(history.redo()).toBe(true);
+			const reopened = decodeProject(JSON.parse(JSON.stringify(encodeProject(project))));
+			const track = reopened.content.timeline.getSubtitleTrack() as SpeechTrack;
+			const audio = track.clips[1].audioClipId!;
+			expect(await applyTimelineEdit(reopened, planTimelineMove(reopened, audio, [], 4000))).toBe(
+				true
+			);
+			expect(track.rawTranscription!.segments.map((s) => [s.text, s.start, s.clipId])).toEqual([
+				['un', 0, cues[0].id],
+				['autre', 2, cues[2].id],
+				['deux', 4, right.id]
+			]);
+		}
+	);
+
+	it.each([1000, 300.001])(
+		'répartit les trois mots bruts sans doublon aux coupes successives de %s ms',
+		async (step) => {
+			const { project, a1, sound, subtitles } = fixture();
+			const names = ['un', 'deux', 'trois'];
+			const words = names.map((word, i) => ({
+				word,
+				start: (i * step) / 1000,
+				end: ((i + 1) * step) / 1000
+			}));
+			const audio = new AssetClip(0, step * 3, sound.id);
+			a1.clips.push(audio);
+			const cue = new SpeechClip(0, step * 3, names.join(' '), {}, true, 0.9, {
+				source: 'api',
+				timeFrom: 0,
+				timeTo: words[2].end,
+				words
+			});
+			cue.audioClipId = audio.id;
+			subtitles.clips.push(cue);
+			subtitles.rawTranscription = {
+				language: 'fr',
+				device: 'api',
+				model: 'test',
+				wordTimestampsAvailable: true,
+				segments: [
+					{
+						clipId: cue.id,
+						text: cue.text,
+						start: 0,
+						end: words[2].end,
+						words: structuredClone(words)
+					}
+				]
+			};
+			for (const at of [step, 2 * step])
+				expect(
+					await subtitles.splitSubtitle(subtitles.clips.at(-1)!.id, at, { forceExactCursor: true })
+				).toBe(true);
+			for (const at of [step, 2 * step])
+				expect(await splitTimelineClips(project, [a1.clips.at(-1)!.id], at)).toBe(true);
+			const reopened = decodeProject(encodeProject(project));
+			const track = reopened.content.timeline.getSubtitleTrack() as SpeechTrack;
+			expect(
+				await applyTimelineEdit(
+					reopened,
+					planTimelineMove(reopened, track.clips[2].audioClipId!, [], 4000)
+				)
+			).toBe(true);
+			expect(track.rawTranscription!.segments.map((s) => s.words.map((word) => word.word))).toEqual(
+				[['un'], ['deux'], ['trois']]
+			);
+			const band = await buildTranscriptBandWords(
+				track.clips as SpeechClip[],
+				track.rawTranscription
+			);
+			expect(band.map((word) => [word.text, word.startMs])).toEqual([
+				['un', 0],
+				['deux', Math.round(step)],
+				['trois', 4000]
+			]);
+		}
+	);
+
+	it('retire les deux mots bruts après fusion définitive et suppression du média', () => {
+		const { project, sound, subtitles, cues } = transcribedVoice();
+		const independent = JSON.parse(JSON.stringify(subtitles.rawTranscription!.segments[2]));
+		expect(subtitles.mergeSubtitlesPermanently(cues.slice(0, 2))).toBe(true);
+		expect(project.content.removeAsset(sound)).toBe(true);
+		expect(subtitles.clips).toEqual([cues[2]]);
+		expect(subtitles.rawTranscription!.segments).toEqual([independent]);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(subtitles.rawTranscription!.segments.map((s) => s.clipId)).toEqual([
+			cues[0].id,
+			cues[0].id,
+			cues[2].id
+		]);
+	});
+
+	it('conserve le fond visible quand un second plan est déposé après lui', async () => {
+		const { project, v1, a1, sound, movie } = fixture();
+		const image = asset(103, AssetType.Image, 0);
+		project.content.assets.push(image);
+		const background = new AssetClip(0, 0, image.id);
+		v1.clips.push(background);
+		a1.clips.push(new AssetClip(0, 12000, sound.id));
+		const { history } = getProjectSession(project);
+		expect(nativeMedia(project).videos[0]).toMatchObject({ id: background.id, end: 12 });
+		const plan = planTimelineDrop(project, movie, 12000, v1);
+		expect(await applyTimelineEdit(project, plan)).toBe(true);
+		expect(nativeMedia(project).videos[0]).toMatchObject({ id: background.id, end: 12 });
+		expect(history.undo()).toBe(true);
+		expect(background.endTime).toBe(0);
+		expect(history.redo()).toBe(true);
+		expect(nativeMedia(decodeProject(encodeProject(project))).videos[0].end).toBe(12);
+	});
+
+	it.each([6000, 12000])('colle une image de fond sur ses %i ms visibles', (end) => {
+		const { project, v1, a1, sound } = fixture();
+		const image = asset(103, AssetType.Image, 0);
+		project.content.assets.push(image);
+		const background = new AssetClip(0, 0, image.id);
+		v1.clips.push(background);
+		a1.clips.push(new AssetClip(0, end, sound.id));
+		const clipboard = copyTimelineClips(project, [background.id])!;
+		expect(deleteTimelineClips(project, [background.id])).toBe(true);
+		expect(pasteTimelineClips(project, clipboard, 1000, v1)).toHaveLength(1);
+		expect(v1.clips[0]).toMatchObject({ startTime: 1000, endTime: 1000 + end });
+	});
+
+	it('préserve exactement 100 ms au début d’un clip écrasé entre deux images', async () => {
+		const { project, v1, movie } = fixture();
+		const clip = new AssetClip(100.003, 1000, movie.id);
+		v1.clips.push(clip);
+		expect(await applyTimelineEdit(project, planTimelineDrop(project, movie, 200.003, v1))).toBe(
+			true
+		);
+		expect(v1.clips[0]).toMatchObject({ id: clip.id, duration: 100 });
+	});
+
+	it('accepte une coupe à 100 ms exactement malgré un départ fractionnaire', async () => {
+		const { project, v1, movie } = fixture();
+		const clip = new AssetClip(100.003, 1000, movie.id);
+		v1.clips.push(clip);
+		expect(await splitTimelineClips(project, [clip.id], 200.002)).toBe(false);
+		expect(await splitTimelineClips(project, [clip.id], 200.003)).toBe(true);
+		expect(v1.clips[0].duration).toBe(100);
+	});
+
+	it('refuse sans exception un curseur hors des bornes du montage', async () => {
+		const { project, v1, movie } = fixture();
+		const clip = new AssetClip(0, 1000, movie.id);
+		v1.clips.push(clip);
+		await expect(splitTimelineClips(project, [clip.id], Number.MAX_SAFE_INTEGER)).resolves.toBe(
+			false
+		);
+	});
+
+	it('prolonge la boucle vidéo sans toucher au son de la paire dupliquée', async () => {
+		const { project, v1, a1, movie } = fixture();
+		movie.metadata.timelineStreams = [
+			{ type: 'video', startMs: 0, durationMs: 8000 },
+			{ type: 'audio', startMs: 0, durationMs: 8000 }
+		];
+		expect(await applyTimelineEdit(project, planTimelineDrop(project, movie, 0, v1))).toBe(true);
+		(v1.clips[0] as AssetClip).loopToClipEnd = true;
+		const ids = duplicateTimelineClips(project, [v1.clips[0].id], 8000)!;
+		const plan = planTimelineTrim(project, ids[0], ids, 'end', 20000);
+		expect(await applyTimelineEdit(project, plan)).toBe(true);
+		expect(v1.clips[1].endTime).toBe(20000);
+		expect(a1.clips[1].endTime).toBe(16000);
+	});
+
 	it('covers frame zero for a 1 ms video gap without moving later cuts or the source offset', () => {
 		const { project, v1, v2, movie } = fixture();
 		const clip = new AssetClip(1, 79_066, movie.id);

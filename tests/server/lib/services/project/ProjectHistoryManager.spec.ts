@@ -57,11 +57,17 @@ import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { previewRecitationSubtitles } from '$lib/services/segmentation/run-preload';
 import {
 	applyTimelineEdit,
 	planTimelineDrop,
-	projectedRecitation
+	deleteTimelineClips,
+	duplicateTimelineClips,
+	planTimelineMove,
+	projectedRecitation,
+	splitTimelineClips
 } from '$lib/editor/timeline/timelineEdits';
 import * as segmentationAudio from '$lib/services/segmentation/audio';
 import * as segmentationReview from '$lib/services/segmentation/review';
@@ -727,6 +733,50 @@ describe('Quran subtitle word boundary resizing', () => {
 		}
 	);
 
+	it.each(['preset', 'edit', 'add'])(
+		'keeps the saved verse range in sync after %s and undo',
+		async (action) => {
+			const project = globalState.currentProject!;
+			project.content.timeline.tracks.push(new AssetTrack(TrackType.Video), new CustomTextTrack());
+			project.detail.updateVideoDetailAttributes(project.content.timeline);
+			const verse = new Verse(6, [new Word('a', 'a', 'one')]);
+			const original = [{ surah: 1, verseStart: 7, verseEnd: 7 }];
+			const updated = action === 'preset' ? [] : [{ surah: 1, verseStart: 6, verseEnd: 7 }];
+			if (action === 'preset') {
+				expect(markSubtitleStart(0)).toBe(true);
+				globalState.getTimelineState.cursorPosition = 6000;
+				expect(addSubtitlePreset('Basmala')).toBe(true);
+			} else if (action === 'add')
+				expect(await track.addSubtitle(verse, 0, 0, 1, 7000, 6000)).toBe(true);
+			else expect(await track.editSubtitle(left, verse, 0, 0, 1)).toBe(true);
+			expect(project.detail.verseRange.parts).toEqual(updated);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(project.detail.verseRange.parts).toEqual(original);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(decodeProject(encodeProject(project)).detail.verseRange.parts).toEqual(updated);
+		}
+	);
+
+	it('drops overwritten subtitles from a multiple selection and rebinds a converted preset', async () => {
+		const project = globalState.currentProject!;
+		const styles = project.projectEditorState.stylesEditor;
+		selectSubtitle(project, left);
+		selectSubtitle(project, right, true);
+		expect(styles.selectedSubtitles).toEqual([left, right]);
+		expect(markSubtitleStart(1000)).toBe(true);
+		globalState.getTimelineState.cursorPosition = 2999;
+		expect(addSubtitlePreset('Basmala')).toBe(true);
+		expect(styles.selectedSubtitles).toEqual([right]);
+		const preset = track.clips[0] as PredefinedSubtitleClip;
+		selectSubtitle(project, preset);
+		expect(styles.selectedSubtitles).toEqual([preset]);
+		const verse = new Verse(6, [new Word('a', 'a', 'one')]);
+		expect(await track.editSubtitle(preset, verse, 0, 0, 1)).toBe(true);
+		expect(styles.selectedSubtitles[0]).toBe(track.clips[0]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(styles.selectedSubtitles[0]).toBe(preset);
+	});
+
 	it('warns and replaces only the part before the cursor without a manual start', () => {
 		globalState.getTimelineState.cursorPosition = 4000;
 		expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBeNull();
@@ -855,6 +905,149 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(track.resizeBoundary(left, 'end', 3500, 'drag')).toBe(false);
 	});
 
+	it('restores edited madd and imported pauses when a drag returns to its starting word', async () => {
+		const project = globalState.currentProject!;
+		project.content.timeline.tracks.push(new AssetTrack(TrackType.Video), new CustomTextTrack());
+		right.madd = {
+			key: 'saved',
+			intervals: [{ word: 2, letter: 1, start: 250, end: 750, manual: true }]
+		};
+		right.alignmentMetadata!.source = 'import';
+		right.alignmentMetadata!.words[0].start = 0.125;
+		right.alignmentMetadata!.words[2].end = 2.75;
+		const saved = JSON.parse(JSON.stringify(right.toJSON()));
+		ProjectHistoryManager.begin('resize subtitle');
+		const resize = track.createWordBoundaryResize(right.id, 'start')!;
+		expect(await resize(4000)).toBe(true);
+		expect(left.madd?.intervals).toMatchObject([{ word: 2, start: 2250, end: 2750 }]);
+		expect(await resize(3000)).toBe(true);
+		ProjectHistoryManager.commit();
+		const reopened = decodeProject(encodeProject(project)).content.timeline.getRecitationTrack();
+		expect(reopened.clips[1]).toMatchObject({
+			madd: saved.madd,
+			alignmentMetadata: saved.alignmentMetadata
+		});
+	});
+
+	it('keeps an unmatched SRT cue empty when it receives a word from a translated neighbor', async () => {
+		const edition = new Edition('srt-test', 'SRT', '', 'English', 'ltr', 'srt-import', '', '', '');
+		globalState.getProjectTranslation.addedTranslationEditions.push(edition);
+		right.translations.SRT = new VerseTranslation('Only on the right', 'fetched');
+		track.toggleWordLink(right, 2);
+		expect(await track.createWordBoundaryResize(left.id, 'end')!(4000)).toBe(true);
+		expect(left.translations.SRT).toMatchObject({ text: '', status: 'to translate' });
+		expect(right.translations.SRT.text).toBe('Only on the right');
+		expect(right.wordLinks).toEqual([1]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(left.translations.SRT).toBeUndefined();
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(left.translations.SRT.text).toBe('');
+	});
+
+	it.each([
+		['edit', 50],
+		['split', 33],
+		['transfer', 0],
+		['add', 66],
+		['delete', 0],
+		['duplicate', 66]
+	] as const)(
+		'updates SRT completion in the same history entry as %s',
+		async (action, expected) => {
+			const project = globalState.currentProject!;
+			project.content.timeline.tracks.push(new AssetTrack(TrackType.Video), new CustomTextTrack());
+			const catalog = project.content.projectTranslation;
+			const edition = new Edition(
+				'srt-test',
+				'SRT',
+				'',
+				'English',
+				'ltr',
+				'srt-import',
+				'',
+				'',
+				''
+			);
+			catalog.addedTranslationEditions.push(edition);
+			left.translations.SRT = new VerseTranslation('First cue', 'fetched');
+			const partial = action === 'delete' || action === 'duplicate';
+			right.translations.SRT = new VerseTranslation('Next cue', partial ? 'to review' : 'fetched');
+			catalog.updateProjectPercentage(project, edition);
+			expect(project.detail.translations.SRT.percentage).toBe(partial ? 50 : 100);
+			const verse = new Verse(6, [new Word('a', 'a', 'one')]);
+			if (action === 'edit') expect(await track.editSubtitle(left, verse, 0, 0, 1)).toBe(true);
+			if (action === 'split') expect(await track.splitSubtitle(left.id, 2000)).toBe(true);
+			if (action === 'transfer')
+				expect(await track.createWordBoundaryResize(left.id, 'end')!(4000)).toBe(true);
+			if (action === 'add') expect(await track.addSubtitle(verse, 0, 0, 1, 7000, 6000)).toBe(true);
+			if (action === 'delete') expect(deleteTimelineClips(project, [left.id])).toBe(true);
+			if (action === 'duplicate')
+				expect(duplicateTimelineClips(project, [left.id], 6000)).toHaveLength(1);
+			expect(project.detail.translations.SRT.percentage).toBe(expected);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(project.detail.translations.SRT.percentage).toBe(partial ? 50 : 100);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(decodeProject(encodeProject(project)).detail.translations.SRT.percentage).toBe(
+				expected
+			);
+		}
+	);
+
+	it('keeps the timed SRT text but drops old word links when correcting a verse reference', async () => {
+		const edition = new Edition('srt-test', 'SRT', '', 'English', 'ltr', 'srt-import', '', '', '');
+		globalState.getProjectTranslation.addedTranslationEditions.push(edition);
+		const cue = new VerseTranslation('From the recording', 'fetched');
+		cue.setWbwRange(1, 0, 2);
+		left.translations.SRT = cue;
+		const verse = new Verse(6, [new Word('a', 'a', 'one')]);
+		expect(await track.editSubtitle(left, verse, 0, 0, 1)).toBe(true);
+		expect(left.translations.SRT).toMatchObject({
+			text: cue.text,
+			status: 'to review',
+			wbwRanges: []
+		});
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(left.translations.SRT).toBe(cue);
+		expect(cue.wbwRanges).toHaveLength(1);
+	});
+
+	it.each(['extend', 'duplicate', 'transfer'])(
+		'removes word links only where %s invalidates the alignment',
+		async (mode) => {
+			const source = mode === 'transfer' ? right : left;
+			if (mode === 'transfer') left.alignmentMetadata = null;
+			track.toggleWordLink(source, 1);
+			expect(source.wordLinks).toEqual([1]);
+			if (mode === 'extend') {
+				const verse = await Quran.getVerse(1, 7);
+				expect(await track.editSubtitle(left, verse!, 0, 2, 1)).toBe(true);
+			} else if (mode === 'duplicate') {
+				expect(await track.splitSubtitle(left.id, 2000, { duplicateText: true })).toBe(true);
+				expect((track.clips[1] as SubtitleClip).wordLinks).toBeUndefined();
+			} else expect(await track.createWordBoundaryResize(left.id, 'end')!(5000)).toBe(true);
+			expect(left.alignmentMetadata).toBeNull();
+			expect(left.wordLinks).toBeUndefined();
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(source.wordLinks).toEqual([1]);
+			expect(source.alignmentMetadata!.words.length).toBeGreaterThan(1);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(left.wordLinks).toBeUndefined();
+		}
+	);
+
+	it('retains the corrected madd of surviving words when a range edit invalidates alignment', async () => {
+		const kept = { word: 1, letter: 1, start: 1300, end: 1750, manual: true };
+		left.madd = { key: 'saved', intervals: [{ ...kept, word: 0, start: 250, end: 700 }, kept] };
+		const verse = await Quran.getVerse(1, 7);
+		expect(await track.editSubtitle(left, verse!, 1, 2, 1)).toBe(true);
+		expect(left.alignmentMetadata).toBeNull();
+		expect(left.madd?.intervals).toEqual([kept]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(left.madd?.intervals).toHaveLength(2);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(left.madd?.intervals).toEqual([kept]);
+	});
+
 	it.each([0, 1])('preserves manual pauses when moving words from side %i', async (side) => {
 		const donor = [left, right][side];
 		const target = [right, left][side];
@@ -882,6 +1075,25 @@ describe('Quran subtitle word boundary resizing', () => {
 				(s) => s.clipId === left.id
 			)?.words
 		).toEqual(left.alignmentMetadata?.words);
+	});
+
+	it('does not move a word link onto another occurrence of the same translation excerpt', async () => {
+		const source = 'echo echo';
+		for (const [index, clip] of [left, right].entries()) {
+			const translation = new VerseTranslation(source, 'reviewed');
+			translation.selectRange(source, index, index);
+			translation.setWbwRange(1 - index, 0, 0);
+			clip.translations.en = translation;
+		}
+		expect(await track.createWordBoundaryResize(left.id, 'end')!(4000)).toBe(true);
+		expect((left.translations.en as VerseTranslation).wbwRanges).toEqual([
+			{ arabicWordIndex: 1, startUnitIndex: 0, endUnitIndex: 0 }
+		]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(right.translations.en).toMatchObject({
+			startWordIndex: 1,
+			wbwRanges: [{ arabicWordIndex: 0 }]
+		});
 	});
 
 	it.each([2000, 4000])(
@@ -1861,6 +2073,90 @@ describe('ProjectHistoryManager', () => {
 		expect(globalState.getAudioTrack.clips.at(-1)).toMatchObject({ id: clip.id, startTime: 4000 });
 		expect(ProjectHistoryManager.redo()).toBe(true);
 		expect(globalState.getAudioTrack.clips[3]).toMatchObject({ id: clip.id, startTime: 1800 });
+	});
+
+	it('drops the selected duplicate on undo without selecting it again on redo', () => {
+		const project = globalState.currentProject!;
+		const track = globalState.getSubtitleTrack;
+		const cue = new PredefinedSubtitleClip(0, 1000, 'Basmala');
+		track.clips.push(cue);
+		selectTimelineClip(track, cue.id);
+		expect(pasteTimelineAsset(2000, track, true)).toBe(true);
+		const copy = track.clips[1] as PredefinedSubtitleClip;
+		selectSubtitle(project, copy);
+		globalState.getSubtitlesEditorState.editSubtitle = copy;
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+		expect(selectedClipIds()).toEqual([]);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(track.clips[1]).toBe(copy);
+		expect(selectedClipIds()).toEqual([]);
+	});
+
+	it('rebinds the selected subtitle and open editor to the live half across undo and redo', async () => {
+		const project = globalState.currentProject!;
+		const track = globalState.getSubtitleTrack;
+		const cue = new PredefinedSubtitleClip(0, 2000, 'Basmala');
+		track.clips.push(cue);
+		expect(await splitTimelineClips(project, [cue.id], 1000)).toBe(true);
+		const left = track.clips[0] as PredefinedSubtitleClip;
+		selectSubtitle(project, left);
+		const editor = globalState.getSubtitlesEditorState;
+		editor.editSubtitle = left;
+		editor.pendingSplitEditNextId = track.clips[1].id;
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getStylesState.selectedSubtitles[0]).toBe(cue);
+		expect(editor.editSubtitle).toBe(cue);
+		expect(editor.pendingSplitEditNextId).toBeNull();
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(globalState.getStylesState.selectedSubtitles[0]).toBe(left);
+		expect(editor.editSubtitle).toBe(left);
+	});
+
+	it('rejects a stale clip menu after moving its video to another track', async () => {
+		const source = new AssetTrack(TrackType.Video);
+		const target = new AssetTrack(TrackType.Video);
+		const project = createAssetSplitTestProject(source);
+		project.content.timeline.tracks.push(target);
+		const clip = new AssetClip(0, 1000, 42);
+		source.clips.push(clip);
+		globalState.currentProject = project;
+		ProjectHistoryManager.resetForCurrentProject();
+		selectTimelineClip(source, clip.id);
+		expect(
+			await applyTimelineEdit(project, planTimelineMove(project, clip.id, [], 0, target))
+		).toBe(true);
+		expect(editTimelineAsset('delete', source, clip.id)).toBe(false);
+		expect(target.clips).toEqual([clip]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(source.clips).toEqual([clip]);
+	});
+
+	it('pastes a linked pair from its audio menu after selecting the video', () => {
+		const video = new AssetTrack(TrackType.Video);
+		const audio = new AssetTrack(TrackType.Audio);
+		const project = createAssetSplitTestProject(video);
+		project.content.timeline.tracks.push(audio);
+		const asset = new Asset();
+		project.content.assets.push(asset);
+		const picture = new AssetClip(0, 1000, asset.id);
+		const sound = new AssetClip(0, 1000, asset.id);
+		picture.linkId = sound.linkId = 123;
+		video.clips.push(picture);
+		audio.clips.push(sound);
+		globalState.currentProject = project;
+		ProjectHistoryManager.resetForCurrentProject();
+		selectTimelineClip(video, picture.id);
+		selectTimelineClip(audio, sound.id, false, true);
+		expect(editTimelineAsset('copy', audio, sound.id)).toBe(true);
+		expect(canPasteTimelineAsset(audio.type)).toBe(true);
+		expect(pasteTimelineAsset(2000, audio)).toBe(true);
+		expect(video.clips[1].linkId).toBe(audio.clips[1].linkId);
+		expect(video.clips[1].linkId).not.toBe(picture.linkId);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(audio.clips).toEqual([sound]);
+		expect(video.clips).toEqual([picture]);
 	});
 
 	it('pastes on a free audio track when the original is occupied', () => {

@@ -30,6 +30,9 @@ import {
 
 export type TranscriptBandWordKind = 'plain' | 'citation' | 'quran';
 
+// Provenance du brouillon uniquement, jamais sérialisée avec les nouvelles occurrences.
+export const bandFragmentOrigins = new WeakMap<SpeechPart, string>();
+
 export type TranscriptBandWord = {
 	id: string;
 	text: string;
@@ -399,6 +402,43 @@ export function getTranscriptBandClipRange(
 }
 
 /**
+ * @param {SpeechPart} part Portion du sous-titre.
+ * @returns {boolean} Zone libre sans mot dans la bande, éventuellement traduite.
+ */
+function isEmptySlot(part: SpeechPart): boolean {
+	return part.type === 'text' && !part.text.trim();
+}
+
+/**
+ * Rétablit les zones libres absentes de la bande autour des portions retenues.
+ * @param {SpeechPart[]} original Portions du segment édité.
+ * @param {SpeechPart[]} selected Portions choisies dans la bande.
+ * @returns {SpeechPart[]} Nouvelle séquence avec les zones traduisibles d'origine.
+ */
+export function keepTextSlots(original: SpeechPart[], selected: SpeechPart[]): SpeechPart[] {
+	const indexes = new Map(original.map((part, index) => [part.id, index]));
+	const last = new Map(selected.map((part) => [bandFragmentOrigins.get(part) ?? part.id, part]));
+	// Deux portions voisines partagent la même zone libre, même si la bande intercale un mot.
+	const result = new Set<SpeechPart>();
+	for (const part of selected) {
+		if (isEmptySlot(part)) continue;
+		const id = bandFragmentOrigins.get(part) ?? part.id;
+		const index = indexes.get(id);
+		if (index !== undefined && id === part.id) {
+			let start = index;
+			while (start > 0 && isEmptySlot(original[start - 1])) start--;
+			for (const slot of original.slice(start, index)) result.add(slot);
+		}
+		result.add(part);
+		if (index !== undefined && last.get(id) === part) {
+			let end = index + 1;
+			while (end < original.length && isEmptySlot(original[end])) result.add(original[end++]);
+		}
+	}
+	return withTextSlots([...result]);
+}
+
+/**
  * Copie une plage de mots avec des identités indépendantes des clips de départ.
  *
  * @param {TranscriptBandWord[]} words Mots aplatis du projet.
@@ -421,11 +461,13 @@ export function serializeTranscriptBandSelection(
 	const groups: TranscriptBandWord[][] = [];
 	for (const word of selectedWords) {
 		const previousGroup = groups[groups.length - 1];
-		const previousWord = previousGroup?.[0];
+		const previousWord = previousGroup?.at(-1);
 		if (
 			previousWord &&
 			previousWord.clipId === word.clipId &&
-			previousWord.partIndex === word.partIndex
+			previousWord.partIndex === word.partIndex &&
+			// Une seule plage coranique ne peut représenter ni un saut ni une répétition.
+			(word.kind !== 'quran' || word.partWordIndex === previousWord.partWordIndex + 1)
 		) {
 			previousGroup.push(word);
 		} else {
@@ -439,25 +481,37 @@ export function serializeTranscriptBandSelection(
 		portions.map((group) => {
 			const first = group[0];
 			const part = first.source;
-			if (
-				part &&
-				first.clipId === editedClipId &&
-				!originals.has(part.id) &&
-				group.every((w, i) => w.partWordIndex === first.partWordIndex + i)
-			) {
+			if (part && first.clipId === editedClipId && !originals.has(part.id)) {
 				originals.add(part.id);
-				if (group.length === first.partWordCount && first.partWordIndex === 0)
+				const contiguous = group.every((w, i) => w.partWordIndex === first.partWordIndex + i);
+				if (contiguous && group.length === first.partWordCount && first.partWordIndex === 0)
 					return JSON.parse(JSON.stringify(part)) as SpeechPart;
 				const portion = { ...serializeTranscriptBandGroup(group), id: part.id };
-				if (part.type !== 'quran' && part.inlineStyleRuns)
-					portion.inlineStyleRuns = sliceWordRuns(
+				const runs = part.inlineStyleRuns;
+				if (part.type !== 'quran' && runs)
+					// Une répétition garde la traduction à relire et déplace les styles avec les mots.
+					portion.inlineStyleRuns = contiguous
+						? sliceWordRuns(runs, first.partWordIndex, first.partWordIndex + group.length)
+						: group.flatMap(({ partWordIndex: i }, j) =>
+								sliceWordRuns(runs, i, i + 1).map((run) => ({
+									...run,
+									startWordIndex: j,
+									endWordIndex: j
+								}))
+							);
+				return portion;
+			}
+			const fragment = serializeTranscriptBandGroup(group);
+			if (part?.type === 'quran' && first.clipId === editedClipId && originals.has(part.id)) {
+				bandFragmentOrigins.set(fragment, part.id);
+				if (part.inlineStyleRuns)
+					fragment.inlineStyleRuns = sliceWordRuns(
 						part.inlineStyleRuns,
 						first.partWordIndex,
 						first.partWordIndex + group.length
 					);
-				return portion;
 			}
-			return serializeTranscriptBandGroup(group);
+			return fragment;
 		})
 	);
 }

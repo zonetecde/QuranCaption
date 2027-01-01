@@ -127,13 +127,14 @@ export async function splitSubtitle(
 /**
  * Supprime les clips ciblés dans une seule transaction et laisse leurs plages vides.
  * @param {Project} project Document propriétaire de la piste.
- * @param {Clip | 'selection'} target Segment ou sélection de la timeline.
+ * @param {Clip | 'selection' | 'all'} target Segment, sélection ou piste entière.
  * @returns {void}
  */
-export function removeSubtitles(project: Project, target: Clip | 'selection'): void {
+export function removeSubtitles(project: Project, target: Clip | 'selection' | 'all'): void {
 	const track = project.content.timeline.getSubtitleTrack();
 	const styles = project.projectEditorState.stylesEditor;
-	const clips = target === 'selection' ? styles.selectedSubtitles : [target];
+	const clips =
+		target === 'all' ? track.clips : target === 'selection' ? styles.selectedSubtitles : [target];
 	if (!clips.length || notifySubtitleLock(project)) return;
 	const owned = new Set(track.clips);
 	if (clips.some((clip) => !owned.has(clip))) return;
@@ -144,11 +145,25 @@ export function removeSubtitles(project: Project, target: Clip | 'selection'): v
 	for (let i = track.clips.length - 1; i >= 0 && ids.has(track.clips[i].id); i--)
 		start = track.clips[i].startTime;
 	history.track('remove subtitles', () => {
-		if (target === 'selection') clearSelection(project);
+		if (typeof target === 'string') clearSelection(project);
 		else removeSubtitleSelection(project, target.id);
-		for (const id of ids) track.removeClip(id);
+		if (target === 'all') {
+			// Vider la piste en une fois, sans déplacer chaque voisin pour chaque suppression.
+			for (const id of ids) track.removeClipStyles(id);
+			track.clips = [];
+			if (project.kind === 'speech') {
+				getSpeechTrack(project).rawTranscription = null;
+				project.detail.transcriptionProgress = 0;
+				project.detail.translations = {};
+			}
+		} else for (const id of ids) track.removeClip(id);
+		const context = project.content.segmentationContext;
+		if (project.kind === 'recitation' && context?.alignedSegments.length)
+			context.alignedSegments =
+				target === 'all' ? [] : context.alignedSegments.filter((s) => !ids.has(s.clipId));
 		const editor = project.projectEditorState.subtitlesEditor;
-		if (start !== undefined) history.assign(editor, 'markedSubtitleStart', start);
+		if (target !== 'all' && start !== undefined)
+			history.assign(editor, 'markedSubtitleStart', start);
 		if (editor.editSubtitle && ids.has(editor.editSubtitle.id)) {
 			editor.editSubtitle = null;
 			editor.pendingSplitEditNextId = null;
@@ -216,8 +231,7 @@ export function addSubtitlePreset(preset: PredefinedSubtitleType): boolean {
 		history.assign(state, 'markedSubtitleStart', end);
 		return true;
 	});
-	if (added) project.detail.updateVideoDetailAttributes(project.content.timeline);
-	else toast.error(get(LL).editor.endTimeMustBeGreater());
+	if (!added) toast.error(get(LL).editor.endTimeMustBeGreater());
 	return added;
 }
 

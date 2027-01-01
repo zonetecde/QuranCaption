@@ -654,7 +654,7 @@ export class BatchExportService {
 	 */
 	private persist(batch: Batch): Promise<void> {
 		batch.updatedAt = new Date();
-		this.saveChain = this.saveChain.then(() => this.saveBatch(batch));
+		this.saveChain = this.saveChain.catch(() => undefined).then(() => this.saveBatch(batch));
 		return this.saveChain;
 	}
 

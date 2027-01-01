@@ -244,6 +244,45 @@ describe('BatchExportService', () => {
 		}
 	});
 
+	it('persists both parallel exports after one transient manifest write failure', async () => {
+		const previous = globalState.settings;
+		globalState.settings = new Settings();
+		globalState.settings.exportSettings.parallelVideoExports = true;
+		try {
+			const items = [createItem(1), createItem(2)];
+			const inspection = items.map((item) => ({
+				item,
+				project: createProject(item),
+				reason: null
+			}));
+			const secondStarted = Promise.withResolvers<void>();
+			const failed = Promise.withResolvers<void>();
+			let saved: string[] = [];
+			const service = new BatchExportService({
+				pathExists: async () => false,
+				queueProject: async (project) => project.detail.id,
+				waitForExport: async (id) => {
+					if (id === 1) return secondStarted.promise;
+					secondStarted.resolve();
+					await failed.promise;
+				},
+				saveBatch: async () => {
+					if (items[0].export.status === 'completed' && items[1].export.status === 'processing') {
+						failed.resolve();
+						throw new Error('manifest locked');
+					}
+					saved = items.map((item) => item.export.status);
+				}
+			});
+			await expect(service.run(new Batch('Batch', items), inspection, '/out')).rejects.toThrow(
+				'manifest locked'
+			);
+			expect(saved).toEqual(['completed', 'completed']);
+		} finally {
+			globalState.settings = previous;
+		}
+	});
+
 	it('captures the default file name, codec and background folder before saving the batch', async () => {
 		const previousSettings = globalState.settings;
 		globalState.settings = new Settings();

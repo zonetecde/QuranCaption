@@ -235,6 +235,19 @@ describe('Track lookup helpers', () => {
 });
 
 describe('SubtitleTrack.getCurrentSurah', () => {
+	it('uses the new surah exactly at an adjoining verse boundary', () => {
+		const track = new SubtitleTrack();
+		const first = createSubtitle(0, 1000, 7);
+		const next = createSubtitle(1000, 2000, 1);
+		next.surah = 2;
+		track.clips = [first, next];
+		expect(track.getContextSubtitle(1000)).toBe(track.getCurrentClip(1000));
+		expect(track.getCurrentSurah(1000)).toBe(2);
+		next.endTime = next.startTime;
+		expect(track.getCurrentSurah(1000)).toBe(1);
+		expect(track.getCurrentSurah(1500)).toBe(1);
+	});
+
 	it('retains the previous surah in gaps and predefined clips and falls forward before the first verse', () => {
 		const track = new SubtitleTrack();
 		const intro = new PredefinedSubtitleClip(0, 100, 'Basmala');

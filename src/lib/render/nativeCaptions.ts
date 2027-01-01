@@ -3,7 +3,7 @@ import type {
 	VisualMergeGroup,
 	TimedSubtitle
 } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
-import { nativeParameter } from '$lib/core/keyframes';
+import { nativeParameter, upperBound, type KeyframeMode } from '$lib/core/keyframes';
 import { nativeEnvironment } from '$lib/core/cameraMotion';
 import { continuesVerse, wordIndexInVerse } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
@@ -16,7 +16,6 @@ import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
 import type { TimeRange } from '$lib/services/export/exportRanges';
 import { frameRate, timelineMs, timelineMsToSeconds, wordTimeMs } from '$lib/core/time';
-import { upperBound, type KeyframeMode } from '$lib/core/keyframes';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { speechContent, speechReferences } from './speechCaptions';
 import {
@@ -432,7 +431,12 @@ function content(
 		} else {
 			const tr = c.translations[id];
 			if (!tr) continue;
-			if (index && !runs.at(-1)?.text.endsWith('—') && !/[\u3040-\u9fff]/u.test(tr.text))
+			if (
+				runs.length &&
+				tr.text &&
+				!runs.at(-1)?.text.endsWith('—') &&
+				!/[\u3040-\u9fff]/u.test(tr.text)
+			)
 				runs.push({ text: ' ' });
 			const verse = tr instanceof VerseTranslation ? tr : undefined;
 			if (!verse && !sourceRevision.editWords && !tr.inlineStyleRuns?.length) {

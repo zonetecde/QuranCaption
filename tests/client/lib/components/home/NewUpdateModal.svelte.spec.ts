@@ -120,12 +120,12 @@ test('opens the failed release only on request, even when viewing older notes', 
 	const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
 	await page.getByRole('button', { name: /Copier l’erreur/ }).click();
 	expect(write).toHaveBeenCalledWith('QC-4.0.5 / manifest / Manifest timeout (30s)');
-	await page.getByRole('button', { name: /Ouvrir sur GitHub/ }).click();
+	await page.getByRole('button', { name: /Télécharger manuellement sur GitHub/ }).click();
 	expect(openUrl).toHaveBeenCalledWith(
 		'https://github.com/zonetecde/QuranCaption/releases/tag/QC-4.0.5'
 	);
 	VersionService.latestUpdate = previous;
 	await expect
-		.element(page.getByRole('button', { name: /Ouvrir sur GitHub/ }))
+		.element(page.getByRole('button', { name: /Télécharger manuellement sur GitHub/ }))
 		.not.toBeInTheDocument();
 });

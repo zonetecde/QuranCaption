@@ -168,6 +168,8 @@ describe('BatchTranslationService', () => {
 	});
 	beforeEach(() => {
 		vi.clearAllMocks();
+		batchMocks.save.mockResolvedValue(undefined);
+		projectMocks.saveAndIndex.mockResolvedValue(undefined);
 		globalState.currentProject = null;
 		globalState.userProjectsDetails = [];
 		translationMocks.getClips.mockReturnValue([{}]);
@@ -287,6 +289,51 @@ describe('BatchTranslationService', () => {
 			expect(project.projectEditorState.translationsEditor.onlyShowOverlappingSubtitles).toBe(true);
 		}
 		expect(projectMocks.save).toHaveBeenCalledTimes(6);
+	});
+
+	it('does not replace an edition edited while its replacement was downloading', async () => {
+		const item = createItem(1);
+		const project = createProject(1, async () => {
+			getProjectSession(project).history.track('manual correction', () => {
+				project.content.projectTranslation.versesTranslations[edition.name]['1:1'] = 'Corrected';
+			});
+		});
+		const catalog = project.content.projectTranslation;
+		catalog.addedTranslationEditions.push(edition);
+		catalog.versesTranslations = { [edition.name]: { '1:1': 'Original' } };
+		projectMocks.load.mockResolvedValue(project);
+		const result = await new BatchTranslationService().addEditions(
+			new Batch('Batch', [item], 10),
+			[item],
+			[edition],
+			false
+		);
+		expect(catalog.versesTranslations[edition.name]['1:1']).toBe('Corrected');
+		expect(catalog.addTranslationToProject).not.toHaveBeenCalled();
+		expect(projectMocks.saveAndIndex).not.toHaveBeenCalled();
+		expect(result).toEqual({ completed: 0, failed: 1, skipped: 0 });
+	});
+
+	it('saves the next edition after a transient manifest write failure', async () => {
+		const items = [createItem(1), createItem(2)];
+		projectMocks.load.mockImplementation(async (id: number) =>
+			createProject(id, async () => undefined)
+		);
+		let saved: string[] = [];
+		batchMocks.save
+			.mockRejectedValueOnce(new Error('manifest locked'))
+			.mockImplementation(async () => {
+				saved = items.map((item) => item.translations[edition.name].status);
+				return undefined;
+			});
+		const result = await new BatchTranslationService().addEditions(
+			new Batch('Batch', items, 10),
+			items,
+			[edition]
+		);
+		expect(result).toEqual({ completed: 1, failed: 1, skipped: 0 });
+		expect(saved).toEqual(['failed', 'ready_to_fetch']);
+		expect(items[0].translations[edition.name].error).toContain('manifest locked');
 	});
 
 	it('limits addition to three projects and never changes the current project', async () => {
@@ -509,6 +556,69 @@ describe('BatchTranslationService', () => {
 		expect(items[0].translations.edition.status).toBe('auto_verified');
 		expect(items[1].translations.edition.status).toBe('needs_review');
 	});
+
+	it.each(['split', 'trim', 'fetch'])(
+		'preserves pending review after a failed %s save while another project succeeds',
+		async (operation) => {
+			vi.spyOn(console, 'info').mockImplementation(() => undefined);
+			vi.spyOn(console, 'error').mockImplementation(() => undefined);
+			const items = [createItem(1), createItem(2)];
+			const batch = new Batch('Batch', items, 10);
+			for (const item of items) {
+				const state = createDefaultBatchTranslationState({
+					editionName: edition.name,
+					editionAuthor: edition.author,
+					editionLanguage: edition.language
+				});
+				state.status = 'needs_review';
+				state.review = { total: 1, complete: 0, pending: 1, fetched: 0, toReview: 1, errors: 0 };
+				item.translations[edition.name] = state;
+			}
+			projectMocks.load.mockImplementation(async (id: number) => {
+				const project = createProject(id, async () => undefined);
+				project.content.projectTranslation.addedTranslationEditions.push(edition);
+				return project;
+			});
+			const review = { total: 1, complete: 1, pending: 0, fetched: 1, toReview: 0, errors: 0 };
+			translationMocks.getCounts.mockReturnValue(review);
+			translationMocks.fetch.mockResolvedValue({ fetched: 1, review });
+			aiSplitMocks.buildCandidates.mockResolvedValue([{}]);
+			aiSplitMocks.buildBatches.mockReturnValue([{ request: {}, segments: [{}] }]);
+			aiSplitMocks.run.mockResolvedValue({ parsed: {} });
+			aiSplitMocks.validate.mockReturnValue({ validSegments: [{}], errors: [] });
+			aiSplitMocks.apply.mockResolvedValue({ appliedSplits: 1, errors: [] });
+			aiTrimMocks.buildCandidates.mockReturnValue([{}]);
+			aiTrimMocks.buildBatches.mockReturnValue([{ request: {}, verses: [{}] }]);
+			aiTrimMocks.run.mockResolvedValue({ parsed: {} });
+			aiTrimMocks.validate.mockReturnValue({ validVerses: [{}], errors: [] });
+			aiTrimMocks.apply.mockReturnValue({ appliedSegments: 1, errors: [] });
+			projectMocks.saveAndIndex.mockImplementation(async (project) => {
+				if (project.detail.id === 1) throw new Error('disk full');
+				return undefined;
+			});
+			const published: number[] = [];
+			batchMocks.save.mockImplementation(async () => {
+				const reopened = Batch.fromJSON<Batch>(JSON.parse(JSON.stringify(batch.toJSON())));
+				published.push(reopened.projects[0].translations[edition.name].review.pending);
+				return undefined;
+			});
+			const service = new BatchTranslationService();
+			const result =
+				operation === 'split'
+					? await service.aiSplitLongSubtitles(batch, items, 5, aiSettings)
+					: operation === 'trim'
+						? await service.aiTrimEdition(batch, items, edition.name, aiSettings)
+						: await service.fetchEdition(batch, items, edition.name);
+			expect(result).toEqual({ completed: 1, failed: 1, skipped: 0 });
+			expect(items[1].translations[edition.name].status).toBe('auto_verified');
+			expect(published.length).toBeGreaterThan(0);
+			expect(new Set(published)).toEqual(new Set([1]));
+			expect(items[0].translations[edition.name].completedAt).toBeNull();
+			expect(items[0].translations[edition.name].status).toBe(
+				operation === 'fetch' ? 'failed' : 'needs_review'
+			);
+		}
+	);
 
 	it.each([false, true])('AI-splits eligible projects using community=%s', async (community) => {
 		vi.stubGlobal('localStorage', { getItem: () => '1' });

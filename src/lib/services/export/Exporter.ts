@@ -382,6 +382,10 @@ export default class Exporter {
 		const batches = await BatchService.loadAll();
 		if (!projectIds.size && !batches.length) return 'empty';
 
+		// Un projet disparu avant l'indexation peut encore être référencé par un lot.
+		for (const batch of batches)
+			for (const { projectId } of batch.projects) projectIds.add(projectId);
+
 		const projects: Project[] = [];
 		for (const id of projectIds) projects.push(await ProjectService.load(id));
 		const path = await ExportFileService.saveTextFile(

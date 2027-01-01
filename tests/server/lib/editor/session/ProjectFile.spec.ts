@@ -2155,6 +2155,23 @@ it('still fails the backup if an indexed project has disappeared', async () => {
 	expect(save).not.toHaveBeenCalled();
 });
 
+it('refuses a partial backup when only a batch still references a missing project', async () => {
+	const member = batchMember();
+	const batch = new Batch('Recitations', [], 49123);
+	await BatchService.restoreBackup({
+		version: 2,
+		projects: [member],
+		batches: [{ ...batch.toJSON(), projects: [{ projectId: member.detail.id, order: 4 }] }]
+	});
+	disk.delete((await ProjectService.getProjectsFolderPath()) + '/' + member.detail.id + '.json');
+	await ProjectService.loadUserProjectsDetails();
+	expect(globalState.userProjectsDetails).toHaveLength(0);
+
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('backup.json');
+	await expect(Exporter.backupAllProjects()).rejects.toThrow('not found');
+	expect(save).not.toHaveBeenCalled();
+});
+
 it('refuses a partial backup when the projects directory cannot be listed', async () => {
 	await ProjectService.saveAndIndex(decodeProject(tutorial));
 	const folder = await ProjectService.getProjectsFolderPath();

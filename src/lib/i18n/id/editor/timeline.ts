@@ -92,6 +92,14 @@ export default {
 		nextSubtitle: 'Takarir berikutnya',
 		centerPlayhead: 'Pusatkan kursor',
 		multipleSelection: 'Pilih beberapa',
+		navigate: 'Navigasi',
+		backTwoSeconds: 'Mundur 2 detik',
+		forwardTwoSeconds: 'Maju 2 detik',
+		previousMarked: 'Klip bertanda sebelumnya',
+		nextMarked: 'Klip bertanda berikutnya',
+		mergeOrSeparate: 'Gabung atau pisahkan',
+		reloadTimings: 'Muat ulang waktu kata',
+		deleteHere: 'Hapus di posisi kursor',
 		holdHint: 'Tekan lama tombol untuk melihat fungsinya.',
 		multipleHelp:
 			'Ketuk beberapa klip untuk memilihnya bersama. Ketuk lagi klip yang dipilih untuk membatalkan pilihan.',
@@ -105,7 +113,7 @@ export default {
 		exactSplit: 'Pisahkan berdasarkan kata di posisi kursor',
 		addAtCursor: 'Tambahkan di kursor',
 		mobileGestureHint:
-			'Ketuk klip untuk melihat tindakan. Tekan lama dan seret untuk memindahkannya. Cubit untuk mengubah skala.',
+			'Ketuk dua kali pada klip untuk melihat tindakan. Tekan lama dan seret untuk memindahkannya. Cubit untuk mengubah skala.',
 		gestureHint:
 			'Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.',
 		selectMedia: 'Pilih media',

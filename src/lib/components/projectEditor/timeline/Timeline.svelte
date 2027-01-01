@@ -44,6 +44,8 @@
 	import {
 		clearTransitionSelection,
 		dismissClipSelection,
+		editTimelineAsset,
+		inspectedTransition,
 		selectTimelineTransition,
 		selectedClipIds,
 		timelineAssetSelection
@@ -563,7 +565,8 @@
 	});
 	// Cette piste projette les plages du projet sans ajouter de piste au fichier.
 	const animationTrack = new Track(TrackType.Unknown);
-	const animationLayout = $derived(getTimelineCustomClipLayout(getTimelineAnimationClips()));
+	const animationClips = $derived(getTimelineAnimationClips());
+	const animationLayout = $derived(getTimelineCustomClipLayout(animationClips));
 	const allLanes = $derived(
 		timelineLanes(
 			project,
@@ -887,6 +890,20 @@
 	const selectionRange = $derived(
 		display.touchControls ? editableSelectionRange(project, selectedClipIds()) : null
 	);
+	const canDelete = $derived.by(() => {
+		if (!display.compact || exporting) return false;
+		const transition = inspectedTransition();
+		if (transition) return transitionsEnabled && !transition.track.locked;
+		const selection = timelineAssetSelection.current;
+		if (selection?.project !== project) return false;
+		if (selection.animation) {
+			const { source, rangeIndex } = selection.animation;
+			return animationClips.some(
+				(clip) => clip.animation === source && clip.rangeIndex === rangeIndex && !clip.locked
+			);
+		}
+		return !!selectionRange && !(mediaLayout && selection.trackType === TrackType.Subtitle);
+	});
 	const canCenter = $derived(
 		Math.abs(
 			Math.max(0, cursorPixelPosition - (tracksViewportWidth + headerWidth) / 2) - view.scrollX
@@ -1133,6 +1150,19 @@
 	{/if}
 {/snippet}
 
+{#snippet deleteSelection()}
+	{#if canDelete}
+		<button
+			type="button"
+			class="flex size-9 shrink-0 items-center justify-center rounded-lg danger-color active:bg-[var(--active-surface)]"
+			data-command="DELETE_SELECTION"
+			title={$LL.common.delete()}
+			aria-label={$LL.common.delete()}
+			onclick={() => editTimelineAsset('delete')}><Icon name="Trash2" size={18} /></button
+		>
+	{/if}
+{/snippet}
+
 {#snippet zoomControls()}
 	<div class="zoom" class:video-zoom={display.compact && !!openMedia}>
 		<button
@@ -1211,6 +1241,7 @@
 				narrow={!display.compact && tracksViewportWidth > 0 && tracksViewportWidth < 760}
 				{canCenter}
 				{selectionRange}
+				{deleteSelection}
 				{studioScope}
 				{openLibrary}
 				{openMedia}
@@ -1249,6 +1280,7 @@
 				tracks={timelineTracksDiv}
 				{canCenter}
 				{selectionRange}
+				{deleteSelection}
 				{tools}
 				{mediaLayout}
 				{mediaOpen}

@@ -57,6 +57,7 @@
 		transitionsEnabled = false,
 		zoomControls,
 		studioScope,
+		deleteSelection,
 		openMedia,
 		mediaOpen,
 		openLibrary
@@ -75,6 +76,7 @@
 		transitionsEnabled?: boolean;
 		zoomControls?: Snippet;
 		studioScope?: Snippet;
+		deleteSelection: Snippet;
 		openMedia?: (stock?: boolean) => void;
 		mediaOpen?: boolean;
 		openLibrary?: (texts: boolean) => void;
@@ -258,6 +260,7 @@
 		>
 	{:else}
 		{@render studioScope()}
+		{@render deleteSelection()}
 		<button aria-label={$LL.common.selectAll()} onclick={() => selectAllSubtitles(project)}>
 			<span class="material-icons">select_all</span>
 		</button>

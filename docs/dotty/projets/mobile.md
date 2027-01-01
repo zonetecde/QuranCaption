@@ -41,11 +41,18 @@ layouts, hold a clip for its menu, or tap a media clip and then drag to move it.
 drag a clip edge to shorten it. To add a transition by touch, place the playhead at a cut between
 compatible adjacent clips and tap a transition once.
 
-Open **Quick actions** for frame stepping, previous and next subtitle, and **Center playhead**. Use
-**Multiple selection** to select several clips, then tap a selected clip again to remove it from the
-selection. To move words between two adjacent subtitles, turn on **Move words with the boundary**
-and drag the shared edge. Both clips need word timings. Quran subtitles must also come from the same
-verse.
+On mobile, select one or more clips and tap the red trash icon in the timeline toolbar to delete
+the selection. Linked clips are included. Use **Undo** to restore them.
+
+In **Quick actions**, use **Subtitles** to set the start or end at the playhead, split a subtitle or
+adjust word timings. **Navigation** groups the previous and next subtitle, marked clips and playback
+steps. **Previous Frame** and **Next Frame** move one frame. **Back 2 seconds** and **Forward 2
+seconds** make larger jumps.
+
+Use **Multiple selection** to select several clips, then tap a selected clip again to remove it from
+the selection. To move words between two adjacent subtitles, turn on **Move words with the
+boundary** and drag the shared edge. Both clips need word timings. Quran subtitles must also come
+from the same verse.
 
 Choose **Subtitles**, select the verse, touch and drag over its words, set the start and choose
 **Add subtitle** at the end. Use **Tools** for timing work. For local alignment, install the engine

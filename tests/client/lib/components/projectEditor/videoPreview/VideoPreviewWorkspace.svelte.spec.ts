@@ -33,6 +33,7 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import Settings from '$lib/classes/settings/Settings.svelte';
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { Category, Style, StylesData } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -991,30 +992,35 @@ test('updates mobile quick actions for the playhead, selection and track lock', 
 		)!;
 		expect(scissors.disabled).toBe(true);
 		const quick = container.querySelector<HTMLButtonElement>('[aria-label="Quick actions"]')!;
-		// Android regroupe le découpage des sous-titres et la sélection multiple dans la feuille.
-		if (isAndroid) {
-			quick.click();
-			await tick();
-		}
-		const actions = container.querySelector(
-			isAndroid ? '.quick-actions' : '.timeline-toolbar.mobileVideo:not(nav)'
-		)!;
-		const shortcut = actions.querySelector<HTMLButtonElement>(
-			isAndroid ? '[data-command="SPLIT_SUBTITLE_EXACT"]' : '[data-command="SPLIT_SUBTITLE"]'
+		quick.click();
+		await tick();
+		const dialog = container.querySelector('.quick-actions')!;
+		const shortcut = dialog.querySelector<HTMLButtonElement>(
+			'[data-command="SPLIT_SUBTITLE_EXACT"]'
 		)!;
 		expect(shortcut.disabled).toBe(true);
-		const multiple = actions.querySelector<HTMLButtonElement>('[aria-label="Multiple selection"]')!;
+		const multiple = dialog.querySelector<HTMLButtonElement>('[aria-label="Multiple selection"]')!;
 		multiple.click();
 		await tick();
 		expect(multiple.getAttribute('aria-pressed')).toBe('true');
 		multiple.click();
-		if (!isAndroid) quick.click();
 		await tick();
-		const dialog = container.querySelector('[role="dialog"]')!;
 		const split = dialog.querySelector<HTMLButtonElement>('[data-command="SPLIT_SUBTITLE"]')!;
 		const back = dialog.querySelector<HTMLButtonElement>('[data-command="MOVE_BACKWARD"]')!;
 		expect(split.disabled).toBe(true);
 		expect(back.disabled).toBe(true);
+		const sections = dialog.querySelectorAll('section');
+		expect(sections[0].contains(split)).toBe(true);
+		expect(sections[1].contains(back)).toBe(true);
+		expect(back.textContent).toContain('Back 2 seconds');
+		expect(dialog.querySelectorAll('[data-command="CENTER_PLAYHEAD"]')).toHaveLength(1);
+		expect(dialog.querySelector('[data-command="FRAME_BACKWARD"]')?.textContent).toContain(
+			'Previous Frame'
+		);
+		for (const action of dialog.querySelectorAll('.action-grid button')) {
+			expect(action.querySelector('[aria-hidden=true]')).toBeTruthy();
+			expect(action.scrollWidth).toBeLessThanOrEqual(action.clientWidth + 1);
+		}
 		split.click();
 		expect(dialog.isConnected).toBe(true);
 		track.clips = [new SubtitleClip(0, 1000, 93, 1, 0, 1, 'Verse', [], true, true)];
@@ -1038,6 +1044,58 @@ test('updates mobile quick actions for the playhead, selection and track lock', 
 		view.cursorPosition = 1200;
 		await tick();
 		expect(dialog.querySelector('[data-command="PREVIOUS_SUBTITLE"]:enabled')).toBeTruthy();
+		view.cursorPosition = 2500;
+		await tick();
+		back.click();
+		await tick();
+		expect(view.cursorPosition).toBe(500);
+	} finally {
+		await page.viewport(...initial);
+	}
+});
+
+test('deletes only explicit editable selections from the mobile timeline toolbar', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(844, 390);
+		await expect.poll(() => display.compact).toBe(true);
+		const project = createProject();
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const timeline = project.content.timeline;
+		const audio = timeline.getFirstTrack(TrackType.Audio);
+		const video = timeline.getFirstTrack(TrackType.Video);
+		video.clips = [new AssetClip(0, 2000, 1)];
+		const subtitles = timeline.getSubtitleTrack();
+		subtitles.clips = [new SubtitleClip(0, 1000, 93, 1, 0, 0, 'Verse', [], true, true)];
+		const text = new CustomTextTrack();
+		text.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 1000);
+		timeline.tracks.push(text);
+		ProjectHistoryManager.resetForCurrentProject();
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		const remove = '.timeline-toolbar > [data-command="DELETE_SELECTION"]';
+		expect(container.querySelector(remove)).toBeNull();
+		audio.locked = true;
+		selectTimelineClip(audio, audio.clips[0].id);
+		await tick();
+		expect(container.querySelector(remove)).toBeNull();
+		audio.locked = false;
+		for (const track of [audio, video, text, subtitles]) {
+			selectTimelineClip(track, track.clips[0].id);
+			await tick();
+			const button = container.querySelector<HTMLButtonElement>(remove)!;
+			expect(button.checkVisibility()).toBe(true);
+			expect(getComputedStyle(button).color).not.toBe(
+				getComputedStyle(button.parentElement!).color
+			);
+			button.click();
+			await tick();
+			expect(track.clips).toHaveLength(0);
+			expect(container.querySelector(remove)).toBeNull();
+		}
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(project.content.timeline.getSubtitleTrack().clips).toHaveLength(1);
 	} finally {
 		await page.viewport(...initial);
 	}

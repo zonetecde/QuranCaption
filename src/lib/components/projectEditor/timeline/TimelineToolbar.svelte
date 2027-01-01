@@ -49,12 +49,14 @@
 		subtitleActions,
 		moreNavigation,
 		openNavigation,
+		deleteSelection,
 		children,
 		snap = $bindable()
 	}: {
 		subtitleActions?: Snippet;
 		moreNavigation?: Snippet;
 		openNavigation?: (event: MouseEvent) => void;
+		deleteSelection: Snippet;
 		children?: Snippet;
 		mediaLayout?: boolean;
 		mediaOpen?: boolean;
@@ -271,44 +273,12 @@
 		}
 	}
 
-	const commands = $derived([
-		[
-			'GO_TO_START',
-			shortcutTitle(shortcuts.GO_TO_START(), keys?.VIDEO_PREVIEW.GO_TO_START.keys),
-			() => actions.movePlayhead()
-		],
-		[
-			'CENTER_PLAYHEAD',
-			shortcutTitle($labels.centerPlayhead(), keys?.TIMELINE.CENTER_PLAYHEAD.keys),
-			() => globalState.getVideoPreviewState.scrollTimelineToCursor()
-		],
-		[
-			'MOVE_BACKWARD',
-			shortcutTitle(shortcuts.MOVE_BACKWARD(), keys?.VIDEO_PREVIEW.MOVE_BACKWARD.keys),
-			() => actions.movePlayhead(-2000)
-		],
-		[
-			'MOVE_FORWARD',
-			shortcutTitle(shortcuts.MOVE_FORWARD(), keys?.VIDEO_PREVIEW.MOVE_FORWARD.keys),
-			() => actions.movePlayhead(2000)
-		],
-		[
-			'PREVIOUS_MARKED_SEGMENT',
-			shortcutTitle(
-				shortcuts.PREVIOUS_MARKED_SEGMENT(),
-				keys?.TIMELINE.PREVIOUS_MARKED_SEGMENT.keys
-			),
-			actions.handlePreviousMarkedSegment
-		],
-		[
-			'NEXT_MARKED_SEGMENT',
-			shortcutTitle(shortcuts.NEXT_MARKED_SEGMENT(), keys?.TIMELINE.NEXT_MARKED_SEGMENT.keys),
-			actions.handleNextMarkedSegment
-		],
+	const editing = $derived([
 		[
 			'SET_LAST_SUBTITLE_START',
+			'first_page',
 			shortcutTitle(
-				shortcuts.SET_LAST_SUBTITLE_START(),
+				$LL.editor.captionDesk.start(),
 				tools.transferWords
 					? keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START_TRANSFER.keys
 					: keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys
@@ -317,8 +287,9 @@
 		],
 		[
 			'SET_LAST_SUBTITLE_END',
+			'last_page',
 			shortcutTitle(
-				shortcuts.SET_LAST_SUBTITLE_END(),
+				$LL.editor.captionDesk.end(),
 				tools.transferWords
 					? keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END_TRANSFER.keys
 					: keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys
@@ -327,46 +298,106 @@
 		],
 		[
 			'SPLIT_SUBTITLE',
-			shortcutTitle(shortcuts.SPLIT_SUBTITLE(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys),
+			'content_cut',
+			shortcutTitle($labels.splitByWords(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys),
 			() => actions.handleSplitSubtitle('words')
 		],
 		[
 			'SPLIT_SUBTITLE_EXACT',
+			'call_split',
 			shortcutTitle($labels.splitKeepText(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE_EXACT.keys),
 			() => actions.handleSplitSubtitle('keep')
-		],
-		[
-			'QUICK_MERGE_AT_CURSOR',
-			shortcutTitle(shortcuts.QUICK_MERGE_AT_CURSOR(), keys?.TIMELINE.QUICK_MERGE_AT_CURSOR.keys),
-			() => actions.handleQuickMergeAtCursor(tracks)
 		],
 		...(globalState.currentProject?.kind === 'speech'
 			? []
 			: [
 					[
 						'REFETCH_WBW_TIMESTAMPS',
+						'sync',
 						shortcutTitle(
-							shortcuts.REFETCH_WBW_TIMESTAMPS(),
+							$labels.reloadTimings(),
 							keys?.SUBTITLES_EDITOR.REFETCH_WBW_TIMESTAMPS.keys
 						),
 						actions.handleRefetchWbwTimestamps
 					] as const,
 					[
 						'MANUAL_WBW_TIMESTAMPS',
+						'edit',
 						$wordTimingLabels.setManually(),
 						() => openManualWordByWordEdit()
 					] as const
 				]),
 		[
+			'QUICK_MERGE_AT_CURSOR',
+			'merge_type',
+			shortcutTitle($labels.mergeOrSeparate(), keys?.TIMELINE.QUICK_MERGE_AT_CURSOR.keys),
+			() => actions.handleQuickMergeAtCursor(tracks)
+		],
+		[
 			'REMOVE_SUBTITLE_AT_CURSOR',
-			shortcutTitle(
-				shortcuts.REMOVE_SUBTITLE_AT_CURSOR(),
-				keys?.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR.keys
-			),
+			'delete_outline',
+			shortcutTitle($labels.deleteHere(), keys?.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR.keys),
 			actions.handleRemoveSubtitleAtCursor
 		]
 	] as const);
+
+	const movement = $derived([
+		[
+			'PREVIOUS_MARKED_SEGMENT',
+			'outlined_flag',
+			shortcutTitle($labels.previousMarked(), keys?.TIMELINE.PREVIOUS_MARKED_SEGMENT.keys),
+			actions.handlePreviousMarkedSegment
+		],
+		[
+			'NEXT_MARKED_SEGMENT',
+			'flag',
+			shortcutTitle($labels.nextMarked(), keys?.TIMELINE.NEXT_MARKED_SEGMENT.keys),
+			actions.handleNextMarkedSegment
+		],
+		[
+			'MOVE_BACKWARD',
+			'fast_rewind',
+			shortcutTitle($labels.backTwoSeconds(), keys?.VIDEO_PREVIEW.MOVE_BACKWARD.keys),
+			() => actions.movePlayhead(-2000)
+		],
+		[
+			'MOVE_FORWARD',
+			'fast_forward',
+			shortcutTitle($labels.forwardTwoSeconds(), keys?.VIDEO_PREVIEW.MOVE_FORWARD.keys),
+			() => actions.movePlayhead(2000)
+		],
+		[
+			'GO_TO_START',
+			'skip_previous',
+			shortcutTitle(shortcuts.GO_TO_START(), keys?.VIDEO_PREVIEW.GO_TO_START.keys),
+			() => actions.movePlayhead()
+		],
+		[
+			'CENTER_PLAYHEAD',
+			'my_location',
+			shortcutTitle($labels.centerPlayhead(), keys?.TIMELINE.CENTER_PLAYHEAD.keys),
+			() => globalState.getVideoPreviewState.scrollTimelineToCursor()
+		]
+	] as const);
 </script>
+
+{#snippet commandButtons(items: typeof editing | typeof movement)}
+	{#each items as [command, icon, label, run] (command)}
+		{#if command !== 'CENTER_PLAYHEAD' || !moreNavigation}
+			<button
+				data-command={command}
+				disabled={!available(command)}
+				onclick={() => {
+					open = false;
+					void run();
+				}}
+			>
+				<span class="material-icons-outlined" aria-hidden="true">{icon}</span>
+				{label}
+			</button>
+		{/if}
+	{/each}
+{/snippet}
 
 {#snippet tool(
 	icon: string,
@@ -388,7 +419,8 @@
 		class:text-accent={active}
 		onclick={run}
 	>
-		<span class="material-icons-outlined text-lg!">{icon}</span>
+		<span class="material-icons-outlined text-lg!" aria-hidden="true">{icon}</span>
+		<span class="tool-label">{label}</span>
 	</button>
 {/snippet}
 {#snippet multipleSelection()}
@@ -399,7 +431,7 @@
 		tools.multiple
 	)}
 {/snippet}
-{#snippet extraTools()}
+{#snippet steps()}
 	{@render tool(
 		'skip_previous',
 		$labels.previousSubtitle(),
@@ -407,6 +439,14 @@
 		false,
 		navigation?.PREVIOUS_SUBTITLE.keys,
 		'PREVIOUS_SUBTITLE'
+	)}
+	{@render tool(
+		'skip_next',
+		$labels.nextSubtitle(),
+		() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'next'),
+		false,
+		navigation?.NEXT_SUBTITLE.keys,
+		'NEXT_SUBTITLE'
 	)}
 	{@render tool(
 		'navigate_before',
@@ -424,23 +464,8 @@
 		keys?.TIMELINE.FRAME_FORWARD.keys,
 		'FRAME_FORWARD'
 	)}
-	{@render tool(
-		'skip_next',
-		$labels.nextSubtitle(),
-		() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'next'),
-		false,
-		navigation?.NEXT_SUBTITLE.keys,
-		'NEXT_SUBTITLE'
-	)}
-	{@render tool(
-		'my_location',
-		$labels.centerPlayhead(),
-		() => globalState.getVideoPreviewState.scrollTimelineToCursor(),
-		false,
-		keys?.TIMELINE.CENTER_PLAYHEAD.keys,
-		'CENTER_PLAYHEAD'
-	)}
-	{@render multipleSelection()}
+{/snippet}
+{#snippet selectionTools()}
 	{#if selected}
 		{@render tool(
 			'content_copy',
@@ -459,7 +484,7 @@
 			'CUT'
 		)}
 	{/if}
-	{#if selected || animation}
+	{#if (selected || animation) && (!display.compact || mobileVideo || subtitleActions)}
 		{@render tool(
 			'delete',
 			$LL.common.delete(),
@@ -562,8 +587,21 @@
 				tools.transferWords
 			)}{/if}
 
-		{#if !mobileVideo && !subtitleActions}{@render extraTools()}{/if}
+		{#if !mobileVideo && !subtitleActions}
+			{@render steps()}
+			{@render tool(
+				'my_location',
+				$labels.centerPlayhead(),
+				() => globalState.getVideoPreviewState.scrollTimelineToCursor(),
+				false,
+				keys?.TIMELINE.CENTER_PLAYHEAD.keys,
+				'CENTER_PLAYHEAD'
+			)}
+			{@render multipleSelection()}
+			{@render selectionTools()}
+		{/if}
 	</div>
+	{@render deleteSelection()}
 	{#if mobileVideo || subtitleActions}
 		{@render tool(
 			'more_horiz',
@@ -584,7 +622,7 @@
 		<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={() => (open = false)}
 		></button>
 		<div
-			class="quick-actions relative max-h-[78dvh] w-full max-w-lg overflow-auto rounded-t-2xl bg-secondary text-primary pb-[env(safe-area-inset-bottom)]"
+			class="quick-actions relative max-h-[78dvh] w-full max-w-lg overflow-auto rounded-t-2xl bg-secondary text-primary"
 			use:modalSheet={() => (open = false)}
 			onpointerdowncapture={holdHelp}
 			role="dialog"
@@ -593,9 +631,9 @@
 			<div class="sticky top-0 z-10">
 				<ModalHeader icon="bolt" title={$LL.editor.quickActions()} close={() => (open = false)} />
 			</div>
-			{@render moreNavigation?.()}
+
 			{#if androidVideo}
-				<div class="commands grid grid-cols-2 gap-2 p-4">
+				<div class="commands grid grid-cols-2 gap-2 px-4 pt-4">
 					<button
 						class="rounded-lg flex items-center justify-center gap-2 min-h-11 text-sm"
 						onclick={(event) => {
@@ -618,9 +656,38 @@
 					>
 				</div>
 			{/if}
+			<section>
+				<h3>{$LL.editor.subtitles()}</h3>
+				{#if !globalState.getSubtitleTrack.clips.length}
+					<p class="text-sm text-secondary mb-2">{$LL.editor.noSubtitlesInTimeline()}</p>
+				{/if}
+				<div class="action-grid">
+					{@render commandButtons(editing)}
+					{#if style && globalState.selectedStyleSubtitles.length}
+						<button
+							disabled={subtitles.isLocked()}
+							onclick={() => {
+								open = false;
+								actions.handleRemoveSelectedSubtitles();
+							}}
+							><Icon name="Trash2" />{$LL.common.delete()} ({globalState.selectedStyleSubtitles
+								.length})</button
+						>
+					{/if}
+				</div>
+				<label data-help={$labels.transferHelp()} class="flex items-center gap-2 min-h-11 text-sm">
+					<input
+						type="checkbox"
+						disabled={!tools.transferWords && !canTransfer}
+						bind:checked={tools.transferWords}
+					/>
+					{$labels.transferWords()}
+				</label>
+			</section>
 			{#if mobileVideo || subtitleActions}
-				<div class="extra-tools grid grid-cols-6 gap-2 px-4 pb-3">
-					{@render extraTools()}
+				<div class="action-grid px-4 pb-3">
+					{@render multipleSelection()}
+					{@render selectionTools()}
 					{#if !isAndroid && (selected || openInspector)}
 						{@render tool('more_horiz', $LL.common.actions(), (event) => {
 							open = false;
@@ -629,49 +696,26 @@
 					{/if}
 				</div>
 			{/if}
-			<p class="text-sm text-secondary px-4">
+			{#if moreNavigation}<div>{@render moreNavigation()}</div>{/if}
+			<section>
+				<h3>{$labels.navigate()}</h3>
+				<div class="action-grid">
+					{#if mobileVideo || subtitleActions}{@render steps()}{/if}
+					{@render commandButtons(movement)}
+				</div>
+			</section>
+			<p class="text-xs text-secondary p-4 leading-relaxed">
 				{$labels.holdHint()}
 				{isAndroid ? $labels.mobileGestureHint() : $labels.gestureHint()}
 			</p>
-			{#if !globalState.getSubtitleTrack.clips.length}
-				<p class="text-sm text-secondary px-4 mt-2">{$LL.editor.noSubtitlesInTimeline()}</p>
-			{/if}
-			<label data-help={$labels.transferHelp()} class="flex gap-2 p-4 text-sm"
-				><input
-					type="checkbox"
-					disabled={!tools.transferWords && !canTransfer}
-					bind:checked={tools.transferWords}
-				/>{$labels.transferWords()}</label
-			>
-			<div class="commands grid grid-cols-2 gap-2 text-sm px-4 pb-4">
-				{#each commands as [command, label, run] (command)}
-					<button
-						data-command={command}
-						disabled={!available(command)}
-						class="min-h-12 rounded-lg px-2 py-2 leading-snug"
-						onclick={() => {
-							open = false;
-							void run();
-						}}>{label}</button
-					>
-				{/each}
-				{#if style && globalState.selectedStyleSubtitles.length}
-					<button
-						disabled={subtitles.isLocked()}
-						class="min-h-12 rounded-lg px-2 py-2 leading-snug"
-						onclick={() => {
-							open = false;
-							actions.handleRemoveSelectedSubtitles();
-						}}>{$LL.common.delete()} ({globalState.selectedStyleSubtitles.length})</button
-					>
-				{/if}
-			</div>
 		</div>
 	</div>
 {/if}
 
 <style>
 	.quick-backdrop:global(.compact-sheet-wrapper) {
+		/* La timeline annule le zoom de l’interface Android. */
+		--modal-bottom: env(safe-area-inset-bottom, 0px);
 		height: auto !important;
 	}
 	.quick-actions:global(.compact-sheet-panel) {
@@ -735,8 +779,7 @@
 		padding: 0;
 		max-width: 36px;
 	}
-	.timeline-toolbar button,
-	.extra-tools button {
+	.timeline-toolbar button {
 		min-width: 36px;
 		height: 36px;
 		flex-shrink: 0;
@@ -747,11 +790,52 @@
 		border-radius: 9px;
 		color: var(--text-secondary);
 	}
-	.extra-tools button {
-		min-width: 0;
-		height: 42px;
+	.timeline-toolbar .tool-label {
+		display: none;
 	}
-	.extra-tools button,
+	.quick-actions section {
+		padding: 14px 16px 0;
+	}
+	.quick-actions section + section,
+	.quick-actions .action-grid + section {
+		border-top: 1px solid var(--border-color);
+	}
+	.quick-actions h3 {
+		margin-bottom: 10px;
+		color: var(--text-secondary);
+		font-size: 12px;
+		font-weight: 650;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+	.action-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.action-grid button {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		gap: 8px;
+		padding: 8px 10px;
+		border-radius: 9px;
+		text-align: start;
+		font-size: 13px;
+		line-height: 1.25;
+	}
+	.action-grid .material-icons-outlined {
+		font-size: 19px;
+		color: var(--accent-primary);
+	}
+	.action-grid [data-command^='REMOVE'] .material-icons-outlined,
+	.action-grid [data-command='DELETE_SELECTION'] .material-icons-outlined {
+		color: var(--danger-color);
+	}
+	.action-grid button:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
+	}
+	.action-grid button,
 	.commands button {
 		border: 1px solid var(--border-color);
 		background: var(--bg-accent);
@@ -764,8 +848,8 @@
 		opacity: 0.45;
 		cursor: not-allowed;
 	}
-	.extra-tools button.text-accent,
-	.extra-tools button:enabled:active,
+	.action-grid button.text-accent,
+	.action-grid button:enabled:active,
 	.commands button:enabled:active {
 		border-color: var(--accent-primary);
 		color: var(--accent-primary);

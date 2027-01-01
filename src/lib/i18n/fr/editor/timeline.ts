@@ -94,6 +94,14 @@ export default {
 		nextSubtitle: 'Sous-titre suivant',
 		centerPlayhead: 'Centrer le curseur',
 		multipleSelection: 'Sélection multiple',
+		navigate: 'Navigation',
+		backTwoSeconds: 'Reculer de 2 s',
+		forwardTwoSeconds: 'Avancer de 2 s',
+		previousMarked: 'Clip marqué précédent',
+		nextMarked: 'Clip marqué suivant',
+		mergeOrSeparate: 'Fusionner ou séparer',
+		reloadTimings: 'Recharger le minutage des mots',
+		deleteHere: 'Supprimer au curseur',
 		holdHint: 'Maintiens un bouton pour voir à quoi il sert.',
 		multipleHelp:
 			'Touche plusieurs clips pour les sélectionner ensemble. Touche à nouveau un clip pour le désélectionner.',
@@ -107,7 +115,7 @@ export default {
 		exactSplit: 'Scinder par mots au curseur',
 		addAtCursor: 'Ajouter au curseur',
 		mobileGestureHint:
-			'Touche un clip pour accéder à ses actions. Maintiens-le et fais-le glisser pour le déplacer. Pince pour zoomer.',
+			'Touche deux fois un clip pour accéder à ses actions. Maintiens-le et fais-le glisser pour le déplacer. Pince pour zoomer.',
 		gestureHint:
 			'Maintiens un clip pour voir ses actions. Touche un média puis fais-le glisser pour le déplacer. Pince pour zoomer.',
 		selectMedia: 'Sélectionner le média',

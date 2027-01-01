@@ -152,7 +152,7 @@ export async function generateSubtitles(
 								Boolean(settings.exportVerseNumbers.arabic),
 								Boolean(es.exportArabicAyahParentheses)
 							)
-						: subtitle.getText(startTime, arabicStyles);
+						: subtitle.getText(startTime, arabicStyles, es.arabicTextFormat === 'Plain');
 			} else {
 				const translation = subtitle.getTranslation(target);
 				if (subtitle instanceof SpeechClip && translation instanceof SpeechTranslation) {

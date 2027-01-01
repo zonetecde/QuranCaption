@@ -669,7 +669,8 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 
 	override getText(
 		time?: number,
-		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic')
+		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic'),
+		plainText = false
 	): string {
 		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time));
 		const mushafStyle = String(
@@ -703,8 +704,9 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 				: minimalText;
 		}
 
-		// Les polices QPC1, QPC2 et Tajweed utilisent des glyphes. Tajweed utilise les glyphes de QPC2.
+		// En texte simple, conserver la lecture choisie sans les glyphes du Tajweed ou d'une police locale.
 		const shouldUseQpcGlyphs =
+			!plainText &&
 			(mushafStyle === 'Tajweed' || fontFamily === 'QPC1' || fontFamily === 'QPC2') &&
 			QPCFontProvider.ready(mushafStyle !== 'Tajweed' && fontFamily === 'QPC1' ? '1' : '2');
 
@@ -1057,15 +1059,19 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 	}
 
 	/**
-	 * Retourne le texte du clip en fonction de la police d'ecriture
-	 * @returns Le texte du clip
+	 * @param {number} [time] Temps de résolution des styles.
+	 * @param {ArabicStyles} [styles] Styles arabes du projet.
+	 * @param {boolean} [plainText] Conserver la formule sans substitution calligraphique ou QPC.
+	 * @returns {string} Texte de la formule.
 	 */
 	override getText(
 		time?: number,
 		styles: ArabicStyles | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget(
 			'arabic'
-		)
+		),
+		plainText = false
 	): string {
+		if (plainText) return super.getText();
 		const canonicalType = this.getCanonicalType();
 		const basmalaStyle = String(
 			styles?.getEffectiveValue('basmala-style', this.id, time) ?? 'current-font'

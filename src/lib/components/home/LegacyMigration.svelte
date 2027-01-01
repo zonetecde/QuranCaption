@@ -436,7 +436,7 @@
 	}
 	.transferring :global(.compact-sheet-panel) {
 		height: auto !important;
-		padding-bottom: calc(20px + env(safe-area-inset-bottom));
+		padding-bottom: 20px;
 	}
 	button.stop {
 		border: 1px solid var(--border-color);

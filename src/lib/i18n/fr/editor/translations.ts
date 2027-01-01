@@ -39,6 +39,7 @@ export default {
 		issues: 'Problèmes de traduction',
 		issuesHint: 'Mots manquants ou répétés, chevauchements arabes incohérents et erreurs IA',
 		ignoreIssue: 'Cliquez sur le triangle pour ignorer',
+		dismissIssue: 'Ignorer l’alerte',
 		mismatch: 'Chevauchement arabe absent de la traduction',
 		gap: 'Mots non attribués',
 		duplicate: 'Mots en double',

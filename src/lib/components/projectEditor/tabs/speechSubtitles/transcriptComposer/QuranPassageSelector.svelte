@@ -444,7 +444,7 @@
 			padding: 10px 12px;
 		}
 		footer {
-			padding-bottom: max(10px, env(safe-area-inset-bottom));
+			padding-bottom: max(10px, var(--modal-bottom));
 		}
 		.body {
 			padding: 13px;

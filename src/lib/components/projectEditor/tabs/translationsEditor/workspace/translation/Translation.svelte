@@ -4,6 +4,7 @@
 	import { taskMessages } from '$lib/i18n/tasks';
 	import { translationLock, reviewTranslation } from '$lib/editor/translations/translationEdits';
 	import { tick } from 'svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import {
 		SubtitleClip,
@@ -52,6 +53,23 @@
 			: taskMessages($LL.editor).taskLocked()
 	);
 	const t = $derived(subtitle.getTranslation(edition));
+	let showIssues = $state(false);
+	const reasons = $derived(
+		issues
+			? [...new Set(issues.values())].map((kind) =>
+					kind === 'ai error' ? $LL.editor.aiError() : $labels[kind]()
+				)
+			: []
+	);
+	/** @returns {void} Ignore les alertes de cette édition sans modifier son statut. */
+	function ignoreIssues(): void {
+		if (!issues || locked) return;
+		const keys = [...issues.keys()];
+		edit('ignore translation issue', () => {
+			t.ignoredIssues = [...(t.ignoredIssues ?? []), ...keys];
+		});
+		showIssues = false;
+	}
 	const verse = $derived(t instanceof VerseTranslation ? t : null);
 	const source = $derived(
 		subtitle instanceof SubtitleClip
@@ -314,30 +332,37 @@
 				<span class="font-normal text-secondary">({author})</span>{/if}</b
 		>
 		{#if issues}
-			{@const reasons = [...new Set(issues.values())].map((kind) =>
-				kind === 'ai error' ? $LL.editor.aiError() : $labels[kind]()
-			)}
-			{@const hint = [...reasons, locked].filter(Boolean).join('\n')}
-			<span class="me-auto flex">
-				<StyleInfo description={hint} icon="" action={locked ? undefined : $labels.ignoreIssue()}>
-					{#snippet children(id)}
-						<button
-							class="issue"
-							aria-label={locked || $labels.ignoreIssue()}
-							aria-describedby={id}
-							disabled={!!locked}
-							onclick={() =>
-								edit('ignore translation issue', () => {
-									t.ignoredIssues = [...(t.ignoredIssues ?? []), ...issues.keys()];
-								})}
-						>
-							<span class="material-icons-outlined text-base! leading-none!" aria-hidden="true"
-								>warning_amber</span
+			{#if display.compact}
+				<button
+					class="issue me-auto justify-center min-w-9"
+					aria-label={$labels.issues()}
+					aria-expanded={showIssues}
+					onclick={() => (showIssues = !showIssues)}
+				>
+					<span class="material-icons-outlined text-lg! leading-none!" aria-hidden="true"
+						>warning_amber</span
+					>
+				</button>
+			{:else}
+				{@const hint = [...reasons, locked].filter(Boolean).join('\n')}
+				<span class="me-auto flex">
+					<StyleInfo description={hint} icon="" action={locked ? undefined : $labels.ignoreIssue()}>
+						{#snippet children(id)}
+							<button
+								class="issue"
+								aria-label={locked || $labels.ignoreIssue()}
+								aria-describedby={id}
+								disabled={!!locked}
+								onclick={ignoreIssues}
 							>
-						</button>
-					{/snippet}
-				</StyleInfo>
-			</span>
+								<span class="material-icons-outlined text-base! leading-none!" aria-hidden="true"
+									>warning_amber</span
+								>
+							</button>
+						{/snippet}
+					</StyleInfo>
+				</span>
+			{/if}
 		{/if}
 		{#if verse && !mapping}
 			{#if repeated instanceof VerseTranslation}<button
@@ -378,6 +403,19 @@
 			</button>
 		{/if}
 	</header>
+	{#if display.compact && issues && showIssues}
+		<div class="issue-details" role="status">
+			<div class="flex items-start gap-2">
+				<div class="flex-1 py-1">
+					{#each reasons as reason}<p>{reason}</p>{/each}
+				</div>
+				<button aria-label={$LL.common.close()} onclick={() => (showIssues = false)}
+					><Icon name="X" /></button
+				>
+			</div>
+			{#if !locked}<button onclick={ignoreIssues}>{$labels.dismissIssue()}</button>{/if}
+		</div>
+	{/if}
 	{#if t.reviewReason}<p class="text-xs text-secondary mb-2" dir="auto">{t.reviewReason}</p>{/if}
 	{#if verse && (mapping || (!editing && source))}
 		{#if mapping}
@@ -506,6 +544,20 @@
 	}
 	.clear-links button:hover:enabled {
 		color: var(--danger-color);
+	}
+	.issue-details {
+		margin-bottom: 8px;
+		padding: 6px 10px 10px;
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--danger-color) 9%, transparent);
+		font-size: var(--ui-label);
+	}
+	.issue-details button {
+		background: transparent;
+	}
+	.issue-details > button {
+		color: var(--danger-color);
+		font-weight: 600;
 	}
 	.issue {
 		background: transparent;

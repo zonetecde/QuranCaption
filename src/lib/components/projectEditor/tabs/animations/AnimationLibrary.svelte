@@ -561,7 +561,7 @@
 		background: rgb(0 0 0 / 55%);
 	}
 	dialog.compact {
-		margin-bottom: calc(12px + env(safe-area-inset-bottom));
+		margin-bottom: calc(12px + var(--modal-bottom));
 		max-height: 55dvh;
 	}
 	@media (orientation: landscape) {

@@ -707,7 +707,9 @@ html[dir='rtl'] .rtl-mirror {
 
 :root {
 	--modal-top: max(44px, calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1) + 16px));
-	--modal-bottom: calc(env(safe-area-inset-bottom) / var(--ui-scale, 1));
+	--modal-right: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+	--modal-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
+	--modal-left: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
 }
 
 .modal-wrapper {
@@ -727,7 +729,7 @@ html[dir='rtl'] .rtl-mirror {
 	.modal-wrapper {
 		top: 0;
 		height: var(--visible-height, 100dvh);
-		padding: var(--modal-top) 0 var(--modal-bottom);
+		padding: var(--modal-top) var(--modal-right) var(--modal-bottom) var(--modal-left);
 	}
 	.modal-wrapper > :not(.compact-sheet-content) {
 		max-height: 100%;
@@ -740,10 +742,8 @@ html[dir='rtl'] .rtl-mirror {
 }
 
 .platform-android [data-display] {
-	padding: calc(env(safe-area-inset-top) / var(--ui-scale, 1))
-		calc(env(safe-area-inset-right) / var(--ui-scale, 1))
-		calc(env(safe-area-inset-bottom) / var(--ui-scale, 1))
-		calc(env(safe-area-inset-left) / var(--ui-scale, 1));
+	padding: calc(env(safe-area-inset-top) / var(--ui-scale, 1)) var(--modal-right)
+		var(--modal-bottom) var(--modal-left);
 }
 
 /* Le montage et la prévisualisation utilisent les coordonnées tactiles de la WebView. */
@@ -753,7 +753,8 @@ html[dir='rtl'] .rtl-mirror {
 
 .compact-sheet-wrapper {
 	align-items: flex-end !important;
-	padding: var(--modal-top) 0 0 !important;
+	/* La marge système reste hors de la zone défilante, même si le panneau définit son propre padding. */
+	padding: var(--modal-top) var(--modal-right) var(--modal-bottom) var(--modal-left) !important;
 	background: rgb(0 0 0 / 45%);
 	height: var(--visible-height, 100dvh) !important;
 	inset-block-start: 0 !important;
@@ -776,7 +777,6 @@ html[dir='rtl'] .rtl-mirror {
 	margin: 0 !important;
 	border-radius: 1rem 1rem 0 0 !important;
 	overflow: auto;
-	padding-bottom: var(--modal-bottom);
 	transition: transform 180ms ease-out;
 }
 
@@ -996,7 +996,8 @@ button[aria-busy='true'] {
 	max-height: 76dvh;
 	width: min(100%, 26rem);
 	max-width: 100%;
-	padding: 6px 6px calc(6px + var(--modal-bottom));
+	padding: 6px calc(6px + var(--modal-right)) calc(6px + var(--modal-bottom))
+		calc(6px + var(--modal-left));
 	border-radius: 16px 16px 0 0;
 	font-size: 0.9375rem;
 }

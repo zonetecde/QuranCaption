@@ -1,9 +1,12 @@
 # Install, add, display, and verify a translation
 
-In **Translations**, review the editions added to the project. The library may contain French
-editions even if only an English track has been added. Then check the text entered for the passage,
-the review filters, and visibility in the video. A French style template does not create a French
-translation.
+On mobile, open **Translations** and tap **Subtitles**, **Editions** or **Tools** in the top bar.
+Choose **Editions** to manage the translations in your project. When recitation passages still need
+review, **Trim with AI** is highlighted in the same bar.
+
+The library may contain French editions even if only an English track has been added. Then check the
+text entered for the passage, the review filters, and visibility in the video. A French style
+template does not create a French translation.
 
 ## Reference workflow in the English interface
 

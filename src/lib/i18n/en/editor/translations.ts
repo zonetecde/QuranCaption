@@ -39,6 +39,7 @@ export default {
 		issues: 'Translation issues',
 		issuesHint: 'Missing or repeated words, inconsistent Arabic overlaps and AI errors',
 		ignoreIssue: 'Click the triangle to ignore',
+		dismissIssue: 'Ignore warning',
 		mismatch: 'Arabic overlap missing in the translation',
 		gap: 'Unassigned words',
 		duplicate: 'Repeated words',

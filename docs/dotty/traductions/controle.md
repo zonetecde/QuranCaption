@@ -5,10 +5,12 @@
 Open **Translations**, choose the edition, and display the complete verse with its fragments. Use
 **Translation issues**. Examine both sides of each flagged boundary.
 
-Hover over the red triangle beside the language to see the reasons. If they are false positives,
-click the triangle to ignore them for this edition. A shared warning disappears on both sides of the
-boundary. This leaves the review status unchanged. Use **Undo** to restore the warning. Changing the
-selected ranges can trigger a new warning.
+On mobile, tap the red triangle beside the language to read the reasons. Close the explanation to
+keep the warning, or choose **Ignore warning** to dismiss it for this edition. On desktop, hover
+over the triangle to read the reasons and click it to ignore them.
+
+A shared warning disappears on both sides of the boundary. This leaves the review status unchanged.
+Use **Undo** to restore the warning. Changing the selected ranges can trigger a new warning.
 
 | Alert                   | Simplified example                                                                       | Check                                                    |
 | ----------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |

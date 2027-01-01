@@ -234,8 +234,9 @@
 								>warning_amber</span
 							>
 						</StyleInfo>
+						{#if compact}<span class="alert text-start">{hint}</span>{/if}
 					{/if}
-					<span class="ms-auto text-[11px] tabular-nums" dir="ltr"
+					<span class="ms-auto shrink-0 text-[11px] tabular-nums" dir="ltr"
 						>{clock(row.clip.startTime)} – {clock(row.clip.endTime)}</span
 					></span
 				>

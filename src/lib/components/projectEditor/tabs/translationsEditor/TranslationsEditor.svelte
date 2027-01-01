@@ -139,8 +139,10 @@
 		bind:sizes
 		{close}
 	/>{/snippet}
+<!-- Sur mobile, isoler les volets les placerait sous la barre de navigation. -->
 <div
 	class="translation-desk"
+	class:isolate={!compact || (!panel && !choosing)}
 	inert={adding !== null}
 	style:display={adding !== null && !compact ? 'none' : undefined}
 >
@@ -174,22 +176,44 @@
 		style:--translation-scale={1 + sizes[1] * 0.125}
 	>
 		<nav
+			class:compact
 			class:speechBar={nav.speech}
 			bind:offsetHeight={barHeight}
 			class:retracted={autoHide && barHidden}
 			onfocusin={() => (barHidden = false)}
 		>
 			{#if compact}
-				<button class="side" onclick={() => (panel = 'list')}
-					><Icon name="List" />{$LL.editor.subtitles()}</button
-				>
+				<div class="shortcuts">
+					<button class="side" aria-haspopup="dialog" onclick={() => (panel = 'list')}
+						><Icon name="Subtitles" size={18} />{$LL.editor.subtitles()}</button
+					>
+					<button class="side" aria-haspopup="dialog" onclick={settings}
+						><Icon name="Languages" size={18} />{$labels.editions()}</button
+					>
+					<button
+						class="side"
+						aria-haspopup="dialog"
+						onclick={() => {
+							tools = true;
+							panel = 'settings';
+						}}><Icon name="Settings2" size={18} />{$LL.editor.captionDesk.tools()}</button
+					>
+				</div>
 			{/if}
 			<div class="modes" use:choiceKeys>
-				<button aria-pressed={!editor.focus} onclick={() => (editor.focus = false)}
-					><Icon name="List" size={15} />{$labels.continuous()}</button
+				<button
+					aria-label={$labels.continuous()}
+					title={$labels.continuous()}
+					aria-pressed={!editor.focus}
+					onclick={() => (editor.focus = false)}
+					><Icon name="List" size={16} /><span>{$labels.continuous()}</span></button
 				>
-				<button aria-pressed={editor.focus} onclick={() => (editor.focus = true)}
-					><Icon name="Maximize" size={15} />{$labels.focus()}</button
+				<button
+					aria-label={$labels.focus()}
+					title={$labels.focus()}
+					aria-pressed={editor.focus}
+					onclick={() => (editor.focus = true)}
+					><Icon name="Maximize" size={16} /><span>{$labels.focus()}</span></button
 				>
 			</div>
 			{#if showReviewNotice && !nav.speech && nav.visible.length && nav.current}
@@ -225,21 +249,13 @@
 			{/if}
 			<button
 				class="ai"
+				class:pending={compact && !nav.speech && nav.unfinished.size > 0}
 				class:ms-auto={!nav.speech || !nav.current || !nav.visible.length}
 				class:speech={nav.speech}
 				aria-label={aiTitle}
 				title={aiTitle}
 				onclick={() => ai()}><Icon name="WandSparkles" size={16} /><span>{aiTitle}</span></button
 			>
-			{#if compact}
-				<button
-					class="side"
-					onclick={() => {
-						tools = true;
-						panel = 'settings';
-					}}><Icon name="Settings2" />{$LL.editor.captionDesk.tools()}</button
-				>
-			{/if}
 		</nav>
 		{#if editor.isTranslationWbwMappingMode && !nav.speech}
 			<div class="banner" title={$LL.editor.translationWbwMappingDescription()}>
@@ -347,7 +363,6 @@
 		--translation-warning: var(--color-amber-400);
 		--translation-done: var(--color-emerald-400);
 		display: flex;
-		isolation: isolate;
 		width: 100%;
 		height: 100%;
 		min-height: 0;
@@ -464,25 +479,31 @@
 	button:hover:not(.modal-wrapper > button) {
 		background: var(--bg-accent);
 	}
-	.side,
+	.shortcuts {
+		display: flex;
+		flex: 1;
+		max-width: 22rem;
+		padding-inline-end: 6px;
+		border-inline-end: 1px solid var(--border-color);
+		margin-inline-end: 4px;
+	}
+	.shortcuts .side {
+		flex: 1;
+		flex-direction: column;
+		gap: 3px;
+		min-height: 44px;
+		padding: 2px;
+		font-size: 12px;
+		line-height: 1.2;
+		font-weight: 500;
+		color: var(--text-primary);
+	}
+	.side :global(svg),
 	.ai {
 		color: var(--accent-primary);
 	}
-	.side {
-		flex: none;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 56px;
-		min-height: 44px;
-		padding: 4px;
-		font-size: 11px;
-		line-height: 1.2;
-		font-weight: 500;
-		border-radius: 8px;
-		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-	}
 	.side:active {
-		background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+		background: var(--bg-accent);
 	}
 	.modes {
 		background: var(--bg-primary);
@@ -554,7 +575,8 @@
 		padding: 12px;
 	}
 	@container (max-width:580px) {
-		.modes :global(svg) {
+		nav:not(.compact) .modes :global(svg),
+		.compact .modes span {
 			display: none;
 		}
 		nav {
@@ -572,15 +594,33 @@
 		.modes button {
 			min-height: 30px;
 		}
-	}
-	@container (max-width:430px) {
-		.speech span {
+		.compact .modes button,
+		.compact .ai,
+		.compact .preview {
+			min-height: 38px;
+			min-width: 38px;
+			padding: 4px;
+		}
+		.compact .ai:not(.pending) span {
 			display: none;
 		}
+		.compact .ai {
+			color: var(--accent-primary);
+			background: color-mix(in srgb, currentColor 12%, transparent);
+		}
 	}
-	@container (max-width:365px) {
-		.ai span {
-			display: none;
+	.compact .ai.pending {
+		color: var(--text-on-accent);
+		background: var(--accent-primary);
+		font-weight: 600;
+		padding-inline: 10px;
+	}
+	@container (max-width: 430px) {
+		.compact .ai.pending {
+			max-width: 90px;
+			padding-inline: 4px;
+			font-size: 11px;
+			line-height: 1.15;
 		}
 	}
 	.speechBar {

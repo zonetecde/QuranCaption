@@ -39,6 +39,7 @@ export default {
 		issuesHint:
 			'Kata hilang atau berulang, tumpang tindih teks Arab yang tidak sesuai, dan kesalahan AI',
 		ignoreIssue: 'Klik segitiga untuk mengabaikan',
+		dismissIssue: 'Abaikan peringatan',
 		mismatch: 'Tumpang tindih teks Arab tidak muncul dalam terjemahan',
 		gap: 'Kata belum digunakan',
 		duplicate: 'Kata berulang',

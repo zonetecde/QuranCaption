@@ -927,7 +927,7 @@
 		.popup.phrase-sheet {
 			display: flex;
 			flex-direction: column;
-			padding: 0 0 var(--modal-bottom);
+			padding: 0;
 			overflow: hidden;
 		}
 		@container (width < 400px) {
@@ -959,7 +959,6 @@
 		}
 		.popup {
 			max-height: min(78dvh, 100%) !important;
-			padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 			height: auto !important;
 			width: 100%;
 		}

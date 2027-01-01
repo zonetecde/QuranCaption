@@ -142,7 +142,7 @@
 	<FirstLaunchLanguageModal confirm={() => (chooseLanguage = false)} />
 {/if}
 <div
-	class="fixed inset-0 overflow-auto bg-primary text-primary pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+	class="fixed inset-0 overflow-auto bg-primary text-primary pt-[env(safe-area-inset-top)] pb-[var(--modal-bottom)]"
 	class:hidden={chooseLanguage || !visible}
 >
 	{#if !native}

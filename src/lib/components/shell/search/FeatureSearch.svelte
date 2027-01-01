@@ -266,7 +266,7 @@
 			610px,
 			calc(
 				var(--visible-height, 100dvh) - min(11vh, 96px) - 30px - env(safe-area-inset-top) -
-					env(safe-area-inset-bottom)
+					var(--modal-bottom)
 			)
 		);
 		display: flex;
@@ -379,8 +379,7 @@
 		}
 		.box {
 			max-height: calc(
-				var(--visible-height, 100dvh) - 24px - env(safe-area-inset-top) -
-					env(safe-area-inset-bottom)
+				var(--visible-height, 100dvh) - 24px - env(safe-area-inset-top) - var(--modal-bottom)
 			);
 		}
 		.line {

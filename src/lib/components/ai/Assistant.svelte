@@ -1197,7 +1197,6 @@
 		width: 100%;
 		height: min(88dvh, var(--visible-height, 100dvh));
 		max-height: var(--visible-height, 100dvh);
-		padding-bottom: env(safe-area-inset-bottom);
 	}
 	.head,
 	.compose {

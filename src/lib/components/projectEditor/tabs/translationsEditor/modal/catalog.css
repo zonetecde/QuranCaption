@@ -681,8 +681,10 @@
 		height: calc(100% - max(60px, env(safe-area-inset-top)));
 		border-radius: 16px 16px 0 0;
 		border-top: 1px solid var(--line);
-		padding-bottom: env(safe-area-inset-bottom);
 		position: relative;
+	}
+	& .sheet:not(.compact-sheet-panel) {
+		padding-bottom: var(--modal-bottom);
 	}
 	& .sheet:not(.compact-sheet-panel)::before {
 		content: '';

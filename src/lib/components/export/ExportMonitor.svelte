@@ -1024,7 +1024,7 @@
 			height: min(78dvh, var(--visible-height, 100dvh));
 			bottom: max(0px, calc(100dvh - var(--visible-height, 100dvh)));
 			max-height: 100dvh;
-			padding-bottom: env(safe-area-inset-bottom);
+			padding-bottom: var(--modal-bottom);
 			border-width: 1px 0 0;
 			--row-height: 58px;
 		}

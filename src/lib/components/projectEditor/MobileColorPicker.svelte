@@ -166,7 +166,7 @@
 <style>
 	dialog {
 		color: var(--text-primary);
-		margin: auto auto calc(12px + env(safe-area-inset-bottom));
+		margin: auto auto calc(12px + var(--modal-bottom));
 		width: min(94vw, 23rem);
 		max-height: 94dvh;
 		overscroll-behavior: contain;

@@ -4821,6 +4821,7 @@ it('keeps a speech clip selected in both mobile studios on a small screen', asyn
 		await pressPanel(root, '[data-tab][title="' + tab + '"]');
 		expect(textClipIds(project, 'arabic')).toEqual([clip.id]);
 		const bar = root.querySelector('nav.timeline-toolbar.mobile')!;
+		expect(bar.querySelector('[data-command="DELETE_SELECTION"]')).toBeTruthy();
 		expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
 		expect(root.querySelector('.settings')!.getBoundingClientRect().height).toBeGreaterThan(150);
 	}
@@ -5800,15 +5801,38 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	expect(history.undo()).toBe(true);
 	await tick();
 	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('2');
+	await page.viewport(390, 844);
+	await expect.poll(() => root.querySelector('.translation-desk > aside')).toBeNull();
+	const issue = '.focused .card .issue';
+	await pressPanel(root, issue);
+	expect(root.querySelector('.issue-details')?.textContent).toContain('Unassigned words');
+	await pressPanel(root, '.issue-details button[aria-label]');
+	expect(root.querySelector('.issue-details')).toBeNull();
+	expect(root.querySelector(issue)).toBeTruthy();
+	await pressPanel(root, issue);
+	await pressPanel(root, '.issue-details > button');
+	expect(root.querySelector(issue)).toBeNull();
+	expect(translation.status).toBe('reviewed');
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(root.querySelector(issue)).toBeTruthy();
+	await page.viewport(1440, 900);
+	await expect.poll(() => root.querySelector('.translation-desk > aside')).toBeTruthy();
 	translation.status = status;
 	await tick();
 	expect(history.undo()).toBe(true);
 	await tick();
-	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('0');
+	expect(
+		root.querySelector('.list button[aria-label="Translation issues"] bdi')?.textContent?.trim()
+	).toBe('0');
 	expect(root.querySelectorAll('.entry')).toHaveLength(2);
 	neighbor.status = 'ai error';
 	await tick();
-	expect(flag.querySelector('bdi')?.textContent?.trim()).toBe('1');
+	expect(
+		button('.list button[aria-label="Translation issues"]')
+			.querySelector('bdi')
+			?.textContent?.trim()
+	).toBe('1');
 	expect(root.querySelector('.banner')?.textContent).toMatch(
 		/Translation issues\s+1\s+Subtitles including context\s+2/
 	);
@@ -5838,6 +5862,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	expect(getComputedStyle(root.querySelector('.current .words .arabic')!).letterSpacing).toBe(
 		'normal'
 	);
+	expect(root.querySelector('.ai.pending')?.textContent?.trim()).toBe('Trim with AI');
 	root.querySelectorAll<HTMLButtonElement>('.side')[1].click();
 	await tick();
 	button('.drawer nav button', 1).click();
@@ -5895,6 +5920,14 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	const chooser = root.querySelector<HTMLElement>('.choose')!;
 	const backdrop = button('.modal-wrapper > button');
 	expect(getComputedStyle(chooser).borderTopWidth).toBe('1px');
+	for (const inset of [0, 24, 48, 64]) {
+		chooser.parentElement!.style.setProperty('--modal-bottom', inset + 'px');
+		const bottom = window.innerHeight - inset;
+		expect(chooser.getBoundingClientRect().bottom).toBeCloseTo(bottom, 0);
+		expect(
+			chooser.querySelector(':scope > button:last-of-type')!.getBoundingClientRect().bottom
+		).toBeLessThanOrEqual(bottom);
+	}
 	await userEvent.hover(chooser);
 	const background = getComputedStyle(backdrop).backgroundColor;
 	await userEvent.hover(backdrop, { position: { x: 4, y: 4 } });
@@ -7526,8 +7559,9 @@ it('compact panels retain the query and limit select all to matching assets', as
 		asset.type = AssetType.Audio;
 		p.content.assets.push(asset);
 	}
-	await pressPanel(root, '.asset-switch');
-	await pressPanel(root, '.drawer .media-dock nav button');
+	await pressPanel(root, '.bin.tray .sources button:last-child');
+	const drawer = root.querySelector('.mobile-editor-sheet')!;
+	await expect.poll(() => drawer.contains(document.elementFromPoint(195, 820))).toBe(true);
 	const search = '.bin input[type=search]';
 	const input = root.querySelector<HTMLInputElement>(search)!;
 	input.value = 'alpha';
@@ -7543,9 +7577,43 @@ it('compact panels retain the query and limit select all to matching assets', as
 	expect(root.querySelector('.bin .btn')?.ariaLabel).toMatch(/ 1$/);
 });
 
+it.each([false, true])(
+	'keeps translation panels above mobile navigation (speech %s)',
+	async (speech) => {
+		const root = await openPanelFixture(ProjectEditorTabs.Translations, speech);
+		const buttons = root.querySelectorAll<HTMLButtonElement>('.shortcuts button');
+		expect(Array.from(buttons, (button) => button.textContent?.trim())).toEqual([
+			'Subtitles',
+			'Editions',
+			'Tools'
+		]);
+		const nav = root.querySelector('[data-tab]')!.getBoundingClientRect();
+		for (const button of buttons) {
+			button.click();
+			await tick();
+			const panel = root.querySelector('.drawer')!;
+			if (button !== buttons[0]) {
+				expect(panel.querySelector('.panel-tabs [aria-pressed=true]')?.textContent?.trim()).toBe(
+					button.textContent?.trim()
+				);
+			}
+			await expect
+				.poll(() =>
+					panel.contains(
+						document.elementFromPoint(nav.left + nav.width / 2, nav.top + nav.height / 2)
+					)
+				)
+				.toBe(true);
+			await userEvent.keyboard('{Escape}');
+			await tick();
+			expect(root.querySelector('.drawer')).toBeNull();
+		}
+	}
+);
+
 it('compact panels open Tools directly and restore navigation on Escape', async () => {
 	const root = await openPanelFixture(ProjectEditorTabs.Translations);
-	const launcher = root.querySelectorAll<HTMLButtonElement>('main nav button.side')[1];
+	const launcher = root.querySelectorAll<HTMLButtonElement>('main nav button.side')[2];
 	launcher.focus();
 	launcher.click();
 	await tick();

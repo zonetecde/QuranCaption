@@ -65,8 +65,7 @@
 
 <style>
 	.welcome {
-		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-			env(safe-area-inset-left);
+		padding: env(safe-area-inset-top) var(--modal-right) var(--modal-bottom) var(--modal-left);
 		background-image: radial-gradient(
 			ellipse 85% 50% at 50% 0%,
 			color-mix(in srgb, var(--accent-primary) 20%, transparent),

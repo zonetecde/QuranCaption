@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sheetTabs } from '../shared/modalSheet.svelte';
 	import Select from '$lib/components/shared/Select.svelte';
 	import QuranReflectionPrompt from '../reflection/QuranReflectionPrompt.svelte';
 	import Testimonial from './Testimonial.svelte';
@@ -510,7 +511,18 @@
 			</div>
 		</header>
 		{#if !full}
-			<nav>
+			<nav
+				data-sheet-tabs={phone.current ? '' : undefined}
+				use:sheetTabs={(start, tabs) => {
+					tabs.setPointerCapture(start.pointerId);
+					tabs.onpointerup = (end) => {
+						if (end.clientY - start.clientY > 40) back();
+					};
+					tabs.onlostpointercapture = (e) => {
+						if (e.target === tabs) tabs.onpointerup = tabs.onlostpointercapture = null;
+					};
+				}}
+			>
 				<button aria-pressed={!history} onclick={() => tab(false)}
 					>{$t.queue()} <span>{count}</span></button
 				>

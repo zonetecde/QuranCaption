@@ -267,7 +267,7 @@
 				onclick={() => (editor.minWordCount = 0)}
 				>{$LL.editor.minWordsLabel()} ≥ {editor.minWordCount}<Icon name="X" size={13} /></button
 			>{/if}
-		<div class="row filters" use:choiceKeys>
+		<div class="row filters" use:choiceKeys data-sheet-tabs>
 			<button aria-pressed={editor.listMode === 'all'} onclick={() => (editor.listMode = 'all')}
 				>{$LL.common.all()}</button
 			>

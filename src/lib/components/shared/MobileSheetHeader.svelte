@@ -2,7 +2,8 @@
 	import Icon from './Icon.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
-	import { sheetCloseDistance } from './modalSheet.svelte';
+	import { onMount } from 'svelte';
+	import { sheetCloseDistance, sheetTabs } from './modalSheet.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 
 	let {
@@ -17,11 +18,18 @@
 		sheetOffset: number;
 	} = $props();
 
-	/** Étend ou réduit le tiroir selon le geste vertical. @param {PointerEvent} event Début du geste. @returns {void} */
-	function dragSheet(event: PointerEvent): void {
+	let handle: HTMLElement;
+	onMount(() => sheetTabs(handle.closest<HTMLElement>('.mobile-editor-sheet')!, dragSheet).destroy);
+
+	/** Étend ou réduit le tiroir selon le geste vertical.
+	 * @param {PointerEvent} event Début du geste.
+	 * @param {HTMLElement} [tabs] Tiroir si le geste démarre sur les onglets.
+	 * @returns {void}
+	 */
+	function dragSheet(event: PointerEvent, tabs?: HTMLElement): void {
 		if (!event.isPrimary || event.button !== 0) return;
-		if (event.target instanceof Element && event.target.closest('button')) return;
-		const grip = event.currentTarget as HTMLElement;
+		if (!tabs && event.target instanceof Element && event.target.closest('button')) return;
+		const grip = tabs ?? (event.currentTarget as HTMLElement);
 		const panel = grip.closest<HTMLElement>('.mobile-editor-sheet')!;
 		const limit = panel.offsetTop;
 		grip.setPointerCapture(event.pointerId);
@@ -33,7 +41,9 @@
 			sheetOffset = 0;
 			grip.onpointermove = grip.onpointerup = grip.onlostpointercapture = null;
 		};
-		grip.onlostpointercapture = reset;
+		grip.onlostpointercapture = (e) => {
+			if (e.target === grip) reset();
+		};
 		window.addEventListener('orientationchange', reset, { once: true });
 		grip.onpointerup = (up) => {
 			const dy = up.clientY - event.clientY;
@@ -48,7 +58,13 @@
 	}
 </script>
 
-<div class="grip" role="presentation" onpointerdown={dragSheet} use:androidBackButton={close}></div>
+<div
+	bind:this={handle}
+	class="grip"
+	role="presentation"
+	onpointerdown={dragSheet}
+	use:androidBackButton={close}
+></div>
 <header class="flex touch-none select-none items-center px-3 pb-1" onpointerdown={dragSheet}>
 	<strong class="min-w-0 grow truncate">{title}</strong>
 	<button

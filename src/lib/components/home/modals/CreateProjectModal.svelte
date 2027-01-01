@@ -156,7 +156,12 @@
 		{close}
 	/>
 	<div class="body overflow-y-auto min-h-0">
-		<div class="grid grid-cols-2 gap-2.5" role="group" aria-label={$LL.home.projectKind()}>
+		<div
+			class="grid grid-cols-2 gap-2.5"
+			role="group"
+			data-sheet-tabs
+			aria-label={$LL.home.projectKind()}
+		>
 			{#each kinds as value (value)}
 				<button
 					class="choice flex flex-col text-start gap-1.5"
@@ -172,7 +177,9 @@
 							height="28"
 						/>
 						{#if kind === value}
-							<span class="material-icons-outlined text-accent-primary text-base!">check_circle</span>
+							<span class="material-icons-outlined text-accent-primary text-base!"
+								>check_circle</span
+							>
 						{/if}
 					</span>
 					<strong>{$LL.home[value]()}</strong><small

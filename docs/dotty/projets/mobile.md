@@ -33,6 +33,9 @@ before adding other layers.
 
 ### Edit by touch
 
+To dismiss a bottom sheet, swipe down from its handle or the tabs at the top. For example, in
+**Translations**, swipe down from **Editions** or **Tools**. Tap a tab to switch panels.
+
 Tap the logo or project name to save and return to the library. Hold either one or tap the down
 arrow beside the name to open the project menu.
 

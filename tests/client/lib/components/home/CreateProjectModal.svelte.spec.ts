@@ -44,24 +44,34 @@ test('preserves the project name and video format across rotation and layout cha
 	}
 });
 
-test('dismisses the mobile sheet by its grip and ignores cancelled drags', async () => {
-	loadLocale('fr');
-	setLocale('fr');
-	await page.viewport(390, 844);
-	const close = vi.fn();
-	const { container } = render(CreateProjectModal, { close });
-	const grip = container.querySelector<HTMLElement>('.compact-sheet-grip')!;
-	const panel = grip.parentElement!;
-	expect(getComputedStyle(grip).touchAction).toBe('none');
-	vi.spyOn(panel, 'setPointerCapture').mockImplementation(() => {});
-	const start = grip.getBoundingClientRect().top + 8;
-	for (const type of ['pointercancel', 'pointerup']) {
-		const init = { bubbles: true, isPrimary: true, pointerType: 'touch', clientY: start };
-		grip.dispatchEvent(new PointerEvent('pointerdown', init));
-		grip.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: start + 50 }));
-		expect(panel.style.transform).toBe('translateY(50px)');
-		grip.dispatchEvent(new PointerEvent(type, { ...init, clientY: start + 50 }));
-		expect(panel.style.transform).toBe('');
-		expect(close).toHaveBeenCalledTimes(type === 'pointerup' ? 1 : 0);
+test.each(['.compact-sheet-grip', '[data-sheet-tabs] .choice'])(
+	'dismisses the mobile sheet from %s and ignores cancelled drags',
+	async (selector) => {
+		loadLocale('fr');
+		setLocale('fr');
+		await page.viewport(390, 844);
+		const close = vi.fn();
+		const { container } = render(CreateProjectModal, { close });
+		const target = container.querySelector<HTMLElement>(selector)!;
+		const panel = target.closest<HTMLElement>('.compact-sheet-panel')!;
+		const tabs = target.closest<HTMLElement>('[data-sheet-tabs]');
+		expect(getComputedStyle(tabs ?? target).touchAction).toBe(tabs ? 'pan-x' : 'none');
+		vi.spyOn(panel, 'setPointerCapture').mockImplementation(() => {});
+		const start = target.getBoundingClientRect().top + 8;
+		for (const type of ['pointercancel', 'pointerup']) {
+			const init = {
+				bubbles: true,
+				isPrimary: true,
+				buttons: 1,
+				pointerType: 'touch',
+				clientY: start
+			};
+			target.dispatchEvent(new PointerEvent('pointerdown', init));
+			target.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: start + 50 }));
+			expect(panel.style.transform).toBe('translateY(50px)');
+			target.dispatchEvent(new PointerEvent(type, { ...init, clientY: start + 50 }));
+			expect(panel.style.transform).toBe('');
+			expect(close).toHaveBeenCalledTimes(type === 'pointerup' ? 1 : 0);
+		}
 	}
-});
+);

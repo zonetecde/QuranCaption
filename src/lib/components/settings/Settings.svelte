@@ -271,7 +271,7 @@
 		<div class="body" data-settings-content bind:this={content} tabindex="-1">
 			{#if list}{@render navigation()}
 			{:else}
-				{#if group && group.ids.length > 1}<div class="tabs">
+				{#if group && group.ids.length > 1}<div class="tabs" data-sheet-tabs>
 						{#each group.ids as id, i}<button aria-pressed={tab === id} onclick={() => go(id)}
 								>{group.labels[i]}</button
 							>{/each}

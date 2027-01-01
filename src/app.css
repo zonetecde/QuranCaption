@@ -804,7 +804,10 @@ html[dir='rtl'] .rtl-mirror {
 	pointer-events: none;
 }
 
-.compact-sheet-panel > :first-child {
+.compact-sheet-panel > :first-child,
+:is(.compact-sheet-panel, .mobile-editor-sheet)
+	:is(.panel-tabs, [role='tablist'], .media-sources, .modes, [data-sheet-tabs]),
+.monitor [data-sheet-tabs] {
 	touch-action: pan-x;
 }
 

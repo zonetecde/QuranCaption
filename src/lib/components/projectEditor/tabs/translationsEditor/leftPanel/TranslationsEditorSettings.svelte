@@ -64,7 +64,7 @@
 					onclick={() => (advanced = !advanced)}><Icon name="SlidersHorizontal" size={15} /></button
 				>{/if}
 		</div>
-		{#if hasEditions}<div use:choiceKeys class="flex gap-1 flex-wrap">
+		{#if hasEditions}<div use:choiceKeys data-sheet-tabs class="flex gap-1 flex-wrap">
 				<button
 					class:chosen={nav.all && !nav.edition}
 					aria-pressed={nav.all && !nav.edition}

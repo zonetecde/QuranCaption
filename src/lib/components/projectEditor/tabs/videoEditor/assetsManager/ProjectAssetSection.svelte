@@ -360,7 +360,7 @@
 				>{/if}
 		</div>
 	{/if}
-	<nav use:choiceKeys hidden={tray}>
+	<nav use:choiceKeys data-sheet-tabs hidden={tray}>
 		{#each filters as [type, label] (type)}<button
 				aria-pressed={type === preferences.assetFilter}
 				onclick={() => (preferences.assetFilter = type)}>{label}</button

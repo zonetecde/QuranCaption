@@ -315,10 +315,9 @@ test('runs WBW again for only the segment that failed', async () => {
 	const component = render(AiWbwTranslationModal, { close: vi.fn() });
 	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const include = component.getByRole('checkbox', {
-		name: 'Include segments that already have word links'
+		name: 'Include fully linked segments'
 	});
-	await expect.element(include).toBeChecked();
-	await include.click();
+	await expect.element(include).not.toBeChecked();
 
 	const button = component.getByRole('button', { name: 'Run AI WBW Translation', exact: true });
 	await button.click();

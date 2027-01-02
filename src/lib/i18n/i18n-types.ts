@@ -2964,11 +2964,11 @@ type RootTranslation = {
 		 */
 		aiWbwTranslationCustomNoteHint: string;
 		/**
-		 * I​n​c​l​u​d​e​ ​s​e​g​m​e​n​t​s​ ​t​h​a​t​ ​a​l​r​e​a​d​y​ ​h​a​v​e​ ​w​o​r​d​ ​l​i​n​k​s
+		 * I​n​c​l​u​d​e​ ​f​u​l​l​y​ ​l​i​n​k​e​d​ ​s​e​g​m​e​n​t​s
 		 */
 		includeLinkedSegments: string;
 		/**
-		 * T​u​r​n​ ​t​h​i​s​ ​o​f​f​ ​t​o​ ​p​r​o​c​e​s​s​ ​o​n​l​y​ ​t​h​e​ ​r​e​m​a​i​n​i​n​g​ ​s​e​g​m​e​n​t​s​,​ ​s​u​c​h​ ​a​s​ ​t​h​o​s​e​ ​t​h​a​t​ ​f​a​i​l​e​d​ ​i​n​ ​a​n​ ​e​a​r​l​i​e​r​ ​r​u​n​.​ ​E​x​i​s​t​i​n​g​ ​l​i​n​k​s​ ​a​r​e​ ​k​e​p​t​.
+		 * I​f​ ​a​n​y​ ​A​r​a​b​i​c​ ​w​o​r​d​ ​i​s​ ​u​n​l​i​n​k​e​d​,​ ​t​h​e​ ​A​I​ ​r​e​p​r​o​c​e​s​s​e​s​ ​t​h​e​ ​e​n​t​i​r​e​ ​s​e​g​m​e​n​t​ ​a​n​d​ ​m​a​y​ ​r​e​p​l​a​c​e​ ​e​x​i​s​t​i​n​g​ ​l​i​n​k​s​.
 		 */
 		includeLinkedSegmentsHint: string;
 		/**
@@ -25059,11 +25059,11 @@ export type TranslationFunctions = {
 		 */
 		aiWbwTranslationCustomNoteHint: () => LocalizedString;
 		/**
-		 * Include segments that already have word links
+		 * Include fully linked segments
 		 */
 		includeLinkedSegments: () => LocalizedString;
 		/**
-		 * Turn this off to process only the remaining segments, such as those that failed in an earlier run. Existing links are kept.
+		 * If any Arabic word is unlinked, the AI reprocesses the entire segment and may replace existing links.
 		 */
 		includeLinkedSegmentsHint: () => LocalizedString;
 		/**

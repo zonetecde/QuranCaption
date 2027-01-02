@@ -64,15 +64,33 @@ describe('AI WBW Translation without linked segments', () => {
 		expect(excludeLinkedAiWbwTranslationCandidates(candidates, other)).toEqual([]);
 	});
 
-	it('includes linked segments by default and keeps the choice saved in a project', () => {
+	it('keeps partially linked segments even with duplicate or out-of-range links', () => {
+		const second = { ...link, arabicWordIndex: 1 };
+		const items = [
+			[link],
+			[link, link],
+			[link, { ...second, endUnitIndex: 1 }],
+			[link, second]
+		].map((links, i) => {
+			const item = candidate(i, links);
+			item.arabicWords.push({ index: 1, arabic: 'آخر', helper: 'other' });
+			item.arabicWordCount = 2;
+			return item;
+		});
+		expect(
+			excludeLinkedAiWbwTranslationCandidates(items, edition).map((c) => c.segmentIndex)
+		).toEqual([0, 1, 2]);
+	});
+
+	it('skips fully linked segments by default and keeps the choice saved in a project', () => {
 		initializeClassRegistry();
 		const saved = { __className: 'TranslationsEditorState' };
 		const released = SerializableBase.deserialize(saved) as TranslationsEditorState;
-		expect(released.aiWbwTranslationIncludeLinked).toBe(true);
-		released.aiWbwTranslationIncludeLinked = false;
+		expect(released.aiWbwTranslationIncludeLinked).toBe(false);
+		released.aiWbwTranslationIncludeLinked = true;
 		const reopened = SerializableBase.deserialize(
 			JSON.parse(JSON.stringify(released.toJSON()))
 		) as TranslationsEditorState;
-		expect(reopened.aiWbwTranslationIncludeLinked).toBe(false);
+		expect(reopened.aiWbwTranslationIncludeLinked).toBe(true);
 	});
 });

@@ -229,6 +229,26 @@ export async function buildAiWbwTranslationCandidates(
 }
 
 /**
+ * Retire les segments dont au moins un mot est déjà lié à la traduction.
+ *
+ * Ce filtre reste séparé de la construction des candidats, qui recharge les mots d'aide. Ainsi,
+ * l'application d'un batch ne relance pas ce chargement.
+ *
+ * @param {AiWbwTranslationCandidate[]} candidates Candidats disponibles.
+ * @param {Edition} edition Édition de traduction ciblée.
+ * @returns {AiWbwTranslationCandidate[]} Candidats encore sans lien.
+ */
+export function excludeLinkedAiWbwTranslationCandidates(
+	candidates: AiWbwTranslationCandidate[],
+	edition: Edition
+): AiWbwTranslationCandidate[] {
+	return candidates.filter(({ subtitle }) => {
+		const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
+		return !translation?.wbwRanges?.length;
+	});
+}
+
+/**
  * Groupe les candidats WBW translation dans des batches temporels.
  *
  * @param {AiWbwTranslationCandidate[]} candidates Candidats disponibles.

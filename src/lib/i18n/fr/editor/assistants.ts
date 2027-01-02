@@ -18,6 +18,9 @@ export default {
 		'Exemple : privilégier les correspondances littérales si l’ordre des mots diffère de l’arabe…',
 	aiWbwTranslationCustomNoteHint:
 		'Cette note est enregistrée dans les paramètres et ajoutée aux instructions de l’IA pour tous les projets. L’IA ne renvoie que les indices.',
+	includeLinkedSegments: 'Inclure les segments déjà alignés mot à mot',
+	includeLinkedSegmentsHint:
+		'Désactivez cette option pour traiter uniquement les segments restants, par exemple ceux qui ont échoué lors d’un lancement précédent. Les alignements existants sont conservés.',
 	aiWbwTranslationRunDescription:
 		'L’IA reçoit le texte arabe, les indications mot à mot et les unités numérotées de la traduction. Elle renvoie les plages correspondantes au format JSON.',
 	aiWbwTranslationCompletedWithIssues:

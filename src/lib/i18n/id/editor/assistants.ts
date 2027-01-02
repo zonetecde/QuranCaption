@@ -18,6 +18,9 @@ export default {
 		'Contoh: Utamakan padanan harfiah jika urutan terjemahan berbeda dengan urutan kata Arab...',
 	aiWbwTranslationCustomNoteHint:
 		'Catatan ini disimpan secara global di Pengaturan dan ditambahkan di akhir instruksi tetap untuk AI. AI tetap hanya mengembalikan indeks.',
+	includeLinkedSegments: 'Sertakan segmen yang sudah memiliki pemetaan per kata',
+	includeLinkedSegmentsHint:
+		'Nonaktifkan untuk memproses segmen yang tersisa saja, misalnya yang gagal pada proses sebelumnya. Pemetaan yang sudah ada tetap dipertahankan.',
 	aiWbwTranslationRunDescription:
 		'AI menerima kata-kata Arab, data pendukung per kata, dan unit terjemahan berindeks, lalu hanya mengembalikan rentang dalam format JSON.',
 	aiWbwTranslationCompletedWithIssues:

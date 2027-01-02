@@ -29,6 +29,7 @@
 		buildAiWbwTranslationBatches,
 		buildAiWbwTranslationCandidates,
 		estimateAiWbwTranslationCost,
+		excludeLinkedAiWbwTranslationCandidates,
 		runAiWbwTranslationBatchStreaming,
 		validateAiWbwTranslationBatchResult
 	} from '$lib/services/ai/AiWbwTranslationMappingService';
@@ -82,9 +83,16 @@
 	let isLoadingCandidates = $state(false);
 	let candidatesRequestId = 0;
 
+	const eligibleCandidates = $derived(() => {
+		const edition = selectedAiWbwTranslationEdition();
+		return !edition || translationsEditorState().aiWbwTranslationIncludeLinked
+			? aiWbwTranslationCandidates
+			: excludeLinkedAiWbwTranslationCandidates(aiWbwTranslationCandidates, edition);
+	});
+
 	const aiWbwTranslationBatches = $derived(() =>
 		buildAiWbwTranslationBatches(
-			aiWbwTranslationCandidates,
+			eligibleCandidates(),
 			globalState.settings!.aiTranslationSettings.advancedTrimModel,
 			globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
 			translationsEditorState().aiWbwTranslationStartTimeMs,
@@ -104,6 +112,7 @@
 	const manualMode = $derived(session.method !== 'personal');
 	let aiWbwTranslationStartTimeMs = $state(0);
 	let aiWbwTranslationEndTimeMs = $state(0);
+	let totalBatches = $state(0);
 	let completedBatches = $state(0);
 	let successfulBatches = $state(0);
 	let failedBatches = $state(0);
@@ -244,6 +253,7 @@
 	 */
 	function resetRunState(): void {
 		chunkBuffer.clear();
+		totalBatches = 0;
 		completedBatches = 0;
 		successfulBatches = 0;
 		failedBatches = 0;
@@ -328,8 +338,8 @@
 	 * @returns {number} Pourcentage de progression.
 	 */
 	function getProgressPercent(): number {
-		if (aiWbwTranslationBatches().length === 0) return 0;
-		return Math.round((completedBatches / aiWbwTranslationBatches().length) * 100);
+		if (totalBatches === 0) return 0;
+		return Math.round((completedBatches / totalBatches) * 100);
 	}
 
 	/**
@@ -382,12 +392,14 @@
 			toast.error(get(LL).editor.noEligibleTranslatedSegments());
 			return;
 		}
+		// Les segments traités peuvent quitter la sélection pendant le run.
+		const estimate = aiWbwTranslationEstimate();
 		const analyticsWorkflow = AnalyticsService.trackAiWbwTranslationStarted({
 			mode: session.method,
 			model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
 			reasoning_effort: globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
 			total_batches: batches.length,
-			total_segments: aiWbwTranslationEstimate().totalSegments,
+			total_segments: estimate.totalSegments,
 			edition_key: edition.key,
 			edition_language: edition.language
 		});
@@ -418,6 +430,7 @@
 			let valid = task.active ? () => !task.stopped : projectTask(sourceProject);
 			/** @returns {boolean} Session et pistes encore modifiables. */
 			const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
+			totalBatches = batches.length;
 			isRunning = true;
 
 			let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
@@ -448,7 +461,7 @@
 			addActivity(
 				'queued',
 				get(LL).editor.aiWbwTranslationStarting({
-					segments: aiWbwTranslationEstimate().totalSegments,
+					segments: estimate.totalSegments,
 					batches: batches.length
 				})
 			);
@@ -594,7 +607,7 @@
 			if (!isCurrent()) return;
 			latestSummary = get(LL).editor.aiWbwTranslationRunSummary({
 				successful: successfulSegments,
-				total: aiWbwTranslationEstimate().totalSegments,
+				total: estimate.totalSegments,
 				failed: failedSegments
 			});
 
@@ -605,14 +618,14 @@
 					mode: 'advanced_wbw_translation',
 					model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
 					reasoning_effort: globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-					total_batches: aiWbwTranslationBatches().length,
+					total_batches: batches.length,
 					completed_batches: completedBatches,
 					successful_batches: successfulBatches,
 					failed_batches: failedBatches,
-					total_segments: aiWbwTranslationEstimate().totalSegments,
+					total_segments: estimate.totalSegments,
 					successful_segments: successfulSegments,
 					failed_segments: failedSegments,
-					estimated_cost_usd: aiWbwTranslationEstimate().totalEstimatedCostUsd,
+					estimated_cost_usd: estimate.totalEstimatedCostUsd,
 					custom_note_length:
 						globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote.trim().length,
 					edition_key: edition.key,
@@ -764,7 +777,7 @@
 			subtitle: isRunning
 				? $LL.editor.batchProgress({
 						current: completedBatches,
-						total: aiWbwTranslationBatches().length
+						total: totalBatches
 					})
 				: latestSummary || $LL.editor.noSummaryYet(),
 			progressPercent: getProgressPercent(),
@@ -803,8 +816,8 @@
 		{/if}
 
 		<VerseRangeSlider
-			verses={buildVerseRangeSliderOptions(aiWbwTranslationCandidates)}
-			totalItems={aiWbwTranslationCandidates.length}
+			verses={buildVerseRangeSliderOptions(eligibleCandidates())}
+			totalItems={eligibleCandidates().length}
 			selectedItems={aiWbwTranslationEstimate().totalSegments}
 			title={$LL.editor.aiWbwTranslationRange()}
 			totalLabel={$LL.editor.eligibleSegments()}
@@ -829,6 +842,23 @@
 			<span class="text-xs text-thirdly">
 				{$LL.editor.aiWbwTranslationCustomNoteHint()}
 			</span>
+		</label>
+
+		<label
+			class="flex cursor-pointer items-center gap-3 rounded-lg border border-color bg-secondary px-3 py-3"
+		>
+			<input
+				type="checkbox"
+				checked={translationsEditorState().aiWbwTranslationIncludeLinked}
+				onchange={(event) =>
+					(translationsEditorState().aiWbwTranslationIncludeLinked = event.currentTarget.checked)}
+				disabled={isRunning}
+				class="h-4 w-4 rounded"
+			/>
+			<div>
+				<div class="text-sm font-medium text-primary">{$LL.editor.includeLinkedSegments()}</div>
+				<div class="text-xs text-thirdly">{$LL.editor.includeLinkedSegmentsHint()}</div>
+			</div>
 		</label>
 	{/snippet}
 

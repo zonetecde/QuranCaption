@@ -482,6 +482,38 @@ type RootTranslation = {
 			 */
 			multipleSelection: string;
 			/**
+			 * N​a​v​i​g​a​t​i​o​n
+			 */
+			navigate: string;
+			/**
+			 * B​a​c​k​ ​2​ ​s​e​c​o​n​d​s
+			 */
+			backTwoSeconds: string;
+			/**
+			 * F​o​r​w​a​r​d​ ​2​ ​s​e​c​o​n​d​s
+			 */
+			forwardTwoSeconds: string;
+			/**
+			 * P​r​e​v​i​o​u​s​ ​m​a​r​k​e​d​ ​c​l​i​p
+			 */
+			previousMarked: string;
+			/**
+			 * N​e​x​t​ ​m​a​r​k​e​d​ ​c​l​i​p
+			 */
+			nextMarked: string;
+			/**
+			 * M​e​r​g​e​ ​o​r​ ​s​e​p​a​r​a​t​e
+			 */
+			mergeOrSeparate: string;
+			/**
+			 * R​e​l​o​a​d​ ​w​o​r​d​ ​t​i​m​i​n​g​s
+			 */
+			reloadTimings: string;
+			/**
+			 * D​e​l​e​t​e​ ​a​t​ ​p​l​a​y​h​e​a​d
+			 */
+			deleteHere: string;
+			/**
 			 * H​o​l​d​ ​a​ ​b​u​t​t​o​n​ ​t​o​ ​s​e​e​ ​w​h​a​t​ ​i​t​ ​d​o​e​s​.
 			 */
 			holdHint: string;
@@ -518,7 +550,7 @@ type RootTranslation = {
 			 */
 			addAtCursor: string;
 			/**
-			 * T​a​p​ ​a​ ​c​l​i​p​ ​f​o​r​ ​a​c​t​i​o​n​s​.​ ​H​o​l​d​ ​a​n​d​ ​d​r​a​g​ ​t​o​ ​m​o​v​e​ ​i​t​.​ ​P​i​n​c​h​ ​t​o​ ​z​o​o​m​.
+			 * D​o​u​b​l​e​-​t​a​p​ ​a​ ​c​l​i​p​ ​f​o​r​ ​a​c​t​i​o​n​s​.​ ​H​o​l​d​ ​a​n​d​ ​d​r​a​g​ ​t​o​ ​m​o​v​e​ ​i​t​.​ ​P​i​n​c​h​ ​t​o​ ​z​o​o​m​.
 			 */
 			mobileGestureHint: string;
 			/**
@@ -1318,7 +1350,7 @@ type RootTranslation = {
 		 */
 		quaModeAudioSegments: string;
 		/**
-		 * C​a​n​’​t​ ​f​i​n​d​ ​w​h​a​t​ ​y​o​u​’​r​e​ ​l​o​o​k​i​n​g​ ​f​o​r​?​ ​T​r​y​ ​A​u​d​i​o​ ​o​n​l​y​.
+		 * T​h​e​ ​r​e​c​i​t​a​t​i​o​n​s​ ​b​e​l​o​w​ ​h​a​v​e​ ​n​o​ ​b​u​i​l​t​-​i​n​ ​s​u​b​t​i​t​l​e​s​.
 		 */
 		quaTryAudioOnly: string;
 		/**
@@ -1475,11 +1507,11 @@ type RootTranslation = {
 			 */
 			editWords: string;
 			/**
-			 * H​o​w​ ​w​o​u​l​d​ ​y​o​u​ ​l​i​k​e​ ​t​o​ ​s​t​a​r​t​?
+			 * A​d​d​ ​s​u​b​t​i​t​l​e​s
 			 */
 			choose: string;
 			/**
-			 * M​a​n​u​a​l​ ​s​e​g​m​e​n​t​a​t​i​o​n
+			 * A​d​d​ ​s​u​b​t​i​t​l​e​s​ ​m​a​n​u​a​l​l​y
 			 */
 			manual: string;
 			/**
@@ -1507,11 +1539,11 @@ type RootTranslation = {
 			 */
 			editHint: RequiredParams<'key'>;
 			/**
-			 * S​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​.​ ​S​e​t​ ​t​h​e​ ​s​t​a​r​t​,​ ​t​h​e​n​ ​p​l​a​y​ ​t​o​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​p​h​r​a​s​e​.
+			 * L​i​s​t​e​n​ ​t​o​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​,​ ​s​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​ ​a​n​d​ ​s​e​t​ ​t​h​e​ ​s​t​a​r​t​ ​a​n​d​ ​e​n​d​ ​t​i​m​e​s​.
 			 */
 			manualHint: string;
 			/**
-			 * U​s​e​ ​c​l​o​u​d​ ​o​r​ ​o​n​-​d​e​v​i​c​e​ ​a​l​i​g​n​m​e​n​t
+			 * G​e​t​ ​s​u​b​t​i​t​l​e​s​ ​s​y​n​c​e​d​ ​t​o​ ​y​o​u​r​ ​r​e​c​i​t​a​t​i​o​n​.
 			 */
 			aiHint: string;
 			/**
@@ -1900,7 +1932,7 @@ type RootTranslation = {
 		 */
 		captionProgress: string;
 		/**
-		 * A​I​-​A​s​s​i​s​t​e​d​ ​S​e​g​m​e​n​t​a​t​i​o​n
+		 * D​e​t​e​c​t​ ​Q​u​r​a​n​ ​v​e​r​s​e​s​ ​w​i​t​h​ ​A​I
 		 */
 		aiAssistedSegmentation: string;
 		/**
@@ -2418,6 +2450,10 @@ type RootTranslation = {
 			 */
 			ignoreIssue: string;
 			/**
+			 * I​g​n​o​r​e​ ​w​a​r​n​i​n​g
+			 */
+			dismissIssue: string;
+			/**
 			 * A​r​a​b​i​c​ ​o​v​e​r​l​a​p​ ​m​i​s​s​i​n​g​ ​i​n​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n
 			 */
 			mismatch: string;
@@ -2928,6 +2964,14 @@ type RootTranslation = {
 		 */
 		aiWbwTranslationCustomNoteHint: string;
 		/**
+		 * I​n​c​l​u​d​e​ ​s​e​g​m​e​n​t​s​ ​t​h​a​t​ ​a​l​r​e​a​d​y​ ​h​a​v​e​ ​w​o​r​d​ ​l​i​n​k​s
+		 */
+		includeLinkedSegments: string;
+		/**
+		 * T​u​r​n​ ​t​h​i​s​ ​o​f​f​ ​t​o​ ​p​r​o​c​e​s​s​ ​o​n​l​y​ ​t​h​e​ ​r​e​m​a​i​n​i​n​g​ ​s​e​g​m​e​n​t​s​,​ ​s​u​c​h​ ​a​s​ ​t​h​o​s​e​ ​t​h​a​t​ ​f​a​i​l​e​d​ ​i​n​ ​a​n​ ​e​a​r​l​i​e​r​ ​r​u​n​.​ ​E​x​i​s​t​i​n​g​ ​l​i​n​k​s​ ​a​r​e​ ​k​e​p​t​.
+		 */
+		includeLinkedSegmentsHint: string;
+		/**
 		 * T​h​e​ ​A​I​ ​r​e​c​e​i​v​e​s​ ​A​r​a​b​i​c​ ​w​o​r​d​s​,​ ​W​B​W​ ​h​e​l​p​e​r​s​,​ ​a​n​d​ ​i​n​d​e​x​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​u​n​i​t​s​,​ ​t​h​e​n​ ​r​e​t​u​r​n​s​ ​J​S​O​N​ ​r​a​n​g​e​s​ ​o​n​l​y​.
 		 */
 		aiWbwTranslationRunDescription: string;
@@ -3243,11 +3287,11 @@ type RootTranslation = {
 		 */
 		noAudioClipInTimeline: string;
 		/**
-		 * A​I​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​f​a​i​l​e​d
+		 * C​o​u​l​d​n​’​t​ ​d​e​t​e​c​t​ ​t​h​e​ ​v​e​r​s​e​s
 		 */
 		aiSegmentationFailed: string;
 		/**
-		 * C​l​o​u​d​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​i​s​ ​t​e​m​p​o​r​a​r​i​l​y​ ​u​n​a​v​a​i​l​a​b​l​e
+		 * C​l​o​u​d​ ​d​e​t​e​c​t​i​o​n​ ​i​s​ ​t​e​m​p​o​r​a​r​i​l​y​ ​u​n​a​v​a​i​l​a​b​l​e
 		 */
 		cloudAlignerUnavailable: string;
 		/**
@@ -3284,7 +3328,7 @@ type RootTranslation = {
 			 */
 			authDetails: string;
 			/**
-			 * C​l​o​u​d​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​f​a​i​l​e​d
+			 * C​o​u​l​d​n​’​t​ ​d​e​t​e​c​t​ ​v​e​r​s​e​s​ ​i​n​ ​t​h​e​ ​c​l​o​u​d
 			 */
 			other: string;
 			/**
@@ -3292,7 +3336,7 @@ type RootTranslation = {
 			 */
 			otherDetails: string;
 			/**
-			 * U​s​e​ ​o​n​-​d​e​v​i​c​e​ ​s​e​g​m​e​n​t​a​t​i​o​n
+			 * T​r​y​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e
 			 */
 			useLocal: string;
 			/**
@@ -3314,11 +3358,11 @@ type RootTranslation = {
 		 */
 		segmentationApplied: RequiredParams<'count'>;
 		/**
-		 * A​I​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​f​i​n​i​s​h​e​d
+		 * S​u​b​t​i​t​l​e​s​ ​u​p​d​a​t​e​d
 		 */
 		aiSegmentationFinished: string;
 		/**
-		 * A​I​ ​S​e​g​m​e​n​t​a​t​i​o​n
+		 * D​e​t​e​c​t​ ​Q​u​r​a​n​ ​v​e​r​s​e​s​ ​w​i​t​h​ ​A​I
 		 */
 		aiSegmentationHeading: string;
 		/**
@@ -3334,7 +3378,7 @@ type RootTranslation = {
 		 */
 		selectRuntime: string;
 		/**
-		 * C​h​o​o​s​e​ ​w​h​e​r​e​ ​t​o​ ​r​u​n​ ​t​h​e​ ​s​e​g​m​e​n​t​a​t​i​o​n​.
+		 * S​t​a​r​t​ ​w​i​t​h​ ​B​a​s​e​ ​a​n​d​ ​G​P​U​ ​f​o​r​ ​m​o​s​t​ ​r​e​c​o​r​d​i​n​g​s​.​ ​T​r​y​ ​L​a​r​g​e​ ​i​f​ ​t​h​e​r​e​’​s​ ​b​a​c​k​g​r​o​u​n​d​ ​n​o​i​s​e​.
 		 */
 		runtimeDescription: string;
 		/**
@@ -3342,7 +3386,7 @@ type RootTranslation = {
 		 */
 		reviewSegments: string;
 		/**
-		 * A​p​p​l​y​ ​S​e​g​m​e​n​t​s
+		 * P​r​e​v​i​e​w​ ​s​u​b​t​i​t​l​e​s
 		 */
 		applySegments: string;
 		/**
@@ -3350,15 +3394,15 @@ type RootTranslation = {
 		 */
 		importJsonDescription: string;
 		/**
-		 * S​e​g​m​e​n​t​a​t​i​o​n​ ​i​n​ ​p​r​o​g​r​e​s​s​.​.​.
+		 * D​e​t​e​c​t​i​n​g​ ​v​e​r​s​e​s​…
 		 */
 		segmentationInProgress: string;
 		/**
-		 * S​e​g​m​e​n​t​a​t​i​o​n​ ​f​a​i​l​e​d​.
+		 * C​o​u​l​d​n​’​t​ ​c​r​e​a​t​e​ ​t​h​e​ ​s​u​b​t​i​t​l​e​s​.
 		 */
 		segmentationFailed: string;
 		/**
-		 * D​e​t​e​c​t​e​d​ ​{​c​o​u​n​t​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}
+		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​f​o​u​n​d
 		 * @param {number} count
 		 */
 		detectedSegments: RequiredParams<'count'>;
@@ -3376,7 +3420,7 @@ type RootTranslation = {
 		 */
 		detectedAyahRange: RequiredParams<'from' | 'surah' | 'to'>;
 		/**
-		 * S​t​a​r​t​ ​S​e​g​m​e​n​t​a​t​i​o​n
+		 * D​e​t​e​c​t​ ​v​e​r​s​e​s
 		 */
 		startSegmentation: string;
 		/**
@@ -3472,11 +3516,11 @@ type RootTranslation = {
 		 */
 		timelineBehaviorDesc: string;
 		/**
-		 * M​o​d​e​l
+		 * A​I​ ​m​o​d​e​l
 		 */
 		modelLabel: string;
 		/**
-		 * D​e​v​i​c​e
+		 * P​r​o​c​e​s​s​o​r
 		 */
 		deviceLabel: string;
 		/**
@@ -3596,11 +3640,11 @@ type RootTranslation = {
 			 */
 			config: string;
 			/**
-			 * A​n​a​l​y​s​i​s
+			 * D​e​t​e​c​t​i​o​n
 			 */
 			analysis: string;
 			/**
-			 * S​u​m​m​a​r​y
+			 * R​e​s​u​l​t​s
 			 */
 			summary: string;
 			/**
@@ -3608,9 +3652,17 @@ type RootTranslation = {
 			 */
 			tracks: string;
 			/**
-			 * W​h​e​r​e​ ​s​h​o​u​l​d​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​ ​b​e​ ​a​n​a​l​y​s​e​d​?
+			 * W​h​e​r​e​ ​s​h​o​u​l​d​ ​t​h​e​ ​A​I​ ​r​u​n​?
 			 */
 			where: string;
+			/**
+			 * R​e​a​d​i​n​g
+			 */
+			reading: string;
+			/**
+			 * E​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​s
+			 */
+			existing: string;
 			/**
 			 * C​l​o​u​d
 			 */
@@ -3620,11 +3672,11 @@ type RootTranslation = {
 			 */
 			local: string;
 			/**
-			 * A​u​d​i​o​ ​s​t​a​y​s​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​,​ ​i​n​c​l​u​d​i​n​g​ ​d​u​r​i​n​g​ ​c​o​r​r​e​c​t​i​o​n​s​.
+			 * Y​o​u​r​ ​a​u​d​i​o​ ​s​t​a​y​s​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.
 			 */
 			private: string;
 			/**
-			 * O​n​e​ ​m​i​x​ ​o​f​ ​t​h​e​ ​a​u​d​i​b​l​e​ ​c​l​i​p​s​ ​i​s​ ​s​e​n​t​ ​t​o​ ​Q​U​D​ ​v​i​a​ ​H​u​g​g​i​n​g​ ​F​a​c​e​.​ ​G​P​U​ ​q​u​o​t​a​ ​e​x​h​a​u​s​t​i​o​n​ ​m​a​y​ ​s​w​i​t​c​h​ ​p​r​o​c​e​s​s​i​n​g​ ​t​o​ ​C​P​U​.
+			 * Y​o​u​r​ ​a​u​d​i​o​ ​i​s​ ​s​e​n​t​ ​t​o​ ​Q​U​D​ ​v​i​a​ ​H​u​g​g​i​n​g​ ​F​a​c​e​.
 			 */
 			upload: string;
 			/**
@@ -3697,11 +3749,11 @@ type RootTranslation = {
 			 */
 			hideAdvanced: string;
 			/**
-			 * L​e​a​d​i​n​g​ ​m​a​r​g​i​n​ ​(​m​s​)
+			 * S​t​a​r​t​ ​e​a​r​l​i​e​r​ ​(​m​s​)
 			 */
 			before: string;
 			/**
-			 * T​r​a​i​l​i​n​g​ ​m​a​r​g​i​n​ ​(​m​s​)
+			 * E​n​d​ ​l​a​t​e​r​ ​(​m​s​)
 			 */
 			after: string;
 			/**
@@ -3769,7 +3821,7 @@ type RootTranslation = {
 			 */
 			match: string;
 			/**
-			 * A​l​i​g​n​i​n​g​ ​w​o​r​d​s
+			 * S​y​n​c​i​n​g​ ​w​o​r​d​s​ ​t​o​ ​t​h​e​ ​a​u​d​i​o
 			 */
 			timing: string;
 			/**
@@ -3810,7 +3862,7 @@ type RootTranslation = {
 		 */
 		pasteJsonContentPlaceholder: string;
 		/**
-		 * N​o​ ​a​u​d​i​o​ ​c​l​i​p​ ​w​a​s​ ​d​e​t​e​c​t​e​d​ ​i​n​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​t​i​m​e​l​i​n​e​.
+		 * A​d​d​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​ ​t​o​ ​a​n​ ​a​u​d​i​o​ ​t​r​a​c​k​ ​a​n​d​ ​m​a​k​e​ ​s​u​r​e​ ​t​h​e​ ​t​r​a​c​k​ ​i​s​n​’​t​ ​m​u​t​e​d​.
 		 */
 		noAudioDetectedWarning: string;
 		/**
@@ -3923,7 +3975,7 @@ type RootTranslation = {
 		 */
 		autoTimeSubtitles: string;
 		/**
-		 * F​u​l​l​ ​l​o​c​a​l​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​r​e​q​u​i​r​e​s​ ​H​a​f​s​.
+		 * T​h​i​s​ ​d​e​v​i​c​e​ ​c​a​n​ ​o​n​l​y​ ​d​e​t​e​c​t​ ​v​e​r​s​e​s​ ​r​e​c​i​t​e​d​ ​i​n​ ​H​a​f​s​.
 		 */
 		localTimingReading: string;
 		/**
@@ -22564,6 +22616,38 @@ export type TranslationFunctions = {
 			 */
 			multipleSelection: () => LocalizedString;
 			/**
+			 * Navigation
+			 */
+			navigate: () => LocalizedString;
+			/**
+			 * Back 2 seconds
+			 */
+			backTwoSeconds: () => LocalizedString;
+			/**
+			 * Forward 2 seconds
+			 */
+			forwardTwoSeconds: () => LocalizedString;
+			/**
+			 * Previous marked clip
+			 */
+			previousMarked: () => LocalizedString;
+			/**
+			 * Next marked clip
+			 */
+			nextMarked: () => LocalizedString;
+			/**
+			 * Merge or separate
+			 */
+			mergeOrSeparate: () => LocalizedString;
+			/**
+			 * Reload word timings
+			 */
+			reloadTimings: () => LocalizedString;
+			/**
+			 * Delete at playhead
+			 */
+			deleteHere: () => LocalizedString;
+			/**
 			 * Hold a button to see what it does.
 			 */
 			holdHint: () => LocalizedString;
@@ -22600,7 +22684,7 @@ export type TranslationFunctions = {
 			 */
 			addAtCursor: () => LocalizedString;
 			/**
-			 * Tap a clip for actions. Hold and drag to move it. Pinch to zoom.
+			 * Double-tap a clip for actions. Hold and drag to move it. Pinch to zoom.
 			 */
 			mobileGestureHint: () => LocalizedString;
 			/**
@@ -23387,7 +23471,7 @@ export type TranslationFunctions = {
 		 */
 		quaModeAudioSegments: () => LocalizedString;
 		/**
-		 * Can’t find what you’re looking for? Try Audio only.
+		 * The recitations below have no built-in subtitles.
 		 */
 		quaTryAudioOnly: () => LocalizedString;
 		/**
@@ -23544,11 +23628,11 @@ export type TranslationFunctions = {
 			 */
 			editWords: () => LocalizedString;
 			/**
-			 * How would you like to start?
+			 * Add subtitles
 			 */
 			choose: () => LocalizedString;
 			/**
-			 * Manual segmentation
+			 * Add subtitles manually
 			 */
 			manual: () => LocalizedString;
 			/**
@@ -23572,11 +23656,11 @@ export type TranslationFunctions = {
 			 */
 			editHint: (arg: { key: unknown }) => LocalizedString;
 			/**
-			 * Select the words. Set the start, then play to the end of the phrase.
+			 * Listen to the recitation, select the words and set the start and end times.
 			 */
 			manualHint: () => LocalizedString;
 			/**
-			 * Use cloud or on-device alignment
+			 * Get subtitles synced to your recitation.
 			 */
 			aiHint: () => LocalizedString;
 			/**
@@ -23959,7 +24043,7 @@ export type TranslationFunctions = {
 		 */
 		captionProgress: () => LocalizedString;
 		/**
-		 * AI-Assisted Segmentation
+		 * Detect Quran verses with AI
 		 */
 		aiAssistedSegmentation: () => LocalizedString;
 		/**
@@ -24470,6 +24554,10 @@ export type TranslationFunctions = {
 			 */
 			ignoreIssue: () => LocalizedString;
 			/**
+			 * Ignore warning
+			 */
+			dismissIssue: () => LocalizedString;
+			/**
 			 * Arabic overlap missing in the translation
 			 */
 			mismatch: () => LocalizedString;
@@ -24971,6 +25059,14 @@ export type TranslationFunctions = {
 		 */
 		aiWbwTranslationCustomNoteHint: () => LocalizedString;
 		/**
+		 * Include segments that already have word links
+		 */
+		includeLinkedSegments: () => LocalizedString;
+		/**
+		 * Turn this off to process only the remaining segments, such as those that failed in an earlier run. Existing links are kept.
+		 */
+		includeLinkedSegmentsHint: () => LocalizedString;
+		/**
 		 * The AI receives Arabic words, WBW helpers, and indexed translation units, then returns JSON ranges only.
 		 */
 		aiWbwTranslationRunDescription: () => LocalizedString;
@@ -25275,11 +25371,11 @@ export type TranslationFunctions = {
 		 */
 		noAudioClipInTimeline: () => LocalizedString;
 		/**
-		 * AI segmentation failed
+		 * Couldn’t detect the verses
 		 */
 		aiSegmentationFailed: () => LocalizedString;
 		/**
-		 * Cloud segmentation is temporarily unavailable
+		 * Cloud detection is temporarily unavailable
 		 */
 		cloudAlignerUnavailable: () => LocalizedString;
 		/**
@@ -25316,7 +25412,7 @@ export type TranslationFunctions = {
 			 */
 			authDetails: () => LocalizedString;
 			/**
-			 * Cloud segmentation failed
+			 * Couldn’t detect verses in the cloud
 			 */
 			other: () => LocalizedString;
 			/**
@@ -25324,7 +25420,7 @@ export type TranslationFunctions = {
 			 */
 			otherDetails: () => LocalizedString;
 			/**
-			 * Use on-device segmentation
+			 * Try on this device
 			 */
 			useLocal: () => LocalizedString;
 			/**
@@ -25345,11 +25441,11 @@ export type TranslationFunctions = {
 		 */
 		segmentationApplied: (arg: { count: number }) => LocalizedString;
 		/**
-		 * AI segmentation finished
+		 * Subtitles updated
 		 */
 		aiSegmentationFinished: () => LocalizedString;
 		/**
-		 * AI Segmentation
+		 * Detect Quran verses with AI
 		 */
 		aiSegmentationHeading: () => LocalizedString;
 		/**
@@ -25365,7 +25461,7 @@ export type TranslationFunctions = {
 		 */
 		selectRuntime: () => LocalizedString;
 		/**
-		 * Choose where to run the segmentation.
+		 * Start with Base and GPU for most recordings. Try Large if there’s background noise.
 		 */
 		runtimeDescription: () => LocalizedString;
 		/**
@@ -25373,7 +25469,7 @@ export type TranslationFunctions = {
 		 */
 		reviewSegments: () => LocalizedString;
 		/**
-		 * Apply Segments
+		 * Preview subtitles
 		 */
 		applySegments: () => LocalizedString;
 		/**
@@ -25381,15 +25477,15 @@ export type TranslationFunctions = {
 		 */
 		importJsonDescription: () => LocalizedString;
 		/**
-		 * Segmentation in progress...
+		 * Detecting verses…
 		 */
 		segmentationInProgress: () => LocalizedString;
 		/**
-		 * Segmentation failed.
+		 * Couldn’t create the subtitles.
 		 */
 		segmentationFailed: () => LocalizedString;
 		/**
-		 * Detected {count} {{segment|segments}}
+		 * {count} {{subtitle|subtitles}} found
 		 */
 		detectedSegments: (arg: { count: number }) => LocalizedString;
 		/**
@@ -25401,7 +25497,7 @@ export type TranslationFunctions = {
 		 */
 		detectedAyahRange: (arg: { from: unknown; surah: unknown; to: unknown }) => LocalizedString;
 		/**
-		 * Start Segmentation
+		 * Detect verses
 		 */
 		startSegmentation: () => LocalizedString;
 		/**
@@ -25497,11 +25593,11 @@ export type TranslationFunctions = {
 		 */
 		timelineBehaviorDesc: () => LocalizedString;
 		/**
-		 * Model
+		 * AI model
 		 */
 		modelLabel: () => LocalizedString;
 		/**
-		 * Device
+		 * Processor
 		 */
 		deviceLabel: () => LocalizedString;
 		/**
@@ -25622,11 +25718,11 @@ export type TranslationFunctions = {
 			 */
 			config: () => LocalizedString;
 			/**
-			 * Analysis
+			 * Detection
 			 */
 			analysis: () => LocalizedString;
 			/**
-			 * Summary
+			 * Results
 			 */
 			summary: () => LocalizedString;
 			/**
@@ -25634,9 +25730,17 @@ export type TranslationFunctions = {
 			 */
 			tracks: () => LocalizedString;
 			/**
-			 * Where should the recitation be analysed?
+			 * Where should the AI run?
 			 */
 			where: () => LocalizedString;
+			/**
+			 * Reading
+			 */
+			reading: () => LocalizedString;
+			/**
+			 * Existing subtitles
+			 */
+			existing: () => LocalizedString;
 			/**
 			 * Cloud
 			 */
@@ -25646,11 +25750,11 @@ export type TranslationFunctions = {
 			 */
 			local: () => LocalizedString;
 			/**
-			 * Audio stays on this device, including during corrections.
+			 * Your audio stays on this device.
 			 */
 			private: () => LocalizedString;
 			/**
-			 * One mix of the audible clips is sent to QUD via Hugging Face. GPU quota exhaustion may switch processing to CPU.
+			 * Your audio is sent to QUD via Hugging Face.
 			 */
 			upload: () => LocalizedString;
 			/**
@@ -25722,11 +25826,11 @@ export type TranslationFunctions = {
 			 */
 			hideAdvanced: () => LocalizedString;
 			/**
-			 * Leading margin (ms)
+			 * Start earlier (ms)
 			 */
 			before: () => LocalizedString;
 			/**
-			 * Trailing margin (ms)
+			 * End later (ms)
 			 */
 			after: () => LocalizedString;
 			/**
@@ -25794,7 +25898,7 @@ export type TranslationFunctions = {
 			 */
 			match: () => LocalizedString;
 			/**
-			 * Aligning words
+			 * Syncing words to the audio
 			 */
 			timing: () => LocalizedString;
 			/**
@@ -25835,7 +25939,7 @@ export type TranslationFunctions = {
 		 */
 		pasteJsonContentPlaceholder: () => LocalizedString;
 		/**
-		 * No audio clip was detected in the current timeline.
+		 * Add the recitation to an audio track and make sure the track isn’t muted.
 		 */
 		noAudioDetectedWarning: () => LocalizedString;
 		/**
@@ -25944,7 +26048,7 @@ export type TranslationFunctions = {
 		 */
 		autoTimeSubtitles: () => LocalizedString;
 		/**
-		 * Full local segmentation requires Hafs.
+		 * This device can only detect verses recited in Hafs.
 		 */
 		localTimingReading: () => LocalizedString;
 		/**

@@ -13,6 +13,7 @@ import {
 import { WordTiming } from '$lib/core/WordTiming';
 import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 import type { Edition } from '../../translations/Edition';
+import type { SubtitleExportSettings } from '../../settings/Settings.svelte';
 import {
 	Translation,
 	type SpeechTranslation,
@@ -45,6 +46,20 @@ import type { ProjectTranslation } from '../../translations/ProjectTranslation.s
 type ClipType = 'Silence' | 'Pre-defined Subtitle' | 'Subtitle' | 'Custom Text' | 'Asset';
 
 type ArabicStyles = Pick<StylesData, 'getEffectiveValue' | 'findStyle'>;
+type ArabicTextFormat = SubtitleExportSettings['arabicTextFormat'];
+
+/**
+ * Le fichier et son aperçu doivent utiliser la même table, même avec une police locale ou animée.
+ * @param {string} fontFamily Police effective du projet.
+ * @param {ArabicTextFormat} [format] Format demandé pour les sous-titres.
+ * @returns {'1' | '2' | null} Version QPC ou aucune pour le texte ordinaire.
+ */
+function textQpcVersion(fontFamily: string, format?: ArabicTextFormat): '1' | '2' | null {
+	if (format === 'Plain') return null;
+	if (format === 'V1') return '1';
+	if (format === 'V2') return '2';
+	return fontFamily === 'QPC1' ? '1' : fontFamily === 'QPC2' ? '2' : null;
+}
 
 type ArabicRenderParts = {
 	text: string;
@@ -677,7 +692,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	override getText(
 		time?: number,
 		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic'),
-		plainText = false
+		exportFormat?: ArabicTextFormat
 	): string {
 		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time));
 		const mushafStyle = String(
@@ -711,13 +726,11 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 				: minimalText;
 		}
 
-		// En texte simple, conserver la lecture choisie sans les glyphes du Tajweed ou d'une police locale.
-		const shouldUseQpcGlyphs =
-			!plainText &&
-			(mushafStyle === 'Tajweed' || fontFamily === 'QPC1' || fontFamily === 'QPC2') &&
-			QPCFontProvider.ready(mushafStyle !== 'Tajweed' && fontFamily === 'QPC1' ? '1' : '2');
-
-		if (!shouldUseQpcGlyphs) {
+		const qpcVersion = textQpcVersion(
+			mushafStyle === 'Tajweed' ? 'QPC2' : fontFamily,
+			exportFormat
+		);
+		if (!qpcVersion || !QPCFontProvider.ready(qpcVersion)) {
 			const baseText =
 				mushafStyle === 'Indopak'
 					? (IndopakQuranProvider.getVerseSlice(
@@ -732,10 +745,6 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 				return this.getTextWithVerseNumber(baseText, mushafStyle);
 			else return baseText;
 		}
-
-		// Tajweed utilise les glyphes de QPC2
-		const qpcVersion: '1' | '2' =
-			mushafStyle === 'Tajweed' ? '2' : fontFamily === 'QPC1' ? '1' : '2';
 
 		return QPCFontProvider.getQuranVerseGlyph(
 			this.surah,
@@ -1058,7 +1067,7 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 	/**
 	 * @param {number} [time] Temps de résolution des styles.
 	 * @param {ArabicStyles} [styles] Styles arabes du projet.
-	 * @param {boolean} [plainText] Conserver la formule sans substitution calligraphique ou QPC.
+	 * @param {ArabicTextFormat} [exportFormat] Format demandé pour l'export SRT ou VTT.
 	 * @returns {string} Texte de la formule.
 	 */
 	override getText(
@@ -1066,9 +1075,9 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 		styles: ArabicStyles | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget(
 			'arabic'
 		),
-		plainText = false
+		exportFormat?: ArabicTextFormat
 	): string {
-		if (plainText) return super.getText();
+		if (exportFormat === 'Plain') return super.getText();
 		const canonicalType = this.getCanonicalType();
 		const basmalaStyle = String(
 			styles?.getEffectiveValue('basmala-style', this.id, time) ?? 'current-font'
@@ -1081,7 +1090,7 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 		if (canonicalType === "Isti'adha" && istiadhaStyle !== 'current-font') return istiadhaStyle;
 
 		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time) ?? '');
-		const qpcVersion = fontFamily === 'QPC1' ? '1' : fontFamily === 'QPC2' ? '2' : null;
+		const qpcVersion = textQpcVersion(fontFamily, exportFormat);
 
 		if (canonicalType === 'Sadaqa') {
 			return qpcVersion ? QPCFontProvider.getSadaqaGlyph() : super.getText();

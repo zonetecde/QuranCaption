@@ -167,6 +167,47 @@ describe.each(['SRT', 'VTT'] as const)('%s Arabic subtitles', (subtitleFormat) =
 		}
 	);
 
+	it('uses V1 for a Tajweed export and keeps QPC2 for the project', async () => {
+		const { project, clip, styles } = await recitation();
+		styles.setStyle('mushaf-style', 'Tajweed');
+		styles.setStyle('show-verse-number', false);
+		const options = { ...plain, arabicTextFormat: 'V1' as const };
+
+		const full = await generateSubtitles(project, options);
+		const page = await generateSubtitles(project, options, { start: 0, size: 1 });
+		expect(full.fileContent).toContain('\nﭖ ﭗ ﭘ ﭙ ﭚ');
+		expect(page.subtitles).toEqual(full.subtitles);
+		expect(clip.getText(clip.startTime, styles)).toBe('ﱆ ﱇ ﱈ ﱉ');
+	});
+
+	it.each([
+		['V1', 'QPC2', '#"!', 'ﭖ ﭗ ﭘ ﭙ'],
+		['V2', 'QPC1', 'ﭑﭒﭓ', 'ﱆ ﱇ ﱈ ﱉ']
+	] as const)('uses %s despite a local %s font', async (arabicTextFormat, font, basmala, verse) => {
+		const { project, track, clip, styles } = await recitation();
+		const intro = new PredefinedSubtitleClip(0, 250, 'Basmala');
+		track.clips.unshift(intro);
+		styles.setStyle('font-family', 'Hafs');
+		styles.setStyleForClips([intro.id, clip.id], 'font-family', font);
+		const { subtitles } = await generateSubtitles(project, {
+			...plain,
+			arabicTextFormat,
+			exportVerseNumbers: { arabic: false }
+		});
+		expect(subtitles.map((cue) => cue.text)).toEqual([basmala, verse]);
+		expect(styles.overrides[clip.id]['font-family']).toBe(font);
+	});
+
+	it('keeps V2 word ranges and final numbering across font keyframes', async () => {
+		const { project, track, styles } = await recitation();
+		const first = new SubtitleClip(0, 500, 1, 2, 0, 1, 'ٱلۡحَمۡدُ لِلَّهِ', [], false, false);
+		const last = new SubtitleClip(500, 1000, 1, 2, 2, 3, 'رَبِّ ٱلۡعَٰلَمِينَ', [], false, true);
+		track.clips = [first, last];
+		styles.setKeyframe('font-family', 0, 'Hafs', [first.id, last.id]);
+		const { subtitles } = await generateSubtitles(project, { ...plain, arabicTextFormat: 'V2' });
+		expect(subtitles.map((cue) => cue.text)).toEqual(['ﱆ ﱇ', 'ﱈ ﱉ ﱊ']);
+	});
+
 	it.each([
 		['Minimal Quran', 'Lifta Black', 'الحَمدُ لِلَّهِ رَبِّ العالَمينَ'],
 		['Indopak', 'IndoPak', 'اَلۡحَمۡدُ لِلّٰهِ رَبِّ الۡعٰلَمِيۡنَۙ']

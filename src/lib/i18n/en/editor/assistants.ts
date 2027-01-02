@@ -18,6 +18,9 @@ export default {
 		'Example: Prefer literal ranges when the translation order differs from Arabic...',
 	aiWbwTranslationCustomNoteHint:
 		'This note is saved globally in Settings and appended to the fixed AI instruction. The AI still returns indexes only.',
+	includeLinkedSegments: 'Include fully linked segments',
+	includeLinkedSegmentsHint:
+		'If any Arabic word is unlinked, the AI reprocesses the entire segment and may replace existing links.',
 	aiWbwTranslationRunDescription:
 		'The AI receives Arabic words, WBW helpers, and indexed translation units, then returns JSON ranges only.',
 	aiWbwTranslationCompletedWithIssues:

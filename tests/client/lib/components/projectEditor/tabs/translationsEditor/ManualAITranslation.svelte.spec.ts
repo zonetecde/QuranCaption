@@ -34,7 +34,10 @@ import AiTranslationReviewModal from '$lib/components/projectEditor/tabs/transla
 import AiWbwTranslationModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte';
 import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
-import { buildAiWbwTranslationCandidates } from '$lib/services/ai/AiWbwTranslationMappingService';
+import {
+	buildAiWbwTranslationCandidates,
+	runAiWbwTranslationBatchStreaming
+} from '$lib/services/ai/AiWbwTranslationMappingService';
 import {
 	applyAiSubtitleSplitValidationSuccess,
 	buildAiSubtitleSplitCandidates,
@@ -269,6 +272,74 @@ test('maps WBW manually with the same indexed ranges and undo', async () => {
 	expect(
 		(globalState.getSubtitleClips[0].translations[edition.name] as VerseTranslation).wbwRanges
 	).toEqual([]);
+});
+
+test('runs WBW again for only the segment that failed', async () => {
+	globalState.settings!.aiTranslationSettings.openAiApiKey = 'test-key';
+	globalState.settings!.aiTranslationSettings.textAiApiEndpoint = 'https://test.invalid';
+	const subtitles = globalState.getSubtitleClips;
+	const links = () =>
+		subtitles.map(
+			(subtitle) => (subtitle.translations[edition.name] as VerseTranslation).wbwRanges.length
+		);
+	const build = vi
+		.mocked(buildAiWbwTranslationCandidates)
+		.mockClear()
+		.mockResolvedValue(
+			subtitles.map((subtitle, segmentIndex) => ({
+				segmentIndex,
+				verseKey: '1:1',
+				startTime: subtitle.startTime,
+				endTime: subtitle.endTime,
+				segmentArabic: subtitle.text,
+				arabicWords: [{ index: 0, arabic: subtitle.text, helper: 'Source' }],
+				translationText: 'Source words',
+				translationIndexed: '0:Source 1:words',
+				translationUnits: ['Source', 'words'],
+				wordCount: 2,
+				arabicWordCount: 1,
+				subtitle
+			}))
+		);
+	// The first answer leaves out the second segment.
+	let answered = [0];
+	const run = vi
+		.mocked(runAiWbwTranslationBatchStreaming)
+		.mockClear()
+		.mockImplementation(async ({ batchId }) => ({
+			batchId,
+			rawText: '',
+			parsed: { s: answered.map((i) => ({ i, r: [{ i: 0, s: 0, e: 1 }] })) }
+		}));
+	const sent = () => run.mock.calls.map(([{ batch }]) => batch.s.map((segment) => segment.i));
+	const component = render(AiWbwTranslationModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
+	const include = component.getByRole('checkbox', {
+		name: 'Include fully linked segments'
+	});
+	await expect.element(include).not.toBeChecked();
+
+	const button = component.getByRole('button', { name: 'Run AI WBW Translation', exact: true });
+	await button.click();
+	await expect
+		.element(component.getByText('1/2 segments updated. 1 segment had issues.'))
+		.toBeVisible();
+	await expect.element(button).toBeEnabled();
+	expect(links()).toEqual([1, 0]);
+
+	answered = [1];
+	await button.click();
+	await expect
+		.element(component.getByText('1/1 segment updated. 0 segments had issues.'))
+		.toBeVisible();
+	expect(links()).toEqual([1, 1]);
+	expect(sent()).toEqual([[0, 1], [1]]);
+
+	// Nothing is left until linked segments are included again.
+	await expect.element(button).toBeDisabled();
+	await include.click();
+	await expect.element(button).toBeEnabled();
+	expect(build).toHaveBeenCalledTimes(1);
 });
 
 test.each(['switch', 'edit'])(

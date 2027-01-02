@@ -229,6 +229,39 @@ export async function buildAiWbwTranslationCandidates(
 }
 
 /**
+ * Retire les segments dont chaque mot arabe est déjà lié à la traduction.
+ *
+ * Ce filtre reste séparé de la construction des candidats, qui recharge les mots d'aide. Ainsi,
+ * l'application d'un batch ne relance pas ce chargement.
+ *
+ * @param {AiWbwTranslationCandidate[]} candidates Candidats disponibles.
+ * @param {Edition} edition Édition de traduction ciblée.
+ * @returns {AiWbwTranslationCandidate[]} Candidats avec au moins un mot arabe sans lien.
+ */
+export function excludeLinkedAiWbwTranslationCandidates(
+	candidates: AiWbwTranslationCandidate[],
+	edition: Edition
+): AiWbwTranslationCandidate[] {
+	return candidates.filter(({ subtitle, arabicWords, wordCount }) => {
+		const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
+		const ranges = translation?.wbwRanges;
+		if (!ranges || ranges.length < arabicWords.length) return true;
+		const linked = new Set<number>();
+		for (const { arabicWordIndex, startUnitIndex, endUnitIndex } of ranges) {
+			if (
+				Number.isInteger(startUnitIndex) &&
+				Number.isInteger(endUnitIndex) &&
+				startUnitIndex >= 0 &&
+				startUnitIndex <= endUnitIndex &&
+				endUnitIndex < wordCount
+			)
+				linked.add(arabicWordIndex);
+		}
+		return arabicWords.some(({ index }) => !linked.has(index));
+	});
+}
+
+/**
  * Groupe les candidats WBW translation dans des batches temporels.
  *
  * @param {AiWbwTranslationCandidate[]} candidates Candidats disponibles.

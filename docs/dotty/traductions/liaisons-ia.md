@@ -17,6 +17,9 @@ order differs from Arabic.
 2. Start with one verse where the phrase order differs between Arabic and English. Processing
    replaces existing links in the selected segments of the target edition, so leave a reviewed range
    outside the run or duplicate the project.
+3. **Include fully linked segments** is off by default. A segment is skipped only when every Arabic
+   word is linked in the target edition. If even one word is missing a link, the assistant processes
+   the whole segment again and may replace existing links. Enable the option to redo all segments.
 
 ### Prepare and validate the request
 

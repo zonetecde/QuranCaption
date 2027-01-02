@@ -268,6 +268,7 @@ export class TranslationsEditorState extends SerializableBase {
 	aiWbwTranslationStartTimeMs: number = $state(0);
 	aiWbwTranslationEndTimeMs: number = $state(0);
 	aiWbwTranslationEditionName: string = $state('');
+	aiWbwTranslationIncludeLinked: boolean = $state(false);
 
 	// Dernier sous-titre lu dans l'éditeur de traductions pour reprendre là où on s'est arrêté
 	lastReadClipId: number | null = $state(null);

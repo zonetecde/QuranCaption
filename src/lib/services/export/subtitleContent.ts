@@ -122,14 +122,6 @@ export async function generateSubtitles(
 
 	// Seule la copie exportée reçoit les réglages SRT/VTT.
 	if (project.kind === 'recitation' && settings.includedTargets.includes('arabic')) {
-		const fontStyle = arabicStyles.findStyle('font-family')!;
-		const exportFontFamily =
-			es.arabicTextFormat === 'Plain' && (fontStyle.value === 'QPC1' || fontStyle.value === 'QPC2')
-				? 'Hafs'
-				: es.arabicTextFormat === 'Plain'
-					? (fontStyle.value as string)
-					: `QPC${es.arabicTextFormat[1]}`;
-		fontStyle.value = exportFontFamily;
 		const showVerseStyle = arabicStyles.findStyle('show-verse-number');
 		if (showVerseStyle) showVerseStyle.value = Boolean(settings.exportVerseNumbers.arabic);
 	}
@@ -152,7 +144,7 @@ export async function generateSubtitles(
 								Boolean(settings.exportVerseNumbers.arabic),
 								Boolean(es.exportArabicAyahParentheses)
 							)
-						: subtitle.getText(startTime, arabicStyles, es.arabicTextFormat === 'Plain');
+						: subtitle.getText(startTime, arabicStyles, es.arabicTextFormat);
 			} else {
 				const translation = subtitle.getTranslation(target);
 				if (subtitle instanceof SpeechClip && translation instanceof SpeechTranslation) {

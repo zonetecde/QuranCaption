@@ -98,6 +98,13 @@ pub fn run() {
             }
         })
         .on_window_event(|window, event| {
+            #[cfg(all(feature = "native-preview", target_os = "android"))]
+            if matches!(event, tauri::WindowEvent::Suspended | tauri::WindowEvent::Resumed) {
+                crate::render::export::BACKGROUND.store(
+                    matches!(event, tauri::WindowEvent::Suspended),
+                    std::sync::atomic::Ordering::Release,
+                );
+            }
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label().starts_with("main")
             {
                 crate::segmentation::operation::cancel_window(window.label());

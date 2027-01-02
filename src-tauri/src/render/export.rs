@@ -28,6 +28,8 @@ use std::sync::{atomic::AtomicU32, LazyLock};
 struct Job {
     #[cfg(target_os = "android")]
     export_id: String,
+    #[cfg(target_os = "android")]
+    can_resume: AtomicBool,
     cancel: Arc<AtomicBool>,
     done: AtomicU32,
     retries: AtomicU32,
@@ -38,7 +40,29 @@ struct Job {
 }
 static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(Default::default);
 
+#[cfg(target_os = "android")]
+pub(crate) static BACKGROUND: AtomicBool = AtomicBool::new(false);
+
 impl Job {
+    /// Après épuisement des reprises immédiates, certains téléphones ne relancent le moteur
+    /// qu'au retour dans l'application. Garder la réservation sans bloquer la file indéfiniment.
+    #[cfg(target_os = "android")]
+    fn wait_for_resume(&self) -> Result<bool, String> {
+        if !BACKGROUND.load(Ordering::Acquire) || !self.can_resume.swap(false, Ordering::AcqRel)
+            || *self.publishing.lock().map_err(err)? {
+            return Ok(false);
+        }
+        let start = Instant::now();
+        while BACKGROUND.load(Ordering::Acquire) {
+            if start.elapsed() >= Duration::from_secs(180) {
+                return Ok(false);
+            }
+            thread::sleep(Duration::from_millis(250));
+            self.pause.wait(&self.cancel)?;
+        }
+        Ok(true)
+    }
+
     /// Signale chaque bloc traité, même si le nombre de millièmes n'a pas encore changé.
     fn progress(&self, done: u32) {
         self.done.store(done, Ordering::Release);
@@ -435,6 +459,9 @@ fn submit_video(
                 // L'ancien processus peut prendre une seconde à quitter avant même bindService.
                 // Un refus explicite garantit que le projet n'a jamais été envoyé.
                 if *retried_bind || (e != service::BIND_REFUSED && started.elapsed() >= Duration::from_secs(1)) {
+                    if e == service::BIND_REFUSED && job.wait_for_resume()? {
+                        continue;
+                    }
                     let detail = e.replacen(service::BIND_FAILED, "Export engine unavailable", 1);
                     return Err(preparation_failure(detail));
                 }
@@ -478,6 +505,11 @@ fn retry_render(
         job.report_incident(Some("encoder_reopen"), 0);
         reply = encode(true);
     }
+    if matches!(&reply, Err(e) if matches!(e.as_str(), service::CHANNEL_INTERRUPTED | service::CHANNEL_PIPE))
+        && job.wait_for_resume()? {
+        job.report_incident(Some("unknown"), 0);
+        reply = encode(cpu);
+    }
     reply.map_err(|error| {
         let phase = VideoPhase::default();
         match error.as_str() {
@@ -493,6 +525,39 @@ fn retry_render(
             _ => error,
         }
     })
+}
+
+/// Une seconde coupure ou un double refus en arrière-plan ne doit pas épuiser la reprise au retour.
+#[cfg(all(test, target_os = "android"))]
+#[test]
+fn export_background_recovery() {
+    for failure in [service::CHANNEL_INTERRUPTED, service::BIND_REFUSED] {
+        let job = Job::default();
+        job.can_resume.store(true, Ordering::Release);
+        let mut retried = false;
+        let mut attempts = 0;
+        let mut send = || {
+            submit_video(&job, &mut retried, || {
+                attempts += 1;
+                if attempts == 2 {
+                    BACKGROUND.store(true, Ordering::Release);
+                    thread::spawn(|| {
+                        thread::sleep(Duration::from_millis(100));
+                        BACKGROUND.store(false, Ordering::Release);
+                    });
+                }
+                if attempts <= 2 {
+                    return Err(failure.into());
+                }
+                assert!(!BACKGROUND.load(Ordering::Acquire));
+                Ok(vec![])
+            })?;
+            Ok("video.mp4".into())
+        };
+        let result = send().or_else(|error| retry_render(&job, error, |_| send()));
+        assert_eq!(result.unwrap(), "video.mp4");
+        assert_eq!(attempts, 3);
+    }
 }
 
 /// Une coupure et un refus de liaison dans les deux ordres ne coûtent qu'une reprise du rendu.
@@ -637,6 +702,8 @@ pub async fn render_project(
         let job = Arc::new(Job {
             #[cfg(target_os = "android")]
             export_id: export_id.clone(),
+            #[cfg(target_os = "android")]
+            can_resume: AtomicBool::new(output["images"].is_null()),
             pause: reservations::start(&export_id)?,
             ..Job::default()
         });
